@@ -1,6 +1,7 @@
 package com.ragapi.harness.curriculum;
 
 import com.ragapi.dto.CourseCurriculumOverview;
+import com.ragapi.dto.cotraining.ChapterOutlineView;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -8,6 +9,10 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class CourseCurriculumOverviewServiceTest {
 
@@ -254,5 +259,45 @@ class CourseCurriculumOverviewServiceTest {
         assertEquals(3, overview.units().size());
         assertTrue(overview.unitTitles().get(0).contains("Knowledge about programming"));
         assertTrue(overview.unitTitles().get(2).contains("object-oriented programming"));
+    }
+
+    private static ChapterOutlineView bookmark(String title, int level) {
+        return ChapterOutlineView.builder().title(title).detectedFrom("PDF_BOOKMARK").tocLevel(level).build();
+    }
+
+    @Test
+    void unnumberedBookmarksKeepOnlyTheChapterLevel() {
+        List<String> titles = CourseCurriculumOverviewService.studyTitles(List.of(
+                bookmark("Python for Everybody", 0),
+                bookmark("Conditional execution", 1),
+                bookmark("Boolean expressions", 2),
+                bookmark("Logical operators", 2),
+                bookmark("Functions", 1),
+                bookmark("Function calls", 2),
+                bookmark("Iteration", 1),
+                bookmark("The while statement", 2),
+                bookmark("Contributions", 1)));
+
+        assertEquals(List.of("Conditional execution", "Functions", "Iteration"), titles);
+    }
+
+    @Test
+    void welcomeRebuildsStaleOutlinesThatOnlyHoldTheMaterialName() {
+        ChapterOutlineService outlines = mock(ChapterOutlineService.class);
+        when(outlines.suggestChapters("PRF192"))
+                .thenReturn(List.of(ChapterOutlineView.builder().title("PRF192").build()));
+        when(outlines.refreshChapters("PRF192")).thenReturn(List.of(
+                ChapterOutlineView.builder().title("Chapter 1. Introduction").build(),
+                ChapterOutlineView.builder().title("Chapter 2. Basic Computations").build()));
+        CourseCurriculumOverviewService service = new CourseCurriculumOverviewService(null, null, outlines);
+        CourseCurriculumOverview overview = CourseCurriculumOverviewService.parseSyllabus(
+                "PRF192", "Programming Fundamentals", "");
+
+        String welcome = service.welcomeMarkdown(overview);
+        service.welcomeMarkdown(overview);
+
+        assertFalse(welcome.contains("Chưa có chương nào được nhận từ tài liệu môn học"));
+        assertTrue(welcome.contains("Basic Computations"));
+        verify(outlines, times(1)).refreshChapters("PRF192");
     }
 }

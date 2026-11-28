@@ -392,6 +392,41 @@ class ChapterOutlineServiceTest {
     }
 
     @Test
+    void chaptersIgnoredDuringAReindexComeBackButMentorIgnoresStay() {
+        String body = "Loops and functions in Python explained with many examples. ".repeat(60);
+        CourseMaterial material = new CourseMaterial();
+        material.setId("M-PY");
+        material.setCourseId("PFP191");
+        material.setTitle("Main Material");
+        material.setIndexingStatus("INDEXED");
+        material.setContent("Chapter 1. Why should you learn to write programs\n" + body
+                + "\nChapter 2. Variables, expressions, and statements\n" + body);
+        CourseChapterOutline autoIgnored = CourseChapterOutline.builder()
+                .id("O1").courseId("PFP191")
+                .chapterKey(com.ragapi.harness.util.ChapterKeyUtils.toChapterKey("Chapter 1. Why should you learn to write programs"))
+                .title("Chapter 1. Why should you learn to write programs")
+                .status("IGNORED").detectedFrom("TEXT_HEADING").build();
+        CourseChapterOutline mentorIgnored = CourseChapterOutline.builder()
+                .id("O2").courseId("PFP191")
+                .chapterKey(com.ragapi.harness.util.ChapterKeyUtils.toChapterKey("Chapter 2. Variables, expressions, and statements"))
+                .title("Chapter 2. Variables, expressions, and statements")
+                .status("IGNORED").ignoredBy("MENTOR").detectedFrom("TEXT_HEADING").build();
+        when(materialRepository.findByCourseId("PFP191")).thenReturn(List.of(material));
+        when(chunkingService.chunk(anyString())).thenReturn(List.of("chunk"));
+        when(outlineRepository.findByCourseIdAndChapterKey("PFP191", autoIgnored.getChapterKey()))
+                .thenReturn(Optional.of(autoIgnored));
+        when(outlineRepository.findByCourseIdAndChapterKey("PFP191", mentorIgnored.getChapterKey()))
+                .thenReturn(Optional.of(mentorIgnored));
+        when(outlineRepository.findByCourseIdOrderByTitleAsc("PFP191")).thenReturn(List.of(autoIgnored, mentorIgnored));
+        when(outlineRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        service.refreshOutlinesForCourse("PFP191");
+
+        assertEquals("SUGGESTED", autoIgnored.getStatus());
+        assertEquals("IGNORED", mentorIgnored.getStatus());
+    }
+
+    @Test
     void refreshOutlinesSplitsHtmlWebsiteSectionsIntoChapters() {
         String content = """
                 Source URL: https://docs.example.com/pro/intro

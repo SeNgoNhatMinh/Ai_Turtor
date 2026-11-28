@@ -3,6 +3,7 @@ package com.ragapi.harness.curriculum;
 import com.ragapi.entity.CourseMaterial;
 import com.ragapi.entity.MaterialTocEntry;
 import com.ragapi.harness.entity.CourseChapterOutline;
+import com.ragapi.harness.util.ChapterHeadingUtils;
 import com.ragapi.harness.util.ChapterKeyUtils;
 import com.ragapi.repository.CourseMaterialRepository;
 import com.ragapi.service.course.CourseMaterialChunkingService;
@@ -35,14 +36,14 @@ class ChapterOutlineReader {
     private static final Pattern HTML_SECTION_SPLIT = Pattern.compile("\\n\\n---+\\n\\n");
     private static final Pattern HTML_PAGE_TITLE = Pattern.compile("(?im)^Page title:\\s*(.+)$");
     private static final Pattern HTML_SOURCE_URL = Pattern.compile("(?im)^Source URL:\\s*(.+)$");
-    /** "Chapter 3. Basic Logic" / "Chương 2: Hàm" / running header "Chapter 3 - Basic Logic Page 21". */
-    private static final Pattern TEXT_CHAPTER_HEADING = Pattern.compile(
-            "(?im)^[ \\t]*(chapter|chương|chuong)[ \\t]+(\\d{1,3})[ \\t]*[.:\\-–—][ \\t]*(\\p{L}[^\\n]{0,110}?)[ \\t]*$"
+    static final int MIN_TEXT_HEADINGS = TextChapterDetector.MIN_HEADINGS;
+    /** Leading course code in a material name: "PRF192 - Arrays", "PFP191_Slot3". */
+    private static final Pattern COURSE_CODE_PREFIX = Pattern.compile(
+            "(?i)^\\s*[A-Z]{2,4}\\d{3}[A-Z]?(?=[\\s_\\-:.|]|$)[\\s_\\-:.|]*"
     );
-    private static final Pattern TRAILING_PAGE_LABEL = Pattern.compile(
-            "(?i)(?:[\\s.…]+(?:page|trang)?\\s*\\d{1,4})$"
+    private static final Pattern FILE_EXTENSION = Pattern.compile(
+            "(?i)\\.(?:pdf|docx?|pptx?|txt|md|html?)$"
     );
-    static final int MIN_TEXT_HEADINGS = 2;
 
     /** A chapter heading found in extracted text; offset is its first occurrence. */
     record TextHeading(int number, String title, int offset) {
@@ -86,18 +87,27 @@ class ChapterOutlineReader {
 
         List<MaterialTocEntry> toc = material.getTableOfContents();
         if (toc != null && !toc.isEmpty()) {
+            log.info("Chapter outline: material {} ('{}') has {} PDF bookmarks",
+                    material.getId(), material.getTitle(), toc.size());
             ingestMaterialFromBookmarks(material, aggregated, toc, content);
             return;
         }
 
-        // PDFs without bookmarks: use "Chapter N. Title" lines from the text itself.
+        // No bookmarks: chapters written in the text itself (labelled headings,
+        // a printed table of contents, or numbered top-level headings).
         List<TextHeading> headings = textChapterHeadings(content);
         if (headings.size() >= MIN_TEXT_HEADINGS) {
+            log.info("Chapter outline: material {} ('{}') has no bookmarks; {} chapters from text ({})",
+                    material.getId(), material.getTitle(), headings.size(), TextChapterDetector.strategy(content));
             ingestMaterialFromTextHeadings(material, aggregated, headings, content);
             return;
         }
 
-        String title = firstNonBlank(material.getTitle(), material.getCategory(), "General");
+        // No structure at all (e.g. one slide deck per lesson): the material is one lesson.
+        String title = materialLessonTitle(material);
+        log.info("Chapter outline: material {} ('{}', {} chars) has no bookmarks or chapter headings; "
+                        + "using it as one lesson '{}'",
+                material.getId(), material.getTitle(), content.length(), title);
         int chunks = chunkingService.chunk(content).size();
         mergeChapter(aggregated, title, ChapterOutlineService.DETECTED_FROM_MATERIAL, material.getId(), chunks, content.length(), null, null, null);
     }
@@ -205,27 +215,64 @@ class ChapterOutlineReader {
      * Running page headers repeat a chapter, so only its first occurrence counts.
      */
     static List<TextHeading> textChapterHeadings(String content) {
+        return TextChapterDetector.detect(content).stream()
+                .map(heading -> new TextHeading(heading.number(), heading.title(), heading.offset()))
+                .toList();
+    }
+
+    /**
+     * Lesson name for a material without any chapter structure. The stored title
+     * is often just the course code ("PRF192") or a file name, which is not a
+     * study unit; then the file name or the first heading-like line is used.
+     */
+    static String materialLessonTitle(CourseMaterial material) {
+        List<String> candidates = new ArrayList<>();
+        candidates.add(material.getTitle());
+        candidates.add(material.getSourceFileName());
+        candidates.add(firstHeadingLine(material.getContent()));
+        candidates.add(material.getCategory());
+        for (String candidate : candidates) {
+            String cleaned = cleanMaterialTitle(candidate);
+            if (!cleaned.isBlank() && ChapterHeadingUtils.isStudyUnitTitle(cleaned)) {
+                return cleaned;
+            }
+        }
+        String original = material.getTitle() == null ? "" : material.getTitle().trim();
+        return original.isBlank() ? "General" : original;
+    }
+
+    /** "PRF192_Chapter 3 - Arrays.pdf" becomes "Chapter 3 - Arrays". */
+    static String cleanMaterialTitle(String value) {
+        if (value == null || value.isBlank()) {
+            return "";
+        }
+        String cleaned = FILE_EXTENSION.matcher(value.trim()).replaceFirst("");
+        cleaned = cleaned.replace('_', ' ').replaceAll("\\s{2,}", " ").trim();
+        String previous;
+        do {
+            previous = cleaned;
+            cleaned = COURSE_CODE_PREFIX.matcher(cleaned).replaceFirst("").trim();
+        } while (!cleaned.equals(previous) && !cleaned.isBlank());
+        return cleaned.replaceAll("^[\\-–—:|.\\s]+", "").trim();
+    }
+
+    /** First short heading-like line near the top of the text (a slide or cover title). */
+    private static String firstHeadingLine(String content) {
         if (content == null || content.isBlank()) {
-            return List.of();
+            return "";
         }
-        Map<Integer, TextHeading> byNumber = new java.util.LinkedHashMap<>();
-        Matcher matcher = TEXT_CHAPTER_HEADING.matcher(content);
-        while (matcher.find()) {
-            int number = Integer.parseInt(matcher.group(2));
-            if (byNumber.containsKey(number)) {
-                continue;
+        int lines = 0;
+        for (String raw : content.split("\\R", 80)) {
+            if (++lines > 60) break;
+            String line = raw.trim();
+            if (line.length() < 4 || line.length() > 90) continue;
+            if (line.matches(".*[.,;:]$") || line.matches("(?i)^(?:page|trang)?\\s*\\d+(?:\\s*/\\s*\\d+)?$")) continue;
+            String cleaned = cleanMaterialTitle(line);
+            if (TextChapterDetector.isTitleLike(cleaned) && ChapterHeadingUtils.isStudyUnitTitle(cleaned)) {
+                return cleaned;
             }
-            String name = TRAILING_PAGE_LABEL.matcher(matcher.group(3).trim()).replaceFirst("").trim();
-            if (name.isBlank() || name.codePoints().filter(Character::isLetter).count() < 3) {
-                continue;
-            }
-            String word = Character.toUpperCase(matcher.group(1).charAt(0))
-                    + matcher.group(1).substring(1).toLowerCase(java.util.Locale.ROOT);
-            byNumber.put(number, new TextHeading(number, word + " " + number + ". " + name, matcher.start()));
         }
-        List<TextHeading> headings = new ArrayList<>(byNumber.values());
-        headings.sort(java.util.Comparator.comparingInt(TextHeading::offset));
-        return List.copyOf(headings);
+        return "";
     }
 
     /** Text of one chapter: from its heading to the next detected chapter heading. */

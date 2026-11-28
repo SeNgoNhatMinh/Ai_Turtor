@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -117,12 +118,24 @@ public final class StudyLessonTitles {
     }
 
     public static List<String> welcomeLines(List<String> studyTitles) {
-        return chips(studyTitles).stream().map(Chip::markdownLine).toList();
+        return welcomeLines(studyTitles, source -> null);
+    }
+
+    /**
+     * @param localized stored Vietnamese lesson name for an outline title, or null
+     *                  when none exists yet (then the rule-based label is used)
+     */
+    public static List<String> welcomeLines(List<String> studyTitles, UnaryOperator<String> localized) {
+        return chips(studyTitles, localized).stream().map(Chip::markdownLine).toList();
     }
 
     public static List<Chip> chips(List<String> studyTitles) {
-        List<String> ranged = ChapterHeadingUtils.studySuggestionRange(studyTitles);
-        List<String> lessons = lessonLevel(ranged);
+        return chips(studyTitles, source -> null);
+    }
+
+    public static List<Chip> chips(List<String> studyTitles, UnaryOperator<String> localized) {
+        UnaryOperator<String> lookup = localized == null ? source -> null : localized;
+        List<String> lessons = lessonTitles(studyTitles);
         List<Chip> chips = new ArrayList<>();
         int fallback = 1;
         for (String source : lessons) {
@@ -131,10 +144,40 @@ public final class StudyLessonTitles {
             }
             Integer numbered = topNumber(source);
             int lessonNo = numbered != null ? numbered : fallback;
-            chips.add(new Chip(label(lessonNo, source.trim()), source.trim()));
+            String vietnamese = cleanLocalized(lookup.apply(source.trim()));
+            String label = vietnamese.isBlank()
+                    ? label(lessonNo, source.trim())
+                    : "Bài " + lessonNo + ": " + vietnamese;
+            chips.add(new Chip(label, source.trim()));
             fallback = lessonNo + 1;
         }
         return List.copyOf(chips);
+    }
+
+    /** The outline titles that become welcome chips (study range, top-level lessons). */
+    public static List<String> lessonTitles(List<String> studyTitles) {
+        return lessonLevel(ChapterHeadingUtils.studySuggestionRange(studyTitles));
+    }
+
+    /** Chapter body without "Chapter N." / "1.2" numbering: the part a translator should see. */
+    public static String lessonSubject(String source) {
+        if (source == null || source.isBlank()) {
+            return "";
+        }
+        String body = chapterBody(source);
+        return body.isBlank() ? source.trim() : body;
+    }
+
+    private static String cleanLocalized(String value) {
+        if (value == null) {
+            return "";
+        }
+        String cleaned = value.replaceAll("[\\r\\n]+", " ")
+                .replaceFirst("(?i)^\\s*(?:bài|bai|chương|chuong)\\s*\\d+\\s*[:.\\-–—]?\\s*", "")
+                .replaceAll("^[\"'“”«»\\s]+|[\"'“”«»\\s]+$", "")
+                .replaceAll("\\s{2,}", " ")
+                .trim();
+        return cleaned.length() > 90 ? "" : cleaned;
     }
 
     static List<String> lessonLevel(List<String> titles) {

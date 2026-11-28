@@ -45,6 +45,9 @@ public class ChapterOutlineService {
     static final String DETECTED_FROM_TEXT_HEADING = "TEXT_HEADING";
     static final String DETECTED_FROM_HTML_SECTION = "HTML_SECTION";
     static final String DETECTED_FROM_MANUAL = "MANUAL";
+    /** Who set status IGNORED: a mentor (kept) or the outline rebuild itself (lifted when the chapter returns). */
+    static final String IGNORED_BY_MENTOR = "MENTOR";
+    static final String IGNORED_BY_SYSTEM = "SYSTEM";
 
     private final CourseMaterialRepository materialRepository;
     private final CourseChapterOutlineRepository outlineRepository;
@@ -240,6 +243,7 @@ public class ChapterOutlineService {
         CourseChapterOutline outline = outlineRepository.findByCourseIdAndChapterKey(safeCourseId, safeKey)
                 .orElseThrow(() -> new IllegalArgumentException("Chapter outline not found"));
         outline.setStatus("IGNORED");
+        outline.setIgnoredBy(IGNORED_BY_MENTOR);
         outline.setUpdatedAt(LocalDateTime.now());
         outlineRepository.save(outline);
         return toView(outline);
@@ -533,10 +537,32 @@ public class ChapterOutlineService {
 
     public void refreshOutlinesForCourse(String courseId) {
         chapterExcerptCache.evictCourse(courseId);
-        List<CourseMaterial> indexed = materialRepository.findByCourseId(courseId).stream()
-                .filter(m -> "INDEXED".equalsIgnoreCase(m.getIndexingStatus()))
+        List<CourseMaterial> all = materialRepository.findByCourseId(courseId);
+        // Chapters only need the extracted text, not the vector index. A material
+        // whose search indexing is still running or stuck (PROCESSING) or failed
+        // after extraction still has its full text and still defines the lessons.
+        List<CourseMaterial> indexed = all.stream()
                 .filter(m -> m.getContent() != null && !m.getContent().isBlank())
+                .filter(m -> !"UNINDEXED".equalsIgnoreCase(m.getIndexingStatus()))
                 .toList();
+        indexed.stream()
+                .filter(m -> !"INDEXED".equalsIgnoreCase(m.getIndexingStatus()))
+                .forEach(m -> log.warn("Chapter outline {}: material {} ('{}', file '{}') is {} but has {} chars of text;"
+                                + " using it for chapters. Reindex it so answers can search it too.",
+                        courseId, m.getId(), m.getTitle(), m.getSourceFileName(), m.getIndexingStatus(),
+                        m.getContent().length()));
+        if (indexed.size() < all.size()) {
+            // Materials that cannot give chapters: not indexed yet, failed, or stored without text.
+            all.stream()
+                    .filter(m -> !indexed.contains(m))
+                    .forEach(m -> log.info("Chapter outline {}: skipped material {} ('{}', file '{}', status {}, {} chars{})",
+                            courseId, m.getId(), m.getTitle(), m.getSourceFileName(), m.getIndexingStatus(),
+                            m.getContent() == null ? 0 : m.getContent().length(),
+                            m.getIndexingError() == null ? "" : ", error: " + m.getIndexingError()));
+        }
+        if (all.isEmpty()) {
+            log.info("Chapter outline {}: the course has no materials", courseId);
+        }
 
         Map<String, ChapterOutlineReader.AggregatedChapter> aggregated = new LinkedHashMap<>();
         for (CourseMaterial material : indexed) {
@@ -545,6 +571,7 @@ public class ChapterOutlineService {
         }
 
         LocalDateTime now = LocalDateTime.now();
+        int revived = 0;
         for (ChapterOutlineReader.AggregatedChapter chapter : aggregated.values()) {
             CourseChapterOutline existing = outlineRepository
                     .findByCourseIdAndChapterKey(courseId, chapter.chapterKey)
@@ -571,7 +598,15 @@ public class ChapterOutlineService {
             }
 
             if ("IGNORED".equalsIgnoreCase(existing.getStatus())) {
-                continue;
+                // A mentor's "ignore" is final. An automatic one (the material was
+                // being reindexed, or was not indexed yet, when outlines were
+                // rebuilt) is lifted as soon as the chapter is found again.
+                if (IGNORED_BY_MENTOR.equalsIgnoreCase(existing.getIgnoredBy())) {
+                    continue;
+                }
+                existing.setStatus("SUGGESTED");
+                existing.setIgnoredBy(null);
+                revived++;
             }
 
             if (!"CONFIRMED".equalsIgnoreCase(existing.getStatus())) {
@@ -587,6 +622,10 @@ public class ChapterOutlineService {
             existing.setMentorExcerpt(excerptFor(existing, indexed));
             existing.setUpdatedAt(now);
             outlineRepository.save(existing);
+        }
+        if (revived > 0) {
+            log.info("Chapter outline {}: restored {} automatically ignored chapters that the materials contain again",
+                    courseId, revived);
         }
 
         markNoiseAndStaleOutlinesIgnored(courseId, aggregated.keySet(), now);
@@ -621,8 +660,9 @@ public class ChapterOutlineService {
                     || DETECTED_FROM_TEXT_HEADING.equalsIgnoreCase(existing.getDetectedFrom());
             boolean noise = legacyHeading
                     || (!skipNoiseFilter && !ChapterHeadingUtils.isPlausibleChapterTitle(existing.getTitle()));
-            if (stale || noise) {
+            if ((stale || noise) && !"IGNORED".equalsIgnoreCase(existing.getStatus())) {
                 existing.setStatus("IGNORED");
+                existing.setIgnoredBy(IGNORED_BY_SYSTEM);
                 existing.setUpdatedAt(now);
                 outlineRepository.save(existing);
             }

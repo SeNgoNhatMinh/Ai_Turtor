@@ -4,6 +4,7 @@ import static com.ragapi.util.ValidationUtils.SHORT_TEXT_MAX_LENGTH;
 import static com.ragapi.util.ValidationUtils.requireMaxLength;
 
 import com.ragapi.dto.CourseCurriculumOverview;
+import com.ragapi.dto.cotraining.ChapterOutlineView;
 import com.ragapi.entity.Course;
 import com.ragapi.repository.CourseRepository;
 import com.ragapi.harness.util.ChapterHeadingUtils;
@@ -16,6 +17,9 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -39,6 +43,13 @@ public class CourseCurriculumOverviewService {
     private final CourseRepository courseRepository;
     private final CourseLearningGuideService learningGuideService;
     private final ChapterOutlineService chapterOutlineService;
+    /** Optional: Vietnamese lesson names for the study chips (rule-based labels without it). */
+    private ChapterTitleLocalizer chapterTitleLocalizer;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setChapterTitleLocalizer(ChapterTitleLocalizer chapterTitleLocalizer) {
+        this.chapterTitleLocalizer = chapterTitleLocalizer;
+    }
 
     public CourseCurriculumOverview forCourse(String courseId) {
         if (courseId == null || courseId.isBlank()) {
@@ -190,23 +201,102 @@ public class CourseCurriculumOverviewService {
             return List.of();
         }
         try {
-            List<String> titles = new ArrayList<>();
-            for (var chapter : chapterOutlineService.suggestChapters(courseId)) {
-                if (chapter == null || chapter.getTitle() == null) continue;
-                String title = chapter.getTitle().trim();
-                // Drop publisher front/back matter and non-study TOC noise.
-                if (!ChapterHeadingUtils.isStudyUnitTitle(title)
-                        || ChapterHeadingUtils.isInternalKnowledgeTitle(title)) {
-                    continue;
-                }
-                if (titles.stream().anyMatch(existing -> existing.equalsIgnoreCase(title))) continue;
-                titles.add(title);
+            List<String> lessons = StudyLessonTitles.lessonTitles(
+                    studyTitles(chapterOutlineService.suggestChapters(courseId)));
+            // Outlines stored before newer chapter detection (e.g. "Chapter N. Title"
+            // text in PDFs without bookmarks) hold only the material name, which the
+            // study filter drops. Rebuild them from the indexed materials once.
+            if (lessons.isEmpty() && shouldRebuildOutlines(courseId)) {
+                List<ChapterOutlineView> rebuilt = chapterOutlineService.refreshChapters(courseId);
+                lessons = StudyLessonTitles.lessonTitles(studyTitles(rebuilt));
+                log.info("Welcome for {} had no study chapters; rebuilt outlines: {} entries, {} study lessons {}",
+                        courseId, rebuilt == null ? 0 : rebuilt.size(), lessons.size(),
+                        rebuilt == null ? List.of() : rebuilt.stream().map(ChapterOutlineView::getTitle).limit(12).toList());
             }
-            return StudyLessonTitles.welcomeLines(titles);
+            if (lessons.isEmpty()) {
+                return List.of();
+            }
+            Map<String, String> names = chapterTitleLocalizer == null
+                    ? Map.of()
+                    : chapterTitleLocalizer.namesFor(courseId, lessons);
+            UnaryOperator<String> localizedName = source -> names.get(ChapterTitleLocalizer.key(source));
+            return StudyLessonTitles.welcomeLines(lessons, localizedName);
         } catch (Exception error) {
             log.warn("Could not load material chapters for course {}: {}", courseId, error.getMessage());
             return List.of();
         }
+    }
+
+    private static final long OUTLINE_REBUILD_INTERVAL_MS = 10 * 60 * 1000L;
+    private final Map<String, Long> outlineRebuildAt = new ConcurrentHashMap<>();
+
+    /** At most one rebuild per course per interval, so a course with no chapters stays cheap. */
+    private boolean shouldRebuildOutlines(String courseId) {
+        String key = courseId.trim().toUpperCase(Locale.ROOT);
+        long now = System.currentTimeMillis();
+        Long previous = outlineRebuildAt.get(key);
+        if (previous != null && now - previous < OUTLINE_REBUILD_INTERVAL_MS) {
+            return false;
+        }
+        return previous == null
+                ? outlineRebuildAt.putIfAbsent(key, now) == null
+                : outlineRebuildAt.replace(key, previous, now);
+    }
+
+    static List<String> studyTitles(List<ChapterOutlineView> chapters) {
+        if (chapters == null) {
+            return List.of();
+        }
+        List<ChapterOutlineView> usable = new ArrayList<>();
+        for (ChapterOutlineView chapter : chapters) {
+            if (chapter == null || chapter.getTitle() == null) continue;
+            String title = chapter.getTitle().trim();
+            // Drop publisher front/back matter and non-study TOC noise.
+            if (!ChapterHeadingUtils.isStudyUnitTitle(title)
+                    || ChapterHeadingUtils.isInternalKnowledgeTitle(title)) {
+                continue;
+            }
+            usable.add(chapter);
+        }
+        List<String> titles = new ArrayList<>();
+        for (ChapterOutlineView chapter : topBookmarkLevel(usable)) {
+            String title = chapter.getTitle().trim();
+            if (titles.stream().anyMatch(existing -> existing.equalsIgnoreCase(title))) continue;
+            titles.add(title);
+        }
+        return titles;
+    }
+
+    private static final int MIN_CHAPTERS_PER_LEVEL = 3;
+
+    /**
+     * PDF bookmarks list chapters and their sections together. Books whose
+     * bookmarks are not numbered ("Functions", then "Defining a function")
+     * cannot be told apart by title, so the chips keep the highest bookmark
+     * level that holds real chapters: a lone book-title root is skipped, and
+     * part dividers were already dropped by the study filter.
+     */
+    static List<ChapterOutlineView> topBookmarkLevel(List<ChapterOutlineView> usable) {
+        List<ChapterOutlineView> bookmarks = usable.stream()
+                .filter(chapter -> ChapterOutlineService.DETECTED_FROM_BOOKMARK.equalsIgnoreCase(chapter.getDetectedFrom()))
+                .toList();
+        if (bookmarks.size() < MIN_CHAPTERS_PER_LEVEL) {
+            return usable;
+        }
+        java.util.TreeMap<Integer, Integer> perLevel = new java.util.TreeMap<>();
+        bookmarks.forEach(chapter -> perLevel.merge(chapter.getTocLevel(), 1, Integer::sum));
+        Integer chapterLevel = perLevel.entrySet().stream()
+                .filter(entry -> entry.getValue() >= MIN_CHAPTERS_PER_LEVEL)
+                .map(Map.Entry::getKey)
+                .findFirst()
+                .orElse(null);
+        if (chapterLevel == null || perLevel.size() == 1) {
+            return usable;
+        }
+        return usable.stream()
+                .filter(chapter -> !ChapterOutlineService.DETECTED_FROM_BOOKMARK.equalsIgnoreCase(chapter.getDetectedFrom())
+                        || chapter.getTocLevel() == chapterLevel)
+                .toList();
     }
 
     /** Welcome for a brand-new student chat, through the shared template. */
