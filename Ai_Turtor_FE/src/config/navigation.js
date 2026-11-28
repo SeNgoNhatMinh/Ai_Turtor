@@ -9,7 +9,6 @@ import {
   Users,
   GraduationCap,
   AlertTriangle,
-  Library,
   MessageCircle,
   BrainCircuit,
   FileText,
@@ -104,15 +103,6 @@ const navigationItems = [
     label: 'Theo dõi AI Tutor',
     description: 'Xem buổi học và truyền chỉ dẫn sư phạm theo từng sinh viên.',
     icon: BrainCircuit,
-  },
-  {
-    key: 'teacher-teaching-behaviors',
-    workspace: 'teacher',
-    allowedAccountRoles: [ACCOUNT_ROLES.TEACHER],
-    group: 'Hỗ trợ',
-    label: 'Phương pháp giảng dạy AI',
-    description: 'Thiết lập cách AI hướng dẫn sinh viên theo phương pháp của bạn.',
-    icon: Library,
   },
   {
     key: 'teacher-expert-training',

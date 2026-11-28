@@ -397,6 +397,29 @@ public class AiConversationService {
             List<RagSourceEvidence> sourceEvidence,
             String groundingType
     ) {
+        return saveExchangeWithMessages(userId, conversationId, courseId, classId, question, answer,
+                questionEscalationId, mode, confidence, sources, sourceEvidence, groundingType, null);
+    }
+
+    /** Teaching strategy the tutor used for an explanation, stored on the assistant message. */
+    public record TeachingStrategyTag(String code, String name, String reason, boolean exploring) {
+    }
+
+    public SavedExchange saveExchangeWithMessages(
+            String userId,
+            String conversationId,
+            String courseId,
+            String classId,
+            String question,
+            String answer,
+            String questionEscalationId,
+            String mode,
+            Double confidence,
+            List<String> sources,
+            List<RagSourceEvidence> sourceEvidence,
+            String groundingType,
+            TeachingStrategyTag strategy
+    ) {
         AiConversation conversation = resolveOrCreateConversationForNewExchange(userId, conversationId, courseId, classId);
         LocalDateTime now = LocalDateTime.now();
 
@@ -437,6 +460,10 @@ public class AiConversationService {
                 .understandingCheck(understandingCheck)
                 .understandingCheckAttempts(checkAttempts)
                 .understandingAttemptId(firstAttemptId)
+                .teachingStrategy(strategy == null ? null : strategy.code())
+                .teachingStrategyName(strategy == null ? null : strategy.name())
+                .teachingStrategyReason(strategy == null ? null : strategy.reason())
+                .teachingStrategyExploring(strategy == null ? null : strategy.exploring())
                 .pinned(false)
                 .createdAt(now.plusNanos(1))
                 .build());
@@ -556,8 +583,16 @@ public class AiConversationService {
     }
 
 
+    /** Optional: credits graded understanding checks to the teaching strategy that explained them. */
+    private com.ragapi.harness.behavior.StrategyExperimentService strategyExperiments;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setStrategyExperiments(com.ragapi.harness.behavior.StrategyExperimentService strategyExperiments) {
+        this.strategyExperiments = strategyExperiments;
+    }
+
     private ConversationUnderstanding understanding() {
-        return new ConversationUnderstanding(this, messageRepository, adaptiveLearningReviewService);
+        return new ConversationUnderstanding(this, messageRepository, adaptiveLearningReviewService, strategyExperiments);
     }
 
     public AiMessageInfo unpinMessage(String conversationId, String messageId, String userId) {

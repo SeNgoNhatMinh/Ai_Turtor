@@ -7,6 +7,7 @@ import {
 } from '../chatMessageUtils';
 import AnswerActionBar from './AnswerActionBar';
 import AnswerEvidence from './AnswerEvidence';
+import TeachingStrategyBadge from './TeachingStrategyBadge';
 
 const withoutLegacyEvidenceAppendix = (answer, evidenceMessage) => {
   const value = String(answer || '');
@@ -222,6 +223,13 @@ function StudentLiveAnswer({
         />
       </Suspense>
 
+      {done && message.teachingStrategy && !message.canceled && (
+        <TeachingStrategyBadge
+          strategy={message.teachingStrategy}
+          studentId={currentUser?.userId || currentUser?.id}
+          courseId={courseId}
+        />
+      )}
       {done && (
         <AnswerEvidence
           message={evidenceMessage}

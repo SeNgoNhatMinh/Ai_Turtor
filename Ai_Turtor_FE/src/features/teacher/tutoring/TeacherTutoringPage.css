@@ -224,33 +224,63 @@
   top: 16px;
 }
 
-/* ---------- Danh sách sinh viên ---------- */
+/* ---------- Danh sách sinh viên (lưới thẻ như trang Senior) ---------- */
 
-.tt-student-list {
+.tt-student-grid {
   display: grid;
-  gap: 10px;
-}
-
-.tt-student {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 14px 16px;
-  border: 1px solid var(--tutor-border);
-  border-radius: 16px;
-  background: #ffffff;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
-}
-
-.tt-student:hover {
-  border-color: #c5d6ea;
-  box-shadow: 0 8px 18px rgba(15, 45, 82, 0.06);
-}
-
-.tt-student__main {
-  display: flex;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 12px;
+}
+
+.tt-student-tile {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 10px;
+  min-width: 0;
+  min-height: 188px;
+  padding: 16px;
+  border: 1px solid #e4eaf2;
+  border-radius: 16px;
+  background: #fff;
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.tt-student-tile:hover,
+.tt-student-tile:focus-within {
+  border-color: #c9d7ea;
+  box-shadow: 0 12px 24px rgba(11, 59, 130, 0.08);
+  transform: translateY(-1px);
+}
+
+.tt-student-tile--attention {
+  border-color: #f0c36d;
+  background: linear-gradient(180deg, #fffdf7 0%, #fff8e8 100%);
+}
+
+.tt-student-tile--active {
+  border-color: #dbe7f7;
+  background: #fbfdff;
+}
+
+.tt-student-tile--idle {
+  border-color: #e5e7eb;
+  background: #fbfcfe;
+}
+
+.tt-student-tile__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tt-student-tile__tags .ant-tag {
+  margin-inline-end: 0;
+}
+
+.tt-student-tile__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -258,98 +288,103 @@
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   border-radius: 12px;
   background: var(--tutor-navy-soft);
   color: var(--tutor-navy);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 800;
 }
 
-.tt-student__copy {
+.tt-student-tile__identity {
   display: grid;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
 
-.tt-student__name-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.tt-student__name-row strong {
-  color: var(--tutor-ink);
-  font-size: 0.95rem;
-}
-
-.tt-student__email {
-  color: var(--tutor-muted);
-  font-size: 0.78rem;
+.tt-student-tile__identity h4 {
+  margin: 0;
   overflow: hidden;
+  color: var(--color-text-main, var(--tutor-ink));
+  font-size: 0.95rem;
+  font-weight: 750;
+  line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.tt-student__activity {
-  color: #475569;
-  font-size: 0.8rem;
+.tt-student-tile__identity p {
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text-muted, var(--tutor-muted));
+  font-size: 0.74rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.tt-student__topics {
+.tt-student-tile__activity {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: #475569;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.tt-student-tile__activity--muted {
+  color: var(--tutor-muted);
+  font-style: italic;
+}
+
+.tt-student-tile__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 4px;
 }
 
-.tt-chip {
-  max-width: 220px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: #eef6ff;
-  color: #1d4ed8;
-  font-size: 0.72rem;
-  font-weight: 650;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tt-chip--weak {
-  background: rgba(239, 68, 68, 0.09);
-  color: #b91c1c;
-}
-
-.tt-chip--more {
-  background: #f1f5f9;
-  color: #64748b;
-}
-
-.tt-student__actions {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  flex: 0 0 auto;
-}
-
-.tt-pagination {
-  display: flex;
+.tt-student-tile__cta {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--tutor-border);
-  color: var(--tutor-muted);
-  font-size: 0.82rem;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(15, 45, 82, 0.06);
+  color: #334155;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 750;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
-.tt-pagination > div {
-  display: flex;
-  gap: 8px;
+.tt-student-tile__cta--primary {
+  background: rgba(243, 112, 33, 0.12);
+  color: #c05612;
+}
+
+.tt-student-tile__cta:hover:not(:disabled),
+.tt-student-tile__cta:focus-visible {
+  background: #0f2d52;
+  color: #fff;
+  outline: none;
+}
+
+.tt-student-tile__cta--primary:hover:not(:disabled),
+.tt-student-tile__cta--primary:focus-visible {
+  background: #f37021;
+}
+
+.tt-student-tile__cta:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.tt-roster .collection-pagination {
+  margin-top: 14px;
 }
 
 /* ---------- Form chỉ dẫn ---------- */
@@ -854,18 +889,8 @@
 }
 
 @media (max-width: 640px) {
-  .tt-student {
-    flex-direction: column;
-  }
-
-  .tt-student__actions {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-
-  .tt-pagination {
-    align-items: flex-start;
-    flex-direction: column;
+  .tt-student-grid {
+    grid-template-columns: 1fr;
   }
 
   .tt-field--class,
@@ -1075,29 +1100,33 @@ body.theme-dark .teacher-transcript-drawer {
 
 .app-container.dark .tt-field > span { color: #cbd5e1; }
 
-.app-container.dark .tt-student {
-  background: #111827;
+.app-container.dark .tt-student-tile {
+  border-color: #303030;
+  background: #121212;
+  box-shadow: none;
 }
 
-.app-container.dark .tt-student:hover {
+.app-container.dark .tt-student-tile--attention {
+  border-color: #a16207;
+  background: rgba(161, 98, 7, 0.14);
+}
+
+.app-container.dark .tt-student-tile:hover {
   border-color: #3b82f6;
 }
 
-.app-container.dark .tt-student__activity { color: #cbd5e1; }
+.app-container.dark .tt-student-tile__identity h4 { color: #f1f5f9; }
 
-.app-container.dark .tt-chip {
-  background: rgba(59, 130, 246, 0.16);
-  color: #93c5fd;
+.app-container.dark .tt-student-tile__activity { color: #cbd5e1; }
+
+.app-container.dark .tt-student-tile__cta {
+  background: rgba(148, 163, 184, 0.16);
+  color: #e2e8f0;
 }
 
-.app-container.dark .tt-chip--weak {
-  background: rgba(239, 68, 68, 0.16);
-  color: #fca5a5;
-}
-
-.app-container.dark .tt-chip--more {
-  background: #1e293b;
-  color: #94a3b8;
+.app-container.dark .tt-student-tile__cta--primary {
+  background: rgba(243, 112, 33, 0.2);
+  color: #fdba74;
 }
 
 .app-container.dark .tt-directive-item {

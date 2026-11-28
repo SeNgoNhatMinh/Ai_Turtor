@@ -29,98 +29,6 @@ export const teachingBehaviorApi = {
     };
   },
 
-  async create(payload) {
-    return request(`${API_BASE_URL}/teacher/teaching-behaviors`, {
-      method: 'POST',
-      headers: JSON_HEADERS,
-      body: JSON.stringify(payload),
-    });
-  },
-
-  async update(id, payload) {
-    return request(`${API_BASE_URL}/teacher/teaching-behaviors/${encodePath(id)}`, {
-      method: 'PUT',
-      headers: JSON_HEADERS,
-      body: JSON.stringify(payload),
-    });
-  },
-
-  async overview(options = {}) {
-    return request(`${API_BASE_URL}/teacher/teaching-behaviors/overview`, { signal: options.signal });
-  },
-
-  async assignments(id, options = {}) {
-    return request(`${API_BASE_URL}/teacher/teaching-behaviors/${encodePath(id)}/assignments`, {
-      signal: options.signal,
-    });
-  },
-
-  async assign(id, payload) {
-    return request(`${API_BASE_URL}/teacher/teaching-behaviors/${encodePath(id)}/assign`, {
-      method: 'POST',
-      headers: JSON_HEADERS,
-      body: JSON.stringify(payload),
-    });
-  },
-
-  async behaviorExecutions(id, options = {}) {
-    return request(`${API_BASE_URL}/teacher/teaching-behaviors/${encodePath(id)}/executions`, {
-      signal: options.signal,
-    });
-  },
-
-  async versions(id, options = {}) {
-    return request(`${API_BASE_URL}/teacher/teaching-behaviors/${encodePath(id)}/versions`, {
-      signal: options.signal,
-    });
-  },
-
-  async rollback(id, version) {
-    return request(`${API_BASE_URL}/teacher/teaching-behaviors/${encodePath(id)}/rollback`, {
-      method: 'POST',
-      headers: JSON_HEADERS,
-      body: JSON.stringify({ version }),
-    });
-  },
-
-  async testBehavior(id, payload) {
-    return request(`${API_BASE_URL}/teacher/teaching-behaviors/${encodePath(id)}/test`, {
-      method: 'POST',
-      headers: JSON_HEADERS,
-      body: JSON.stringify(payload || {}),
-    });
-  },
-
-  async listApplied(filters = {}, options = {}) {
-    const data = await request(`${API_BASE_URL}/teacher/applied-teaching-behaviors${queryString(filters)}`, {
-      signal: options.signal,
-    });
-    return { items: Array.isArray(data?.items) ? data.items : [], totalElements: Number(data?.totalElements) || 0 };
-  },
-
-  async setAssignmentStatus(id, status) {
-    return request(`${API_BASE_URL}/teacher/applied-teaching-behaviors/${encodePath(id)}/status`, {
-      method: 'POST',
-      headers: JSON_HEADERS,
-      body: JSON.stringify({ status }),
-    });
-  },
-
-  async listExecutions(filters = {}, options = {}) {
-    const data = await request(`${API_BASE_URL}/teacher/teaching-behavior-executions${queryString(filters)}`, {
-      signal: options.signal,
-    });
-    return { items: Array.isArray(data?.items) ? data.items : [], totalElements: Number(data?.totalElements) || 0 };
-  },
-
-  async setStatus(id, status) {
-    return request(`${API_BASE_URL}/teacher/teaching-behaviors/${encodePath(id)}/status`, {
-      method: 'POST',
-      headers: JSON_HEADERS,
-      body: JSON.stringify({ status }),
-    });
-  },
-
   async getStudentProfile(studentId, courseId, classId, options = {}) {
     return request(`${studentBase(studentId)}/profile${queryString({ courseId, classId })}`, {
       signal: options.signal,
@@ -132,6 +40,13 @@ export const teachingBehaviorApi = {
       method: 'PUT',
       headers: JSON_HEADERS,
       body: JSON.stringify(payload),
+    });
+  },
+
+  /** Measured effect of each teaching strategy on this student (understanding checks). */
+  async getStudentStrategies(studentId, courseId, classId, options = {}) {
+    return request(`${studentBase(studentId)}/strategies${queryString({ courseId, classId })}`, {
+      signal: options.signal,
     });
   },
 

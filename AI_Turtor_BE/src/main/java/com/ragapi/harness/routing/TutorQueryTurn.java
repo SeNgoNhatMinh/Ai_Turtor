@@ -693,6 +693,19 @@ class TutorQueryTurn {
                             : planBlock + "\n" + state.pedagogicalContext;
                 }
             }
+            // One primary explanation strategy, chosen from this student's own
+            // understanding-check results (tried first, then the proven one).
+            if (shouldChooseStrategy(state, refuseWorker, learningPathOnly)) {
+                state.strategyChoice = queries.strategyExperiments.choose(state.userId, state.courseId);
+                if (state.strategyChoice != null) {
+                    String strategyBlock = primaryStrategyBlock(state.strategyChoice);
+                    state.pedagogicalContext = state.pedagogicalContext.isBlank()
+                            ? strategyBlock
+                            : strategyBlock + "\n" + state.pedagogicalContext;
+                    log.info("Teaching strategy for {}/{}: {} ({})", state.userId, state.courseId,
+                            state.strategyChoice.code(), state.strategyChoice.exploring() ? "trying" : "proven");
+                }
+            }
             if ("LEARNING_PATH".equalsIgnoreCase(teachingMode)) {
                 state.pedagogicalContext = appendTutorContext(
                         state.pedagogicalContext,
@@ -856,7 +869,8 @@ class TutorQueryTurn {
                         state.ragAnswer.getConfidence(),
                         state.ragAnswer.getSources(),
                         state.ragAnswer.getSourceEvidence(),
-                        state.ragAnswer.getGroundingType()
+                        state.ragAnswer.getGroundingType(),
+                        strategyTag(state)
                 );
                 conversationId = savedExchange.conversationId();
                 userMessageId = savedExchange.userMessageId();
@@ -905,6 +919,13 @@ class TutorQueryTurn {
             response.setAssistantMessageId(assistantMessageId);
             response.setCourseId(state.courseId);
             response.setSupportLevel(state.canonicalSupportLevel);
+            com.ragapi.service.chat.AiConversationService.TeachingStrategyTag usedStrategy = strategyTag(state);
+            if (usedStrategy != null && !escalated) {
+                response.setTeachingStrategy(usedStrategy.code());
+                response.setTeachingStrategyName(usedStrategy.name());
+                response.setTeachingStrategyReason(usedStrategy.reason());
+                response.setTeachingStrategyExploring(usedStrategy.exploring());
+            }
             response.setClickedSuggestion(request.getClickedSuggestion());
             response.setTutorSessionId(request.getTutorSessionId());
             response.setSessionPhase(tutorSessionState == null
@@ -926,7 +947,42 @@ class TutorQueryTurn {
             return ResponseEntity.ok(response);
     }
 
+    private boolean shouldChooseStrategy(TurnState state, boolean refuseWorker, boolean learningPathOnly) {
+        return queries.strategyExperiments != null
+                && state.persistTurn
+                && !refuseWorker
+                && !learningPathOnly
+                && !state.guidedLesson
+                && state.userId != null && !state.userId.isBlank()
+                && state.courseId != null && !state.courseId.isBlank();
+    }
+
+    static String primaryStrategyBlock(com.ragapi.harness.behavior.StrategyExperimentService.StrategyChoice choice) {
+        return "PRIMARY TEACHING STRATEGY FOR THIS ANSWER (chosen from this student's own check results): "
+                + choice.name() + " [" + choice.code() + "]\n"
+                + choice.instruction() + "\n"
+                + "Shape the whole explanation with this strategy; any other strategy notes below are secondary. "
+                + "Do not name the strategy to the student.";
+    }
+
+    /** Only an explanation actually written in the chosen strategy is tagged and credited. */
+    private static com.ragapi.service.chat.AiConversationService.TeachingStrategyTag strategyTag(TurnState state) {
+        if (state.strategyChoice == null
+                || state.ragAnswer == null
+                || state.ragAnswer.getCacheHitMetadata() != null
+                || state.answer == null || state.answer.isBlank()
+                || StudentFacingMessages.isUnavailableMessage(state.answer)) {
+            return null;
+        }
+        return new com.ragapi.service.chat.AiConversationService.TeachingStrategyTag(
+                state.strategyChoice.code(),
+                state.strategyChoice.name(),
+                state.strategyChoice.reason(),
+                state.strategyChoice.exploring());
+    }
+
     private static final class TurnState {
+        com.ragapi.harness.behavior.StrategyExperimentService.StrategyChoice strategyChoice;
         String userId;
         String question;
         String courseId;

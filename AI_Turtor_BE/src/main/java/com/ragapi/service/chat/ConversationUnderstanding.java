@@ -26,6 +26,8 @@ class ConversationUnderstanding {
     private final AiConversationService conversations;
     private final AiMessageRepository messageRepository;
     private final AdaptiveLearningReviewService adaptiveLearningReviewService;
+    /** May be null (tests, or the feature disabled). */
+    private final com.ragapi.harness.behavior.StrategyExperimentService strategyExperiments;
 
     public String buildRecentUnderstandingSignals(String conversationId, String userId) {
         String safeConversationId = conversations.trimToNull(conversationId);
@@ -163,6 +165,14 @@ class ConversationUnderstanding {
                 message.setUnderstandingAnsweredAt(attempt.getAnsweredAt());
             }
             message = messageRepository.save(message);
+            // The answer is evidence for the strategy this explanation was taught in.
+            if (strategyExperiments != null && message.getTeachingStrategy() != null) {
+                strategyExperiments.recordCheck(
+                        userId,
+                        conversations.trimToNull(conversation.getCourseId()),
+                        message.getTeachingStrategy(),
+                        Boolean.TRUE.equals(attempt.getCorrect()));
+            }
             // Event-based detection: every newly recorded quiz answer may
             // complete a repeated-mistake pattern (async, never blocks chat).
             adaptiveLearningReviewService.onUnderstandingCheckRecorded(
@@ -307,6 +317,10 @@ class ConversationUnderstanding {
                                 .answeredAt(attempt.getAnsweredAt())
                                 .build())
                         .toList())
+                .teachingStrategy(message.getTeachingStrategy())
+                .teachingStrategyName(message.getTeachingStrategyName())
+                .teachingStrategyReason(message.getTeachingStrategyReason())
+                .teachingStrategyExploring(message.getTeachingStrategyExploring())
                 .createdAt(message.getCreatedAt())
                 .build();
     }

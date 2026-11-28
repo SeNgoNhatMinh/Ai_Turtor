@@ -13,6 +13,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -60,7 +61,7 @@ class ClassRosterServiceTest {
                 .build();
         when(enrollmentRepository.findByCourseIdAndClassId("PRJ301", "SE1832"))
                 .thenReturn(List.of(enrollment));
-        when(userRepository.findById("user-2")).thenReturn(Optional.of(User.builder()
+        when(userRepository.findAllById(any())).thenReturn(List.of(User.builder()
                 .id("user-2")
                 .fullName("Tran Thi C")
                 .email("c@fpt.edu.vn")
@@ -73,6 +74,29 @@ class ClassRosterServiceTest {
         assertEquals(1, roster.size());
         assertEquals("Tran Thi C", roster.get(0).getStudentName());
         assertEquals("c@fpt.edu.vn", roster.get(0).getStudentEmail());
+        // Accounts come from bulk lookups, never one query per student.
+        verify(userRepository, never()).findById(any());
+        verify(userRepository, never()).findByEmail(any());
+        verify(userRepository, never()).findByStudentCode(any());
+    }
+
+    @Test
+    void rosterMatchesAccountsByEmailAndStudentCodeInBulk() {
+        CourseEnrollment byEmail = CourseEnrollment.builder()
+                .studentId("SE170001").studentEmail("d@fpt.edu.vn").courseId("PRJ301").classId("SE1832").build();
+        CourseEnrollment byCode = CourseEnrollment.builder()
+                .studentId("SE170002").courseId("PRJ301").classId("SE1832").build();
+        when(enrollmentRepository.findByCourseIdAndClassId("PRJ301", "SE1832")).thenReturn(List.of(byEmail, byCode));
+        when(userRepository.findAllById(any())).thenReturn(List.of());
+        when(userRepository.findByEmailIn(any())).thenReturn(List.of(User.builder()
+                .id("u-d").fullName("Le Van D").email("d@fpt.edu.vn").role("STUDENT").build()));
+        when(userRepository.findByStudentCodeIn(any())).thenReturn(List.of(User.builder()
+                .id("u-e").fullName("Pham Thi E").studentCode("SE170002").role("STUDENT").build()));
+        when(enrollmentRepository.save(any(CourseEnrollment.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        List<CourseEnrollment> roster = service.listClassStudents("PRJ301", "SE1832");
+
+        assertEquals(List.of("Le Van D", "Pham Thi E"), roster.stream().map(CourseEnrollment::getStudentName).toList());
     }
 
     @Test
@@ -93,18 +117,19 @@ class ClassRosterServiceTest {
                 .build();
         when(enrollmentRepository.findByCourseIdAndClassId("PRJ301", "SE1832"))
                 .thenReturn(List.of(adminEnroll, studentEnroll));
-        when(userRepository.findById("admin-1")).thenReturn(Optional.of(User.builder()
-                .id("admin-1")
-                .fullName("System Admin")
-                .email("admin@system.local")
-                .role("ADMIN")
-                .build()));
-        when(userRepository.findById("user-2")).thenReturn(Optional.of(User.builder()
-                .id("user-2")
-                .fullName("Tran Thi C")
-                .email("c@fpt.edu.vn")
-                .role("STUDENT")
-                .build()));
+        when(userRepository.findAllById(any())).thenReturn(List.of(
+                User.builder()
+                        .id("admin-1")
+                        .fullName("System Admin")
+                        .email("admin@system.local")
+                        .role("ADMIN")
+                        .build(),
+                User.builder()
+                        .id("user-2")
+                        .fullName("Tran Thi C")
+                        .email("c@fpt.edu.vn")
+                        .role("STUDENT")
+                        .build()));
 
         List<CourseEnrollment> roster = service.listClassStudents("PRJ301", "SE1832");
 

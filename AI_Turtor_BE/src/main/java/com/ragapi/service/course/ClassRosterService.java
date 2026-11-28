@@ -31,20 +31,86 @@ public class ClassRosterService {
     private final UserRepository userRepository;
     private final CourseEnrollmentRepository courseEnrollmentRepository;
 
+    /**
+     * The class roster with each enrollment's account identity applied. All
+     * accounts are loaded in three bulk queries up front, so a 40-student class
+     * costs a handful of database round trips instead of several per student.
+     */
     public List<CourseEnrollment> listClassStudents(String courseId, String classId) {
+        List<CourseEnrollment> enrollments = courseEnrollmentRepository.findByCourseIdAndClassId(courseId, classId);
+        UserLookup users = UserLookup.load(userRepository, enrollments);
         List<CourseEnrollment> roster = new ArrayList<>();
-        for (CourseEnrollment enrollment : courseEnrollmentRepository.findByCourseIdAndClassId(courseId, classId)) {
-            if (removeOrphanAccountEnrollment(enrollment)) {
+        for (CourseEnrollment enrollment : enrollments) {
+            Optional<User> account = users.resolve(enrollment);
+            if (account.isEmpty() && looksLikeAccountId(enrollment.getStudentId())) {
+                courseEnrollmentRepository.delete(enrollment);
                 continue;
             }
-            Optional<User> account = resolveUser(enrollment);
             if (account.isPresent() && isStaffRole(account.get().getRole())) {
                 courseEnrollmentRepository.delete(enrollment);
                 continue;
             }
-            roster.add(hydrateFromUserAccount(enrollment));
+            applyAccountIdentity(enrollment, account, true);
+            roster.add(enrollment);
         }
         return roster;
+    }
+
+    /** Accounts for a set of enrollments, matched in memory with the same precedence as {@link #resolveUser}. */
+    private record UserLookup(Map<String, User> byId, Map<String, User> byEmail, Map<String, User> byStudentCode) {
+
+        static UserLookup load(UserRepository repository, List<CourseEnrollment> enrollments) {
+            Set<String> ids = new java.util.HashSet<>();
+            Set<String> emails = new java.util.HashSet<>();
+            Set<String> codes = new java.util.HashSet<>();
+            for (CourseEnrollment enrollment : enrollments) {
+                addTrimmed(ids, enrollment.getStudentId());
+                addTrimmed(emails, enrollment.getStudentId());
+                addTrimmed(codes, enrollment.getStudentId());
+                addTrimmed(emails, enrollment.getStudentEmail());
+                addTrimmed(codes, enrollment.getStudentCode());
+            }
+            Map<String, User> byId = new java.util.HashMap<>();
+            Map<String, User> byEmail = new java.util.HashMap<>();
+            Map<String, User> byStudentCode = new java.util.HashMap<>();
+            if (!ids.isEmpty()) {
+                repository.findAllById(ids).forEach(user -> byId.put(user.getId(), user));
+            }
+            if (!emails.isEmpty()) {
+                repository.findByEmailIn(emails).forEach(user -> {
+                    if (hasText(user.getEmail())) byEmail.putIfAbsent(user.getEmail().trim(), user);
+                });
+            }
+            if (!codes.isEmpty()) {
+                repository.findByStudentCodeIn(codes).forEach(user -> {
+                    if (hasText(user.getStudentCode())) byStudentCode.putIfAbsent(user.getStudentCode().trim(), user);
+                });
+            }
+            return new UserLookup(byId, byEmail, byStudentCode);
+        }
+
+        Optional<User> resolve(CourseEnrollment enrollment) {
+            String studentId = trimToNull(enrollment.getStudentId());
+            String email = trimToNull(enrollment.getStudentEmail());
+            String code = trimToNull(enrollment.getStudentCode());
+            for (User candidate : new User[]{
+                    studentId == null ? null : byId.get(studentId),
+                    studentId == null ? null : byEmail.get(studentId),
+                    studentId == null ? null : byStudentCode.get(studentId),
+                    email == null ? null : byEmail.get(email),
+                    code == null ? null : byStudentCode.get(code)}) {
+                if (candidate != null) {
+                    return Optional.of(candidate);
+                }
+            }
+            return Optional.empty();
+        }
+
+        private static void addTrimmed(Set<String> target, String value) {
+            if (hasText(value)) {
+                target.add(value.trim());
+            }
+        }
     }
 
     public Map<String, CourseEnrollment> indexClassStudents(String courseId, String classId) {
@@ -166,8 +232,11 @@ public class ClassRosterService {
         if (enrollment == null) {
             return false;
         }
-        Optional<User> account = resolveUser(enrollment);
-        if (account.isEmpty()) {
+        return applyAccountIdentity(enrollment, resolveUser(enrollment), persist);
+    }
+
+    private boolean applyAccountIdentity(CourseEnrollment enrollment, Optional<User> account, boolean persist) {
+        if (enrollment == null || account == null || account.isEmpty()) {
             return false;
         }
         User user = account.get();
@@ -218,13 +287,16 @@ public class ClassRosterService {
         if (enrollment == null) {
             return Optional.empty();
         }
-        for (Optional<User> candidate : List.of(
-                findUserById(enrollment.getStudentId()),
-                findUserByEmail(enrollment.getStudentId()),
-                findUserByStudentCode(enrollment.getStudentId()),
-                findUserByEmail(enrollment.getStudentEmail()),
-                findUserByStudentCode(enrollment.getStudentCode())
-        )) {
+        // Lookups run one at a time and stop at the first match (List.of would run all five).
+        List<java.util.function.Supplier<Optional<User>>> lookups = List.of(
+                () -> findUserById(enrollment.getStudentId()),
+                () -> findUserByEmail(enrollment.getStudentId()),
+                () -> findUserByStudentCode(enrollment.getStudentId()),
+                () -> findUserByEmail(enrollment.getStudentEmail()),
+                () -> findUserByStudentCode(enrollment.getStudentCode())
+        );
+        for (java.util.function.Supplier<Optional<User>> lookup : lookups) {
+            Optional<User> candidate = lookup.get();
             if (candidate.isPresent()) {
                 return candidate;
             }

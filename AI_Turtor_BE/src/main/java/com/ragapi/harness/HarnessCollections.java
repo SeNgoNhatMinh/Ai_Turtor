@@ -15,6 +15,7 @@ public final class HarnessCollections {
     public static final String BEHAVIOR_RUNS = "harness_behavior_runs";
     public static final String BEHAVIOR_APPLICATIONS = "harness_behavior_applications";
     public static final String LEARNER_PROFILES = "harness_learner_profiles";
+    public static final String STRATEGY_STATS = "harness_strategy_stats";
     public static final String ADAPTIVE_REVIEWS = "harness_adaptive_reviews";
     public static final String SUPPORT_LOCKS = "harness_support_locks";
     public static final String LEARNING_EVIDENCE = "harness_learning_evidence";

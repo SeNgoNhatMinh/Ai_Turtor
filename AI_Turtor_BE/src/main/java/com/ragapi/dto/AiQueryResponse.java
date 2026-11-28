@@ -73,6 +73,13 @@ public class AiQueryResponse {
     private String sessionPhase;
     private String supportLevel;
 
+    @Schema(description = "Primary teaching strategy code the tutor used for this explanation")
+    private String teachingStrategy;
+    private String teachingStrategyName;
+    @Schema(description = "Why this strategy: still being tried, or proven for this student")
+    private String teachingStrategyReason;
+    private Boolean teachingStrategyExploring;
+
     @Schema(description = "Question escalation ID when teacher help is required")
     private String questionEscalationId;
 

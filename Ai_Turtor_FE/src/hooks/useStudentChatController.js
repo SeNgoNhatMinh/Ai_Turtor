@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { conversationApi } from '../services/conversationApi';
 import { getUserFacingError } from '../services/apiClient';
-import { asArray } from '../services/normalizers';
+import { asArray, getMessageTeachingStrategy } from '../services/normalizers';
 import { aiTutorApi } from '../services/aiTutorApi';
 import { supportChatApi } from '../services/supportChatApi';
 import { n8nService } from '../services/n8nService';
@@ -456,6 +456,7 @@ export function useStudentChatController({
         sources: data.sources || [],
         sourceEvidence: asArray(data.sourceEvidence),
         groundingType: data.groundingType || null,
+        teachingStrategy: getMessageTeachingStrategy(data),
         nextImproveSuggestions: Array.isArray(data.nextImproveSuggestions)
           ? data.nextImproveSuggestions
           : undefined,

@@ -1,7 +1,6 @@
 package com.ragapi.controller;
 
 import com.ragapi.dto.OpenTutorSessionRequest;
-import com.ragapi.dto.PedagogicalDirectiveRequest;
 import com.ragapi.dto.UpdateTutorSessionRequest;
 import com.ragapi.harness.entity.TutorSession;
 import com.ragapi.harness.entity.TutorSessionSummary;
@@ -22,6 +21,7 @@ public class TutorSessionController {
     private final TutorSessionService sessionService;
     private final PedagogicalDirectiveService directiveService;
     private final AccessGuardService accessGuard;
+    private final com.ragapi.harness.behavior.StrategyExperimentService strategyExperiments;
 
     @PostMapping("/sessions/open")
     public ResponseEntity<?> open(
@@ -73,6 +73,22 @@ public class TutorSessionController {
             response.put("hasActiveTeacherDirective",
                     directiveService.hasActiveDirective(studentId, courseId, classId));
             return ResponseEntity.ok(response);
+        } catch (IllegalArgumentException error) {
+            return ResponseEntity.badRequest().body(Map.of("error", error.getMessage()));
+        }
+    }
+
+    /** "How the AI teaches you": each strategy's measured effect on this student. */
+    @GetMapping("/students/{studentId}/courses/{courseId}/teaching-strategies")
+    public ResponseEntity<?> studentTeachingStrategies(
+            @PathVariable String studentId,
+            @PathVariable String courseId,
+            Authentication authentication
+    ) {
+        try {
+            accessGuard.allowStudentSelfOrAdmin(
+                    requesterId(authentication), requesterRole(authentication), studentId);
+            return ResponseEntity.ok(strategyExperiments.summary(studentId, courseId));
         } catch (IllegalArgumentException error) {
             return ResponseEntity.badRequest().body(Map.of("error", error.getMessage()));
         }
@@ -196,38 +212,6 @@ public class TutorSessionController {
             accessGuard.allowTeacherForClassOrAdmin(
                     requesterId(authentication), requesterRole(authentication), courseId, classId);
             return ResponseEntity.ok(Map.of("directives", directiveService.listForClass(courseId, classId)));
-        } catch (IllegalArgumentException error) {
-            return ResponseEntity.badRequest().body(Map.of("error", error.getMessage()));
-        }
-    }
-
-    @PostMapping("/teachers/{teacherId}/directives")
-    public ResponseEntity<?> createDirective(
-            @PathVariable String teacherId,
-            @RequestBody PedagogicalDirectiveRequest request,
-            Authentication authentication
-    ) {
-        try {
-            requireSameRequesterOrAdmin(teacherId, authentication);
-            accessGuard.allowTeacherForClassOrAdmin(
-                    requesterId(authentication), requesterRole(authentication),
-                    request.getCourseId(), request.getClassId());
-            return ResponseEntity.ok(directiveService.createDraft(
-                    request, teacherId, authentication == null ? null : authentication.getName()));
-        } catch (IllegalArgumentException error) {
-            return ResponseEntity.badRequest().body(Map.of("error", error.getMessage()));
-        }
-    }
-
-    @PostMapping("/teachers/{teacherId}/directives/{directiveId}/confirm")
-    public ResponseEntity<?> confirmDirective(
-            @PathVariable String teacherId,
-            @PathVariable String directiveId,
-            Authentication authentication
-    ) {
-        try {
-            requireSameRequesterOrAdmin(teacherId, authentication);
-            return ResponseEntity.ok(directiveService.confirm(directiveId, teacherId));
         } catch (IllegalArgumentException error) {
             return ResponseEntity.badRequest().body(Map.of("error", error.getMessage()));
         }

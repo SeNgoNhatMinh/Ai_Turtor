@@ -1,9 +1,5 @@
 package com.ragapi.controller;
 
-import com.ragapi.dto.AssignTeachingBehaviorRequest;
-import com.ragapi.dto.TeachingBehaviorRequest;
-import com.ragapi.dto.TeachingBehaviorTestRequest;
-import com.ragapi.harness.behavior.AppliedTeachingBehaviorService;
 import com.ragapi.harness.behavior.BehaviorAccessDeniedException;
 import com.ragapi.harness.behavior.BehaviorActor;
 import com.ragapi.harness.behavior.TeachingBehaviorService;
@@ -17,18 +13,17 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.function.Supplier;
 
-/** CRUD for the shared teaching-behavior ("RAG behavior") library. */
+/**
+ * Read access to the shared teaching-behavior library, used by the per-student
+ * teaching panel to pin or block a behavior for one learner. The teacher-wide
+ * "Phương pháp giảng dạy AI" configuration flow (create/assign/version/test)
+ * was removed: tutoring now adapts per student from the adaptive learning review.
+ */
 @RestController
 @RequestMapping("/api/teacher/teaching-behaviors")
 @RequiredArgsConstructor
 public class TeachingBehaviorController {
     private final TeachingBehaviorService behaviorService;
-    private final AppliedTeachingBehaviorService appliedService;
-
-    @GetMapping("/overview")
-    public ResponseEntity<?> overview(Authentication authentication) {
-        return handle(() -> appliedService.overview(actor(authentication)));
-    }
 
     @GetMapping
     public ResponseEntity<?> list(
@@ -42,76 +37,6 @@ public class TeachingBehaviorController {
             Authentication authentication) {
         return handle(() -> behaviorService.list(
                 scope, courseId, domain, status, keyword, page, size, actor(authentication)));
-    }
-
-    @GetMapping("/{id}")
-    public ResponseEntity<?> detail(@PathVariable String id, Authentication authentication) {
-        return handle(() -> behaviorService.get(id, actor(authentication)));
-    }
-
-    @PostMapping
-    public ResponseEntity<?> create(@RequestBody TeachingBehaviorRequest request, Authentication authentication) {
-        return handle(() -> behaviorService.create(request, actor(authentication)));
-    }
-
-    @PutMapping("/{id}")
-    public ResponseEntity<?> update(
-            @PathVariable String id, @RequestBody TeachingBehaviorRequest request, Authentication authentication) {
-        return handle(() -> behaviorService.update(id, request, actor(authentication)));
-    }
-
-    /** Turns a retired behavior back on (or retires it) without deleting its history. */
-    @PostMapping("/{id}/status")
-    @PatchMapping("/{id}/status")
-    public ResponseEntity<?> setStatus(
-            @PathVariable String id, @RequestBody Map<String, String> body, Authentication authentication) {
-        return handle(() -> behaviorService.setStatus(id, body == null ? null : body.get("status"), actor(authentication)));
-    }
-
-    @DeleteMapping("/{id}")
-    public ResponseEntity<?> retire(@PathVariable String id, Authentication authentication) {
-        return handle(() -> behaviorService.retire(id, actor(authentication)));
-    }
-
-    @PostMapping("/{id}/assign")
-    public ResponseEntity<?> assign(
-            @PathVariable String id, @RequestBody AssignTeachingBehaviorRequest request, Authentication authentication) {
-        return handle(() -> appliedService.assign(id, request, actor(authentication)));
-    }
-
-    @GetMapping("/{id}/assignments")
-    public ResponseEntity<?> assignments(@PathVariable String id, Authentication authentication) {
-        return handle(() -> appliedService.assignmentsOf(id, actor(authentication)));
-    }
-
-    @GetMapping("/{id}/executions")
-    public ResponseEntity<?> executions(
-            @PathVariable String id,
-            @RequestParam(required = false) String courseId,
-            @RequestParam(required = false) String studentId,
-            @RequestParam(required = false) String status,
-            Authentication authentication) {
-        return handle(() -> appliedService.listExecutions(
-                id, courseId, studentId, status, null, null, actor(authentication)));
-    }
-
-    @GetMapping("/{id}/versions")
-    public ResponseEntity<?> versions(@PathVariable String id, Authentication authentication) {
-        return handle(() -> appliedService.versions(id, actor(authentication)));
-    }
-
-    @PostMapping("/{id}/rollback")
-    public ResponseEntity<?> rollback(
-            @PathVariable String id, @RequestBody Map<String, Integer> body, Authentication authentication) {
-        int version = body == null || body.get("version") == null ? 0 : body.get("version");
-        return handle(() -> appliedService.rollback(id, version, actor(authentication)));
-    }
-
-    @PostMapping("/{id}/test")
-    public ResponseEntity<?> test(
-            @PathVariable String id, @RequestBody(required = false) TeachingBehaviorTestRequest request,
-            Authentication authentication) {
-        return handle(() -> appliedService.testBehavior(id, request, actor(authentication)));
     }
 
     static ResponseEntity<?> handle(Supplier<?> action) {

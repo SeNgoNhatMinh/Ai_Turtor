@@ -55,15 +55,6 @@ export const SHARE_SCOPE_OPTIONS = [
 
 export const MAX_BEHAVIOR_LENGTH = 500;
 
-export const EXPLANATION_STRATEGIES = [
-  'Giải thích khái niệm',
-  'Ví dụ thực tế',
-  'Minh họa trực quan',
-  'Bảng so sánh',
-  'Bài tập có hướng dẫn',
-  'Tự kiểm tra',
-].map((value) => ({ value, label: value }));
-
 export function domainLabel(value) {
   return BEHAVIOR_DOMAINS.find((item) => item.value === value)?.label || value || '';
 }

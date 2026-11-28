@@ -34,6 +34,10 @@ public class AiMessageInfo {
     private LocalDateTime understandingAnsweredAt;
     private UnderstandingCheckPayload understandingCheck;
     private List<UnderstandingCheckAttempt> understandingCheckAttempts;
+    private String teachingStrategy;
+    private String teachingStrategyName;
+    private String teachingStrategyReason;
+    private Boolean teachingStrategyExploring;
     private LocalDateTime createdAt;
 }
 

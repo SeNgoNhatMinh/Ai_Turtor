@@ -28,6 +28,15 @@ export const tutorSessionApi = {
     );
   },
 
+  /** Each teaching strategy's measured effect on this student in this course. */
+  getStudentTeachingStrategies(studentId, courseId, options = {}) {
+    return request(
+      `${API_BASE_URL}/tutor/students/${encodeURIComponent(studentId)}`
+      + `/courses/${encodeURIComponent(courseId)}/teaching-strategies`,
+      { signal: options.signal },
+    );
+  },
+
   getStudentSupportProfile(studentId, courseId, classId, options = {}) {
     const query = new URLSearchParams();
     if (classId) query.set('classId', classId);
@@ -79,23 +88,6 @@ export const tutorSessionApi = {
       `${API_BASE_URL}/tutor/teachers/${encodeURIComponent(teacherId)}/courses/${encodeURIComponent(courseId)}`
       + `/classes/${encodeURIComponent(classId)}/directives`,
       { signal: options.signal },
-    );
-  },
-
-  createDirective(teacherId, payload) {
-    return jsonRequest(
-      `${API_BASE_URL}/tutor/teachers/${encodeURIComponent(teacherId)}/directives`,
-      'POST',
-      payload,
-    );
-  },
-
-  confirmDirective(teacherId, directiveId) {
-    return jsonRequest(
-      `${API_BASE_URL}/tutor/teachers/${encodeURIComponent(teacherId)}`
-      + `/directives/${encodeURIComponent(directiveId)}/confirm`,
-      'POST',
-      {},
     );
   },
 

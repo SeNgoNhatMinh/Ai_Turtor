@@ -125,6 +125,30 @@ class AiConversationServiceUnderstandingCheckTest {
     }
 
     @Test
+    void gradedCheckCreditsTheStrategyThatExplainedItOnce() {
+        var strategies = mock(com.ragapi.harness.behavior.StrategyExperimentService.class);
+        service.setStrategyExperiments(strategies);
+        AiMessage message = understandingMessage();
+        message.setTeachingStrategy("VISUAL_EXAMPLES");
+        when(conversationRepository.findByIdAndUserId("conversation-1", "student-1"))
+                .thenReturn(Optional.of(AiConversation.builder()
+                        .id("conversation-1").userId("student-1").courseId("PRJ301").build()));
+        when(messageRepository.findByIdAndConversationIdAndUserId(
+                "assistant-1", "conversation-1", "student-1"))
+                .thenReturn(Optional.of(message));
+
+        UnderstandingCheckResultResponse first = service.recordUnderstandingCheck(
+                "conversation-1", "assistant-1", "student-1", "B");
+        service.recordUnderstandingCheck("conversation-1", "assistant-1", "student-1", "C");
+
+        // Credited once, with the outcome of the first (only graded) answer.
+        verify(strategies, org.mockito.Mockito.times(1))
+                .recordCheck("student-1", "PRJ301", "VISUAL_EXAMPLES", first.isCorrect());
+        verify(strategies, org.mockito.Mockito.times(1))
+                .recordCheck(any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
+    }
+
+    @Test
     void recordsEachQuizItemSeparately() {
         AiMessage message = AiMessage.builder()
                 .id("assistant-1")

@@ -44,5 +44,11 @@ public class AiMessage {
     private String understandingSelectedKey;
     private Boolean understandingCorrect;
     private LocalDateTime understandingAnsweredAt;
+    /** Primary teaching strategy (TeachingStrategyCatalog code) used for this explanation. */
+    private String teachingStrategy;
+    private String teachingStrategyName;
+    /** Student-facing reason: still being tried, or proven for this student. */
+    private String teachingStrategyReason;
+    private Boolean teachingStrategyExploring;
     private LocalDateTime createdAt;
 }

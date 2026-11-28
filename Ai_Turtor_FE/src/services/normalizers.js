@@ -64,6 +64,18 @@ const getMessageSourceEvidence = (message = {}) => asArray(
   || message.metadata?.sourceEvidence,
 );
 
+/** Teaching strategy the tutor used for this explanation (null when none was tagged). */
+export const getMessageTeachingStrategy = (message = {}) => {
+  const code = message.teachingStrategy || message.metadata?.teachingStrategy;
+  if (!code) return null;
+  return {
+    code,
+    name: message.teachingStrategyName || message.metadata?.teachingStrategyName || code,
+    reason: message.teachingStrategyReason || message.metadata?.teachingStrategyReason || '',
+    exploring: Boolean(message.teachingStrategyExploring ?? message.metadata?.teachingStrategyExploring),
+  };
+};
+
 const getMessageGroundingType = (message = {}) => (
   message.groundingType
   || message.grounding_type
@@ -113,6 +125,7 @@ export const pairMessages = (messages) => {
           sources: getMessageSources(nextMsg),
           sourceEvidence: getMessageSourceEvidence(nextMsg),
           groundingType: getMessageGroundingType(nextMsg),
+          teachingStrategy: getMessageTeachingStrategy(nextMsg),
           nextImproveSuggestions: storedSuggestions(nextMsg),
           questionEscalationId: nextMsg.questionEscalationId || null,
           understandingCheck: nextMsg.understandingCheck || null,
@@ -138,6 +151,7 @@ export const pairMessages = (messages) => {
         sources: getMessageSources(msg),
         sourceEvidence: getMessageSourceEvidence(msg),
         groundingType: getMessageGroundingType(msg),
+        teachingStrategy: getMessageTeachingStrategy(msg),
         nextImproveSuggestions: storedSuggestions(msg),
         questionEscalationId: msg.questionEscalationId || null,
         understandingCheck: msg.understandingCheck || null,
@@ -154,6 +168,7 @@ export const pairMessages = (messages) => {
         sources: getMessageSources(msg),
         sourceEvidence: getMessageSourceEvidence(msg),
         groundingType: getMessageGroundingType(msg),
+        teachingStrategy: getMessageTeachingStrategy(msg),
         nextImproveSuggestions: storedSuggestions(msg),
         questionEscalationId: msg.questionEscalationId || null,
         understandingCheck: msg.understandingCheck || null,

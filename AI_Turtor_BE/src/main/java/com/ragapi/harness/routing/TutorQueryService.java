@@ -85,6 +85,13 @@ public class TutorQueryService {
     final CourseChapterExcerptCache chapterExcerptCache;
     final HarnessLogService harnessLogService;
     final ChatGenerationGate generationGate;
+    /** Optional: picks the primary teaching strategy per student from measured evidence. */
+    com.ragapi.harness.behavior.StrategyExperimentService strategyExperiments;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setStrategyExperiments(com.ragapi.harness.behavior.StrategyExperimentService strategyExperiments) {
+        this.strategyExperiments = strategyExperiments;
+    }
 
     public ResponseEntity<?> query(
             AiQueryRequest request,

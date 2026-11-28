@@ -141,9 +141,10 @@ Giải thích: JSP được biên dịch thành servlet và chạy trên server.
     await openClassRoster();
 
     await waitFor(() => {
-      expect(screen.getAllByText('Nguyen Van A · SE1840001').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('Nguyen Van A').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('SE1840001').length).toBeGreaterThan(0);
     });
-    expect(screen.getAllByText('Tran Thi B · SE1840002').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Tran Thi B').length).toBeGreaterThan(0);
     expect(screen.queryByText('jsp')).not.toBeInTheDocument();
     expect(screen.getByText('Chưa học với AI Tutor')).toBeVisible();
     expect(screen.getByText('Danh sách sinh viên')).toBeVisible();
@@ -165,12 +166,12 @@ Giải thích: JSP được biên dịch thành servlet và chạy trên server.
     expect(await screen.findByText('Các lớp bạn đang đứng lớp')).toBeVisible();
     expect(screen.getAllByText(/1 lớp · 2 sinh viên/).length).toBeGreaterThan(0);
     // No student roster is rendered (or fetched in full) on the overview.
-    expect(screen.queryByText('Nguyen Van A · SE1840001')).not.toBeInTheDocument();
-    expect(screen.queryByText('Tran Thi B · SE1840002')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nguyen Van A')).not.toBeInTheDocument();
+    expect(screen.queryByText('Tran Thi B')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Mở lớp.*SE1840/ }));
-    expect((await screen.findAllByText('Nguyen Van A · SE1840001')).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Tran Thi B · SE1840002').length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Nguyen Van A')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Tran Thi B').length).toBeGreaterThan(0);
   });
 
   it('opens a structured student study drawer instead of overflowing topic pills', async () => {
@@ -186,7 +187,7 @@ Giải thích: JSP được biên dịch thành servlet và chạy trên server.
     await openFirstStudentStudy();
 
     await waitFor(() => {
-      expect(screen.getAllByText('Nguyen Van A · SE1840001').length).toBeGreaterThan(1);
+      expect(screen.getAllByText('Nguyen Van A · SE1840001').length).toBeGreaterThan(0);
     });
     expect(screen.queryByText('Chủ đề đã học')).not.toBeInTheDocument();
     expect(screen.queryByText('Cần củng cố')).not.toBeInTheDocument();
@@ -276,7 +277,7 @@ Giải thích: JSP được biên dịch thành servlet và chạy trên server.
     );
 
     await openClassRoster();
-    const [supportButton] = await screen.findAllByRole('button', { name: 'Xem gợi ý hỗ trợ' });
+    const [supportButton] = await screen.findAllByRole('button', { name: /Xem gợi ý hỗ trợ/ });
     fireEvent.click(supportButton);
 
     expect(await screen.findByRole('heading', { name: 'Đánh giá tiến bộ của AI' })).toBeVisible();
@@ -325,12 +326,12 @@ Giải thích: JSP được biên dịch thành servlet và chạy trên server.
     });
 
     await openClassRoster('SE1840');
-    expect(await screen.findByText('Nguyen Van A · SE1840001')).toBeVisible();
-    expect(screen.queryByText('Tran Thi B · SE1840002')).not.toBeInTheDocument();
+    expect(await screen.findByText('Nguyen Van A')).toBeVisible();
+    expect(screen.queryByText('Tran Thi B')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Tất cả lớp/ }));
     await openClassRoster('SE1833');
-    expect(await screen.findByText('Tran Thi B · SE1840002')).toBeVisible();
-    expect(screen.queryByText('Nguyen Van A · SE1840001')).not.toBeInTheDocument();
+    expect(await screen.findByText('Tran Thi B')).toBeVisible();
+    expect(screen.queryByText('Nguyen Van A')).not.toBeInTheDocument();
   });
 });

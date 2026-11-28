@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { Button, Card, Drawer, Empty, Input, Select, Skeleton } from "antd";
+import { Button, Card, Drawer, Empty, Input, Select, Skeleton, Tag } from "antd";
 import { ArrowRight, GraduationCap, Lightbulb, MessageSquareText, Search, TriangleAlert, Users } from "lucide-react";
 import { queryKeys } from "../../../app/queryKeys";
 import PageHeader from "../../../components/common/PageHeader";
+import { CollectionPagination } from "../../../components/common/CollectionControls";
 import { getUserFacingError } from "../../../services/apiClient";
 import { asArray } from "../../../services/normalizers";
 import { teacherApi } from "../../../services/teacherApi";
@@ -50,6 +51,24 @@ function collectRecentChats(student) {
     _chatAt: chatTimestamp(summary),
   }));
   return [...sessions, ...summaries].sort((left, right) => right._chatAt - left._chatAt);
+}
+
+const STUDENT_PAGE_SIZE_OPTIONS = [12, 24, 48];
+
+/** Card tone and status tag, matching the Senior review tiles. */
+function studentTileStatus(student) {
+  const weakCount = student?.weakTopics?.length || 0;
+  if (weakCount > 0) {
+    return { tone: "attention", tag: { label: `Cần củng cố · ${weakCount} chủ đề`, color: "gold" } };
+  }
+  if (student?.hasActivity) {
+    return { tone: "active", tag: { label: "Đã học với AI Tutor", color: "blue" } };
+  }
+  return { tone: "idle", tag: { label: "Chưa học" } };
+}
+
+function studentDisplayName(student) {
+  return student?.studentName || student?.fullName || formatTeacherStudentLabel(student, "Sinh viên");
 }
 
 function supportNeedScore(student) {
@@ -109,6 +128,7 @@ async function loadClassBundle(teacherId, scope, signal, page = 0, size = 50, qu
 export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId, triggerToast }) {
   const [activeClassKey, setActiveClassKey] = useState("");
   const [studentPage, setStudentPage] = useState(0);
+  const [studentPageSize, setStudentPageSize] = useState(STUDENT_PAGE_SIZE_OPTIONS[1]);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [selectedSummary, setSelectedSummary] = useState(null);
   const [drawerFocus, setDrawerFocus] = useState("support");
@@ -131,19 +151,40 @@ export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId
   }, [activeClassKey, classScopes]);
   const activeScope = classScopes.find((scope) => scope.key === effectiveActiveClassKey);
   const scopeKeys = useMemo(
-    () => (activeScope ? [activeScope.key, studentPage, debouncedQuery] : []),
-    [activeScope, debouncedQuery, studentPage],
+    () => (activeScope ? [activeScope.key, studentPage, studentPageSize, debouncedQuery] : []),
+    [activeScope, debouncedQuery, studentPage, studentPageSize],
   );
   const tutoringQueryKey = queryKeys.teacherTutoringBundle(teacherId, scopeKeys);
   const tutoringQuery = useQuery({
     queryKey: tutoringQueryKey,
     queryFn: async ({ signal }) => {
-      return loadClassBundle(teacherId, activeScope, signal, studentPage, 50, debouncedQuery);
+      return loadClassBundle(teacherId, activeScope, signal, studentPage, studentPageSize, debouncedQuery);
     },
     enabled: Boolean(teacherId && activeScope),
     staleTime: 30_000,
   });
   const studentRows = tutoringQuery.data?.students || EMPTY_LIST;
+  // Server-side roster paging, shaped for the shared CollectionPagination bar.
+  const rosterMeta = tutoringQuery.data?.rosterMeta;
+  const rosterTotal = Number(rosterMeta?.totalElements ?? studentRows.length) || 0;
+  const rosterPageCount = Math.max(1, Number(rosterMeta?.totalPages) || 1);
+  const rosterPagination = {
+    pageIndex: studentPage,
+    pageCount: rosterPageCount,
+    pageSize: studentPageSize,
+    pageSizeOptions: STUDENT_PAGE_SIZE_OPTIONS,
+    filteredCount: rosterTotal,
+    rangeStart: rosterTotal === 0 ? 0 : studentPage * studentPageSize + 1,
+    rangeEnd: Math.min(rosterTotal, studentPage * studentPageSize + studentRows.length),
+    setPageIndex: (next) => {
+      const page = Number(next);
+      if (Number.isFinite(page)) setStudentPage(Math.min(Math.max(0, page), rosterPageCount - 1));
+    },
+    setPageSize: (next) => {
+      setStudentPageSize(Number(next) || STUDENT_PAGE_SIZE_OPTIONS[1]);
+      setStudentPage(0);
+    },
+  };
 
   // "Tất cả lớp" overview: teachers first see the classes they teach and
   // only open one class to reveal its students. The overview therefore
@@ -265,41 +306,49 @@ export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId
   };
 
   const renderStudentRow = (student) => {
-    const chatCount = collectRecentChats(student).length;
-    const recentChatLabel = chatCount === 0
-      ? "Chưa có đoạn chat"
-      : chatCount <= RECENT_CHAT_LIMIT
-        ? `Xem ${chatCount} đoạn chat gần nhất`
-        : `Xem ${RECENT_CHAT_LIMIT} đoạn chat gần nhất`;
+    const chatCount = Math.min(collectRecentChats(student).length, RECENT_CHAT_LIMIT);
+    const status = studentTileStatus(student);
+    const name = studentDisplayName(student);
     return (
-      <article key={`${student.classKey}-${student.studentId || student.id}`} className="tt-student">
-        <div className="tt-student__main">
-          <span className="tt-avatar">{studentInitials(student)}</span>
-          <div className="tt-student__copy">
-            <div className="tt-student__name-row">
-              <strong>{formatTeacherStudentLabel(student)}</strong>
-            </div>
-            <span className="tt-student__email">{getPersonEmail(student) || "Chưa có email"}</span>
-            <span className="tt-student__activity">{student.activityLabel}</span>
+      <article
+        key={`${student.classKey}-${student.studentId || student.id}`}
+        className={`tt-student-tile tt-student-tile--${status.tone}`}
+      >
+        <div className="tt-student-tile__tags">
+          <Tag color={status.tag.color}>{status.tag.label}</Tag>
+          {student.studentCode ? <Tag>{student.studentCode}</Tag> : null}
+        </div>
+        <div className="tt-student-tile__head">
+          <span className="tt-avatar" aria-hidden="true">{studentInitials(student)}</span>
+          <div className="tt-student-tile__identity">
+            <h4 title={name}>{name}</h4>
+            <p title={getPersonEmail(student) || ""}>{getPersonEmail(student) || "Chưa có email"}</p>
           </div>
         </div>
-        <div className="tt-student__actions">
-          <Button
-            type="primary"
-            size="small"
-            icon={<Lightbulb size={13} />}
+        <p className={`tt-student-tile__activity${student.hasActivity ? "" : " tt-student-tile__activity--muted"}`}>
+          {student.activityLabel}
+        </p>
+        <div className="tt-student-tile__actions">
+          <button
+            type="button"
+            className="tt-student-tile__cta tt-student-tile__cta--primary"
             onClick={() => openStudent(student, "support")}
+            aria-label={`Xem gợi ý hỗ trợ cho ${name}`}
           >
-            Xem gợi ý hỗ trợ
-          </Button>
-          <Button
-            size="small"
-            icon={<MessageSquareText size={13} />}
+            <Lightbulb size={12} aria-hidden="true" /> Gợi ý hỗ trợ
+          </button>
+          <button
+            type="button"
+            className="tt-student-tile__cta"
             disabled={chatCount === 0}
             onClick={() => openStudent(student, "chats")}
+            aria-label={chatCount === 0
+              ? `${name} chưa có đoạn chat`
+              : `Xem ${chatCount} đoạn chat gần nhất của ${name}`}
           >
-            {recentChatLabel}
-          </Button>
+            <MessageSquareText size={12} aria-hidden="true" />
+            {chatCount === 0 ? "Chưa có chat" : `${chatCount} đoạn chat`}
+          </button>
         </div>
       </article>
     );
@@ -488,27 +537,11 @@ export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId
               <Empty description="Không tìm thấy sinh viên khớp với từ khóa." />
             )}
             {!loading && visibleGroups.map((group) => (
-              <div key={group.key} className="tt-student-list">
+              <div key={group.key} className="tt-student-grid">
                 {group.students.map((student) => renderStudentRow(student))}
               </div>
             ))}
-            {tutoringQuery.data?.rosterMeta?.totalPages > 1 && (
-              <nav className="tt-pagination" aria-label="Phân trang sinh viên">
-                <span>Trang {studentPage + 1} / {tutoringQuery.data.rosterMeta.totalPages}</span>
-                <div>
-                  <Button size="small" disabled={studentPage === 0 || loading} onClick={() => setStudentPage((page) => page - 1)}>
-                    Trước
-                  </Button>
-                  <Button
-                    size="small"
-                    disabled={studentPage + 1 >= tutoringQuery.data.rosterMeta.totalPages || loading}
-                    onClick={() => setStudentPage((page) => page + 1)}
-                  >
-                    Tiếp
-                  </Button>
-                </div>
-              </nav>
-            )}
+            {!loading && <CollectionPagination collection={rosterPagination} />}
           </Card>
         </div>
       )}

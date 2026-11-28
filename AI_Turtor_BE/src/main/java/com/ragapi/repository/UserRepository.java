@@ -17,6 +17,10 @@ public interface UserRepository extends MongoRepository<User, String> {
     Optional<User> findByEmail(String email);
 
     Optional<User> findByStudentCode(String studentCode);
+
+    List<User> findByEmailIn(Collection<String> emails);
+
+    List<User> findByStudentCodeIn(Collection<String> studentCodes);
     
     /**
      * Check xem email đã tồn tại hay chưa

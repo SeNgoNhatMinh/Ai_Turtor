@@ -33,6 +33,7 @@ public class StudentTeachingProfileController {
     private final TeachingBehaviorRetrievalService retrievalService;
     private final PedagogicalDirectiveService directiveService;
     private final AccessGuardService accessGuard;
+    private final com.ragapi.harness.behavior.StrategyExperimentService strategyExperiments;
 
     @GetMapping("/profile")
     public ResponseEntity<?> profile(@PathVariable String studentId, @RequestParam String courseId,
@@ -48,6 +49,14 @@ public class StudentTeachingProfileController {
                                            Authentication authentication) {
         return guarded(authentication, studentId, courseId, classId,
                 () -> profileService.update(studentId, courseId, classId, request, authentication.getName()));
+    }
+
+    /** Measured effect of each teaching strategy on this student (understanding-check results). */
+    @GetMapping("/strategies")
+    public ResponseEntity<?> strategies(@PathVariable String studentId, @RequestParam String courseId,
+                                        @RequestParam String classId, Authentication authentication) {
+        return guarded(authentication, studentId, courseId, classId,
+                () -> strategyExperiments.summary(studentId, courseId));
     }
 
     @GetMapping("/behaviors")

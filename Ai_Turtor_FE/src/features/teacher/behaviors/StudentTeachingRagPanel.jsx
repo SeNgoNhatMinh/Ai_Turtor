@@ -19,6 +19,7 @@ import {
   SUPPORT_LEVEL_OPTIONS,
 } from './behaviorConstants';
 import { BehaviorScopeTag, BehaviorStats } from './BehaviorTags';
+import { TeachingStrategyEvidence } from '../../student/chat/components/TeachingStrategyBadge';
 import './TeachingBehaviors.css';
 
 const EMPTY_LIST = [];
@@ -145,6 +146,12 @@ export default function StudentTeachingRagPanel({
 }) {
   const queryClient = useQueryClient();
   const enabled = Boolean(studentId && courseId && classId);
+  const strategyQuery = useQuery({
+    queryKey: ['teacher', 'student-strategies', studentId, courseId, classId],
+    queryFn: ({ signal }) => teachingBehaviorApi.getStudentStrategies(studentId, courseId, classId, { signal }),
+    enabled: Boolean(studentId && courseId && classId),
+    staleTime: 30_000,
+  });
   const ragKey = queryKeys.studentTeachingRag(studentId, courseId, classId);
   const ragQuery = useQuery({
     queryKey: ragKey,
@@ -385,6 +392,23 @@ export default function StudentTeachingRagPanel({
           {AI_SUPPORT_TRANSPARENCY}
           {learningOverview.updatedAt ? ` · Cập nhật lần cuối: ${learningOverview.updatedAt}` : ''}
         </p>
+      </section>
+
+      <section className="student-rag-card">
+        <h5>Cách giảng hiệu quả với sinh viên này</h5>
+        <p className="student-rag-card__hint">
+          AI luân phiên thử các cách giảng và đếm số câu “Kiểm tra hiểu” sinh viên trả lời đúng ngay sau mỗi cách.
+          {strategyQuery.data?.bestName
+            ? ` Hiện ưu tiên: ${strategyQuery.data.bestName}.`
+            : ' Chưa đủ 3 câu kiểm tra cho một cách nào để kết luận.'}
+        </p>
+        {strategyQuery.isPending ? (
+          <p className="student-rag-card__hint">Đang tải…</p>
+        ) : strategyQuery.isError ? (
+          <p className="student-rag-card__hint">Chưa tải được số liệu cách giảng.</p>
+        ) : (
+          <TeachingStrategyEvidence summary={strategyQuery.data} />
+        )}
       </section>
 
       <details className="student-rag-manage">

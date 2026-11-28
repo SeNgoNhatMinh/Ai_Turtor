@@ -183,9 +183,10 @@ public class TutorSessionService {
         List<TutorSession> sessions = sessionRepository.findByCourseIdAndClassIdOrderByUpdatedAtDesc(
                 safeCourseId, safeClassId);
         Map<String, CourseEnrollment> roster = classRosterService.indexClassStudents(safeCourseId, safeClassId);
+        Map<String, Long> studentTurns = studentTurnsPerConversation(sessions);
         sessions.forEach(session -> {
             attachStudentIdentity(session, roster);
-            session.setStudentTurnCount(countStudentTurns(session));
+            session.setStudentTurnCount(countStudentTurns(session, studentTurns));
         });
         return sessions;
     }
@@ -596,14 +597,35 @@ public class TutorSessionService {
         classRosterService.copyIdentity(identity, session);
     }
 
-    private int countStudentTurns(TutorSession session) {
+    /** Student messages for every conversation of these sessions, counted in a single aggregation. */
+    private Map<String, Long> studentTurnsPerConversation(List<TutorSession> sessions) {
+        java.util.Set<String> conversationIds = sessions.stream()
+                .filter(Objects::nonNull)
+                .map(TutorSession::getConversationIds)
+                .filter(Objects::nonNull)
+                .flatMap(List::stream)
+                .filter(id -> id != null && !id.isBlank())
+                .collect(java.util.stream.Collectors.toSet());
+        if (conversationIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, Long> counts = new java.util.HashMap<>();
+        for (var row : messageRepository.countPerConversationByRole(conversationIds, "STUDENT")) {
+            if (row != null && row.getConversationId() != null) {
+                counts.put(row.getConversationId(), row.getCount());
+            }
+        }
+        return counts;
+    }
+
+    private static int countStudentTurns(TutorSession session, Map<String, Long> studentTurns) {
         if (session == null || session.getConversationIds() == null) {
             return 0;
         }
         return (int) session.getConversationIds().stream()
                 .filter(Objects::nonNull)
                 .distinct()
-                .mapToLong(id -> messageRepository.countByConversationIdAndRole(id, "STUDENT"))
+                .mapToLong(id -> studentTurns.getOrDefault(id, 0L))
                 .sum();
     }
 

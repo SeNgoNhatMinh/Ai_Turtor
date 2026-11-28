@@ -8,7 +8,6 @@ const teacherPages = {
   'teacher-materials': lazy(() => import('../../features/teacher/materials/TeacherMaterialsPage')),
   'teacher-escalations': lazy(() => import('../../features/teacher/review/TeacherReviewPage')),
   'teacher-tutoring': lazy(() => import('../../features/teacher/tutoring/TeacherTutoringPage')),
-  'teacher-teaching-behaviors': lazy(() => import('../../features/teacher/teaching-methods/TeachingMethodsPage')),
 };
 const TeacherExpertTasksPage = lazy(() => import('../../features/expert-training/TeacherExpertTasksPage'));
 const TeacherExpertContributionPage = lazy(() => import('../../features/expert-training/TeacherExpertContributionPage'));
