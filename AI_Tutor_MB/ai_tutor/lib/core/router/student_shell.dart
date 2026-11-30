@@ -7,6 +7,7 @@ import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/student_bottom_nav.dart';
 import '../../shared/widgets/plugpro/plugpro_design_system.dart';
 import 'routes.dart';
+import 'shell_back_handler.dart';
 
 class StudentShell extends StatelessWidget {
   const StudentShell({super.key, required this.child});
@@ -26,30 +27,34 @@ class StudentShell extends StatelessWidget {
         location == AppRoutes.studentTutor ||
         location.startsWith('${AppRoutes.studentTutor}/');
 
-    return Scaffold(
-      backgroundColor: AppColors.homeBgBottom,
-      body: PlugProBackground(child: child),
-      bottomNavigationBar: hideBottomNav
-          ? null
-          : StudentBottomNav(
-              currentIndex: index,
-              onTap: (i) => context.go(AppRoutes.studentShellRoutes[i]),
-              items: [
-                StudentBottomNavItem(
-                  label: l10n.tabHome,
-                  icon: LucideIcons.home,
-                ),
-                StudentBottomNavItem(
-                  label: l10n.tabAskCoc,
-                  icon: LucideIcons.sparkles,
-                  isCenter: true,
-                ),
-                StudentBottomNavItem(
-                  label: l10n.tabProfile,
-                  icon: LucideIcons.user,
-                ),
-              ],
-            ),
+    return ShellBackHandler(
+      location: location,
+      homeRoute: AppRoutes.studentHome,
+      child: Scaffold(
+        backgroundColor: AppColors.homeBgBottom,
+        body: PlugProBackground(child: child),
+        bottomNavigationBar: hideBottomNav
+            ? null
+            : StudentBottomNav(
+                currentIndex: index,
+                onTap: (i) => context.go(AppRoutes.studentShellRoutes[i]),
+                items: [
+                  StudentBottomNavItem(
+                    label: l10n.tabHome,
+                    icon: LucideIcons.home,
+                  ),
+                  StudentBottomNavItem(
+                    label: l10n.tabAskCoc,
+                    icon: LucideIcons.sparkles,
+                    isCenter: true,
+                  ),
+                  StudentBottomNavItem(
+                    label: l10n.tabProfile,
+                    icon: LucideIcons.user,
+                  ),
+                ],
+              ),
+      ),
     );
   }
 }

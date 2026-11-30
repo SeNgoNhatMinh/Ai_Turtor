@@ -73,7 +73,7 @@ class TeacherDashboardScreen extends ConsumerWidget {
                       'Escalation, live chat và bài chờ chấm — tất cả trong Hộp thư.',
                   ctaLabel: 'Mở hộp thư',
                   showMascot: false,
-                  onCta: () => context.go(AppRoutes.teacherInbox),
+                  onCta: () => context.push(AppRoutes.teacherInbox),
                 ).animate().fadeIn(duration: Motion.base),
               ),
               const SliverToBoxAdapter(child: Gap(Insets.lg)),
@@ -156,7 +156,7 @@ class TeacherDashboardScreen extends ConsumerWidget {
       context.push(AppRoutes.teacherEscalationAnswer(task.referenceId!));
       return;
     }
-    context.go(AppRoutes.teacherInbox);
+    context.push(AppRoutes.teacherInbox);
   }
 }
 

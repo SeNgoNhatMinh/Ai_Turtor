@@ -56,7 +56,7 @@ class NotificationsScreen extends ConsumerWidget {
                 final item = items[index];
                 return FptCard(
                       onTap: item.route != null
-                          ? () => context.go(item.route!)
+                          ? () => context.push(item.route!)
                           : null,
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
