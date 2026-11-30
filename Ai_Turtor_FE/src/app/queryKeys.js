@@ -157,6 +157,13 @@ export const queryKeys = {
     courseId || 'none',
     classId || 'none',
   ],
+  teacherTopicInsights: (teacherId, courseId, classId) => [
+    'teacher',
+    'topic-insights',
+    teacherId || 'anonymous',
+    courseId || 'none',
+    classId || 'all',
+  ],
   teacherCourseMemories: (courseId, classId) => [
     'teacher',
     'course-memories',

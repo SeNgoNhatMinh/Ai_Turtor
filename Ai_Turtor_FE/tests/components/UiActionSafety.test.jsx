@@ -9,14 +9,14 @@ import { teacherApi } from '../../src/services/teacherApi';
 
 vi.mock('../../src/services/teacherApi', () => ({
   teacherApi: {
-    getCourseMemories: vi.fn(),
+    getTopicInsights: vi.fn(),
   },
 }));
 
 describe('UI action safety', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    teacherApi.getCourseMemories.mockResolvedValue([]);
+    teacherApi.getTopicInsights.mockResolvedValue({ topics: [] });
   });
 
   it('does not show fake service health or an account-role switch in the app chrome', () => {
@@ -53,6 +53,7 @@ describe('UI action safety', () => {
 
     render(
       <TeacherClassesTab
+        teacherId="teacher-1"
         courseId="PRO192"
         classId="SE1833"
         setClassId={setClassId}
@@ -66,7 +67,8 @@ describe('UI action safety', () => {
       />,
     );
 
-    await waitFor(() => expect(teacherApi.getCourseMemories).toHaveBeenCalledWith(
+    await waitFor(() => expect(teacherApi.getTopicInsights).toHaveBeenCalledWith(
+      'teacher-1',
       'PRO192',
       'SE1833',
       expect.objectContaining({ signal: expect.anything() }),

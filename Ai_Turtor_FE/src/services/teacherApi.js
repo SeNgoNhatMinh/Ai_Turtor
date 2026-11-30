@@ -37,6 +37,16 @@ export const teacherApi = {
     });
   },
 
+  async getTopicInsights(teacherId, courseId = '', classId = '', options = {}) {
+    const params = new URLSearchParams();
+    if (courseId) params.append('courseId', courseId);
+    if (classId) params.append('classId', classId);
+    const query = params.toString();
+    return request(`${API_BASE_URL}/teachers/${encodePath(teacherId)}/topic-insights${query ? `?${query}` : ''}`, {
+      signal: options.signal,
+    });
+  },
+
   async getCourseMemories(courseId, classId = '', options = {}) {
     const params = new URLSearchParams();
     if (classId) params.append('classId', classId);

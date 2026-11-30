@@ -82,6 +82,7 @@ export default function TeacherClassesPage({
         onNavigate={switchTab}
       />
       <TeacherClassesTab
+        teacherId={teacherId}
         courseId={courseId}
         classId={classId}
         setClassId={setClassId}
@@ -92,7 +93,6 @@ export default function TeacherClassesPage({
         classesLoading={dashboard.classesLoading}
         studentsLoading={dashboard.studentsLoading}
         loadTeacherDashboard={dashboard.loadTeacherDashboard}
-        heatmapNodes={dashboard.teacherTopicHeatmap || []}
         triggerToast={triggerToast}
       />
     </div>

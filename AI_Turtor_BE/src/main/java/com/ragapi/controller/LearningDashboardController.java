@@ -92,6 +92,28 @@ public class LearningDashboardController {
         }
     }
 
+    @GetMapping({"/teachers/{teacherId}/topic-insights", "/mentors/{teacherId}/topic-insights"})
+    @Operation(summary = "Rank the weak topics a teacher's class shares, with affected students and their questions")
+    public ResponseEntity<?> getTeacherTopicInsights(
+            @PathVariable String teacherId,
+            @RequestParam(value = "courseId", required = false) String courseId,
+            @RequestParam(value = "classId", required = false) String classId,
+            @RequestParam(value = "requesterId", required = false) String requesterId,
+            @RequestParam(value = "requesterRole", required = false) String requesterRole
+    ) {
+        try {
+            if (requesterId != null || requesterRole != null) {
+                if (!accessGuardService.isAdmin(requesterRole) && !teacherId.equals(requesterId)) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Requester is not this teacher"));
+                }
+            }
+            return ResponseEntity.ok(dashboardService.buildTeacherTopicInsights(teacherId, courseId, classId));
+        } catch (Exception e) {
+            log.error("Error building teacher topic insights", e);
+            return ResponseEntity.status(ErrorStatus.of(e)).body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @GetMapping({"/mentors/{teacherId}/escalations/inbox", "/teachers/{teacherId}/escalations/inbox", "/tutor/escalations/teachers/{teacherId}"})
     @Operation(summary = "Get teacher escalation inbox")
     public ResponseEntity<?> getTeacherEscalationInbox(

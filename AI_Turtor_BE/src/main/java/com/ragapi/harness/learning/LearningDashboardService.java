@@ -118,6 +118,37 @@ public class LearningDashboardService {
         return dashboard;
     }
 
+    /**
+     * Ranked weak-topic view for the teacher's classes: how many students share each gap,
+     * who they are, and what they actually asked. Meta entries (plan titles, summaries) are dropped.
+     */
+    public Map<String, Object> buildTeacherTopicInsights(String teacherId, String courseId, String classId) {
+        List<ClassSection> classes = classSectionRepository.findAll().stream()
+                .filter(item -> matchesTeacherId(teacherId, item.getTeacherId()))
+                .filter(item -> isBlank(courseId) || courseId.equals(item.getCourseId()))
+                .filter(item -> isBlank(classId) || classId.equals(item.getClassId()))
+                .toList();
+        List<CourseEnrollment> enrollments = classes.stream()
+                .flatMap(section -> enrollmentRepository.findByCourseIdAndClassId(section.getCourseId(), section.getClassId()).stream())
+                .toList();
+        Map<String, StudentCourseMemory> memories = new LinkedHashMap<>();
+        classes.stream()
+                .map(ClassSection::getCourseId)
+                .filter(id -> !isBlank(id))
+                .distinct()
+                .flatMap(id -> memoryRepository.findByCourseId(id).stream())
+                .filter(memory -> memory != null && !isBlank(memory.getStudentId()))
+                .forEach(memory -> memories.putIfAbsent(TopicInsightAggregator.memoryKey(memory), memory));
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("teacherId", teacherId);
+        result.put("courseId", courseId);
+        result.put("classId", classId);
+        result.put("classCount", classes.size());
+        result.putAll(TopicInsightAggregator.aggregate(new TopicInsightAggregator.Input(enrollments, memories)));
+        return result;
+    }
+
     public List<QuestionEscalation> listTeacherEscalationInbox(String teacherId, String status, String query) {
         return escalationRepository.findAll().stream()
                 .filter(item -> isAssignedToTeacher(item, teacherId))
