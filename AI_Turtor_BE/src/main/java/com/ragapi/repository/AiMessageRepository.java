@@ -3,7 +3,9 @@ package com.ragapi.repository;
 import com.ragapi.entity.AiMessage;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.repository.Aggregation;
+import org.springframework.data.mongodb.repository.Query;
 import org.springframework.data.mongodb.repository.MongoRepository;
 
 import java.util.Collection;
@@ -13,7 +15,16 @@ import java.util.Optional;
 
 public interface AiMessageRepository extends MongoRepository<AiMessage, String> {
 
+    /**
+     * Chat order: oldest first. Exchanges saved before the millisecond offset fix can
+     * share one createdAt for the question and its answer, so ties fall back to role
+     * descending, which puts STUDENT before ASSISTANT.
+     */
+    Sort CHRONOLOGICAL = Sort.by(Sort.Order.asc("createdAt"), Sort.Order.desc("role"));
+
     Page<AiMessage> findByConversationId(String conversationId, Pageable pageable);
+
+    @Query(value = "{ 'conversationId': ?0 }", sort = "{ 'createdAt': 1, 'role': -1 }")
     List<AiMessage> findByConversationIdOrderByCreatedAtAsc(String conversationId);
 
     long countByConversationId(String conversationId);
@@ -31,6 +42,7 @@ public interface AiMessageRepository extends MongoRepository<AiMessage, String> 
 
     List<AiMessage> findByConversationIdInAndRoleIn(List<String> conversationIds, List<String> roles);
 
+    @Query(value = "{ 'conversationId': { '$in': ?0 } }", sort = "{ 'createdAt': 1, 'role': -1 }")
     List<AiMessage> findByConversationIdInOrderByCreatedAtAsc(List<String> conversationIds);
 
     Optional<AiMessage> findByIdAndConversationIdAndUserId(String id, String conversationId, String userId);

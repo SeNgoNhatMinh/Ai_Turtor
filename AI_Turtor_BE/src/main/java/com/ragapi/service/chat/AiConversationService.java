@@ -33,6 +33,7 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -253,7 +254,7 @@ public class AiConversationService {
 
         Page<AiMessage> messagesPage = messageRepository.findByConversationId(
                 conversationId,
-                PageRequest.of(page, size, Sort.by("createdAt").ascending())
+                PageRequest.of(page, size, AiMessageRepository.CHRONOLOGICAL)
         );
 
         List<AiMessageInfo> messages = messagesPage.getContent().stream()
@@ -465,7 +466,9 @@ public class AiConversationService {
                 .teachingStrategyReason(strategy == null ? null : strategy.reason())
                 .teachingStrategyExploring(strategy == null ? null : strategy.exploring())
                 .pinned(false)
-                .createdAt(now.plusNanos(1))
+                // MongoDB stores dates at millisecond precision, so a sub-millisecond
+                // offset is truncated and the answer could sort before its question.
+                .createdAt(now.plus(1, ChronoUnit.MILLIS))
                 .build());
 
         int newCount = (conversation.getMessageCount() != null ? conversation.getMessageCount() : 0) + 2;
