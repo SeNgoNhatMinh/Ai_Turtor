@@ -28,6 +28,7 @@ import org.springframework.data.mongodb.core.query.Update;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -94,7 +95,7 @@ class AiConversationServiceUnderstandingCheckTest {
         assertEquals("STUDENT", question.getRole());
         assertEquals("ASSISTANT", answer.getRole());
         // Mongo keeps milliseconds only: the answer must still be later after truncation.
-        assertEquals(true, answer.getCreatedAt().truncatedTo(java.time.temporal.ChronoUnit.MILLIS)
+        assertTrue(answer.getCreatedAt().truncatedTo(java.time.temporal.ChronoUnit.MILLIS)
                 .isAfter(question.getCreatedAt().truncatedTo(java.time.temporal.ChronoUnit.MILLIS)));
     }
 
@@ -107,9 +108,8 @@ class AiConversationServiceUnderstandingCheckTest {
 
         org.mockito.ArgumentCaptor<Pageable> pageable = org.mockito.ArgumentCaptor.forClass(Pageable.class);
         verify(messageRepository).findByConversationId(eq("conversation-1"), pageable.capture());
+        // createdAt ASC, then role DESC: STUDENT sorts ahead of ASSISTANT on equal timestamps.
         assertEquals(AiMessageRepository.CHRONOLOGICAL, pageable.getValue().getSort());
-        // role DESC is what puts STUDENT ahead of ASSISTANT for equal createdAt.
-        assertEquals(true, "STUDENT".compareTo("ASSISTANT") > 0);
     }
 
     @Test
