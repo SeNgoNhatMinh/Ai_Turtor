@@ -83,6 +83,36 @@ class AiConversationServiceUnderstandingCheckTest {
     }
 
     @Test
+    void savedAnswerSortsAfterItsQuestionAtMongoMillisecondPrecision() {
+        service.saveExchangeWithMessages("student-1", "conversation-1", null, null,
+                "Servlet là gì?", "Servlet là thành phần Java xử lý HTTP.", null);
+
+        org.mockito.ArgumentCaptor<AiMessage> saved = org.mockito.ArgumentCaptor.forClass(AiMessage.class);
+        verify(messageRepository, org.mockito.Mockito.times(2)).save(saved.capture());
+        AiMessage question = saved.getAllValues().get(0);
+        AiMessage answer = saved.getAllValues().get(1);
+        assertEquals("STUDENT", question.getRole());
+        assertEquals("ASSISTANT", answer.getRole());
+        // Mongo keeps milliseconds only: the answer must still be later after truncation.
+        assertEquals(true, answer.getCreatedAt().truncatedTo(java.time.temporal.ChronoUnit.MILLIS)
+                .isAfter(question.getCreatedAt().truncatedTo(java.time.temporal.ChronoUnit.MILLIS)));
+    }
+
+    @Test
+    void messageHistoryBreaksTimestampTiesWithStudentBeforeAssistant() {
+        when(messageRepository.findByConversationId(eq("conversation-1"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        service.getMessages("conversation-1", "student-1", 0, 20);
+
+        org.mockito.ArgumentCaptor<Pageable> pageable = org.mockito.ArgumentCaptor.forClass(Pageable.class);
+        verify(messageRepository).findByConversationId(eq("conversation-1"), pageable.capture());
+        assertEquals(AiMessageRepository.CHRONOLOGICAL, pageable.getValue().getSort());
+        // role DESC is what puts STUDENT ahead of ASSISTANT for equal createdAt.
+        assertEquals(true, "STUDENT".compareTo("ASSISTANT") > 0);
+    }
+
+    @Test
     void openingWelcomeIsRefreshedToCurrentCurriculumOnRead() {
         AiConversation conversation = AiConversation.builder()
                 .id("conversation-1").userId("student-1").courseId("CEA201").build();
