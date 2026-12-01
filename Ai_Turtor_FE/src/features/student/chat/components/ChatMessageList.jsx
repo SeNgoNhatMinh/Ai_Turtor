@@ -109,6 +109,7 @@ function StudentLiveAnswer({
   messagesEndRef,
   offerLessonContinuations,
   onDownloadSource,
+  onOpenSource,
   onLockUnderstandingAnswer,
   onMentorRequestCreated,
   onOpenMentorReview,
@@ -234,6 +235,7 @@ function StudentLiveAnswer({
         <AnswerEvidence
           message={evidenceMessage}
           sourceMap={materialSourceMap}
+          onOpenSource={onOpenSource}
         />
       )}
       {done && showStudySuggestions && !message.canceled && isWelcomeTurn
@@ -343,6 +345,7 @@ function ChatMessageList({
   messagesEndRef,
   onAnswerAction,
   onDownloadSource,
+  onOpenSource,
   onOpenMentorReview,
   onMentorRequestCreated,
   onLockUnderstandingAnswer,
@@ -507,6 +510,7 @@ function ChatMessageList({
                             messagesEndRef={messagesEndRef}
                             offerLessonContinuations={offerLessonContinuations}
                             onDownloadSource={onDownloadSource}
+                            onOpenSource={onOpenSource}
                             onLockUnderstandingAnswer={onLockUnderstandingAnswer}
                             onMentorRequestCreated={onMentorRequestCreated}
                             onOpenMentorReview={onOpenMentorReview}

@@ -57,7 +57,7 @@ const deduplicateEvidence = (items = []) => {
   return [...merged.values()];
 };
 
-function AnswerEvidence({ message, sourceMap = {} }) {
+function AnswerEvidence({ message, sourceMap = {}, onOpenSource }) {
   const [expanded, setExpanded] = useState(false);
   const sources = formatSourceItems(Array.isArray(message?.sources) ? message.sources : [], sourceMap);
   const confidenceClass = getConfidenceClass(message?.confidence);
@@ -131,9 +131,19 @@ function AnswerEvidence({ message, sourceMap = {} }) {
       {sources.length > 0 && (
         <div className="answer-evidence-sources">
           <FileText size={14} aria-hidden="true" />
-          {sources.map((source, index) => (
+          {sources.map((source, index) => (source.id && onOpenSource ? (
+            <button
+              type="button"
+              key={`${source.id}-${index}`}
+              className="source-link"
+              title="Mở tài liệu trong tab mới"
+              onClick={() => onOpenSource(source.id, source.label)}
+            >
+              {source.label}
+            </button>
+          ) : (
             <span key={`${source.id || source.label}-${index}`}>{source.label}</span>
-          ))}
+          )))}
         </div>
       )}
       {evidence.length > 0 && (
@@ -147,7 +157,22 @@ function AnswerEvidence({ message, sourceMap = {} }) {
               <span><b>Môn học:</b> {item.courseName || item.courseId || 'Chưa xác định'}</span>
               <span>
                 <b>Tài liệu:</b>{' '}
-                {studentEvidenceTitle(item.materialTitle) || 'Chưa xác định'}
+                {item.materialId && onOpenSource ? (
+                  <button
+                    type="button"
+                    className="source-link answer-evidence-material-link"
+                    title={item.pageStart != null && !item.pageEstimated
+                      ? `Mở tài liệu tại trang ${item.pageStart}`
+                      : 'Mở tài liệu trong tab mới'}
+                    onClick={() => onOpenSource(
+                      item.materialId,
+                      studentEvidenceTitle(item.materialTitle) || item.materialTitle,
+                      item.pageEstimated ? null : item.pageStart,
+                    )}
+                  >
+                    {studentEvidenceTitle(item.materialTitle) || 'Mở tài liệu'}
+                  </button>
+                ) : (studentEvidenceTitle(item.materialTitle) || 'Chưa xác định')}
               </span>
               {item.chapter && <span><b>Chương/phần:</b> {item.chapter}</span>}
               {item.pageStart != null && !item.pageEstimated && (

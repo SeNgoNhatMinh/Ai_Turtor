@@ -62,6 +62,7 @@ function StudentChatView({
   fallbackStudySuggestions,
   onCreateQuizFromSuggestion,
   onDownloadSource,
+  onOpenSource,
   onOpenMentorReview,
   onMentorRequestCreated,
   tutorSession,
@@ -189,6 +190,7 @@ function StudentChatView({
             fallbackStudySuggestions={fallbackStudySuggestions}
             onCreateQuizFromSuggestion={onCreateQuizFromSuggestion}
             onDownloadSource={onDownloadSource}
+            onOpenSource={onOpenSource}
             onOpenMentorReview={onOpenMentorReview}
             onMentorRequestCreated={onMentorRequestCreated}
             tutorSession={tutorSession}

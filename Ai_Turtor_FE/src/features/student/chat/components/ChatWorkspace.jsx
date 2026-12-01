@@ -65,6 +65,7 @@ function ChatWorkspace({
   fallbackStudySuggestions = [],
   onCreateQuizFromSuggestion,
   onDownloadSource,
+  onOpenSource,
   onOpenMentorReview,
   onMentorRequestCreated,
 }) {
@@ -236,6 +237,7 @@ function ChatWorkspace({
         onAnswerAction={onAnswerAction}
         onCreateQuizFromSuggestion={onCreateQuizFromSuggestion}
         onDownloadSource={onDownloadSource}
+        onOpenSource={onOpenSource}
         onOpenMentorReview={onOpenMentorReview}
         onMentorRequestCreated={onMentorRequestCreated}
         onLockUnderstandingAnswer={onLockUnderstandingAnswer}

@@ -305,7 +305,36 @@ export function useStudentChatTabController({
     }
   };
 
+  // Opens the cited PDF in a new tab at the cited page. The tab is opened
+  // before the download so the browser does not treat it as a popup.
+  const handleOpenSource = async (materialId, title, pageNumber) => {
+    if (!userId || !courseId || !classId || !materialId) return;
+    const tab = window.open('', '_blank');
+    if (tab) {
+      tab.opener = null;
+      tab.document.title = title || 'Tài liệu';
+      tab.document.body.textContent = 'Đang mở tài liệu...';
+    }
+    try {
+      const blob = await materialsApi.downloadStudentClassMaterialPdf(userId, courseId, classId, materialId);
+      const pdf = blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(pdf);
+      const page = Number(pageNumber);
+      const target = Number.isInteger(page) && page > 0 ? `${url}#page=${page}` : url;
+      if (tab && !tab.closed) {
+        tab.location.href = target;
+      } else {
+        window.open(target, '_blank', 'noopener');
+      }
+      setTimeout(() => window.URL.revokeObjectURL(url), 60_000);
+    } catch {
+      tab?.close();
+      message.error({ content: 'Không thể mở tài liệu. Tài liệu này có thể được nhập từ website.', key: 'open-source' });
+    }
+  };
+
   return {
+    handleOpenSource,
     chatInput,
     setChatInput,
     chatMode,

@@ -226,6 +226,7 @@ export default function StudentChatPage({
       fallbackStudySuggestions={curriculumStudySuggestions}
       onCreateQuizFromSuggestion={learningActions.handleCreateQuizFromSuggestion}
       onDownloadSource={chatController.handleDownloadSource}
+      onOpenSource={chatController.handleOpenSource}
       onOpenMentorReview={openMentorReview}
       onMentorRequestCreated={mentorRequests.refreshMentorRequests}
       tutorSession={chat.activeTutorSession}
