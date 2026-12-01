@@ -179,7 +179,7 @@ final class TopicInsightAggregator {
             String firstLine = raw.strip().split("\\R", 2)[0].trim();
             String lower = firstLine.toLowerCase(Locale.ROOT);
             if (SYSTEM_PROMPT_PREFIXES.stream().anyMatch(lower::startsWith)) continue;
-            firstLine = firstLine.replaceFirst("(?i)^(đào sâu|hỏi thêm)\\s*:\\s*", "");
+            firstLine = firstLine.replaceFirst("(?iu)^(đào sâu|hỏi thêm)\\s*:\\s*", "");
             if (firstLine.length() < 4) continue;
             if (firstLine.length() > MAX_QUESTION_LENGTH) {
                 firstLine = firstLine.substring(0, MAX_QUESTION_LENGTH - 1).trim() + "…";
