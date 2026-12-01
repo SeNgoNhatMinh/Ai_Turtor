@@ -354,6 +354,15 @@ public class AiConversationService {
      */
 
     /**
+     * Wider history for Code Mentor: follow-ups ("what if I use addLast?") need the
+     * student's earlier code, which the default 500-character cut would lose.
+     * Never throws: a missing conversation yields "".
+     */
+    public String buildRecentCodeMentorContext(String conversationId, String userId) {
+        return understanding().buildRecentTutorContext(conversationId, userId, 8, 1_200, true);
+    }
+
+    /**
      * Compact history for intent routing. Never throws: missing conversation yields "".
      */
     public String buildRecentTutorContextForClassifier(String conversationId, String userId) {

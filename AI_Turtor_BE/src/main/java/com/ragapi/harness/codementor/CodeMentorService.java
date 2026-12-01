@@ -4,6 +4,7 @@ import static com.ragapi.util.ValidationUtils.STUDENT_QUESTION_MAX_LENGTH;
 import static com.ragapi.util.ValidationUtils.optionalCodeSnippet;
 import static com.ragapi.util.ValidationUtils.optionalMaxLength;
 import static com.ragapi.util.ValidationUtils.optionalText;
+import com.ragapi.harness.behavior.StrategyExperimentService;
 import com.ragapi.harness.directive.PedagogicalDirectiveService;
 import com.ragapi.harness.memory.StudentCourseMemoryService;
 import com.ragapi.harness.review.CanonicalTutorAnswerCacheService;
@@ -21,6 +22,7 @@ import com.ragapi.harness.util.StudentFacingMessages;
 import com.ragapi.util.TextSanitizer;
 import com.ragapi.harness.util.UnderstandingCheckKeyCompleter;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -28,6 +30,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 
 @Slf4j
@@ -39,6 +42,20 @@ public class CodeMentorService {
     private final AiConversationService conversationService;
     private final CanonicalTutorAnswerCacheService answerCacheService;
     private final PedagogicalDirectiveService directiveService;
+    /** Optional: picks how to explain from this student's own understanding-check results. */
+    private StrategyExperimentService strategyExperiments;
+
+    /** "What does this print / what is the result" questions: the student must trace it, not be told. */
+    private static final Pattern OUTPUT_PREDICTION = Pattern.compile(
+            "(\\bin ra\\b|xuất ra|xuat ra|kết quả|ket qua|chạy ra|chay ra|trả về gì|tra ve gi"
+                    + "|hiển thị gì|hien thi gi|giá trị (của|cuối|sau)|gia tri (cua|cuoi|sau)"
+                    + "|\\boutput (là|la|is)\\b|what (does|will|would) .{0,60}\\b(print|output|return)\\b)",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    @Autowired(required = false)
+    public void setStrategyExperiments(StrategyExperimentService strategyExperiments) {
+        this.strategyExperiments = strategyExperiments;
+    }
 
     public CodeMentorService(
             OpenRouterChatService chatService,
@@ -61,7 +78,10 @@ public class CodeMentorService {
         String pedagogicalContext = directiveService.buildTutorContext(
                 request.getStudentId(), request.getCourseId(), request.getClassId());
 
-        if (!TechnicalIntentDetector.isCodeMentorQuestion(request.getQuestion(), request.getCode())) {
+        // Earlier turns of this study session, so follow-ups ("câu lúc nãy", "nếu đổi thành...") are understood.
+        String sessionHistory = recentSessionHistory(request);
+        if (sessionHistory.isBlank()
+                && !TechnicalIntentDetector.isCodeMentorQuestion(request.getQuestion(), request.getCode())) {
             return CodeMentorResponse.builder()
                     .answer("Tôi là người kèm cặp cho câu hỏi kỹ thuật và học tập CNTT. Câu hỏi này chưa đủ thông tin để tôi hướng dẫn an toàn. Em hãy gửi rõ môn học, chủ đề, đề bài cần gợi ý, hướng làm hiện tại, hoặc đoạn code/error log cần kiểm tra.")
                     .mode("CODE")
@@ -76,9 +96,17 @@ public class CodeMentorService {
 
         boolean assignmentSafetyApplied = isAssignmentRisk(request);
         List<String> weakTopics = detectWeakTopics(request);
-        String prompt = buildPrompt(request, assignmentSafetyApplied, weakTopics, pedagogicalContext);
+        boolean outputQuestion = isOutputPredictionQuestion(request.getQuestion());
+        // A strategy makes the answer personal, so a shared cached answer is not used with one.
+        StrategyExperimentService.StrategyChoice strategy = strategyExperiments == null
+                ? null
+                : strategyExperiments.chooseForCode(request.getStudentId(), request.getCourseId());
+        String prompt = buildPrompt(request, assignmentSafetyApplied, weakTopics, pedagogicalContext,
+                strategy, outputQuestion, sessionHistory);
+        // A personal strategy or session context makes the answer specific to this student.
+        boolean shareable = pedagogicalContext.isBlank() && strategy == null && sessionHistory.isBlank();
 
-        Optional<String> cachedAnswer = pedagogicalContext.isBlank()
+        Optional<String> cachedAnswer = shareable
                 ? answerCacheService.lookupCodeAnswer(
                         request.getCourseId(),
                         request.getClassId(),
@@ -94,7 +122,7 @@ public class CodeMentorService {
             answer = completeUnderstandingCheckKey(answer);
             if (answer == null || answer.isBlank() || StudentFacingMessages.isUnavailableMessage(answer)) {
                 answer = StudentFacingMessages.CODE_MENTOR_BUSY;
-            } else if (hasText(request.getCourseId()) && pedagogicalContext.isBlank()) {
+            } else if (hasText(request.getCourseId()) && shareable) {
                 answerCacheService.storeCodeAnswer(
                         request.getCourseId(),
                         request.getClassId(),
@@ -108,6 +136,14 @@ public class CodeMentorService {
         answer = completeUnderstandingCheckKey(answer);
 
         answer = TextSanitizer.cleanForStudentAnswer(answer);
+        // Only an answer actually written in the chosen strategy is tagged and credited.
+        AiConversationService.TeachingStrategyTag strategyTag = strategy == null
+                || cachedAnswer.isPresent()
+                || StudentFacingMessages.isUnavailableMessage(answer)
+                || TextSanitizer.isSystemFailureOrEscalationAnswer(answer)
+                ? null
+                : new AiConversationService.TeachingStrategyTag(
+                        strategy.code(), strategy.name(), strategy.reason(), strategy.exploring());
         if (!TextSanitizer.isSystemFailureOrEscalationAnswer(answer)) {
             answer = answer + "\n\n## Nguồn tạo câu trả lời\n"
                     + "Nội dung này do AI Code Mentor tự phân tích bằng kiến thức lập trình tổng quát, không lấy từ tài liệu môn học/RAG.";
@@ -125,7 +161,13 @@ public class CodeMentorService {
                     request.getClassId(),
                     buildMemoryQuestion(request),
                     answer,
-                    null
+                    null,
+                    "CODE",
+                    null,
+                    List.of("CODE"),
+                    List.of(),
+                    "AI_GENERAL_KNOWLEDGE",
+                    strategyTag
             );
             conversationId = savedExchange.conversationId();
             userMessageId = savedExchange.userMessageId();
@@ -143,7 +185,45 @@ public class CodeMentorService {
                 .groundingType("AI_GENERAL_KNOWLEDGE")
                 .sourceDisclosure("Câu trả lời do AI Code Mentor tự phân tích bằng kiến thức lập trình tổng quát; không trích từ tài liệu môn học/RAG.")
                 .supportLevel(supportLevel)
+                .teachingStrategy(strategyTag == null ? null : strategyTag.code())
+                .teachingStrategyName(strategyTag == null ? null : strategyTag.name())
+                .teachingStrategyReason(strategyTag == null ? null : strategyTag.reason())
+                .teachingStrategyExploring(strategyTag == null ? null : strategyTag.exploring())
                 .build();
+    }
+
+    private String recentSessionHistory(CodeMentorRequest request) {
+        if (!hasText(request.getStudentId()) || !hasText(request.getConversationId())) {
+            return "";
+        }
+        try {
+            String history = conversationService.buildRecentCodeMentorContext(
+                    request.getConversationId(), request.getStudentId());
+            return history == null ? "" : history.trim();
+        } catch (RuntimeException error) {
+            log.warn("Code Mentor session history unavailable; continuing without it: {}", error.getMessage());
+            return "";
+        }
+    }
+
+    static String sessionHistoryBlock(String history) {
+        if (history == null || history.isBlank()) {
+            return "";
+        }
+        return """
+                RECENT SESSION HISTORY (this study session, oldest first; it may include course-material lessons):
+                %s
+
+                Use it like a continuing conversation: resolve references such as "câu lúc nãy", "đoạn code trên",
+                "nếu đổi thành ..." to the earlier turn, keep the same code and names, and build on what was already
+                explained instead of repeating it. The latest student message decides the task. If the latest message
+                starts a new topic of the course, answer it and only link back when it helps.
+
+                """.formatted(history);
+    }
+
+    static boolean isOutputPredictionQuestion(String question) {
+        return question != null && OUTPUT_PREDICTION.matcher(question).find();
     }
 
     private void updateCourseMemory(CodeMentorRequest request, String answer, List<String> weakTopics) {
@@ -176,8 +256,12 @@ public class CodeMentorService {
             CodeMentorRequest request,
             boolean assignmentSafetyApplied,
             List<String> weakTopics,
-            String pedagogicalContext
+            String pedagogicalContext,
+            StrategyExperimentService.StrategyChoice strategy,
+            boolean outputQuestion,
+            String sessionHistory
     ) {
+        String learningBlock = sessionHistoryBlock(sessionHistory) + learningFirstBlock(strategy, outputQuestion);
         if (chatService.isOllamaOnlyActive()) {
             return """
                     You are a university technical mentor. Answer in the student's language (Vietnamese with diacritics if they wrote Vietnamese).
@@ -192,12 +276,7 @@ public class CodeMentorService {
                     TEACHER PEDAGOGICAL CONTEXT:
                     %s
 
-                    ## 1. Chẩn đoán vấn đề
-                    ## 2. Nguyên nhân có thể
-                    ## 3. Cách debug từng bước
-                    ## 4. Gợi ý sửa
-                    ## 5. Ví dụ nhỏ nếu cần
-                    ## 6. Chủ đề nên ôn lại
+                    LEARNING_FIRST_BLOCK
 
                     assignmentSafetyApplied: %s
                     STUDENT QUESTION:
@@ -212,7 +291,8 @@ public class CodeMentorService {
                     assignmentSafetyApplied,
                     safe(request.getQuestion()),
                     safe(request.getCode())
-            ).replace("NUMBERED_BOLD_TITLES", NumberedTitlePrompt.RULE);
+            ).replace("NUMBERED_BOLD_TITLES", NumberedTitlePrompt.RULE)
+                    .replace("LEARNING_FIRST_BLOCK", learningBlock);
         }
         return """
                 You are a dedicated AI Technical Mentor for university students. You support code, algorithms, data structures, SQL, architecture, debugging, and step-by-step learning guidance.
@@ -241,7 +321,8 @@ public class CodeMentorService {
                 - Give hints and small focused examples.
                 - Ask guiding questions when the student should think first.
                 - Point the student toward the fix.
-                - If the student pasted their own code, review THAT snippet: correctness, mistakes, and what it would print/output.
+                - If the student pasted their own code, review THAT snippet: correctness and mistakes.
+                  For "what does it print / what is the result" questions, teach how to trace it (see LEARNING-FIRST RULES).
 
                 FORBIDDEN:
                 - Do not complete the entire assignment.
@@ -271,12 +352,7 @@ public class CodeMentorService {
                 Return plain GitHub-Flavored Markdown directly. Do not return JSON, do not wrap the whole answer in quotes,
                 and do not use escaped layout sequences like "\\n" or "\\r\\n".
 
-                ## 1. Chẩn đoán vấn đề
-                ## 2. Nguyên nhân có thể
-                ## 3. Cách debug từng bước
-                ## 4. Gợi ý sửa
-                ## 5. Ví dụ nhỏ nếu cần
-                ## 6. Chủ đề nên ôn lại
+                LEARNING_FIRST_BLOCK
 
                 CONTEXT:
                 studentId: %s
@@ -303,7 +379,80 @@ public class CodeMentorService {
                 weakTopics,
                 safe(request.getQuestion()),
                 safe(request.getCode())
-        ).replace("NUMBERED_BOLD_TITLES", NumberedTitlePrompt.RULE);
+        ).replace("NUMBERED_BOLD_TITLES", NumberedTitlePrompt.RULE)
+                .replace("LEARNING_FIRST_BLOCK", learningBlock);
+    }
+
+    /**
+     * The student does the thinking: no final output or finished answer in the
+     * explanation, a required understanding check (its key is hidden by the app
+     * until the student answers), and the teaching strategy chosen for them.
+     */
+    static String learningFirstBlock(StrategyExperimentService.StrategyChoice strategy, boolean outputQuestion) {
+        StringBuilder block = new StringBuilder();
+        block.append("""
+                LEARNING-FIRST RULES (highest priority; they override any example below):
+                - The student must do the thinking on THEIR task. Never state the final printed output, return value,
+                  or final result of the student's own code or exercise, in the explanation, code comments, or
+                  "Kết quả chạy" blocks.
+                - Teaching by example is encouraged: you MAY fully work through a DIFFERENT, analogous example (different
+                  code or different data) and show its output, so the student sees the technique applied to the end.
+                  It must not be the student's code with the same data.
+                - Do not paste a corrected or finished version of the whole program. Point to the line and the idea of the fix.
+                - Only suggest a fix when the code really has a bug. If it is correct, say so and do not add a fix section.
+                - The ONLY place the answer may appear is the "Đáp án:" line inside "## Kiểm tra hiểu"; the app hides it
+                  until the student has chosen.
+                """);
+        if (strategy != null) {
+            block.append("\nPRIMARY TEACHING STRATEGY FOR THIS ANSWER (chosen from this student's own check results): ")
+                    .append(strategy.name()).append(" [").append(strategy.code()).append("]\n")
+                    .append(strategy.instruction()).append("\n")
+                    .append("Here the student's code plays the role of the course material. ")
+                    .append("Shape the whole explanation with this strategy. Do not name the strategy to the student.\n");
+        }
+        block.append("\nRESPONSE SECTIONS (use exactly these headings, in this order):\n");
+        if (outputQuestion) {
+            block.append("""
+                    ## 1. Đoạn code làm gì
+                    (What the code does, in plain words, without running it to the end.)
+                    ## 2. Cách trace từng bước
+                    (The technique: e.g. a call-stack table for recursion or a variable table for loops.
+                    Work through ONLY the first one or two steps together with the student, then stop.)
+                    ## 3. Em thử trace tiếp
+                    (Tell the student which next step to do themselves and what to write down. Do not finish it.)
+                    ## 4. Ví dụ tương tự (giải mẫu)
+                    (A different small snippet in the same pattern, traced to the end WITH its output.)
+                    ## 5. Bài tập tự luyện
+                    (1-2 similar snippets for the student to trace alone. Do not give their answers.)
+                    ## 6. Chủ đề nên ôn lại
+                    """);
+        } else {
+            block.append("""
+                    ## 1. Chẩn đoán vấn đề
+                    ## 2. Nguyên nhân có thể
+                    ## 3. Cách debug từng bước
+                    ## 4. Gợi ý sửa
+                    (Only if there is a real bug: hint the change at the exact line; no full corrected program.
+                    Leave this heading out when the code is correct.)
+                    ## 5. Ví dụ nhỏ nếu cần
+                    (A different small example of the same idea; it may show its output.)
+                    ## 6. Bài tập tự luyện
+                    (1-2 short exercises on the same idea for the student to do alone. Do not give their answers.)
+                    ## 7. Chủ đề nên ôn lại
+                    """);
+        }
+        block.append("""
+                ## Kiểm tra hiểu
+                Câu hỏi: <one question about THIS code%s>
+                A. <choice>
+                B. <choice>
+                C. <choice>
+                Đáp án: <A or B or C>
+                Giải thích: <one short sentence>
+                """.formatted(outputQuestion
+                ? ", asking exactly what it prints or returns for the input in the question (or a tiny input you state)"
+                : ", checking the idea behind the bug or concept"));
+        return block.toString();
     }
 
     private String cleanGeneratedAnswer(String answer, CodeMentorRequest request) {
@@ -314,12 +463,28 @@ public class CodeMentorService {
         if (containsNonLatinScript(userText)) {
             return NumberedAnswerHeadings.number(TextSanitizer.cleanForStudentAnswer(answer));
         }
-        String cleaned = answer
-                .replaceAll("[\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}\\p{IsHangul}\\p{IsCyrillic}]+", "")
-                .replaceAll("[ \\t]{2,}", " ")
-                .replaceAll("(?m)^\\s+", "")
+        String cleaned = stripIndentOutsideCode(answer
+                .replaceAll("[\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}\\p{IsHangul}\\p{IsCyrillic}]+", ""))
                 .trim();
         return NumberedAnswerHeadings.number(TextSanitizer.cleanForStudentAnswer(cleaned));
+    }
+
+    /**
+     * Collapses stray spaces in prose but keeps code blocks untouched, so
+     * indentation inside ``` fences survives (code without it is hard to read).
+     */
+    static String stripIndentOutsideCode(String text) {
+        StringBuilder out = new StringBuilder();
+        boolean inFence = false;
+        for (String line : text.split("\\R", -1)) {
+            if (line.stripLeading().startsWith("```")) {
+                inFence = !inFence;
+                out.append(line.strip()).append('\n');
+                continue;
+            }
+            out.append(inFence ? line : line.strip().replaceAll("[ \\t]{2,}", " ")).append('\n');
+        }
+        return out.toString();
     }
 
     private String completeUnderstandingCheckKey(String answer) {

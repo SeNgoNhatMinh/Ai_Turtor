@@ -43,6 +43,13 @@ public class StrategyExperimentService {
             TeachingStrategyCatalog.CONCRETE_TO_ABSTRACT,
             TeachingStrategyCatalog.CONCEPT_COMPARISON
     );
+    /** Strategies that fit a Code Mentor answer, where the student's own code is the material. */
+    static final Set<TeachingStrategyCatalog> CODE_MENTOR_STRATEGIES = Set.of(
+            TeachingStrategyCatalog.STEP_BY_STEP,
+            TeachingStrategyCatalog.VISUAL_EXAMPLES,
+            TeachingStrategyCatalog.CONCRETE_TO_ABSTRACT,
+            TeachingStrategyCatalog.CODE_WALKTHROUGH
+    );
     /** Course-code prefixes of programming courses, where reading code is a real option. */
     private static final Set<String> PROGRAMMING_PREFIXES = Set.of(
             "PRF", "PFP", "PRO", "PRJ", "PRN", "CSD", "DBI", "JPD", "SWP", "WED", "MAD", "SWD", "LAB");
@@ -80,11 +87,31 @@ public class StrategyExperimentService {
     // ------------------------------------------------------------------ choose
 
     public StrategyChoice choose(String studentId, String courseId) {
+        return choose(studentId, courseId, candidatesFor(courseId));
+    }
+
+    /**
+     * Strategy for a Code Mentor answer. Uses the same per-student evidence as
+     * course answers, limited to strategies that fit explaining code and shown
+     * in the course's strategy table.
+     */
+    public StrategyChoice chooseForCode(String studentId, String courseId) {
+        return choose(studentId, courseId, codeMentorCandidatesFor(courseId));
+    }
+
+    static List<TeachingStrategyCatalog> codeMentorCandidatesFor(String courseId) {
+        List<TeachingStrategyCatalog> candidates = candidatesFor(courseId).stream()
+                .filter(CODE_MENTOR_STRATEGIES::contains)
+                .toList();
+        return candidates.isEmpty() ? List.of(TeachingStrategyCatalog.STEP_BY_STEP) : candidates;
+    }
+
+    private StrategyChoice choose(String studentId, String courseId, List<TeachingStrategyCatalog> candidates) {
         if (isBlank(studentId) || isBlank(courseId)) {
             return null;
         }
         Map<String, StudentStrategyStats> stats = statsByCode(studentId.trim(), courseId.trim());
-        StrategyChoice choice = choose(candidatesFor(courseId), stats, random);
+        StrategyChoice choice = choose(candidates, stats, random);
         markUsed(studentId.trim(), courseId.trim(), choice.code());
         return choice;
     }
@@ -108,7 +135,7 @@ public class StrategyExperimentService {
                 .orElse(null);
         if (untried != null && usesOf(stats.get(untried.code())) < 2) {
             return new StrategyChoice(untried.code(), untried.displayName(), true,
-                    "AI đang thử cách giảng này với bạn lần đầu để biết cách nào hợp với bạn nhất.",
+                    "AI đang áp dụng cách giảng này với bạn lần đầu để biết cách nào hợp với bạn nhất.",
                     untried.teachingInstruction());
         }
 
@@ -132,7 +159,7 @@ public class StrategyExperimentService {
                 ? "chưa có câu kiểm tra nào"
                 : correctOf(row) + "/" + checksOf(row) + " câu kiểm tra đúng";
         String reason = exploring
-                ? "AI thử lại cách này để có thêm bằng chứng (" + evidence + ")."
+                ? "AI đang áp dụng lại cách này để có thêm kết quả kiểm tra (" + evidence + ")."
                 : "Cách này hiệu quả nhất với bạn: " + evidence + ".";
         return new StrategyChoice(sampled.code(), sampled.displayName(), exploring, reason,
                 sampled.teachingInstruction());

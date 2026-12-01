@@ -359,6 +359,10 @@ class TutorQueryTurn {
         response.setGroundingType(codeResponse.getGroundingType());
         response.setCourseId(courseId);
         response.setSupportLevel(codeResponse.getSupportLevel());
+        response.setTeachingStrategy(codeResponse.getTeachingStrategy());
+        response.setTeachingStrategyName(codeResponse.getTeachingStrategyName());
+        response.setTeachingStrategyReason(codeResponse.getTeachingStrategyReason());
+        response.setTeachingStrategyExploring(codeResponse.getTeachingStrategyExploring());
         attachTutorSessionContext(
                 response,
                 request,

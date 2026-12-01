@@ -22,6 +22,10 @@ public class CodeMentorResponse {
     private String groundingType;
     private String sourceDisclosure;
     private String supportLevel;
+    private String teachingStrategy;
+    private String teachingStrategyName;
+    private String teachingStrategyReason;
+    private Boolean teachingStrategyExploring;
 
     @Builder
     public CodeMentorResponse(
@@ -34,7 +38,11 @@ public class CodeMentorResponse {
             String assistantMessageId,
             String groundingType,
             String sourceDisclosure,
-            String supportLevel
+            String supportLevel,
+            String teachingStrategy,
+            String teachingStrategyName,
+            String teachingStrategyReason,
+            Boolean teachingStrategyExploring
     ) {
         setAnswer(answer);
         this.mode = mode;
@@ -46,6 +54,10 @@ public class CodeMentorResponse {
         this.groundingType = groundingType;
         this.sourceDisclosure = sourceDisclosure;
         this.supportLevel = supportLevel;
+        this.teachingStrategy = teachingStrategy;
+        this.teachingStrategyName = teachingStrategyName;
+        this.teachingStrategyReason = teachingStrategyReason;
+        this.teachingStrategyExploring = teachingStrategyExploring;
     }
 
     public void setAnswer(String answer) {

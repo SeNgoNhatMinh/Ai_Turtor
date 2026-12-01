@@ -106,4 +106,18 @@ class StrategyExperimentServiceTest {
             assertTrue(sample > 0 && sample < 1);
         }
     }
+
+    @Test
+    void codeMentorChoosesOnlyCodeFriendlyStrategiesShownInTheCourseTable() {
+        assertEquals(List.of(
+                        TeachingStrategyCatalog.STEP_BY_STEP,
+                        TeachingStrategyCatalog.VISUAL_EXAMPLES,
+                        TeachingStrategyCatalog.CONCRETE_TO_ABSTRACT,
+                        TeachingStrategyCatalog.CODE_WALKTHROUGH),
+                StrategyExperimentService.codeMentorCandidatesFor("CSD201"));
+        assertFalse(StrategyExperimentService.codeMentorCandidatesFor("CEA201")
+                .contains(TeachingStrategyCatalog.CONCEPT_COMPARISON));
+        assertTrue(StrategyExperimentService.candidatesFor("CSD201")
+                .containsAll(StrategyExperimentService.codeMentorCandidatesFor("CSD201")));
+    }
 }
