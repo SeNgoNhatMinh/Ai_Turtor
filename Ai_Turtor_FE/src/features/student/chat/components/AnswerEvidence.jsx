@@ -37,6 +37,10 @@ const reportsInsufficientMaterial = (message) => {
   return mentionsMaterial && saysInsufficient;
 };
 
+// Approved knowledge and teaching notes are stored entries, not PDF files.
+const isOpenableMaterial = (item) => Boolean(item?.materialId)
+  && (!item.sourceKind || item.sourceKind === 'COURSE_MATERIAL');
+
 const deduplicateEvidence = (items = []) => {
   const merged = new Map();
   items.forEach((item) => {
@@ -157,7 +161,7 @@ function AnswerEvidence({ message, sourceMap = {}, onOpenSource }) {
               <span><b>Môn học:</b> {item.courseName || item.courseId || 'Chưa xác định'}</span>
               <span>
                 <b>Tài liệu:</b>{' '}
-                {item.materialId && onOpenSource ? (
+                {isOpenableMaterial(item) && onOpenSource ? (
                   <button
                     type="button"
                     className="source-link answer-evidence-material-link"

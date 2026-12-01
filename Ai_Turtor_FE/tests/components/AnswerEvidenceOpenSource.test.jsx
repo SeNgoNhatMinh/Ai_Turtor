@@ -39,4 +39,21 @@ describe('AnswerEvidence', () => {
 
     expect(onOpenSource).toHaveBeenCalledWith('mat-1', expect.any(String), null);
   });
+
+  it('does not link approved knowledge or teaching notes, which have no PDF', () => {
+    render(<AnswerEvidence
+      message={{
+        ...message,
+        sourceEvidence: [
+          { ...message.sourceEvidence[0], sourceKind: 'SENIOR_APPROVED_KNOWLEDGE', materialTitle: 'Senior-approved knowledge: Servlet' },
+          { ...message.sourceEvidence[0], sourceKind: 'GOLD_QA_TEACHING_NOTE', materialTitle: 'Ghi chú giảng dạy', excerpt: 'Ghi chú: nhắc sinh viên phân biệt doGet và doPost khi xử lý form HTML trong servlet.' },
+        ],
+      }}
+      onOpenSource={vi.fn()}
+    />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Nguồn tham khảo/ }));
+
+    expect(screen.queryByTitle(/Mở tài liệu/)).not.toBeInTheDocument();
+  });
 });
