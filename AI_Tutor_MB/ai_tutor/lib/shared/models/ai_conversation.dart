@@ -1,3 +1,4 @@
+import 'teaching_strategy.dart';
 import '../../core/utils/json_helpers.dart';
 import '../../features/ai_tutor/data/daily_question_quota.dart';
 import 'improve_suggestion.dart';
@@ -113,6 +114,7 @@ class AiMessage {
     this.understandingCheckAttempts = const [],
     this.codeSnippet,
     this.proactive = false,
+    this.teachingStrategy,
   });
 
   final String id;
@@ -137,6 +139,7 @@ class AiMessage {
   final List<UnderstandingCheckAttemptRecord> understandingCheckAttempts;
   final String? codeSnippet;
   final bool proactive;
+  final TeachingStrategyInfo? teachingStrategy;
 
   AiMessage copyWith({
     bool? pinned,
@@ -180,6 +183,7 @@ class AiMessage {
           understandingCheckAttempts ?? this.understandingCheckAttempts,
       codeSnippet: codeSnippet ?? this.codeSnippet,
       proactive: proactive ?? this.proactive,
+      teachingStrategy: teachingStrategy,
     );
   }
 
@@ -241,6 +245,7 @@ class AiMessage {
       ),
       codeSnippet: json['codeSnippet']?.toString(),
       proactive: json['proactive'] == true,
+      teachingStrategy: TeachingStrategyInfo.fromMessageJson(json),
     );
   }
 
@@ -341,6 +346,7 @@ class AiAnswer {
     this.understandingCheckAttempts = const [],
     this.sessionPhase,
     this.suggestedTopics = const [],
+    this.teachingStrategy,
   });
 
   final String answer;
@@ -365,6 +371,7 @@ class AiAnswer {
   final List<UnderstandingCheckAttemptRecord> understandingCheckAttempts;
   final String? sessionPhase;
   final List<String> suggestedTopics;
+  final TeachingStrategyInfo? teachingStrategy;
 
   factory AiAnswer.fromJson(Map<String, dynamic> json) {
     final questionEscalationId =
@@ -409,6 +416,7 @@ class AiAnswer {
       ),
       sessionPhase: json['sessionPhase']?.toString(),
       suggestedTopics: parseStringList(json['suggestedTopics']),
+      teachingStrategy: TeachingStrategyInfo.fromMessageJson(json),
     );
   }
 }

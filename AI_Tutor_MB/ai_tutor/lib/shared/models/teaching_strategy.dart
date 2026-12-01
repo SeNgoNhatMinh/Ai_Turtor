@@ -1,0 +1,104 @@
+/// Cách giảng AI dùng cho một câu trả lời (gửi kèm mỗi tin nhắn AI).
+class TeachingStrategyInfo {
+  const TeachingStrategyInfo({
+    required this.code,
+    required this.name,
+    this.reason = '',
+    this.exploring = false,
+  });
+
+  final String code;
+  final String name;
+  final String reason;
+
+  /// `true` khi AI còn đang áp dụng để lấy thêm kết quả kiểm tra;
+  /// `false` khi cách này đã được chứng minh hợp với sinh viên.
+  final bool exploring;
+
+  /// Đọc các trường phẳng `teachingStrategy*` của tin nhắn hoặc câu trả lời.
+  static TeachingStrategyInfo? fromMessageJson(Map<String, dynamic> json) {
+    final metadata = json['metadata'] is Map
+        ? Map<String, dynamic>.from(json['metadata'] as Map)
+        : const <String, dynamic>{};
+    dynamic read(String key) => json[key] ?? metadata[key];
+
+    final code = read('teachingStrategy')?.toString().trim() ?? '';
+    if (code.isEmpty) return null;
+    final name = read('teachingStrategyName')?.toString().trim() ?? '';
+    final exploring = read('teachingStrategyExploring');
+    return TeachingStrategyInfo(
+      code: code,
+      name: name.isEmpty ? code : name,
+      reason: read('teachingStrategyReason')?.toString().trim() ?? '',
+      exploring: exploring == true || exploring?.toString() == 'true',
+    );
+  }
+}
+
+/// Kết quả của một cách giảng với một sinh viên trong một môn.
+class TeachingStrategyEvidenceRow {
+  const TeachingStrategyEvidenceRow({
+    required this.code,
+    required this.name,
+    this.uses = 0,
+    this.checks = 0,
+    this.correct = 0,
+    this.successPercent,
+    this.best = false,
+  });
+
+  final String code;
+  final String name;
+  final int uses;
+  final int checks;
+  final int correct;
+  final int? successPercent;
+  final bool best;
+
+  factory TeachingStrategyEvidenceRow.fromJson(Map<String, dynamic> json) {
+    int readInt(String key) => (json[key] as num?)?.toInt() ?? 0;
+    final code = json['code']?.toString() ?? '';
+    return TeachingStrategyEvidenceRow(
+      code: code,
+      name: json['name']?.toString() ?? code,
+      uses: readInt('uses'),
+      checks: readInt('checks'),
+      correct: readInt('correct'),
+      successPercent: (json['successPercent'] as num?)?.toInt(),
+      best: json['best'] == true,
+    );
+  }
+
+  /// Cùng cách ghi với web: đã có kết quả, đã dùng nhưng chờ kiểm tra, hoặc chưa dùng.
+  String get valueLabel {
+    if (checks > 0) return '$correct/$checks đúng';
+    if (uses > 0) return 'Đã dùng $uses lần · chờ kiểm tra';
+    return 'Chưa dùng';
+  }
+}
+
+class TeachingStrategySummary {
+  const TeachingStrategySummary({this.strategies = const []});
+
+  final List<TeachingStrategyEvidenceRow> strategies;
+
+  /// Đã áp dụng ít nhất một cách nhưng chưa có câu "Kiểm tra hiểu" nào được trả lời.
+  bool get awaitingCheck =>
+      strategies.any((row) => row.uses > 0) &&
+      strategies.every((row) => row.checks == 0);
+
+  factory TeachingStrategySummary.fromJson(Map<String, dynamic>? json) {
+    final raw = json?['strategies'];
+    if (raw is! List) return const TeachingStrategySummary();
+    return TeachingStrategySummary(
+      strategies: raw
+          .whereType<Map>()
+          .map(
+            (row) => TeachingStrategyEvidenceRow.fromJson(
+              Map<String, dynamic>.from(row),
+            ),
+          )
+          .toList(),
+    );
+  }
+}

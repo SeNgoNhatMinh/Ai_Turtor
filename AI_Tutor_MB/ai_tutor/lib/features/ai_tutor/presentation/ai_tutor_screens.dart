@@ -56,6 +56,7 @@ import 'widgets/lesson_deep_dive_cta.dart';
 import 'widgets/student_own_llm_dialog.dart';
 import 'widgets/tts_widgets.dart';
 import 'widgets/understanding_check_quiz.dart';
+import 'widgets/teaching_strategy_chip.dart';
 
 /// Điểm vào chat sinh viên: mở curriculum trên conversation chưa dùng.
 /// Tutor Session chỉ mở khi sinh viên chủ động bắt đầu buổi học.
@@ -1359,15 +1360,14 @@ class ChatScreen extends HookConsumerWidget {
             learningGuide!.valueOrNull!.welcomeMarkdown,
           );
     final courseGuideSuggestions = courseCurriculumSuggestions
-              .map(
-                (item) => ImproveSuggestionItem.fromLabel(
-                  item.suggestionText,
-                ).copyWith(
-                  interactionType: 'CURRICULUM_STARTER',
-                  chapterTitle: item.chapterTitle,
-                ),
-              )
-              .toList();
+        .map(
+          (item) =>
+              ImproveSuggestionItem.fromLabel(item.suggestionText).copyWith(
+                interactionType: 'CURRICULUM_STARTER',
+                chapterTitle: item.chapterTitle,
+              ),
+        )
+        .toList();
     final ttsScope = ttsScopeForChat(
       userId: ref.watch(authControllerProvider).valueOrNull?.userId,
       courseId: activeCourse?.id,
@@ -1606,7 +1606,9 @@ class ChatScreen extends HookConsumerWidget {
         sendStudyPromptInChat(
           prompt,
           displayMessage: text,
-          interactionType: isGuidedLessonPrompt(prompt) ? 'GUIDED_LESSON' : null,
+          interactionType: isGuidedLessonPrompt(prompt)
+              ? 'GUIDED_LESSON'
+              : null,
           clickedSuggestion: text,
           studySuggestionKey: studySuggestionKey,
           chapterTitle: chapter.isEmpty ? null : chapter,
@@ -2503,12 +2505,13 @@ class ChatScreen extends HookConsumerWidget {
                           consumedKeys.contains(currentLearnedSuggestion.key))
                         currentLearnedSuggestion,
                       ...curriculumSuggestions.map(
-                        (item) => ImproveSuggestionItem.fromLabel(
-                          item.suggestionText,
-                        ).copyWith(
-                          interactionType: 'CURRICULUM_STARTER',
-                          chapterTitle: item.chapterTitle,
-                        ),
+                        (item) =>
+                            ImproveSuggestionItem.fromLabel(
+                              item.suggestionText,
+                            ).copyWith(
+                              interactionType: 'CURRICULUM_STARTER',
+                              chapterTitle: item.chapterTitle,
+                            ),
                       ),
                       ...pathSuggestions,
                       ...nextLessonTips.map(ImproveSuggestionItem.fromLabel),
@@ -2549,8 +2552,7 @@ class ChatScreen extends HookConsumerWidget {
                                           final draft = ref.read(
                                             guidedPracticeDraftsProvider,
                                           )[message.id];
-                                          if (draft == null ||
-                                              draft.reviewed) {
+                                          if (draft == null || draft.reviewed) {
                                             return;
                                           }
                                           sendFinishedWorkReview(
@@ -2689,6 +2691,21 @@ class ChatScreen extends HookConsumerWidget {
                               ),
                             ),
                           ),
+                          if (!message.isUser &&
+                              !isWelcomeTurn &&
+                              !isRetryableError &&
+                              message.teachingStrategy != null)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                left: 48,
+                                bottom: Insets.sm,
+                              ),
+                              child: TeachingStrategyChip(
+                                strategy: message.teachingStrategy!,
+                                studentId: ref.read(currentUserIdProvider),
+                                courseId: activeCourse?.code.trim() ?? '',
+                              ),
+                            ),
                           if (curriculumSuggestions.isNotEmpty && isWelcomeTurn)
                             Padding(
                               padding: const EdgeInsets.only(

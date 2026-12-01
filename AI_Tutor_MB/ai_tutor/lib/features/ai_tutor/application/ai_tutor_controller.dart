@@ -798,6 +798,7 @@ class ChatController
         conversationId: effectiveConversationId,
         understandingCheck: answer.understandingCheck,
         understandingCheckAttempts: answer.understandingCheckAttempts,
+        teachingStrategy: answer.teachingStrategy,
       );
       if (!answer.escalated &&
           answer.questionEscalationId == null &&
@@ -1454,6 +1455,10 @@ class ChatController
           ).isNotEmpty
           ? serverAi.understandingSelectedKey
           : fallbackAi.understandingSelectedKey,
+      teachingStrategy:
+          answer.teachingStrategy ??
+          serverAi.teachingStrategy ??
+          fallbackAi.teachingStrategy,
     );
     return merged;
   }
