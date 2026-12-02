@@ -11,6 +11,8 @@ import {
   sessionHeadline,
   studentInitials,
   supportLevelLabel,
+  toStudentQuestion,
+  toStudyTopic,
   uniqueClassScopes,
 } from '../src/features/teacher/tutoring/teacherTutoringStudents.js';
 
@@ -146,4 +148,34 @@ test('pairs student and tutor transcript messages into chat turns', () => {
   assert.equal(turns[0].student.content, 'JSP là gì?');
   assert.equal(turns[0].tutor.role, 'ASSISTANT');
   assert.equal(turns[1].student, null);
+});
+
+test('turns study requests into topics and keeps plain topic names as written', () => {
+  assert.equal(toStudyTopic('Hôm nay tôi muốn học bài cấu trúc điều kiện và rẽ nhánh'), 'Cấu trúc điều kiện và rẽ nhánh');
+  assert.equal(toStudyTopic('Tôi muốn học về Files'), 'Files');
+  assert.equal(toStudyTopic('Đào sâu: Vòng lặp for'), 'Vòng lặp for');
+  assert.equal(toStudyTopic('jsp'), 'jsp');
+});
+
+test('keeps questions the student typed and drops prompts the app sent for them', () => {
+  assert.equal(toStudentQuestion('Core đa lõi chia sẻ cache thế nào?'), 'Core đa lõi chia sẻ cache thế nào?');
+  assert.equal(toStudentQuestion('Đào sâu: Sử dụng request.getParameter'), 'Sử dụng request.getParameter');
+  assert.equal(toStudentQuestion('Ôn lại sau câu trả lời chưa đúng. Học sinh đã hoàn thành quiz'), '');
+  assert.equal(toStudentQuestion('Mình điền bài tập có hướng dẫn như sau:\n```\nint x;\n```'), '');
+  assert.equal(toStudentQuestion('Câu 1: ...? Các lựa chọn: A. B. C.'), '');
+});
+
+test('student rows show topics, real questions and no default weak label', () => {
+  const rows = buildClassStudentRows({
+    roster: [{ studentId: 'student-1', studentName: 'Nguyen Van A' }],
+    memories: [{
+      studentId: 'student-1',
+      learnedTopics: ['Hôm nay tôi muốn học bài cấu trúc điều kiện và rẽ nhánh'],
+      recentQuestions: ['Ôn lại sau câu trả lời chưa đúng. Các lựa chọn: A', 'Vì sao else không chạy?'],
+      weakTopics: ['Code debugging', 'Vòng lặp while'],
+    }],
+  });
+  assert.deepEqual(rows[0].studiedTopics, ['Cấu trúc điều kiện và rẽ nhánh']);
+  assert.deepEqual(rows[0].recentQuestions, ['Vì sao else không chạy?']);
+  assert.deepEqual(rows[0].weakTopics, ['Vòng lặp while']);
 });

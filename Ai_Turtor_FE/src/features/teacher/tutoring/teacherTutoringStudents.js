@@ -85,6 +85,38 @@ function isMemoryMetaPhrase(text) {
   return META_TOPIC_RE.test(String(text || '').trim());
 }
 
+// "Hôm nay tôi muốn học bài cấu trúc điều kiện" is how a lesson was requested, not the topic.
+const STUDY_REQUEST_PREFIX_RE = /^(?:hôm nay\s+)?(?:tôi|mình|em)\s+(?:muốn|cần)\s+(?:học|tìm hiểu|ôn)(?:\s+(?:bài|về|lại))*\s*[:-]?\s*/i;
+const LESSON_PREFIX_RE = /^(?:đào sâu(?:\s+bài\s+\d+)?|bài\s+\d+)\s*[:.-]\s*/i;
+
+/** The topic a study request names, e.g. "Hôm nay tôi muốn học về Files" -> "Files". */
+export function toStudyTopic(text) {
+  const original = String(text || '').replace(/\s+/g, ' ').trim();
+  const topic = original.replace(LESSON_PREFIX_RE, '').replace(STUDY_REQUEST_PREFIX_RE, '').trim();
+  if (!topic || topic === original) return topic;
+  // Only re-capitalize what was mid-sentence; names like "jsp" stay as written.
+  return topic.charAt(0).toLocaleUpperCase('vi') + topic.slice(1);
+}
+
+// Openings of messages the app sends for the student (quiz reviews, practice checks).
+// Mirrors LearningMemoryText on the backend, which now keeps these out of new memory.
+const SYSTEM_PROMPT_RE = /^(?:ôn lại sau câu|học sinh đã |mình điền bài tập có hướng dẫn|hãy chấm:|nhờ kiểm tra phần mình điền|em đã chọn:)/i;
+const SYSTEM_PROMPT_MARKERS = /các lựa chọn:|em đã chọn:/i;
+const MAX_QUESTION_LENGTH = 140;
+
+/** A question the student actually typed, shortened for an overview; '' for app-generated prompts. */
+export function toStudentQuestion(text) {
+  const raw = String(text || '').trim();
+  if (!raw || SYSTEM_PROMPT_MARKERS.test(raw)) return '';
+  let question = raw.split(/\r?\n/)[0].replace(LESSON_PREFIX_RE, '').trim();
+  if (!question || SYSTEM_PROMPT_RE.test(question)) return '';
+  if (question.length > MAX_QUESTION_LENGTH) question = `${question.slice(0, MAX_QUESTION_LENGTH - 1).trim()}…`;
+  return question;
+}
+
+// Labels the backend assigned by default, not from evidence of a weakness.
+const GENERIC_WEAK_TOPIC_RE = /^code debugging$/i;
+
 export function isShortStudyTopic(text) {
   const topic = String(text || '').trim();
   if (!topic || topic.length > 56 || isMemoryMetaPhrase(topic)) return false;
@@ -129,10 +161,10 @@ export function formatTutorWhen(value) {
 }
 
 export function sessionHeadline(session, fallbackTopics = []) {
-  const topic = String(session?.topic || '').trim();
+  const topic = toStudyTopic(session?.topic);
   if (!isGenericSessionTopic(topic)) return topic;
   const suggested = Array.isArray(session?.suggestedTopics)
-    ? String(session.suggestedTopics[0] || '').trim()
+    ? toStudyTopic(session.suggestedTopics[0])
     : '';
   if (suggested && !isGenericSessionTopic(suggested)) return suggested;
   const fallback = fallbackTopics.find((item) => isShortStudyTopic(item));
@@ -249,14 +281,14 @@ export function buildClassStudentRows({
       const memory = memoryByStudent.get(studentId) || {};
       const studentSessions = sortByRecency(sessionsByStudent.get(studentId) || []);
       const studentSummaries = sortByRecency(summariesByStudent.get(studentId) || []);
-      const learnedTopics = asTextList(memory.learnedTopics).filter(isShortStudyTopic);
+      const learnedTopics = asTextList(memory.learnedTopics).map(toStudyTopic).filter(isShortStudyTopic);
       const sessionTopics = studentSessions
-        .map((session) => String(session?.topic || '').trim())
+        .map((session) => toStudyTopic(session?.topic))
         .filter(isShortStudyTopic);
       const studiedTopics = uniqueTexts([...learnedTopics, ...sessionTopics]);
-      const recentQuestions = uniqueTexts(asTextList(memory.recentQuestions));
+      const recentQuestions = uniqueTexts(asTextList(memory.recentQuestions).map(toStudentQuestion).filter(Boolean));
       const weakTopics = uniqueTexts(asTextList(memory.weakTopics || memory.weakAreas))
-        .filter((item) => !isMemoryMetaPhrase(item));
+        .filter((item) => !isMemoryMetaPhrase(item) && !GENERIC_WEAK_TOPIC_RE.test(item.trim()));
       const latestSession = studentSessions[0] || null;
       const hasActivity = studiedTopics.length > 0
         || recentQuestions.length > 0

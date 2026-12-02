@@ -5,9 +5,6 @@ import { queryKeys } from '../../../app/queryKeys';
 import { getUserFacingError } from '../../../services/apiClient';
 import { teachingBehaviorApi } from '../../../services/teachingBehaviorApi';
 import {
-  AI_SUPPORT_DESCRIPTION,
-  AI_SUPPORT_TITLE,
-  AI_SUPPORT_TRANSPARENCY,
   buildLearningOverview,
   buildTeachingApproaches,
 } from '../../student/learning/aiSupportPresentation';
@@ -335,26 +332,22 @@ export default function StudentTeachingRagPanel({
 
   return (
     <div className="student-rag-panel">
-      <header className="student-rag-panel__intro">
-        <div>
-          <h4>{AI_SUPPORT_TITLE}</h4>
-          <p>{AI_SUPPORT_DESCRIPTION}</p>
-        </div>
-      </header>
-
       <section className="student-rag-card">
         <h5>Tình hình học tập</h5>
+        <p className="student-rag-card__hint">
+          Lấy từ lịch sử học với AI Tutor. Chủ đề đã học chưa phải là đánh giá mức nắm vững; xem phần đánh giá tiến bộ ở trên.
+        </p>
         <div className="student-rag-overview">
           <div>
-            <strong>Kiến thức đã nắm vững</strong>
+            <strong>Chủ đề đã học</strong>
             {learningOverview.masteredTopics.length ? (
               <ul>{learningOverview.masteredTopics.slice(0, 6).map((item) => <li key={item}>{item}</li>)}</ul>
             ) : (
-              <p className="student-rag-card__hint">Chưa có dữ liệu từ quá trình học của sinh viên.</p>
+              <p className="student-rag-card__hint">Sinh viên chưa học chủ đề nào với AI Tutor.</p>
             )}
           </div>
           <div>
-            <strong>Kiến thức cần cải thiện</strong>
+            <strong>Chủ đề cần củng cố</strong>
             {learningOverview.improveTopics.length ? (
               <ul>{learningOverview.improveTopics.slice(0, 6).map((item) => <li key={item}>{item}</li>)}</ul>
             ) : (
@@ -362,11 +355,11 @@ export default function StudentTeachingRagPanel({
             )}
           </div>
           <div>
-            <strong>Kết quả học tập gần đây</strong>
+            <strong>Câu sinh viên hỏi gần đây</strong>
             {learningOverview.recentResults.length ? (
               <ul>{learningOverview.recentResults.slice(0, 5).map((item) => <li key={item}>{item}</li>)}</ul>
             ) : (
-              <p className="student-rag-card__hint">Chưa có câu hỏi hoặc hoạt động học gần đây.</p>
+              <p className="student-rag-card__hint">Sinh viên chưa tự đặt câu hỏi nào gần đây.</p>
             )}
           </div>
         </div>
@@ -389,7 +382,7 @@ export default function StudentTeachingRagPanel({
           </p>
         )}
         <p className="student-rag-card__hint student-rag-card__hint--footer">
-          {AI_SUPPORT_TRANSPARENCY}
+          AI dựa vào kết quả học tập và nhận xét của giảng viên để chọn cách hỗ trợ sinh viên
           {learningOverview.updatedAt ? ` · Cập nhật lần cuối: ${learningOverview.updatedAt}` : ''}
         </p>
       </section>

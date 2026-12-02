@@ -638,7 +638,7 @@ export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId
               </section>
 
               <section className="teacher-detail-section">
-                <h3>Cách AI hỗ trợ bạn học</h3>
+                <h3>Cách AI đang hỗ trợ sinh viên</h3>
                 <StudentTeachingRagPanel
                   studentId={selectedStudent.studentId || selectedStudent.id || ""}
                   courseId={selectedStudent.courseId || activeScope?.courseId || ""}
@@ -646,20 +646,10 @@ export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId
                   triggerToast={triggerToast}
                   masteredTopics={selectedStudent.studiedTopics || selectedStudent.learnedTopics || []}
                   improveTopics={selectedStudent.weakTopics || []}
-                  recentResults={(selectedStudent.recentQuestions || []).map((question) => `Đã hỏi: ${question}`)}
+                  recentResults={selectedStudent.recentQuestions || []}
                 />
               </section>
 
-              {selectedStudent.recentQuestions?.length > 0 && (
-                <section className="teacher-detail-section">
-                  <h3>Câu hỏi gần đây</h3>
-                  <ol className="teacher-question-list">
-                    {selectedStudent.recentQuestions.slice(0, 8).map((question) => (
-                      <li key={question}>{question}</li>
-                    ))}
-                  </ol>
-                </section>
-              )}
             </>
           );
 
