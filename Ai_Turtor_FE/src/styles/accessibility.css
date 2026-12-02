@@ -8,6 +8,22 @@
   cursor: not-allowed;
 }
 
+/* Interaction feedback. :where() keeps specificity at zero, so a component's own
+   cursor, transition or transform still wins. */
+:where(button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a[href], summary, label[for], select) {
+  cursor: pointer;
+}
+
+:where(button, .ant-btn, [role="button"], a[href]) {
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease,
+    box-shadow 160ms ease, transform 120ms ease;
+}
+
+/* A pressed button gives way slightly, so the press registers before the response. */
+:where(button, .ant-btn, [role="button"]):not(:disabled):not([aria-disabled="true"]):active {
+  transform: scale(0.98);
+}
+
 .skip-link {
   position: fixed;
   top: 8px;

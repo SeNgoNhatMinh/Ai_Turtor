@@ -37,6 +37,7 @@ import {
   isFinishedWorkReviewQuestion,
 } from '../understandingCheck';
 import TutorMascot from '../../../../components/common/TutorMascot';
+import AmbientLight from '../../../../components/common/AmbientLight';
 import { useMarkdownReveal } from '../useMarkdownReveal';
 import TtsMessageAction from './TtsMessageAction';
 import { useMessageAudio } from '../useMessageAudio';
@@ -404,7 +405,8 @@ function ChatMessageList({
             <div className="chat-answer-loading" role="status">Đang tải cuộc trò chuyện...</div>
           ) : (
             // Shown only when the course has no curriculum overview to open on.
-            <div className="chat-empty-state">
+            <div className="chat-empty-state has-ambient-light">
+              <AmbientLight variant="page" />
               <TutorMascot size="lg" className="chat-empty-mascot" />
               <div className="chat-empty-copy">
                 <h2>{courseId ? `Hỏi AI Tutor về môn ${courseId}` : 'Hỏi AI Tutor về môn học'}</h2>
@@ -456,7 +458,7 @@ function ChatMessageList({
                 <div
                 key={messageKey}
                 data-chat-message-key={messageKey}
-                className={`chat-message-turn ${highlightedMessageKey === messageKey ? 'chat-message-turn--highlighted' : ''}`}
+                className={`chat-message-turn ${highlightedMessageKey === messageKey ? 'chat-message-turn--highlighted' : ''}${message.revealAnswer ? ' chat-message-turn--fresh' : ''}`}
               >
                 {String(message.question || '').trim() ? (
                   <div className={`chat-gpt-message-row ${remediationRequest ? 'learning-event' : 'user'}`}>

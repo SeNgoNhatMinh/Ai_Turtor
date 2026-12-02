@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import LoginAuthCard from './components/LoginAuthCard';
+import AmbientLight from '../../components/common/AmbientLight';
 import { useAuthForm } from './hooks/useAuthForm';
 
 function LoginPage({ onLoginSuccess, triggerToast }) {
@@ -15,7 +16,8 @@ function LoginPage({ onLoginSuccess, triggerToast }) {
   }, []);
 
   return (
-    <main ref={pageRef} className="login-page">
+    <main ref={pageRef} className="login-page has-ambient-light">
+      <AmbientLight variant="login" fixed />
       <div className="login-shell">
         <LoginAuthCard {...authForm} />
       </div>

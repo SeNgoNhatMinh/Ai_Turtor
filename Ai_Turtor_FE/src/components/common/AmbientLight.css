@@ -1,0 +1,126 @@
+/* Decorative light behind content. The container gets `isolation: isolate`
+   (.has-ambient-light), so z-index: -1 paints the light above the container's own
+   background but below all of its content, without touching the children. */
+.has-ambient-light {
+  isolation: isolate;
+}
+
+.ambient-light {
+  --ambient-x: 0px;
+  --ambient-y: 0px;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.ambient-light--fixed {
+  position: fixed;
+}
+
+.ambient-light__glow,
+.ambient-light__spot {
+  position: absolute;
+  border-radius: 50%;
+}
+
+/* Two slow-moving glows. Only transform animates, so the compositor does the work. */
+.ambient-light__glow {
+  width: 55%;
+  aspect-ratio: 1;
+  animation: ambient-drift-a 14s ease-in-out infinite alternate;
+}
+
+.ambient-light__glow--a {
+  top: -25%;
+  right: -12%;
+}
+
+.ambient-light__glow--b {
+  bottom: -30%;
+  left: -10%;
+  animation-name: ambient-drift-b;
+  animation-duration: 18s;
+}
+
+/* The pointer light: hidden until the pointer first moves, then follows it. */
+.ambient-light__spot {
+  top: 0;
+  left: 0;
+  width: 520px;
+  height: 520px;
+  opacity: 0;
+  transform: translate3d(calc(var(--ambient-x) - 50%), calc(var(--ambient-y) - 50%), 0);
+  transition: opacity 600ms ease;
+}
+
+.ambient-light[data-following='true'] .ambient-light__spot {
+  opacity: 1;
+}
+
+@keyframes ambient-drift-a {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(-8%, 10%, 0) scale(1.12); }
+}
+
+@keyframes ambient-drift-b {
+  from { transform: translate3d(0, 0, 0) scale(1.05); }
+  to { transform: translate3d(10%, -6%, 0) scale(0.95); }
+}
+
+/* ---- Variants ---- */
+
+/* Navy hero (student dashboard): warm and sky glows, soft white pointer light. */
+.ambient-light--hero .ambient-light__glow--a {
+  background: radial-gradient(circle, rgba(243, 112, 33, 0.5) 0%, rgba(243, 112, 33, 0) 66%);
+}
+.ambient-light--hero .ambient-light__glow--b {
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.42) 0%, rgba(56, 189, 248, 0) 66%);
+}
+.ambient-light--hero .ambient-light__spot {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0) 60%);
+}
+
+/* Light surfaces (empty chat): barely tinted, so reading text stays untouched. */
+.ambient-light--page .ambient-light__glow--a {
+  background: radial-gradient(circle, rgba(11, 59, 130, 0.12) 0%, rgba(11, 59, 130, 0) 68%);
+}
+.ambient-light--page .ambient-light__glow--b {
+  background: radial-gradient(circle, rgba(243, 112, 33, 0.12) 0%, rgba(243, 112, 33, 0) 68%);
+}
+.ambient-light--page .ambient-light__spot {
+  background: radial-gradient(circle, rgba(11, 59, 130, 0.1) 0%, rgba(11, 59, 130, 0) 62%);
+}
+
+:is(.app-container.dark, body.theme-dark) .ambient-light--page .ambient-light__glow--a {
+  background: radial-gradient(circle, rgba(147, 197, 253, 0.16) 0%, rgba(147, 197, 253, 0) 66%);
+}
+:is(.app-container.dark, body.theme-dark) .ambient-light--page .ambient-light__glow--b {
+  background: radial-gradient(circle, rgba(251, 146, 60, 0.13) 0%, rgba(251, 146, 60, 0) 66%);
+}
+:is(.app-container.dark, body.theme-dark) .ambient-light--page .ambient-light__spot {
+  background: radial-gradient(circle, rgba(147, 197, 253, 0.16) 0%, rgba(147, 197, 253, 0) 60%);
+}
+
+/* Login: the illustration already has colour; only a soft light follows the pointer. */
+.ambient-light--login .ambient-light__glow {
+  display: none;
+}
+.ambient-light--login .ambient-light__spot {
+  width: 560px;
+  height: 560px;
+  /* Warm sunlight: visible on the bright illustration without washing it out. */
+  background: radial-gradient(circle, rgba(255, 214, 153, 0.55) 0%, rgba(255, 196, 120, 0.18) 38%, rgba(255, 196, 120, 0) 62%);
+  mix-blend-mode: screen;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-light__glow {
+    animation: none;
+  }
+  .ambient-light__spot {
+    display: none;
+  }
+}

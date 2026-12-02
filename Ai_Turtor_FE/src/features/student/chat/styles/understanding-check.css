@@ -1,9 +1,11 @@
 .understanding-check {
   margin: 0.85rem 0 0.35rem;
   padding: 0.85rem 0.95rem 0.9rem;
-  border: 1px solid #e7e5e4;
+  border: 1px solid var(--color-card-border);
+  /* The one accent in an answer: the check is where the student acts. */
+  border-left: 3px solid var(--color-action-primary);
   border-radius: 14px;
-  background: #fffdfb;
+  background: var(--color-card-bg);
 }
 
 .understanding-check__header {
@@ -179,8 +181,9 @@
 }
 
 :is(.app-container.dark, body.theme-dark) .understanding-check {
-  border-color: #2a2a2a;
-  background: #111111;
+  border-color: var(--color-card-border);
+  border-left-color: #f37021;
+  background: var(--color-surface-subtle);
 }
 
 :is(.app-container.dark, body.theme-dark) .understanding-check__header,

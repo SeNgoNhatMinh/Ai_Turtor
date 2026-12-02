@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { LoadingOutlined } from '@ant-design/icons';
+// Three pulsing dots: the conversational "tutor is answering" cue.
 
 const STEPS = [
   'Đang phân tích yêu cầu học tập',
@@ -24,7 +24,7 @@ function ChatLoadingSteps() {
 
   return (
     <div className="chat-loading-steps" role="status" aria-live="polite">
-      <LoadingOutlined spin aria-hidden="true" />
+      <span className="chat-typing-dots" aria-hidden="true"><i /><i /><i /></span>
       <div>
         <span>{STEPS[stepIndex]}</span>
         <small>
