@@ -288,14 +288,14 @@ public class CourseCurriculumOverviewService {
         // Books that group chapters under parts ("PART ONE" > "Chapter 1") keep one
         // stray chapter (often "Chapter 0") at the top level; the level holding the
         // most "Chapter N" headings is the chapter level.
-        Integer chapterLevel = numberedChapterLevel(bookmarks);
-        if (chapterLevel == null) {
-            chapterLevel = perLevel.entrySet().stream()
-                    .filter(entry -> entry.getValue() >= MIN_CHAPTERS_PER_LEVEL)
-                    .map(Map.Entry::getKey)
-                    .findFirst()
-                    .orElse(null);
-        }
+        Integer numberedLevel = numberedChapterLevel(bookmarks);
+        final Integer chapterLevel = numberedLevel != null
+                ? numberedLevel
+                : perLevel.entrySet().stream()
+                        .filter(entry -> entry.getValue() >= MIN_CHAPTERS_PER_LEVEL)
+                        .map(Map.Entry::getKey)
+                        .findFirst()
+                        .orElse(null);
         if (chapterLevel == null || perLevel.size() == 1) {
             return usable;
         }
