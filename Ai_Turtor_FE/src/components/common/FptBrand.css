@@ -62,11 +62,11 @@
   font-size: 1rem;
 }
 
-.app-container.dark .fpt-brand {
+:is(.app-container.dark, body.theme-dark) .fpt-brand {
   color: #f8fafc;
 }
 
-.app-container.dark .fpt-brand__copy small {
+:is(.app-container.dark, body.theme-dark) .fpt-brand__copy small {
   color: #cbd5e1;
 }
 

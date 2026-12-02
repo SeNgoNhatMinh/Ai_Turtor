@@ -95,20 +95,20 @@
   opacity: 1 !important;
 }
 
-.app-container.dark .ant-btn-primary:disabled,
-.app-container.dark .ant-btn-primary.ant-btn-disabled,
-.app-container.dark .ant-btn-color-primary.ant-btn-variant-solid:disabled,
-.app-container.dark .ant-btn-color-primary.ant-btn-variant-solid.ant-btn-disabled {
+:is(.app-container.dark, body.theme-dark) .ant-btn-primary:disabled,
+:is(.app-container.dark, body.theme-dark) .ant-btn-primary.ant-btn-disabled,
+:is(.app-container.dark, body.theme-dark) .ant-btn-color-primary.ant-btn-variant-solid:disabled,
+:is(.app-container.dark, body.theme-dark) .ant-btn-color-primary.ant-btn-variant-solid.ant-btn-disabled {
   color: #fafafa !important;
   background: color-mix(in srgb, var(--role-accent, #f37021) 46%, #18181b) !important;
 }
 
-.app-container.dark .ant-btn-default:disabled,
-.app-container.dark .ant-btn-default.ant-btn-disabled,
-.app-container.dark .ant-btn-variant-outlined:disabled,
-.app-container.dark .ant-btn-variant-outlined.ant-btn-disabled,
-.app-container.dark .ant-btn-variant-dashed:disabled,
-.app-container.dark .ant-btn-variant-dashed.ant-btn-disabled {
+:is(.app-container.dark, body.theme-dark) .ant-btn-default:disabled,
+:is(.app-container.dark, body.theme-dark) .ant-btn-default.ant-btn-disabled,
+:is(.app-container.dark, body.theme-dark) .ant-btn-variant-outlined:disabled,
+:is(.app-container.dark, body.theme-dark) .ant-btn-variant-outlined.ant-btn-disabled,
+:is(.app-container.dark, body.theme-dark) .ant-btn-variant-dashed:disabled,
+:is(.app-container.dark, body.theme-dark) .ant-btn-variant-dashed.ant-btn-disabled {
   color: #e4e4e7 !important;
   background: #27272a !important;
   border-color: #71717a !important;

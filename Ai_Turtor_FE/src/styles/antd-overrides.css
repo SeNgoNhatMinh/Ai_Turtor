@@ -90,7 +90,7 @@ textarea.ant-input:focus::placeholder {
 
 /* App-only neutral polish. Login keeps its FPT orange hero treatment. */
 .app-container.light {
-    background: #F7F7F5 !important;
+    background: var(--color-bg-dark) !important;
 }
 
 .app-container.light .top-nav,
@@ -161,9 +161,9 @@ textarea.ant-input:focus::placeholder {
 .sidebar-nav-tooltip .ant-tooltip-inner,
 .sidebar-nav-tooltip.ant-tooltip .ant-tooltip-inner,
 .sidebar-nav-tooltip .ant-tooltip-content .ant-tooltip-inner {
-    background: #FFFFFF !important;
-    color: #374151 !important;
-    border: 1px solid #E5E7EB;
+    background: var(--color-card-bg) !important;
+    color: var(--color-text-body) !important;
+    border: 1px solid var(--color-card-border);
     box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
     font-weight: 600;
 }
@@ -178,21 +178,21 @@ textarea.ant-input:focus::placeholder {
 
 .sidebar-nav-tooltip .ant-tooltip-inner *,
 .sidebar-nav-tooltip.ant-tooltip .ant-tooltip-inner * {
-    color: #374151 !important;
+    color: var(--color-text-body) !important;
 }
 
 .sidebar-nav-tooltip .ant-tooltip-inner .sidebar-tooltip-text,
 .sidebar-nav-tooltip.ant-tooltip .ant-tooltip-inner .sidebar-tooltip-text {
-    color: #202123 !important;
+    color: var(--color-text-main) !important;
 }
 
 .sidebar-nav-tooltip .ant-tooltip-arrow::before,
 .sidebar-nav-tooltip.ant-tooltip .ant-tooltip-arrow::before {
-    background: #FFFFFF !important;
-    border: 1px solid #E5E7EB;
+    background: var(--color-card-bg) !important;
+    border: 1px solid var(--color-card-border);
 }
 
-.app-container.dark .sidebar-nav-tooltip .ant-tooltip-inner,
+:is(.app-container.dark, body.theme-dark) .sidebar-nav-tooltip .ant-tooltip-inner,
 body:has(.app-container.dark) .sidebar-nav-tooltip .ant-tooltip-inner,
 body:has(.app-container.dark) .sidebar-nav-tooltip.ant-tooltip .ant-tooltip-inner {
     background: #202123 !important;
@@ -200,13 +200,13 @@ body:has(.app-container.dark) .sidebar-nav-tooltip.ant-tooltip .ant-tooltip-inne
     border-color: #3F3F46;
 }
 
-.app-container.dark .sidebar-nav-tooltip .ant-tooltip-inner *,
+:is(.app-container.dark, body.theme-dark) .sidebar-nav-tooltip .ant-tooltip-inner *,
 body:has(.app-container.dark) .sidebar-nav-tooltip .ant-tooltip-inner *,
 body:has(.app-container.dark) .sidebar-nav-tooltip.ant-tooltip .ant-tooltip-inner * {
     color: #F9FAFB !important;
 }
 
-.app-container.dark .sidebar-nav-tooltip .ant-tooltip-arrow::before,
+:is(.app-container.dark, body.theme-dark) .sidebar-nav-tooltip .ant-tooltip-arrow::before,
 body:has(.app-container.dark) .sidebar-nav-tooltip .ant-tooltip-arrow::before,
 body:has(.app-container.dark) .sidebar-nav-tooltip.ant-tooltip .ant-tooltip-arrow::before {
     background: #202123 !important;
@@ -426,6 +426,13 @@ body:has(.app-container.dark) .sidebar-nav-tooltip.ant-tooltip .ant-tooltip-arro
   background: linear-gradient(180deg, var(--color-navigation) 0%, var(--color-navigation-soft) 100%) !important;
 }
 
+/* Dark mode keeps the student's FPT navy sidebar like the other roles keep theirs.
+   Fixed values: in dark mode --color-navigation-soft becomes a light text blue. */
+.app-container.role-student.dark .main-sidebar {
+  background: linear-gradient(180deg, #001b3d 0%, #0b3b82 100%) !important;
+  box-shadow: 14px 0 36px rgba(0, 27, 61, 0.24);
+}
+
 .app-container:is(.role-teacher, .role-senior, .role-admin) .main-sidebar {
   background: linear-gradient(180deg, var(--role-nav-start) 0%, var(--role-nav-end) 100%) !important;
   box-shadow: 14px 0 36px color-mix(in srgb, var(--role-nav-start) 24%, transparent);
@@ -564,134 +571,134 @@ body:has(.app-container.dark) .sidebar-nav-tooltip.ant-tooltip .ant-tooltip-arro
 }
 
 /* ===== Global dark-mode text overrides ===== */
-.app-container.dark .ant-upload-text {
+:is(.app-container.dark, body.theme-dark) .ant-upload-text {
   color: #f3f4f6 !important;
 }
 
-.app-container.dark .ant-upload-hint {
+:is(.app-container.dark, body.theme-dark) .ant-upload-hint {
   color: #94a3b8 !important;
 }
 
-.app-container.dark .portal-section .ant-table-thead > tr > th {
+:is(.app-container.dark, body.theme-dark) .portal-section .ant-table-thead > tr > th {
   background: rgba(243, 112, 33, 0.1) !important;
   color: #cbd5e1 !important;
   border-bottom-color: rgba(243, 112, 33, 0.25) !important;
 }
 
-.app-container.dark .ant-upload-drag {
+:is(.app-container.dark, body.theme-dark) .ant-upload-drag {
   border-color: rgba(243, 112, 33, 0.3) !important;
   background: rgba(243, 112, 33, 0.06) !important;
 }
 
-.app-container.dark .ant-table-thead > tr > th {
+:is(.app-container.dark, body.theme-dark) .ant-table-thead > tr > th {
   background: #111827 !important;
   color: #cbd5e1 !important;
 }
 
-.app-container.dark .ant-table-tbody > tr > td {
+:is(.app-container.dark, body.theme-dark) .ant-table-tbody > tr > td {
   color: #e4e7ec;
 }
 
-.app-container.dark .ant-table-tbody > tr:hover > td {
+:is(.app-container.dark, body.theme-dark) .ant-table-tbody > tr:hover > td {
   background: #182131 !important;
 }
 
-.app-container.dark .ant-empty-description {
+:is(.app-container.dark, body.theme-dark) .ant-empty-description {
   color: #94a3b8 !important;
 }
 
-.app-container.dark .ant-list-item {
+:is(.app-container.dark, body.theme-dark) .ant-list-item {
   color: #e4e7ec;
 }
 
-.app-container.dark .ant-alert-message {
+:is(.app-container.dark, body.theme-dark) .ant-alert-message {
   color: #f3f4f6;
 }
 
-.app-container.dark .ant-alert-description {
+:is(.app-container.dark, body.theme-dark) .ant-alert-description {
   color: #cbd5e1;
 }
 
-.app-container.dark .ant-select-selection-item,
-.app-container.dark .ant-select-selection-placeholder {
+:is(.app-container.dark, body.theme-dark) .ant-select-selection-item,
+:is(.app-container.dark, body.theme-dark) .ant-select-selection-placeholder {
   color: #e4e7ec !important;
 }
 
-.app-container.dark .ant-radio-wrapper,
-.app-container.dark .ant-checkbox-wrapper {
+:is(.app-container.dark, body.theme-dark) .ant-radio-wrapper,
+:is(.app-container.dark, body.theme-dark) .ant-checkbox-wrapper {
   color: #e4e7ec;
 }
 
-.app-container.dark .ant-switch-inner-checked,
-.app-container.dark .ant-switch-inner-unchecked {
+:is(.app-container.dark, body.theme-dark) .ant-switch-inner-checked,
+:is(.app-container.dark, body.theme-dark) .ant-switch-inner-unchecked {
   color: #ffffff;
 }
 
-.app-container.dark .ant-pagination-item a {
+:is(.app-container.dark, body.theme-dark) .ant-pagination-item a {
   color: #cbd5e1;
 }
 
-.app-container.dark .ant-pagination-item-active a {
+:is(.app-container.dark, body.theme-dark) .ant-pagination-item-active a {
   color: #ffffff;
 }
 
-.app-container.dark .ant-breadcrumb-link,
-.app-container.dark .ant-breadcrumb-separator {
+:is(.app-container.dark, body.theme-dark) .ant-breadcrumb-link,
+:is(.app-container.dark, body.theme-dark) .ant-breadcrumb-separator {
   color: #94a3b8;
 }
 
-.app-container.dark .ant-breadcrumb-link:last-child {
+:is(.app-container.dark, body.theme-dark) .ant-breadcrumb-link:last-child {
   color: #f3f4f6;
 }
 
-.app-container.dark .ant-tag {
+:is(.app-container.dark, body.theme-dark) .ant-tag {
   color: #e4e7ec;
 }
 
-.app-container.dark .ant-popover-title {
+:is(.app-container.dark, body.theme-dark) .ant-popover-title {
   color: #f3f4f6;
 }
 
-.app-container.dark .ant-popover-inner-content {
+:is(.app-container.dark, body.theme-dark) .ant-popover-inner-content {
   color: #e4e7ec;
 }
 
-.app-container.dark .ant-tooltip-inner {
+:is(.app-container.dark, body.theme-dark) .ant-tooltip-inner {
   color: #f3f4f6;
 }
 
-.app-container.dark .ant-badge-status-text {
+:is(.app-container.dark, body.theme-dark) .ant-badge-status-text {
   color: #e4e7ec;
 }
 
-.app-container.dark .ant-collapse-header {
+:is(.app-container.dark, body.theme-dark) .ant-collapse-header {
   color: #f3f4f6 !important;
 }
 
-.app-container.dark .ant-collapse-content {
+:is(.app-container.dark, body.theme-dark) .ant-collapse-content {
   color: #e4e7ec;
 }
 
-.app-container.dark .ant-steps-item-title {
+:is(.app-container.dark, body.theme-dark) .ant-steps-item-title {
   color: #e4e7ec !important;
 }
 
-.app-container.dark .ant-steps-item-description {
+:is(.app-container.dark, body.theme-dark) .ant-steps-item-description {
   color: #94a3b8 !important;
 }
 
-.app-container.dark .ant-dropdown-menu-item {
+:is(.app-container.dark, body.theme-dark) .ant-dropdown-menu-item {
   color: #e4e7ec;
 }
 
-.app-container.dark .ant-dropdown-menu-item:hover {
+:is(.app-container.dark, body.theme-dark) .ant-dropdown-menu-item:hover {
   background: #1f1f1f;
 }
 
-.app-container.dark .ant-modal-body {
+:is(.app-container.dark, body.theme-dark) .ant-modal-body {
   color: #e4e7ec;
 }
 
-.app-container.dark .ant-drawer-body {
+:is(.app-container.dark, body.theme-dark) .ant-drawer-body {
   color: #e4e7ec;
 }

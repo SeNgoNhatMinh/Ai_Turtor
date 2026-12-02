@@ -8,7 +8,7 @@
   display: flex;
   flex-direction: column;
   position: relative;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--font-sans);
   overflow: hidden;
   container-name: chat-workspace;
   container-type: inline-size;
@@ -426,7 +426,7 @@
   height: 20px;
   padding: 0 7px;
   border-radius: 999px;
-  background: #f4f4f4;
+  background: var(--color-surface-subtle);
   color: #6b7280;
   font-style: normal;
   font-size: 11px;
@@ -449,8 +449,8 @@
   padding: 0 8px 0 11px;
   border: 1px solid #e5e7eb;
   border-radius: 999px;
-  background: #f7f7f7;
-  color: #202123;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-main);
   font-size: 12px;
   font-weight: 650;
   cursor: pointer;
@@ -458,7 +458,7 @@
 }
 
 .chat-pinned-topbar-item:hover {
-  background: #eeeeee;
+  background: var(--color-surface-subtle);
   border-color: #d1d5db;
 }
 
@@ -468,7 +468,7 @@
 }
 
 .chat-pinned-topbar-item--disabled:hover {
-  background: #f7f7f7;
+  background: var(--color-surface-subtle);
   border-color: #e5e7eb;
 }
 
@@ -491,6 +491,6 @@
 }
 
 .chat-pinned-unpin:hover {
-  background: #e5e7eb;
-  color: #111827;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-main);
 }

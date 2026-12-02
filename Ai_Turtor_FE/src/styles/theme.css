@@ -2,13 +2,13 @@
    PROFESSIONAL APP OVERRIDES
    ========================================== */
 body {
-    background: #F7F7F5;
-    color: #202123;
+    background: var(--color-bg-dark);
+    color: var(--color-text-main);
 }
 
 body.theme-dark {
-    background: #000000 !important;
-    color: #F9FAFB;
+    background: var(--color-bg-dark) !important;
+    color: var(--color-text-main);
 }
 
 body.theme-dark .ant-app,
@@ -18,7 +18,7 @@ body.theme-dark .ant-dropdown,
 body.theme-dark .ant-select-dropdown,
 body.theme-dark .ant-picker-dropdown,
 body.theme-dark .ant-tooltip {
-    color: #F9FAFB;
+    color: var(--color-text-main);
 }
 
 body.theme-dark .ant-select-dropdown,
@@ -27,15 +27,15 @@ body.theme-dark .ant-picker-panel-container,
 body.theme-dark .ant-modal-content,
 body.theme-dark .ant-popover-inner,
 body.theme-dark .ant-tooltip-inner {
-    background: #0F0F0F !important;
-    border-color: #2A2A2A !important;
+    background: var(--color-card-bg) !important;
+    border-color: var(--color-card-border) !important;
 }
 
 body.theme-dark .ant-select-item,
 body.theme-dark .ant-dropdown-menu-item,
 body.theme-dark .ant-picker-cell,
 body.theme-dark .ant-modal-title {
-    color: #F9FAFB !important;
+    color: var(--color-text-main) !important;
 }
 
 .entity-action-button.ant-btn {
@@ -55,14 +55,14 @@ body.theme-dark .ant-modal-title {
 }
 
 body.theme-dark .entity-action-button.ant-btn,
-.app-container.dark .entity-action-button.ant-btn {
+:is(.app-container.dark, body.theme-dark) .entity-action-button.ant-btn {
     color: #a3a3a3;
 }
 
 body.theme-dark .entity-action-button.ant-btn:hover,
 body.theme-dark .entity-action-button.ant-btn.ant-dropdown-open,
-.app-container.dark .entity-action-button.ant-btn:hover,
-.app-container.dark .entity-action-button.ant-btn.ant-dropdown-open {
+:is(.app-container.dark, body.theme-dark) .entity-action-button.ant-btn:hover,
+:is(.app-container.dark, body.theme-dark) .entity-action-button.ant-btn.ant-dropdown-open {
     background: rgba(255, 255, 255, 0.08) !important;
     color: #f9fafb !important;
 }

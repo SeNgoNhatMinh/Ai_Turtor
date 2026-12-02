@@ -126,31 +126,31 @@
   }
 }
 
-.app-container.dark .ai-support-panel {
+:is(.app-container.dark, body.theme-dark) .ai-support-panel {
   border-color: #343434;
   background: #171717;
 }
 
-.app-container.dark .ai-support-overview__block,
-.app-container.dark .ai-support-approaches li,
-.app-container.dark .ai-support-panel__level {
+:is(.app-container.dark, body.theme-dark) .ai-support-overview__block,
+:is(.app-container.dark, body.theme-dark) .ai-support-approaches li,
+:is(.app-container.dark, body.theme-dark) .ai-support-panel__level {
   background: #212121;
   border-color: #4b5563;
 }
 
-.app-container.dark .ai-support-panel__header h3,
-.app-container.dark .ai-support-overview__block h4,
-.app-container.dark .ai-support-approaches h4,
-.app-container.dark .ai-support-approaches strong {
+:is(.app-container.dark, body.theme-dark) .ai-support-panel__header h3,
+:is(.app-container.dark, body.theme-dark) .ai-support-overview__block h4,
+:is(.app-container.dark, body.theme-dark) .ai-support-approaches h4,
+:is(.app-container.dark, body.theme-dark) .ai-support-approaches strong {
   color: #f3f4f6;
 }
 
-.app-container.dark .ai-support-panel__header p,
-.app-container.dark .ai-support-overview__block ul,
-.app-container.dark .ai-support-approaches span,
-.app-container.dark .ai-support-empty,
-.app-container.dark .ai-support-panel__footer p,
-.app-container.dark .ai-support-panel__footer span,
-.app-container.dark .ai-support-panel__level {
+:is(.app-container.dark, body.theme-dark) .ai-support-panel__header p,
+:is(.app-container.dark, body.theme-dark) .ai-support-overview__block ul,
+:is(.app-container.dark, body.theme-dark) .ai-support-approaches span,
+:is(.app-container.dark, body.theme-dark) .ai-support-empty,
+:is(.app-container.dark, body.theme-dark) .ai-support-panel__footer p,
+:is(.app-container.dark, body.theme-dark) .ai-support-panel__footer span,
+:is(.app-container.dark, body.theme-dark) .ai-support-panel__level {
   color: #c7c7c7;
 }

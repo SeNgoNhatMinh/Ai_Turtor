@@ -283,7 +283,7 @@
 .expert-training__review-list-result span {
   padding: 2px 7px;
   border-radius: 999px;
-  background: #f2f4f7;
+  background: var(--color-surface-subtle);
   font-size: 10px;
   font-weight: 700;
 }
@@ -316,7 +316,7 @@
   min-height: 100%;
   padding: 20px;
   overflow-x: hidden;
-  color: #253047;
+  color: var(--color-text-main);
 }
 
 .expert-training__review-detail-head {
@@ -596,7 +596,7 @@
   height: 20px;
   margin-top: 1px;
   border-radius: 999px;
-  background: #e8eef6;
+  background: var(--color-surface-subtle);
   color: #3d5573;
   font-size: 10px;
   font-weight: 700;
@@ -617,7 +617,7 @@
 }
 
 .expert-exam-panel__icon--before {
-  background: #e8eef6;
+  background: var(--color-surface-subtle);
   color: #3d5573;
 }
 
@@ -656,8 +656,8 @@
 }
 
 .expert-exam-panel__score--neutral {
-  background: #eef2f6;
-  color: #344054;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-body);
 }
 
 .expert-exam-panel__score--success {
@@ -891,45 +891,45 @@
   padding: 32px;
 }
 
-.app-container.dark .expert-training__review-section-heading,
-.app-container.dark .expert-training__review-queue-summary,
-.app-container.dark .expert-training__review-list-item,
-.app-container.dark .expert-training__review-block,
-.app-container.dark .expert-exam-compare-card,
-.app-container.dark .expert-exam-metric,
-.app-container.dark .expert-exam-chip,
-.app-container.dark .expert-exam-panel,
-.app-container.dark .expert-training__review-form,
-.app-container.dark .expert-training__review-actions {
+:is(.app-container.dark, body.theme-dark) .expert-training__review-section-heading,
+:is(.app-container.dark, body.theme-dark) .expert-training__review-queue-summary,
+:is(.app-container.dark, body.theme-dark) .expert-training__review-list-item,
+:is(.app-container.dark, body.theme-dark) .expert-training__review-block,
+:is(.app-container.dark, body.theme-dark) .expert-exam-compare-card,
+:is(.app-container.dark, body.theme-dark) .expert-exam-metric,
+:is(.app-container.dark, body.theme-dark) .expert-exam-chip,
+:is(.app-container.dark, body.theme-dark) .expert-exam-panel,
+:is(.app-container.dark, body.theme-dark) .expert-training__review-form,
+:is(.app-container.dark, body.theme-dark) .expert-training__review-actions {
   border-color: #303947;
   background: #111827;
 }
 
-.app-container.dark .expert-training__review-master-title strong,
-.app-container.dark .expert-training__review-list-title,
-.app-container.dark .expert-training__review-detail-head h4,
-.app-container.dark .expert-training__review-meta-grid strong,
-.app-container.dark .expert-training__review-block h3,
-.app-container.dark .expert-training__review-form-heading h3,
-.app-container.dark .expert-exam-question strong,
-.app-container.dark .expert-exam-compare-card > header strong,
-.app-container.dark .expert-exam-panel__titles > strong,
-.app-container.dark .expert-exam-metric > strong,
-.app-container.dark .expert-exam-chip > strong {
+:is(.app-container.dark, body.theme-dark) .expert-training__review-master-title strong,
+:is(.app-container.dark, body.theme-dark) .expert-training__review-list-title,
+:is(.app-container.dark, body.theme-dark) .expert-training__review-detail-head h4,
+:is(.app-container.dark, body.theme-dark) .expert-training__review-meta-grid strong,
+:is(.app-container.dark, body.theme-dark) .expert-training__review-block h3,
+:is(.app-container.dark, body.theme-dark) .expert-training__review-form-heading h3,
+:is(.app-container.dark, body.theme-dark) .expert-exam-question strong,
+:is(.app-container.dark, body.theme-dark) .expert-exam-compare-card > header strong,
+:is(.app-container.dark, body.theme-dark) .expert-exam-panel__titles > strong,
+:is(.app-container.dark, body.theme-dark) .expert-exam-metric > strong,
+:is(.app-container.dark, body.theme-dark) .expert-exam-chip > strong {
   color: #f1f5f9;
 }
 
-.app-container.dark .expert-training__review-meta-grid > div,
-.app-container.dark .expert-exam-question,
-.app-container.dark .expert-exam-compare-card > header,
-.app-container.dark .expert-exam-panel__head,
-.app-container.dark .expert-exam-panel__body,
-.app-container.dark .expert-training__review-master > .collection-pagination {
+:is(.app-container.dark, body.theme-dark) .expert-training__review-meta-grid > div,
+:is(.app-container.dark, body.theme-dark) .expert-exam-question,
+:is(.app-container.dark, body.theme-dark) .expert-exam-compare-card > header,
+:is(.app-container.dark, body.theme-dark) .expert-exam-panel__head,
+:is(.app-container.dark, body.theme-dark) .expert-exam-panel__body,
+:is(.app-container.dark, body.theme-dark) .expert-training__review-master > .collection-pagination {
   border-color: #303947;
   background: #172131;
 }
 
-.app-container.dark .expert-training__review-list-item.is-active {
+:is(.app-container.dark, body.theme-dark) .expert-training__review-list-item.is-active {
   border-color: #3f6fa8;
   background: #14243a;
 }
@@ -1006,4 +1006,91 @@
   .expert-training__review-actions .ant-btn {
     width: 100%;
   }
+}
+/* Dark mode: tinted status surfaces (from the dark-mode audit). */
+body.theme-dark .expert-training__review-section-icon,
+body.theme-dark .expert-training__review-master-icon,
+body.theme-dark .expert-training__review-block-icon {
+  background: rgba(147, 197, 253, 0.14);
+  color: #bfdbfe;
+}
+
+body.theme-dark .expert-training__review-list-result.is-passed span {
+  background: rgba(74, 222, 128, 0.14);
+  color: #86efac;
+}
+
+body.theme-dark .expert-training__review-list-result.is-revision span {
+  background: rgba(251, 146, 60, 0.14);
+  color: #fdba74;
+}
+
+body.theme-dark .expert-exam-chip--success {
+  background: rgba(74, 222, 128, 0.14);
+  color: #86efac;
+}
+
+body.theme-dark .expert-exam-chip--warning {
+  background: rgba(251, 146, 60, 0.14);
+  color: #fdba74;
+}
+
+body.theme-dark .expert-exam-chip--danger {
+  background: rgba(248, 113, 113, 0.14);
+  color: #fca5a5;
+}
+
+body.theme-dark .expert-exam-hint--warn {
+  background: rgba(251, 146, 60, 0.14);
+  color: #fdba74;
+}
+
+body.theme-dark .expert-exam-hint--ok {
+  background: rgba(74, 222, 128, 0.14);
+  color: #86efac;
+}
+
+body.theme-dark .expert-exam-panel__icon--teacher {
+  background: rgba(251, 146, 60, 0.14);
+  color: #fdba74;
+}
+
+body.theme-dark .expert-exam-panel__icon--after {
+  background: rgba(74, 222, 128, 0.14);
+  color: #86efac;
+}
+
+body.theme-dark .expert-exam-panel__score--success {
+  background: rgba(74, 222, 128, 0.14);
+  color: #86efac;
+}
+
+body.theme-dark .expert-exam-panel__score--warning {
+  background: rgba(251, 146, 60, 0.14);
+  color: #fdba74;
+}
+
+body.theme-dark .expert-exam-panel--teacher .expert-exam-panel__step {
+  background: rgba(251, 146, 60, 0.14);
+  color: #fdba74;
+}
+
+body.theme-dark .expert-exam-panel--after .expert-exam-panel__step {
+  background: rgba(74, 222, 128, 0.14);
+  color: #86efac;
+}
+
+body.theme-dark .expert-exam-metric--success {
+  background: rgba(74, 222, 128, 0.14);
+  color: #86efac;
+}
+
+body.theme-dark .expert-exam-metric--warning {
+  background: rgba(251, 146, 60, 0.14);
+  color: #fdba74;
+}
+
+body.theme-dark .expert-exam-metric--danger {
+  background: rgba(248, 113, 113, 0.14);
+  color: #fca5a5;
 }

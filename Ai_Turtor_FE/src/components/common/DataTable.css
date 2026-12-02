@@ -68,30 +68,30 @@
   text-align: center !important;
 }
 
-.app-container.dark .data-table-card,
+:is(.app-container.dark, body.theme-dark) .data-table-card,
 body.theme-dark .data-table-card {
   border-color: #2f2f2f;
   background: #111111;
 }
 
-.app-container.dark .data-table,
+:is(.app-container.dark, body.theme-dark) .data-table,
 body.theme-dark .data-table {
   color: #f4f4f5;
 }
 
-.app-container.dark .data-table th,
+:is(.app-container.dark, body.theme-dark) .data-table th,
 body.theme-dark .data-table th {
   border-color: #2f2f2f;
   background: #171717;
   color: #c4c4c7;
 }
 
-.app-container.dark .data-table td,
+:is(.app-container.dark, body.theme-dark) .data-table td,
 body.theme-dark .data-table td {
   border-color: #2f2f2f;
 }
 
-.app-container.dark .data-table tbody tr:hover td,
+:is(.app-container.dark, body.theme-dark) .data-table tbody tr:hover td,
 body.theme-dark .data-table tbody tr:hover td {
   background: #191919;
 }
@@ -138,12 +138,12 @@ body.theme-dark .data-table tbody tr:hover td {
     background: var(--color-surface-subtle, #f8fafc);
   }
 
-  .app-container.dark .data-table th:first-child,
+  :is(.app-container.dark, body.theme-dark) .data-table th:first-child,
   body.theme-dark .data-table th:first-child {
     background: #171717;
   }
 
-  .app-container.dark .data-table td:first-child,
+  :is(.app-container.dark, body.theme-dark) .data-table td:first-child,
   body.theme-dark .data-table td:first-child {
     background: #111111;
   }

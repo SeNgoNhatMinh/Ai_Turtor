@@ -344,16 +344,16 @@
   width: 100%;
 }
 
-.app-container.dark .grouped-answer-review__composer {
+:is(.app-container.dark, body.theme-dark) .grouped-answer-review__composer {
   border-color: #334155;
   background: #161b22;
 }
 
-.app-container.dark .grouped-answer-review__composer-head h5 {
+:is(.app-container.dark, body.theme-dark) .grouped-answer-review__composer-head h5 {
   color: #e8eef6;
 }
 
-.app-container.dark .grouped-answer-review__composer-head p {
+:is(.app-container.dark, body.theme-dark) .grouped-answer-review__composer-head p {
   color: #94a3b8;
 }
 
@@ -583,88 +583,88 @@
   border-top: 1px solid var(--color-card-border);
 }
 
-.app-container.dark .answer-review-card {
+:is(.app-container.dark, body.theme-dark) .answer-review-card {
   border-color: #2a2a2a;
   background: #0f0f0f;
   color: #f9fafb;
 }
 
-.app-container.dark .answer-review-tile {
+:is(.app-container.dark, body.theme-dark) .answer-review-tile {
   border-color: #303030;
   background: #121212;
   box-shadow: none;
 }
 
-.app-container.dark .answer-review-tile--watch {
+:is(.app-container.dark, body.theme-dark) .answer-review-tile--watch {
   background: #101010;
 }
 
-.app-container.dark .answer-review-tile--attention {
+:is(.app-container.dark, body.theme-dark) .answer-review-tile--attention {
   border-color: #92400e;
   background: #1c1408;
 }
 
-.app-container.dark .answer-review-tile--red {
+:is(.app-container.dark, body.theme-dark) .answer-review-tile--red {
   border-color: #e11d48;
   background: #2a1016;
 }
 
-.app-container.dark .answer-review-tile h4,
-.app-container.dark .answer-review-tile--red h4 {
+:is(.app-container.dark, body.theme-dark) .answer-review-tile h4,
+:is(.app-container.dark, body.theme-dark) .answer-review-tile--red h4 {
   color: #f9fafb;
 }
 
-.app-container.dark .senior-review-section,
-.app-container.dark .review-stage__heading {
+:is(.app-container.dark, body.theme-dark) .senior-review-section,
+:is(.app-container.dark, body.theme-dark) .review-stage__heading {
   border-color: #303030;
   background: #121212;
 }
 
-.app-container.dark .senior-review-section:hover {
+:is(.app-container.dark, body.theme-dark) .senior-review-section:hover {
   border-color: #525252;
   background: #181818;
 }
 
-.app-container.dark .senior-review-section.is-active {
+:is(.app-container.dark, body.theme-dark) .senior-review-section.is-active {
   border-color: #fb923c;
   background: #21140d;
   color: #fdba74;
 }
 
-.app-container.dark .senior-review-section b,
-.app-container.dark .review-stage__step--neutral {
+:is(.app-container.dark, body.theme-dark) .senior-review-section b,
+:is(.app-container.dark, body.theme-dark) .review-stage__step--neutral {
   background: #292929;
   color: #e5e7eb;
 }
 
-.app-container.dark .senior-review-section.is-active b {
+:is(.app-container.dark, body.theme-dark) .senior-review-section.is-active b {
   background: #f37021;
   color: #ffffff;
 }
 
-.app-container.dark .answer-review-facts,
-.app-container.dark .answer-review-text--answer {
+:is(.app-container.dark, body.theme-dark) .answer-review-facts,
+:is(.app-container.dark, body.theme-dark) .answer-review-text--answer {
   background: #171717;
 }
 
-.app-container.dark .answer-review-text {
+:is(.app-container.dark, body.theme-dark) .answer-review-text {
   border-color: #303030;
   background: #101010;
 }
 
-.app-container.dark .answer-review-text--feedback {
+:is(.app-container.dark, body.theme-dark) .answer-review-text--feedback {
   border-color: #9a4b16;
   background: #25150b;
 }
 
-.app-container.dark .answer-review-text--correction {
+:is(.app-container.dark, body.theme-dark) .answer-review-text--correction {
   border-color: #256d3b;
   background: #0d2215;
 }
 
-.app-container.dark .answer-review-card__header h4,
-.app-container.dark .answer-review-facts strong,
-.app-container.dark .answer-review-text p {
+:is(.app-container.dark, body.theme-dark) .answer-review-card__header h4,
+:is(.app-container.dark, body.theme-dark) .answer-review-facts strong,
+:is(.app-container.dark, body.theme-dark) .answer-review-text p {
   color: #f9fafb;
 }
 
@@ -718,37 +718,37 @@
 }
 
 /* ===== Dark mode — đồng bộ với trang admin (Ant Design darkAlgorithm) ===== */
-.app-container.dark .answer-review-tile {
+:is(.app-container.dark, body.theme-dark) .answer-review-tile {
   border-color: #344054;
   background: #111827;
 }
 
-.app-container.dark .answer-review-tile:hover,
-.app-container.dark .answer-review-tile:focus-visible {
+:is(.app-container.dark, body.theme-dark) .answer-review-tile:hover,
+:is(.app-container.dark, body.theme-dark) .answer-review-tile:focus-visible {
   border-color: #3b82f6;
 }
 
-.app-container.dark .answer-review-tile--watch {
+:is(.app-container.dark, body.theme-dark) .answer-review-tile--watch {
   border-color: #344054;
   background: #0d1522;
 }
 
-.app-container.dark .answer-review-tile--attention {
+:is(.app-container.dark, body.theme-dark) .answer-review-tile--attention {
   border-color: #92600a;
   background: linear-gradient(180deg, #1c1503 0%, #241a05 100%);
 }
 
-.app-container.dark .answer-review-tile--red {
+:is(.app-container.dark, body.theme-dark) .answer-review-tile--red {
   border-color: #9f1239;
   background: linear-gradient(180deg, #22060d 0%, #2b0a12 100%);
 }
 
-.app-container.dark .answer-review-tile--red h4,
-.app-container.dark .answer-review-tile__urgent {
+:is(.app-container.dark, body.theme-dark) .answer-review-tile--red h4,
+:is(.app-container.dark, body.theme-dark) .answer-review-tile__urgent {
   color: #fda4af;
 }
 
-.app-container.dark .answer-review-tile__cta {
+:is(.app-container.dark, body.theme-dark) .answer-review-tile__cta {
   background: rgba(243, 112, 33, 0.2);
   color: #fdba74;
 }

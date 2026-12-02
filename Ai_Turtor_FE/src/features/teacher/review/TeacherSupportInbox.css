@@ -206,9 +206,9 @@
 .teacher-support-master__header .ant-segmented {
   width: 100%;
   padding: 4px;
-  border: 1px solid #e7edf5;
+  border: 1px solid var(--color-card-border);
   border-radius: 12px;
-  background: #f2f5f9;
+  background: var(--color-surface-subtle);
 }
 
 .teacher-support-master__header .ant-segmented-item {
@@ -680,41 +680,41 @@
   justify-self: end;
 }
 
-.app-container.dark .teacher-support-workspace {
+:is(.app-container.dark, body.theme-dark) .teacher-support-workspace {
   --support-navy-soft: rgba(59, 130, 246, 0.13);
   --support-border: #303947;
   --support-muted: #a9b4c4;
 }
 
-.app-container.dark .teacher-support-workspace__heading,
-.app-container.dark .teacher-support-layout,
-.app-container.dark .teacher-support-master__header,
-.app-container.dark .teacher-support-detail,
-.app-container.dark .teacher-support-ticket,
-.app-container.dark .teacher-support-history > section {
+:is(.app-container.dark, body.theme-dark) .teacher-support-workspace__heading,
+:is(.app-container.dark, body.theme-dark) .teacher-support-layout,
+:is(.app-container.dark, body.theme-dark) .teacher-support-master__header,
+:is(.app-container.dark, body.theme-dark) .teacher-support-detail,
+:is(.app-container.dark, body.theme-dark) .teacher-support-ticket,
+:is(.app-container.dark, body.theme-dark) .teacher-support-history > section {
   border-color: var(--support-border);
   background: #111827;
 }
 
-.app-container.dark .teacher-support-master {
+:is(.app-container.dark, body.theme-dark) .teacher-support-master {
   background: #0d141f;
 }
 
-.app-container.dark .teacher-support-workspace__heading h2,
-.app-container.dark .teacher-support-master__header strong,
-.app-container.dark .teacher-support-ticket__topline strong,
-.app-container.dark .teacher-support-ticket__body > p,
-.app-container.dark .teacher-support-detail__header h3,
-.app-container.dark .teacher-final-answer h3,
-.app-container.dark .teacher-final-answer label {
+:is(.app-container.dark, body.theme-dark) .teacher-support-workspace__heading h2,
+:is(.app-container.dark, body.theme-dark) .teacher-support-master__header strong,
+:is(.app-container.dark, body.theme-dark) .teacher-support-ticket__topline strong,
+:is(.app-container.dark, body.theme-dark) .teacher-support-ticket__body > p,
+:is(.app-container.dark, body.theme-dark) .teacher-support-detail__header h3,
+:is(.app-container.dark, body.theme-dark) .teacher-final-answer h3,
+:is(.app-container.dark, body.theme-dark) .teacher-final-answer label {
   color: #f1f5f9;
 }
 
-.app-container.dark .teacher-support-ticket.is-selected,
-.app-container.dark .teacher-final-answer,
-.app-container.dark .teacher-support-history__answer,
-.app-container.dark .teacher-support-detail__empty,
-.app-container.dark .teacher-support-detail__notice {
+:is(.app-container.dark, body.theme-dark) .teacher-support-ticket.is-selected,
+:is(.app-container.dark, body.theme-dark) .teacher-final-answer,
+:is(.app-container.dark, body.theme-dark) .teacher-support-history__answer,
+:is(.app-container.dark, body.theme-dark) .teacher-support-detail__empty,
+:is(.app-container.dark, body.theme-dark) .teacher-support-detail__notice {
   border-color: #3d4a5d !important;
   background: #172131 !important;
 }
@@ -810,56 +810,62 @@
 }
 
 /* ===== Dark mode — đồng bộ với trang admin (Ant Design darkAlgorithm) ===== */
-.app-container.dark .teacher-support-workspace {
+:is(.app-container.dark, body.theme-dark) .teacher-support-workspace {
   --support-navy: #93c5fd;
   --support-navy-soft: #182131;
   --support-border: #344054;
   --support-muted: #94a3b8;
 }
 
-.app-container.dark .teacher-support-workspace > .teacher-support-workspace__heading,
-.app-container.dark .teacher-support-layout,
-.app-container.dark .teacher-support-detail,
-.app-container.dark .teacher-support-ticket {
+:is(.app-container.dark, body.theme-dark) .teacher-support-workspace > .teacher-support-workspace__heading,
+:is(.app-container.dark, body.theme-dark) .teacher-support-layout,
+:is(.app-container.dark, body.theme-dark) .teacher-support-detail,
+:is(.app-container.dark, body.theme-dark) .teacher-support-ticket {
   background: #111827;
   box-shadow: none;
 }
 
-.app-container.dark .teacher-support-workspace > .teacher-support-workspace__heading h2 {
+:is(.app-container.dark, body.theme-dark) .teacher-support-workspace > .teacher-support-workspace__heading h2 {
   color: #f8fafc;
 }
 
-.app-container.dark .teacher-support-master {
+:is(.app-container.dark, body.theme-dark) .teacher-support-master {
   background: #0d1522;
 }
 
-.app-container.dark .teacher-support-ticket {
+:is(.app-container.dark, body.theme-dark) .teacher-support-ticket {
   border-color: #344054;
   color: #f8fafc;
 }
 
-.app-container.dark .teacher-support-ticket:hover,
-.app-container.dark .teacher-support-ticket:focus-within {
+:is(.app-container.dark, body.theme-dark) .teacher-support-ticket:hover,
+:is(.app-container.dark, body.theme-dark) .teacher-support-ticket:focus-within {
   border-color: #3b82f6;
 }
 
-.app-container.dark .teacher-support-ticket.is-selected {
+:is(.app-container.dark, body.theme-dark) .teacher-support-ticket.is-selected {
   border-color: #3b82f6;
   background: #182131;
 }
 
-.app-container.dark .teacher-support-ticket.is-selected .teacher-support-ticket__icon {
+:is(.app-container.dark, body.theme-dark) .teacher-support-ticket.is-selected .teacher-support-ticket__icon {
   background: #1d4ed8;
   color: #fff;
 }
 
-.app-container.dark .teacher-support-ticket-list__more {
+:is(.app-container.dark, body.theme-dark) .teacher-support-ticket-list__more {
   border-color: #344054;
   background: #111827;
 }
 
-.app-container.dark .teacher-support-ticket-list__more:hover,
-.app-container.dark .teacher-support-ticket-list__more:focus-visible {
+:is(.app-container.dark, body.theme-dark) .teacher-support-ticket-list__more:hover,
+:is(.app-container.dark, body.theme-dark) .teacher-support-ticket-list__more:focus-visible {
   border-color: #3b82f6;
   background: #182131;
+}
+
+:is(.app-container.dark, body.theme-dark) .teacher-support-history__summary {
+  border-color: rgba(74, 222, 128, 0.28);
+  background: rgba(74, 222, 128, 0.08);
+  color: var(--color-text-main);
 }

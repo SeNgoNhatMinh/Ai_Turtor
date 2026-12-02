@@ -1,11 +1,12 @@
 /* Global typography layer — consistent, readable hierarchy across every role. */
-:root {
-  --font-sans: Inter, "Segoe UI Variable Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --font-heading: var(--font-sans);
-  --type-strong: #172033;
-  --type-body: #354052;
-  --type-muted: #667085;
-  --type-faint: #7d899b;
+/* Fonts live in tokens.css. Text roles follow the color tokens, so dark mode swaps them too. */
+:root,
+body.theme-dark,
+.app-container.dark {
+  --type-strong: var(--color-text-main);
+  --type-body: var(--color-text-body);
+  --type-muted: var(--color-text-muted);
+  --type-faint: var(--color-text-faint);
 }
 
 html {
@@ -187,78 +188,70 @@ textarea.ant-input::placeholder {
   letter-spacing: -0.015em;
 }
 
-/* Preserve readable hierarchy in dark mode. */
-.app-container.dark {
-  --type-strong: #f7f8fa;
-  --type-body: #e4e7ec;
-  --type-muted: #aeb7c5;
-  --type-faint: #909aaa;
-}
-
-.app-container.dark h1,
-.app-container.dark h2,
-.app-container.dark h3,
-.app-container.dark h4,
-.app-container.dark h5,
-.app-container.dark h6,
-.app-container.dark .ant-typography h1,
-.app-container.dark .ant-typography h2,
-.app-container.dark .ant-typography h3,
-.app-container.dark .ant-typography h4,
-.app-container.dark .ant-typography h5 {
+:is(.app-container.dark, body.theme-dark) h1,
+:is(.app-container.dark, body.theme-dark) h2,
+:is(.app-container.dark, body.theme-dark) h3,
+:is(.app-container.dark, body.theme-dark) h4,
+:is(.app-container.dark, body.theme-dark) h5,
+:is(.app-container.dark, body.theme-dark) h6,
+:is(.app-container.dark, body.theme-dark) .ant-typography h1,
+:is(.app-container.dark, body.theme-dark) .ant-typography h2,
+:is(.app-container.dark, body.theme-dark) .ant-typography h3,
+:is(.app-container.dark, body.theme-dark) .ant-typography h4,
+:is(.app-container.dark, body.theme-dark) .ant-typography h5 {
   color: var(--type-strong) !important;
 }
 
-.app-container.dark .ant-card-head-title,
-.app-container.dark .ant-modal-title,
-.app-container.dark .ant-drawer-title,
-.app-container.dark .ant-collapse-header-text,
-.app-container.dark .ant-descriptions-title,
-.app-container.dark .ant-statistic-title {
+:is(.app-container.dark, body.theme-dark) .ant-card-head-title,
+:is(.app-container.dark, body.theme-dark) .ant-modal-title,
+:is(.app-container.dark, body.theme-dark) .ant-drawer-title,
+:is(.app-container.dark, body.theme-dark) .ant-collapse-header-text,
+:is(.app-container.dark, body.theme-dark) .ant-descriptions-title,
+:is(.app-container.dark, body.theme-dark) .ant-statistic-title {
   color: #f7f8fa !important;
 }
 
-.app-container.dark label,
-.app-container.dark .ant-form-item-label > label,
-.app-container.dark .ant-descriptions-item-label {
+:is(.app-container.dark, body.theme-dark) label,
+:is(.app-container.dark, body.theme-dark) .ant-form-item-label > label,
+:is(.app-container.dark, body.theme-dark) .ant-descriptions-item-label {
   color: #cbd5e1 !important;
 }
 
-.app-container.dark .ant-table-thead > tr > th {
+:is(.app-container.dark, body.theme-dark) .ant-table-thead > tr > th {
   color: #cbd5e1 !important;
 }
 
-.app-container.dark .ant-input,
-.app-container.dark .ant-input-affix-wrapper,
-.app-container.dark .ant-select-selector,
-.app-container.dark .ant-picker,
-.app-container.dark .ant-input-number {
+:is(.app-container.dark, body.theme-dark) .ant-input,
+:is(.app-container.dark, body.theme-dark) .ant-input-affix-wrapper,
+:is(.app-container.dark, body.theme-dark) .ant-select-selector,
+:is(.app-container.dark, body.theme-dark) .ant-picker,
+:is(.app-container.dark, body.theme-dark) .ant-input-number {
   color: var(--type-body) !important;
 }
 
-.app-container.dark .ant-input::placeholder,
-.app-container.dark .ant-input-affix-wrapper input::placeholder,
-.app-container.dark textarea.ant-input::placeholder {
+:is(.app-container.dark, body.theme-dark) .ant-input::placeholder,
+:is(.app-container.dark, body.theme-dark) .ant-input-affix-wrapper input::placeholder,
+:is(.app-container.dark, body.theme-dark) textarea.ant-input::placeholder {
   color: #6b7a8d !important;
 }
 
-.app-container.dark .page-header__description {
+:is(.app-container.dark, body.theme-dark) .page-header__description {
   color: var(--type-muted) !important;
 }
 
-.app-container.dark .ant-tabs-tab-btn {
+:is(.app-container.dark, body.theme-dark) .ant-tabs-tab-btn {
   color: #aeb7c5;
 }
 
-.app-container.dark .ant-tabs-tab-active .ant-tabs-tab-btn {
+:is(.app-container.dark, body.theme-dark) .ant-tabs-tab-active .ant-tabs-tab-btn {
   color: #ffffff !important;
 }
 
-.app-container.dark .ant-segmented-item-label {
+:is(.app-container.dark, body.theme-dark) .ant-segmented-item-label {
   color: #aeb7c5;
 }
 
-.app-container.dark .ant-segmented-item-selected .ant-segmented-item-label {
+:is(.app-container.dark, body.theme-dark) .ant-segmented-item-selected .ant-segmented-item-label {
   color: #ffffff;
 }
 

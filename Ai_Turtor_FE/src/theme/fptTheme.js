@@ -28,6 +28,13 @@ export const FPT_COLORS = Object.freeze({
   darkBorder: '#344054',
 });
 
+// Mirrors --font-sans / --font-mono and the radius scale in styles/tokens.css.
+export const FPT_FONTS = Object.freeze({
+  sans: '"Be Vietnam Pro", "Segoe UI Variable Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+  mono: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+});
+export const FPT_RADII = Object.freeze({ sm: 6, md: 10, lg: 14 });
+
 export const ROLE_THEMES = Object.freeze({
   student: Object.freeze({
     primary: FPT_COLORS.navySoft,
@@ -101,14 +108,15 @@ export const getFptTheme = (isDarkMode = false, prefersReducedMotion = false, ac
     colorTextTertiary: isDarkMode ? '#94A3B8' : FPT_COLORS.textMuted,
     colorBorder: isDarkMode ? FPT_COLORS.darkBorder : FPT_COLORS.border,
     colorBorderSecondary: isDarkMode ? '#263244' : '#E8EDF3',
-    fontFamily: 'Inter, "Segoe UI Variable Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+    fontFamily: FPT_FONTS.sans,
+    fontFamilyCode: FPT_FONTS.mono,
     fontSize: 14,
     controlHeight: 40,
     controlHeightLG: 46,
     controlHeightSM: 32,
-    borderRadius: 10,
-    borderRadiusLG: 14,
-    borderRadiusSM: 8,
+    borderRadius: FPT_RADII.md,
+    borderRadiusLG: FPT_RADII.lg,
+    borderRadiusSM: FPT_RADII.sm,
     boxShadow: isDarkMode ? '0 8px 24px rgba(0, 0, 0, 0.28)' : '0 8px 24px rgba(15, 23, 42, 0.05)',
   },
   components: {

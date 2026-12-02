@@ -158,7 +158,7 @@
         background: var(--color-surface-subtle, #f5f8fc);
     }
 
-    .app-container.dark .chat-history-open-button {
+    :is(.app-container.dark, body.theme-dark) .chat-history-open-button {
         border-color: #2f2f2f;
         background: #171717;
         color: #f9fafb;
@@ -181,7 +181,7 @@
 }
 
 .student-chat-layout--chatgpt .ant-splitter-bar-dragger::before {
-    background: #d1d5db;
+    background: var(--color-card-hover-border);
 }
 
 .student-chat-layout--chatgpt .chat-sessions-card.ant-card,
@@ -227,18 +227,18 @@
     font-weight: 800;
 }
 
-.app-container.dark .student-chat-layout--chatgpt {
-    background: #000000;
-    border-color: #1F1F1F;
+:is(.app-container.dark, body.theme-dark) .student-chat-layout--chatgpt {
+    background: var(--color-bg-dark);
+    border-color: var(--color-card-border);
     box-shadow: none;
 }
 
-.app-container.dark .student-chat-layout--chatgpt .chat-sessions-card.ant-card {
-    background: #080808 !important;
-    border-right-color: #1F1F1F !important;
+:is(.app-container.dark, body.theme-dark) .student-chat-layout--chatgpt .chat-sessions-card.ant-card {
+    background: var(--color-card-bg) !important;
+    border-right-color: var(--color-card-border) !important;
 }
 
-.app-container.dark .student-chat-layout--chatgpt .chat-sessions-card .ant-card-head-title {
+:is(.app-container.dark, body.theme-dark) .student-chat-layout--chatgpt .chat-sessions-card .ant-card-head-title {
     color: #F9FAFB;
 }
 
@@ -308,7 +308,7 @@
 }
 
 .chat-bubble.user {
-    background: #F37021;
+    background: var(--color-action-primary);
     color: #fff;
     border-radius: 16px 16px 0 16px;
 }
@@ -326,14 +326,14 @@
     color: #1F2937 !important;
 }
 
-.app-container.dark .chat-bubble.ai {
+:is(.app-container.dark, body.theme-dark) .chat-bubble.ai {
     background: #2D2520 !important;
     border-color: #5C3D2E !important;
 }
 
-.app-container.dark .chat-bubble.ai,
-.app-container.dark .chat-bubble.ai span,
-.app-container.dark .chat-bubble.ai .ant-typography {
+:is(.app-container.dark, body.theme-dark) .chat-bubble.ai,
+:is(.app-container.dark, body.theme-dark) .chat-bubble.ai span,
+:is(.app-container.dark, body.theme-dark) .chat-bubble.ai .ant-typography {
     color: #F9FAFB !important;
 }
 
@@ -390,7 +390,7 @@
 }
 
 .support-bubble.mine {
-    background: #F37021;
+    background: var(--color-action-primary);
     color: #fff;
     border: none;
 }
@@ -431,13 +431,13 @@
     line-height: 1.5;
 }
 
-.app-container.dark .mentor-question-preview,
+:is(.app-container.dark, body.theme-dark) .mentor-question-preview,
 body.theme-dark .mentor-question-preview {
     border-color: rgba(243, 112, 33, 0.32);
     background: #141414;
 }
 
-.app-container.dark .mentor-question-preview p,
+:is(.app-container.dark, body.theme-dark) .mentor-question-preview p,
 body.theme-dark .mentor-question-preview p {
     color: #F9FAFB;
 }

@@ -132,7 +132,7 @@
 }
 
 .value-text {
-    font-family: monospace;
+    font-family: var(--font-mono);
     font-size: 0.75rem;
     color: var(--color-text-muted);
 }
@@ -179,7 +179,7 @@
 }
 
 .import-result-log pre {
-    font-family: monospace;
+    font-family: var(--font-mono);
     font-size: 0.75rem;
     color: #cbd5e1;
     overflow-x: auto;

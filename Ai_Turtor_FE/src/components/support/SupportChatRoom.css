@@ -57,7 +57,7 @@
   overflow-y: auto;
   padding: 12px;
   border-radius: 10px;
-  background: #f7f7f8;
+  background: var(--color-surface-subtle);
   overscroll-behavior: contain;
 }
 
@@ -74,17 +74,17 @@
   align-self: flex-start;
   max-width: min(82%, 620px);
   padding: 9px 11px;
-  border: 1px solid #e4e4e7;
+  border: 1px solid var(--color-card-border);
   border-radius: 12px 12px 12px 4px;
-  background: #fff;
-  color: #18181b;
+  background: var(--color-card-bg);
+  color: var(--color-text-main);
 }
 
 .support-chat-message.is-mine {
   align-self: flex-end;
-  border-color: #18181b;
+  border-color: #0b3b82;
   border-radius: 12px 12px 4px 12px;
-  background: #18181b;
+  background: #0b3b82;
   color: #fff;
 }
 
@@ -141,7 +141,7 @@
 
 .support-chat-message__body.is-rich pre,
 .support-chat-message__body.is-rich code {
-  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.86em;
 }
 
@@ -215,8 +215,8 @@
 }
 
 body.theme-dark .support-chat-room {
-  border-color: #2a2a2a;
-  background: #0a0a0a;
+  border-color: var(--color-card-border);
+  background: var(--color-card-bg);
 }
 
 body.theme-dark .support-chat-room__header strong,
@@ -231,22 +231,18 @@ body.theme-dark .support-chat-room__loading {
 }
 
 body.theme-dark .support-chat-room__messages {
-  background: #111;
+  background: var(--color-bg-dark);
 }
 
-body.theme-dark .support-chat-message {
-  border-color: #3f3f46;
-  background: #202020;
-}
-
+/* Own messages stay dark-on-dark with a navy tint, instead of a bright inverted bubble. */
 body.theme-dark .support-chat-message.is-mine {
-  border-color: #f4f4f5;
-  background: #f4f4f5;
-  color: #09090b;
+  border-color: rgba(147, 197, 253, 0.32);
+  background: #16294a;
+  color: var(--color-text-main);
 }
 
 body.theme-dark .support-chat-room__close {
-  border-top-color: #2a2a2a;
+  border-top-color: var(--color-card-border);
 }
 
 body.theme-dark .support-chat-room__hint {

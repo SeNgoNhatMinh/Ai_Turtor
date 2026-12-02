@@ -243,58 +243,58 @@
   overflow: visible;
 }
 
-.app-container.dark .teacher-review-header-stats > div {
+:is(.app-container.dark, body.theme-dark) .teacher-review-header-stats > div {
   border-color: #303947;
   background: rgba(17, 24, 39, 0.78);
 }
 
-.app-container.dark .teacher-review-header-stats span {
+:is(.app-container.dark, body.theme-dark) .teacher-review-header-stats span {
   background: rgba(147, 197, 253, 0.12);
   color: #93c5fd;
 }
 
-.app-container.dark .teacher-review-header-stats strong {
+:is(.app-container.dark, body.theme-dark) .teacher-review-header-stats strong {
   color: #93c5fd;
 }
 
-.app-container.dark .teacher-review-header-stats small {
+:is(.app-container.dark, body.theme-dark) .teacher-review-header-stats small {
   color: #cbd5e1;
 }
 
-.app-container.dark .teacher-review-tabs > .ant-tabs-nav,
-.app-container.dark .teacher-review-tabs .answer-review-workspace {
+:is(.app-container.dark, body.theme-dark) .teacher-review-tabs > .ant-tabs-nav,
+:is(.app-container.dark, body.theme-dark) .teacher-review-tabs .answer-review-workspace {
   border-color: #303947;
   background: #111827;
 }
 
-.app-container.dark .teacher-review-tabs > .ant-tabs-nav .ant-tabs-tab-active {
+:is(.app-container.dark, body.theme-dark) .teacher-review-tabs > .ant-tabs-nav .ant-tabs-tab-active {
   background: var(--role-accent, #c2410c);
 }
 
-.app-container.dark .teacher-review-class-picker {
+:is(.app-container.dark, body.theme-dark) .teacher-review-class-picker {
   border-color: #344054;
   background: #111827;
   box-shadow: none;
 }
 
-.app-container.dark .teacher-review-class-picker__field > span {
+:is(.app-container.dark, body.theme-dark) .teacher-review-class-picker__field > span {
   color: #cbd5e1;
 }
 
-.app-container.dark .teacher-review-class-picker > p {
+:is(.app-container.dark, body.theme-dark) .teacher-review-class-picker > p {
   color: #94a3b8;
 }
 
-.app-container.dark .teacher-review-tabs > .ant-tabs-nav .ant-tabs-tab {
+:is(.app-container.dark, body.theme-dark) .teacher-review-tabs > .ant-tabs-nav .ant-tabs-tab {
   color: #94a3b8;
 }
 
-.app-container.dark .teacher-review-tabs > .ant-tabs-nav .ant-tabs-tab:hover {
+:is(.app-container.dark, body.theme-dark) .teacher-review-tabs > .ant-tabs-nav .ant-tabs-tab:hover {
   background: #182131;
   color: #f8fafc;
 }
 
-.app-container.dark .teacher-review-tab em {
+:is(.app-container.dark, body.theme-dark) .teacher-review-tab em {
   background: #1e293b;
   color: #cbd5e1;
 }

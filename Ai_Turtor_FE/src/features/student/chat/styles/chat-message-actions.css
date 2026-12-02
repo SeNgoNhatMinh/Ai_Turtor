@@ -10,7 +10,7 @@
 .answer-evidence-toggle svg:last-child { transition: transform .2s ease; }
 .answer-evidence-toggle.is-expanded svg:last-child { transform: rotate(180deg); }
 .answer-evidence-preview { min-width: 0; max-width: min(100%, 520px); overflow: hidden; color: #4b5563; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.answer-evidence-content { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; padding: 12px; border: 1px solid #e5e7eb; border-radius: 14px; background: #fafafa; }
+.answer-evidence-content { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; padding: 12px; border: 1px solid #e5e7eb; border-radius: 14px; background: var(--color-surface-subtle); }
 
 .answer-evidence-pill,
 .answer-evidence-sources {
@@ -91,9 +91,9 @@
   font-style: italic;
   line-height: 1.5;
 }
-.answer-evidence-detail { display: grid; gap: 6px; padding: 14px; border: 1px solid rgba(22,119,255,.2); border-radius: 12px; background: #fff; color: #374151; font-size: 12px; line-height: 1.55; }
+.answer-evidence-detail { display: grid; gap: 6px; padding: 14px; border: 1px solid rgba(22,119,255,.2); border-radius: 12px; background: var(--color-card-bg); color: var(--color-text-body); font-size: 12px; line-height: 1.55; }
 .answer-evidence-detail > strong { color: #0b5fc6; font-size: 13px; }
-.answer-evidence-detail blockquote { margin: 6px 0 0; padding: 9px 11px; border-left: 3px solid #1677ff; border-radius: 0 8px 8px 0; background: #f6f9ff; color: var(--color-text-secondary, #475467); line-height: 1.6; }
+.answer-evidence-detail blockquote { margin: 6px 0 0; padding: 9px 11px; border-left: 3px solid #1677ff; border-radius: 0 8px 8px 0; background: var(--color-surface-subtle); color: var(--color-text-secondary, #475467); line-height: 1.6; }
 .answer-evidence-material-link { padding: 0; border: 0; background: transparent; color: #0b5fc6; cursor: pointer; font: inherit; text-decoration: underline; }
 
 .answer-action-bar {
@@ -177,7 +177,7 @@
   padding: 6px 11px;
   border: 1px solid #e5e7eb;
   border-radius: 999px;
-  background: #fff;
+  background: var(--color-card-bg);
   color: #4b5563;
   cursor: pointer;
   font: inherit;
@@ -325,7 +325,7 @@
 
 .chat-feedback-form-box {
   margin-top: 12px;
-  background: #f9f9f9;
+  background: var(--color-surface-subtle);
   border: 1px solid #ececec;
   padding: 12px;
   border-radius: 12px;
@@ -334,7 +334,7 @@
 .chat-feedback-form-title {
   margin-bottom: 8px;
   font-size: 12px;
-  color: #0d0d0d;
+  color: var(--color-text-main);
 }
 
 .chat-feedback-form-box .feedback-textarea {
@@ -368,4 +368,10 @@
   background: rgba(245, 158, 11, 0.1);
   border-radius: 8px;
   border: 1px solid rgba(245, 158, 11, 0.2);
+}
+/* Dark mode: tinted status surfaces (from the dark-mode audit). */
+body.theme-dark .tts-message-button:hover,
+body.theme-dark .tts-message-stop:hover {
+  background: rgba(251, 146, 60, 0.14);
+  color: #fdba74;
 }

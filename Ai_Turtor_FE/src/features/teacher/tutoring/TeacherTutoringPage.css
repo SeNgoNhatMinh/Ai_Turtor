@@ -12,6 +12,14 @@
   --teacher-list-label-size: 0.8rem;
 }
 
+/* Dark: the same variables, so every rule using them (including the drawer) follows. */
+:is(.app-container.dark, body.theme-dark) :is(.teacher-tutoring-page, .teacher-transcript-drawer) {
+  --tutor-navy-soft: rgba(147, 197, 253, 0.12);
+  --tutor-border: var(--color-card-border);
+  --tutor-muted: var(--color-text-muted);
+  --tutor-ink: var(--color-text-main);
+}
+
 .teacher-tutoring-page {
   display: grid;
   gap: 16px;
@@ -1052,12 +1060,12 @@
   font-weight: 600;
 }
 
-.app-container.dark .tt-class-card__features > span {
+:is(.app-container.dark, body.theme-dark) .tt-class-card__features > span {
   background: #182131;
   color: #a9c3e8;
 }
 
-.app-container.dark .tt-class-card__open {
+:is(.app-container.dark, body.theme-dark) .tt-class-card__open {
   background: #2a1c10;
   color: #fdba74;
 }
@@ -1079,7 +1087,7 @@
 }
 
 /* ===== Dark mode — đồng bộ với trang admin (Ant Design darkAlgorithm) ===== */
-.app-container.dark .teacher-tutoring-page,
+:is(.app-container.dark, body.theme-dark) .teacher-tutoring-page,
 body.theme-dark .teacher-transcript-drawer {
   --tutor-navy: #93c5fd;
   --tutor-navy-soft: #182131;
@@ -1088,69 +1096,69 @@ body.theme-dark .teacher-transcript-drawer {
   --tutor-ink: #f8fafc;
 }
 
-.app-container.dark .teacher-tutoring-page > .page-header {
+:is(.app-container.dark, body.theme-dark) .teacher-tutoring-page > .page-header {
   background: linear-gradient(135deg, #111827 0%, #182131 100%);
   box-shadow: none;
 }
 
-.app-container.dark .teacher-tutoring-stats > div {
+:is(.app-container.dark, body.theme-dark) .teacher-tutoring-stats > div {
   border-color: #344054;
   background: #111827;
 }
 
-.app-container.dark .tt-field > span { color: #cbd5e1; }
+:is(.app-container.dark, body.theme-dark) .tt-field > span { color: #cbd5e1; }
 
-.app-container.dark .tt-student-tile {
+:is(.app-container.dark, body.theme-dark) .tt-student-tile {
   border-color: #303030;
   background: #121212;
   box-shadow: none;
 }
 
-.app-container.dark .tt-student-tile--attention {
+:is(.app-container.dark, body.theme-dark) .tt-student-tile--attention {
   border-color: #a16207;
   background: rgba(161, 98, 7, 0.14);
 }
 
-.app-container.dark .tt-student-tile:hover {
+:is(.app-container.dark, body.theme-dark) .tt-student-tile:hover {
   border-color: #3b82f6;
 }
 
-.app-container.dark .tt-student-tile__identity h4 { color: #f1f5f9; }
+:is(.app-container.dark, body.theme-dark) .tt-student-tile__identity h4 { color: #f1f5f9; }
 
-.app-container.dark .tt-student-tile__activity { color: #cbd5e1; }
+:is(.app-container.dark, body.theme-dark) .tt-student-tile__activity { color: #cbd5e1; }
 
-.app-container.dark .tt-student-tile__cta {
+:is(.app-container.dark, body.theme-dark) .tt-student-tile__cta {
   background: rgba(148, 163, 184, 0.16);
   color: #e2e8f0;
 }
 
-.app-container.dark .tt-student-tile__cta--primary {
+:is(.app-container.dark, body.theme-dark) .tt-student-tile__cta--primary {
   background: rgba(243, 112, 33, 0.2);
   color: #fdba74;
 }
 
-.app-container.dark .tt-directive-item {
+:is(.app-container.dark, body.theme-dark) .tt-directive-item {
   background: #182131;
 }
 
-.app-container.dark .tt-side-note__row,
-.app-container.dark .tt-side-note__row strong {
+:is(.app-container.dark, body.theme-dark) .tt-side-note__row,
+:is(.app-container.dark, body.theme-dark) .tt-side-note__row strong {
   color: #fbbf24;
 }
 
-.app-container.dark .tt-side-note__row p { color: #cbd5e1; }
+:is(.app-container.dark, body.theme-dark) .tt-side-note__row p { color: #cbd5e1; }
 
-.app-container.dark .teacher-detail-item,
-.app-container.dark .teacher-question-list li {
+:is(.app-container.dark, body.theme-dark) .teacher-detail-item,
+:is(.app-container.dark, body.theme-dark) .teacher-question-list li {
   background: #111827;
 }
 
-.app-container.dark .teacher-topic-list li {
+:is(.app-container.dark, body.theme-dark) .teacher-topic-list li {
   background: #1e293b;
   color: #e2e8f0;
 }
 
-.app-container.dark .teacher-topic-list.is-weak li {
+:is(.app-container.dark, body.theme-dark) .teacher-topic-list.is-weak li {
   background: rgba(239, 68, 68, 0.16);
   color: #fca5a5;
 }
@@ -1177,13 +1185,23 @@ body.theme-dark .teacher-transcript__speaker {
   background: var(--role-accent-hover, #9a3412);
 }
 
-.app-container.dark .teacher-tutoring-btn.is-secondary,
+:is(.app-container.dark, body.theme-dark) .teacher-tutoring-btn.is-secondary,
 body.theme-dark .teacher-tutoring-btn.is-secondary {
   background: #182131;
   color: #93c5fd;
 }
 
-.app-container.dark .teacher-tutoring-btn.is-secondary:hover,
+:is(.app-container.dark, body.theme-dark) .teacher-tutoring-btn.is-secondary:hover,
 body.theme-dark .teacher-tutoring-btn.is-secondary:hover {
   background: #1e293b;
+}
+
+:is(.app-container.dark, body.theme-dark) .tt-student-tile--active {
+  border-color: rgba(147, 197, 253, 0.32);
+  background: var(--color-surface-subtle);
+}
+
+:is(.app-container.dark, body.theme-dark) .tt-student-tile--idle {
+  border-color: var(--color-card-border);
+  background: var(--color-card-bg);
 }

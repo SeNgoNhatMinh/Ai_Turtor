@@ -147,26 +147,26 @@
   opacity: 0.42;
 }
 
-.app-container.dark .collection-search-field,
-.app-container.dark .collection-pagination select,
-.app-container.dark .collection-pagination input,
-.app-container.dark .collection-pagination button {
+:is(.app-container.dark, body.theme-dark) .collection-search-field,
+:is(.app-container.dark, body.theme-dark) .collection-pagination select,
+:is(.app-container.dark, body.theme-dark) .collection-pagination input,
+:is(.app-container.dark, body.theme-dark) .collection-pagination button {
   border-color: #3a3a3a;
   background: #171717;
   color: #e5e7eb;
 }
 
-.app-container.dark .collection-search-field input {
+:is(.app-container.dark, body.theme-dark) .collection-search-field input {
   color: #f3f4f6;
 }
 
-.app-container.dark .collection-search-field input::placeholder,
-.app-container.dark .collection-search-bar > span,
-.app-container.dark .collection-pagination {
+:is(.app-container.dark, body.theme-dark) .collection-search-field input::placeholder,
+:is(.app-container.dark, body.theme-dark) .collection-search-bar > span,
+:is(.app-container.dark, body.theme-dark) .collection-pagination {
   color: #a3a3a3;
 }
 
-.app-container.dark .collection-search-clear:hover {
+:is(.app-container.dark, body.theme-dark) .collection-search-clear:hover {
   background: #2a2a2a;
   color: #f3f4f6;
 }

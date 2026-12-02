@@ -1,12 +1,12 @@
 .main-sidebar {
-    background: #F7F7F5;
-    border-right: 1px solid #E5E5E0;
+    background: var(--color-bg-dark);
+    border-right: 1px solid var(--color-card-border);
     box-shadow: none;
 }
 
-.app-container.dark .main-sidebar {
-    background: rgba(0, 0, 0, 0.94);
-    border-right-color: #1F1F1F;
+:is(.app-container.dark, body.theme-dark) .main-sidebar {
+    background: var(--color-bg-dark);
+    border-right-color: var(--color-card-border);
     box-shadow: none;
 }
 
@@ -19,7 +19,8 @@
 .btn-primary,
 .btn-submit-form,
 .emotion-btn.active {
-    background: #F37021 !important;
+    /* White text needs the darkened action orange to meet WCAG AA (4.8:1; #F37021 is 2.9:1). */
+    background: var(--color-action-primary) !important;
     color: #FFFFFF !important;
     box-shadow: none !important;
 }
@@ -30,30 +31,30 @@
 .panel-card,
 .chat-panel,
 .stats-card {
-    background: #FFFFFF !important;
-    border-color: #E5E5E0 !important;
-    color: #202123 !important;
+    background: var(--color-card-bg) !important;
+    border-color: var(--color-card-border) !important;
+    color: var(--color-text-main) !important;
     box-shadow: none;
 }
 
-.app-container.dark .glass-card,
-.app-container.dark .ant-card,
-.app-container.dark .info-card,
-.app-container.dark .panel-card,
-.app-container.dark .chat-panel,
-.app-container.dark .stats-card {
-    background: #0F0F0F !important;
-    border-color: #2A2A2A !important;
-    color: #F9FAFB !important;
+:is(.app-container.dark, body.theme-dark) .glass-card,
+:is(.app-container.dark, body.theme-dark) .ant-card,
+:is(.app-container.dark, body.theme-dark) .info-card,
+:is(.app-container.dark, body.theme-dark) .panel-card,
+:is(.app-container.dark, body.theme-dark) .chat-panel,
+:is(.app-container.dark, body.theme-dark) .stats-card {
+    background: var(--color-card-bg) !important;
+    border-color: var(--color-card-border) !important;
+    color: var(--color-text-main) !important;
 }
 
-.app-container.dark .glass-panel,
-.app-container.dark .ant-modal-content,
-.app-container.dark .ant-popover-inner,
-.app-container.dark .ant-dropdown-menu,
-.app-container.dark .ant-select-dropdown {
-    background: #0F0F0F !important;
-    border-color: #2A2A2A !important;
+:is(.app-container.dark, body.theme-dark) .glass-panel,
+:is(.app-container.dark, body.theme-dark) .ant-modal-content,
+:is(.app-container.dark, body.theme-dark) .ant-popover-inner,
+:is(.app-container.dark, body.theme-dark) .ant-dropdown-menu,
+:is(.app-container.dark, body.theme-dark) .ant-select-dropdown {
+    background: var(--color-card-bg) !important;
+    border-color: var(--color-card-border) !important;
 }
 
 .ant-menu-light {
@@ -96,25 +97,25 @@
     padding-inline: 0 !important;
 }
 
-.app-container.dark .main-sidebar .ant-menu-light .ant-menu-item,
-.app-container.dark .main-sidebar .ant-menu-light .ant-menu-submenu-title,
-.app-container.dark .main-sidebar .ant-menu-light .ant-menu-submenu-title .ant-menu-title-content,
-.app-container.dark .main-sidebar .ant-menu-light .ant-menu-submenu-title span,
-.app-container.dark .main-sidebar .ant-menu-light .ant-menu-submenu-arrow {
+:is(.app-container.dark, body.theme-dark) .main-sidebar .ant-menu-light .ant-menu-item,
+:is(.app-container.dark, body.theme-dark) .main-sidebar .ant-menu-light .ant-menu-submenu-title,
+:is(.app-container.dark, body.theme-dark) .main-sidebar .ant-menu-light .ant-menu-submenu-title .ant-menu-title-content,
+:is(.app-container.dark, body.theme-dark) .main-sidebar .ant-menu-light .ant-menu-submenu-title span,
+:is(.app-container.dark, body.theme-dark) .main-sidebar .ant-menu-light .ant-menu-submenu-arrow {
     color: #ECECEC !important;
 }
 
-.app-container.dark .main-sidebar .ant-menu-light .ant-menu-item .ant-menu-title-content,
-.app-container.dark .main-sidebar .ant-menu-light .ant-menu-item .ant-menu-item-icon {
+:is(.app-container.dark, body.theme-dark) .main-sidebar .ant-menu-light .ant-menu-item .ant-menu-title-content,
+:is(.app-container.dark, body.theme-dark) .main-sidebar .ant-menu-light .ant-menu-item .ant-menu-item-icon {
     color: inherit !important;
 }
 
-.app-container.dark .main-sidebar .ant-menu-light .ant-menu-item:hover {
+:is(.app-container.dark, body.theme-dark) .main-sidebar .ant-menu-light .ant-menu-item:hover {
     background: #1F1F1F !important;
     color: #FFFFFF !important;
 }
 
-.app-container.dark .main-sidebar .ant-menu-light .ant-menu-item-selected {
+:is(.app-container.dark, body.theme-dark) .main-sidebar .ant-menu-light .ant-menu-item-selected {
     background: #1F1F1F !important;
     color: #FFFFFF !important;
 }
@@ -153,8 +154,8 @@ a {
 }
 
 .toast-notification {
-    background: #FFFFFF;
-    color: #202123;
+    background: var(--color-card-bg);
+    color: var(--color-text-main);
     border-color: #E5E5E0;
     box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
 }
@@ -168,9 +169,9 @@ a {
     color: #202123;
 }
 
-.app-container.dark .content-wrapper,
-.app-container.dark .brand-university,
-.app-container.dark #current-user-name {
+:is(.app-container.dark, body.theme-dark) .content-wrapper,
+:is(.app-container.dark, body.theme-dark) .brand-university,
+:is(.app-container.dark, body.theme-dark) #current-user-name {
     color: #F9FAFB;
 }
 

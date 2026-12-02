@@ -31,7 +31,7 @@ body {
     gap: 12px;
     min-height: 100vh;
     color: #4b5563;
-    background: #f7f7f5;
+    background: var(--color-surface-subtle);
     font: 600 0.9rem/1.4 var(--font-sans);
 }
 
@@ -113,15 +113,15 @@ canvas {
     background-clip: padding-box;
 }
 
-.app-container.dark * {
+:is(.app-container.dark, body.theme-dark) * {
     scrollbar-color: rgba(203, 213, 225, 0.42) rgba(255, 255, 255, 0.05);
 }
 
-.app-container.dark ::-webkit-scrollbar-track {
+:is(.app-container.dark, body.theme-dark) ::-webkit-scrollbar-track {
     background: rgba(255, 255, 255, 0.05);
 }
 
-.app-container.dark ::-webkit-scrollbar-thumb {
+:is(.app-container.dark, body.theme-dark) ::-webkit-scrollbar-thumb {
     background: rgba(203, 213, 225, 0.42);
     background-clip: padding-box;
 }

@@ -327,7 +327,7 @@
   border: 1px solid #f6d89a;
 }
 
-.app-container.dark .student-rag-item.is-pending {
+:is(.app-container.dark, body.theme-dark) .student-rag-item.is-pending {
   background: rgba(245, 158, 11, .12);
   border-color: rgba(245, 158, 11, .35);
 }
@@ -406,47 +406,47 @@
   }
 }
 
-.app-container.dark .teaching-behavior-panel,
-.app-container.dark .teaching-behavior-stats article,
-.app-container.dark .behavior-card,
-.app-container.dark .student-rag-card {
+:is(.app-container.dark, body.theme-dark) .teaching-behavior-panel,
+:is(.app-container.dark, body.theme-dark) .teaching-behavior-stats article,
+:is(.app-container.dark, body.theme-dark) .behavior-card,
+:is(.app-container.dark, body.theme-dark) .student-rag-card {
   background: #111827;
   border-color: #344054;
 }
 
-.app-container.dark .behavior-card { background: #182131; }
-.app-container.dark .behavior-card__title strong,
-.app-container.dark .behavior-card__body p { color: #e2e8f0; }
-.app-container.dark .teaching-behavior-usage,
-.app-container.dark .behavior-card__meta { color: #94a3b8; }
+:is(.app-container.dark, body.theme-dark) .behavior-card { background: #182131; }
+:is(.app-container.dark, body.theme-dark) .behavior-card__title strong,
+:is(.app-container.dark, body.theme-dark) .behavior-card__body p { color: #e2e8f0; }
+:is(.app-container.dark, body.theme-dark) .teaching-behavior-usage,
+:is(.app-container.dark, body.theme-dark) .behavior-card__meta { color: #94a3b8; }
 
-.app-container.dark .teaching-behavior-cell p,
-.app-container.dark .student-rag-item p {
+:is(.app-container.dark, body.theme-dark) .teaching-behavior-cell p,
+:is(.app-container.dark, body.theme-dark) .student-rag-item p {
   color: #e2e8f0;
 }
 
-.app-container.dark .student-rag-item {
+:is(.app-container.dark, body.theme-dark) .student-rag-item {
   background: #1f2937;
 }
 
-.app-container.dark .student-rag-profile label,
-.app-container.dark .student-rag-card label {
+:is(.app-container.dark, body.theme-dark) .student-rag-profile label,
+:is(.app-container.dark, body.theme-dark) .student-rag-card label {
   color: #cbd5e1;
 }
 
 
-.app-container.dark .student-rag-panel__intro h4,
-.app-container.dark .student-rag-overview strong,
-.app-container.dark .student-rag-manage > summary {
+:is(.app-container.dark, body.theme-dark) .student-rag-panel__intro h4,
+:is(.app-container.dark, body.theme-dark) .student-rag-overview strong,
+:is(.app-container.dark, body.theme-dark) .student-rag-manage > summary {
   color: #f3f4f6;
 }
 
-.app-container.dark .student-rag-panel__intro p,
-.app-container.dark .student-rag-overview ul,
-.app-container.dark .student-rag-approaches span {
+:is(.app-container.dark, body.theme-dark) .student-rag-panel__intro p,
+:is(.app-container.dark, body.theme-dark) .student-rag-overview ul,
+:is(.app-container.dark, body.theme-dark) .student-rag-approaches span {
   color: #c7c7c7;
 }
 
-.app-container.dark .student-rag-approaches li {
+:is(.app-container.dark, body.theme-dark) .student-rag-approaches li {
   background: #212121;
 }

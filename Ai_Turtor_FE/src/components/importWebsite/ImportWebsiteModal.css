@@ -132,15 +132,15 @@
 .website-toc-url {
   overflow: hidden;
   color: #64748b;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 0.72rem;
   line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.app-container.dark .website-import-tree-wrap,
-.app-container.dark .website-import-preview,
+:is(.app-container.dark, body.theme-dark) .website-import-tree-wrap,
+:is(.app-container.dark, body.theme-dark) .website-import-preview,
 body.theme-dark .website-toc-list {
   border-color: rgba(255, 255, 255, 0.12);
   background: #111;

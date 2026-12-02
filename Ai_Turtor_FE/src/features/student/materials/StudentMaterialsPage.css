@@ -470,121 +470,121 @@
   font-weight: 750;
 }
 
-.app-container.dark .student-materials-page {
+:is(.app-container.dark, body.theme-dark) .student-materials-page {
   --materials-border: #33373d;
   --materials-muted: #aeb5c0;
   --materials-surface: #151719;
   --materials-soft: #111315;
 }
 
-.app-container.dark .student-materials-context,
+:is(.app-container.dark, body.theme-dark) .student-materials-context,
 [data-theme='dark'] .student-materials-context {
   border-color: var(--materials-border);
   background: linear-gradient(135deg, #181a1d 0%, #14171b 100%);
   box-shadow: none;
 }
 
-.app-container.dark .student-materials-context__hint {
+:is(.app-container.dark, body.theme-dark) .student-materials-context__hint {
   background: rgba(78, 139, 226, 0.1);
 }
 
-.app-container.dark .student-materials-tabs > .ant-tabs-nav {
+:is(.app-container.dark, body.theme-dark) .student-materials-tabs > .ant-tabs-nav {
   background: #101214;
 }
 
-.app-container.dark .student-materials-tab-count {
+:is(.app-container.dark, body.theme-dark) .student-materials-tab-count {
   background: #30343a;
   color: #d3d7de;
 }
 
-.app-container.dark .student-teacher-materials,
-.app-container.dark .materials-list-card,
-.app-container.dark .materials-detail-card {
+:is(.app-container.dark, body.theme-dark) .student-teacher-materials,
+:is(.app-container.dark, body.theme-dark) .materials-list-card,
+:is(.app-container.dark, body.theme-dark) .materials-detail-card {
   box-shadow: none;
 }
 
-.app-container.dark .student-teacher-materials__header,
-.app-container.dark .student-assignment-list__header,
-.app-container.dark .student-assignment-details__header {
+:is(.app-container.dark, body.theme-dark) .student-teacher-materials__header,
+:is(.app-container.dark, body.theme-dark) .student-assignment-list__header,
+:is(.app-container.dark, body.theme-dark) .student-assignment-details__header {
   background: linear-gradient(135deg, #21150e 0%, #17191c 58%, #15191f 100%);
 }
 
-.app-container.dark .student-teacher-materials__header h2,
-.app-container.dark .student-assignment-list__header h2,
-.app-container.dark .student-assignment-details__header h2,
-.app-container.dark .student-assignment-details__section h3,
-.app-container.dark .student-assignment-submitted h3,
-.app-container.dark .student-assignment-submit__heading h4 {
+:is(.app-container.dark, body.theme-dark) .student-teacher-materials__header h2,
+:is(.app-container.dark, body.theme-dark) .student-assignment-list__header h2,
+:is(.app-container.dark, body.theme-dark) .student-assignment-details__header h2,
+:is(.app-container.dark, body.theme-dark) .student-assignment-details__section h3,
+:is(.app-container.dark, body.theme-dark) .student-assignment-submitted h3,
+:is(.app-container.dark, body.theme-dark) .student-assignment-submit__heading h4 {
   color: #f5f7fa;
 }
 
-.app-container.dark .student-teacher-materials__summary,
-.app-container.dark .student-assignment-list__summary {
+:is(.app-container.dark, body.theme-dark) .student-teacher-materials__summary,
+:is(.app-container.dark, body.theme-dark) .student-assignment-list__summary {
   border-color: #4a3426;
   background: #1c1e21;
   color: #d1d5db;
 }
 
-.app-container.dark .student-material-title > .anticon,
-.app-container.dark .student-assignment-title__icon,
-.app-container.dark .student-materials-context__intro-icon,
-.app-container.dark .student-teacher-materials__heading-icon,
-.app-container.dark .student-assignment-details__icon {
+:is(.app-container.dark, body.theme-dark) .student-material-title > .anticon,
+:is(.app-container.dark, body.theme-dark) .student-assignment-title__icon,
+:is(.app-container.dark, body.theme-dark) .student-materials-context__intro-icon,
+:is(.app-container.dark, body.theme-dark) .student-teacher-materials__heading-icon,
+:is(.app-container.dark, body.theme-dark) .student-assignment-details__icon {
   background: #2b1a10;
 }
 
-.app-container.dark .student-materials-page .ant-table-thead > tr > th {
+:is(.app-container.dark, body.theme-dark) .student-materials-page .ant-table-thead > tr > th {
   border-bottom-color: #34383e !important;
   background: #1c1f23 !important;
   color: #f3f4f6 !important;
 }
 
-.app-container.dark .student-materials-page .ant-table-tbody > tr > td {
+:is(.app-container.dark, body.theme-dark) .student-materials-page .ant-table-tbody > tr > td {
   border-bottom-color: #292d32;
   background: #121416;
   color: #f3f4f6;
 }
 
-.app-container.dark .student-materials-page .ant-table-tbody > tr.ant-table-row:hover > td {
+:is(.app-container.dark, body.theme-dark) .student-materials-page .ant-table-tbody > tr.ant-table-row:hover > td {
   background: #1c1f23 !important;
 }
 
-.app-container.dark .student-materials-page .student-assignment-row.is-selected > td,
-.app-container.dark .student-materials-page .student-assignment-row.is-selected:hover > td {
+:is(.app-container.dark, body.theme-dark) .student-materials-page .student-assignment-row.is-selected > td,
+:is(.app-container.dark, body.theme-dark) .student-materials-page .student-assignment-row.is-selected:hover > td {
   background: #2a1a10 !important;
 }
 
-.app-container.dark .assignment-attachment {
+:is(.app-container.dark, body.theme-dark) .assignment-attachment {
   border-color: #4a3426;
   background: #21160f;
 }
 
-.app-container.dark .assignment-attachment__icon {
+:is(.app-container.dark, body.theme-dark) .assignment-attachment__icon {
   background: #16181b;
 }
 
-.app-container.dark .student-assignment-submitted {
+:is(.app-container.dark, body.theme-dark) .student-assignment-submitted {
   border-color: #25563c;
   background: #12231a;
 }
 
-.app-container.dark .student-assignment-submit {
+:is(.app-container.dark, body.theme-dark) .student-assignment-submit {
   background: #111315;
 }
 
-.app-container.dark .student-assignment-dropzone.ant-upload-wrapper .ant-upload-drag {
+:is(.app-container.dark, body.theme-dark) .student-assignment-dropzone.ant-upload-wrapper .ant-upload-drag {
   border-color: #3a3e44;
   background: #17191c;
 }
 
-.app-container.dark .student-assignment-dropzone.ant-upload-wrapper .ant-upload-drag:hover {
+:is(.app-container.dark, body.theme-dark) .student-assignment-dropzone.ant-upload-wrapper .ant-upload-drag:hover {
   border-color: var(--materials-accent);
   background: #21160f;
 }
 
-.app-container.dark .student-materials-page .ant-upload-text,
-.app-container.dark .student-materials-page .ant-upload-hint,
-.app-container.dark .student-materials-page .ant-empty-description {
+:is(.app-container.dark, body.theme-dark) .student-materials-page .ant-upload-text,
+:is(.app-container.dark, body.theme-dark) .student-materials-page .ant-upload-hint,
+:is(.app-container.dark, body.theme-dark) .student-materials-page .ant-empty-description {
   color: #d1d5db !important;
 }
 
@@ -664,4 +664,9 @@
     width: 100%;
     margin-left: 0;
   }
+}
+/* Dark mode: tinted status surfaces (from the dark-mode audit). */
+body.theme-dark .student-assignment-submitted__icon {
+  background: rgba(74, 222, 128, 0.14);
+  color: #86efac;
 }

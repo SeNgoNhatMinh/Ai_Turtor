@@ -32,7 +32,7 @@
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 600;
-  background: #e2e8f0;
+  background: var(--color-surface-subtle);
   color: #475569;
 }
 .understanding-check__header .understanding-check__status.is-correct { background: #dcfce7; color: #15803d; }
@@ -178,36 +178,41 @@
   font-size: 0.92rem;
 }
 
-.app-container.dark .understanding-check {
+:is(.app-container.dark, body.theme-dark) .understanding-check {
   border-color: #2a2a2a;
   background: #111111;
 }
 
-.app-container.dark .understanding-check__header,
-.app-container.dark .understanding-check__question,
-.app-container.dark .understanding-check__option,
-.app-container.dark .understanding-check__result strong {
+:is(.app-container.dark, body.theme-dark) .understanding-check__header,
+:is(.app-container.dark, body.theme-dark) .understanding-check__question,
+:is(.app-container.dark, body.theme-dark) .understanding-check__option,
+:is(.app-container.dark, body.theme-dark) .understanding-check__result strong {
   color: #ececec;
 }
 
-.app-container.dark .understanding-check__header span,
-.app-container.dark .understanding-check__result p {
+:is(.app-container.dark, body.theme-dark) .understanding-check__header span,
+:is(.app-container.dark, body.theme-dark) .understanding-check__result p {
   color: #a1a1aa;
 }
 
-.app-container.dark .understanding-check__option,
-.app-container.dark .understanding-check__result {
+:is(.app-container.dark, body.theme-dark) .understanding-check__option,
+:is(.app-container.dark, body.theme-dark) .understanding-check__result {
   border-color: #2a2a2a;
   background: #171717;
 }
 
-.app-container.dark .understanding-check__option span {
+:is(.app-container.dark, body.theme-dark) .understanding-check__option span {
   background: #1e1b4b;
   color: #c7d2fe;
 }
 
-.app-container.dark .understanding-check__option:hover,
-.app-container.dark .understanding-check__option.is-selected {
+:is(.app-container.dark, body.theme-dark) .understanding-check__option:hover,
+:is(.app-container.dark, body.theme-dark) .understanding-check__option.is-selected {
   border-color: #4338ca;
   background: #1e1b4b;
+}
+/* Dark mode: tinted status surfaces (from the dark-mode audit). */
+body.theme-dark .understanding-check__ask {
+  background: rgba(147, 197, 253, 0.14);
+  color: #bfdbfe;
 }

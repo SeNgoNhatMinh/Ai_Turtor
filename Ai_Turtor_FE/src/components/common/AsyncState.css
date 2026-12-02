@@ -26,11 +26,11 @@
   margin-top: 8px;
 }
 
-.app-container.dark .async-state__empty-copy {
+:is(.app-container.dark, body.theme-dark) .async-state__empty-copy {
   color: #f5f5f5;
 }
 
-.app-container.dark .async-state__empty-copy span {
+:is(.app-container.dark, body.theme-dark) .async-state__empty-copy span {
   color: #c7c7c7;
 }
 

@@ -219,8 +219,8 @@
   margin: 4px 0 0;
 }
 
-.app-container.dark .quiz-runner-options .ant-radio-wrapper:hover,
-.app-container.dark .quiz-runner-options .ant-radio-wrapper.is-selected,
+:is(.app-container.dark, body.theme-dark) .quiz-runner-options .ant-radio-wrapper:hover,
+:is(.app-container.dark, body.theme-dark) .quiz-runner-options .ant-radio-wrapper.is-selected,
 body.theme-dark .quiz-runner-options .ant-radio-wrapper:hover,
 body.theme-dark .quiz-runner-options .ant-radio-wrapper.is-selected {
   border-color: rgba(251, 146, 60, 0.7);

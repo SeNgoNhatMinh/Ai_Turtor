@@ -20,12 +20,12 @@
   background: #f1f1f1;
 }
 
-.app-container.dark .notification-bell__trigger {
+:is(.app-container.dark, body.theme-dark) .notification-bell__trigger {
   color: #f9fafb;
 }
 
-.app-container.dark .notification-bell__trigger:hover,
-.app-container.dark .notification-bell__trigger[aria-expanded="true"] {
+:is(.app-container.dark, body.theme-dark) .notification-bell__trigger:hover,
+:is(.app-container.dark, body.theme-dark) .notification-bell__trigger[aria-expanded="true"] {
   background: #2a2a2a;
 }
 
@@ -55,9 +55,9 @@
   width: 100%;
   border: 1px solid #e4eaf2;
   border-radius: 12px;
-  background: #fff;
+  background: var(--color-card-bg);
   box-shadow: 0 16px 40px rgba(0, 27, 61, 0.12);
-  color: #202123;
+  color: var(--color-text-main);
   text-align: left;
 }
 
@@ -115,7 +115,7 @@
   gap: 12px;
   position: sticky;
   top: 0;
-  background: #fff;
+  background: var(--color-card-bg);
   border-bottom: 1px solid #e4eaf2;
 }
 
@@ -159,11 +159,11 @@
 }
 
 .notification-panel li button.is-unread {
-  background: #f5f8ff;
+  background: var(--color-surface-subtle);
 }
 
 .notification-panel li button:hover {
-  background: #f7f7f8;
+  background: var(--color-surface-subtle);
 }
 
 .notification-panel small {

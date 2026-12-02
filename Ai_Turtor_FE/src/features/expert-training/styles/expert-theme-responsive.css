@@ -1,208 +1,208 @@
-.app-container.dark .expert-training-page {
+:is(.app-container.dark, body.theme-dark) .expert-training-page {
   color: #f7f7f8;
 }
 
-.app-container.dark .expert-training__status-bar,
-.app-container.dark .expert-training__metric,
-.app-container.dark .expert-training__stats .ant-card {
+:is(.app-container.dark, body.theme-dark) .expert-training__status-bar,
+:is(.app-container.dark, body.theme-dark) .expert-training__metric,
+:is(.app-container.dark, body.theme-dark) .expert-training__stats .ant-card {
   color: #d1d5db;
   background: #171717;
   border-color: #343434;
 }
 
-.app-container.dark .expert-training__section-heading p,
-.app-container.dark .expert-training__primary-cell span,
-.app-container.dark .expert-training__filter-count {
+:is(.app-container.dark, body.theme-dark) .expert-training__section-heading p,
+:is(.app-container.dark, body.theme-dark) .expert-training__primary-cell span,
+:is(.app-container.dark, body.theme-dark) .expert-training__filter-count {
   color: #b4b4b4;
 }
 
-.app-container.dark .expert-training__primary-cell strong {
+:is(.app-container.dark, body.theme-dark) .expert-training__primary-cell strong {
   color: #f7f7f8;
 }
 
-.app-container.dark .expert-training__editor-card,
-.app-container.dark .expert-training__history-card,
-.app-container.dark .expert-training__task-card {
+:is(.app-container.dark, body.theme-dark) .expert-training__editor-card,
+:is(.app-container.dark, body.theme-dark) .expert-training__history-card,
+:is(.app-container.dark, body.theme-dark) .expert-training__task-card {
   background: #171717;
   border-color: #343434;
 }
 
-.app-container.dark .expert-training__task-instructions,
-.app-container.dark .expert-training__task-card-meta {
+:is(.app-container.dark, body.theme-dark) .expert-training__task-instructions,
+:is(.app-container.dark, body.theme-dark) .expert-training__task-card-meta {
   color: #c5c7ce;
 }
 
-.app-container.dark .expert-training__task-result,
-.app-container.dark .expert-training__teacher-exam-answer {
+:is(.app-container.dark, body.theme-dark) .expert-training__task-result,
+:is(.app-container.dark, body.theme-dark) .expert-training__teacher-exam-answer {
   background: #111827;
   border-color: #374151;
   color: #d1d5db;
 }
 
-.app-container.dark .expert-training__task-result strong,
-.app-container.dark .expert-training__teacher-exam-answer > strong,
-.app-container.dark .expert-exam-chat__meta > strong {
+:is(.app-container.dark, body.theme-dark) .expert-training__task-result strong,
+:is(.app-container.dark, body.theme-dark) .expert-training__teacher-exam-answer > strong,
+:is(.app-container.dark, body.theme-dark) .expert-exam-chat__meta > strong {
   color: #f9fafb;
 }
 
-.app-container.dark .expert-exam-chat__bubble--user {
+:is(.app-container.dark, body.theme-dark) .expert-exam-chat__bubble--user {
   background: #1f2937;
 }
 
-.app-container.dark .expert-exam-chat__meta > span,
-.app-container.dark .expert-exam-chat__plain {
+:is(.app-container.dark, body.theme-dark) .expert-exam-chat__meta > span,
+:is(.app-container.dark, body.theme-dark) .expert-exam-chat__plain {
   color: #d1d5db;
 }
 
-.app-container.dark .expert-exam-chat__avatar--teacher {
+:is(.app-container.dark, body.theme-dark) .expert-exam-chat__avatar--teacher {
   background: #431407;
   color: #fdba74;
 }
 
-.app-container.dark .expert-exam-chat__avatar--ai {
+:is(.app-container.dark, body.theme-dark) .expert-exam-chat__avatar--ai {
   background: #052e16;
   color: #86efac;
 }
 
-.app-container.dark .expert-training__task-result--passed,
-.app-container.dark .expert-training__task-result--indexed {
+:is(.app-container.dark, body.theme-dark) .expert-training__task-result--passed,
+:is(.app-container.dark, body.theme-dark) .expert-training__task-result--indexed {
   background: #052e16;
   border-color: #166534;
   color: #86efac;
 }
 
-.app-container.dark .expert-training__task-result--revision {
+:is(.app-container.dark, body.theme-dark) .expert-training__task-result--revision {
   background: #450a0a;
   border-color: #991b1b;
   color: #fca5a5;
 }
 
-.app-container.dark .expert-training__task-result--review {
+:is(.app-container.dark, body.theme-dark) .expert-training__task-result--review {
   background: #422006;
   border-color: #92400e;
   color: #fde68a;
 }
 
-.app-container.dark .expert-training__table-row--selected > td {
+:is(.app-container.dark, body.theme-dark) .expert-training__table-row--selected > td {
   background: rgba(243, 112, 33, 0.13) !important;
 }
 
-.app-container.dark .expert-training__review-master-head span,
-.app-container.dark .expert-training__review-list-item > span:not(.ant-tag),
-.app-container.dark .expert-training__review-actions > span {
+:is(.app-container.dark, body.theme-dark) .expert-training__review-master-head span,
+:is(.app-container.dark, body.theme-dark) .expert-training__review-list-item > span:not(.ant-tag),
+:is(.app-container.dark, body.theme-dark) .expert-training__review-actions > span {
   color: #b9bec7;
 }
 
-.app-container.dark .expert-training__review-list-item {
+:is(.app-container.dark, body.theme-dark) .expert-training__review-list-item {
   background: #0f0f0f;
   border-color: #2a2a2a;
 }
 
-.app-container.dark .expert-training__review-list-item:hover,
-.app-container.dark .expert-training__review-list-item:focus-visible {
+:is(.app-container.dark, body.theme-dark) .expert-training__review-list-item:hover,
+:is(.app-container.dark, body.theme-dark) .expert-training__review-list-item:focus-visible {
   background: #1f1f1f;
   border-color: #454545;
 }
 
-.app-container.dark .expert-training__review-list-item.is-active {
+:is(.app-container.dark, body.theme-dark) .expert-training__review-list-item.is-active {
   background: rgba(243, 112, 33, 0.14);
   border-color: rgba(243, 112, 33, 0.68);
 }
 
-.app-container.dark .expert-training__review-list-title {
+:is(.app-container.dark, body.theme-dark) .expert-training__review-list-title {
   color: #f9fafb !important;
 }
 
-.app-container.dark .expert-training__review-content-section {
+:is(.app-container.dark, body.theme-dark) .expert-training__review-content-section {
   background: #171717;
   border-color: #343434;
 }
 
-.app-container.dark .expert-training__toc-shell,
-.app-container.dark .expert-training__chapter-session-row {
+:is(.app-container.dark, body.theme-dark) .expert-training__toc-shell,
+:is(.app-container.dark, body.theme-dark) .expert-training__chapter-session-row {
   background: #171717;
   border-color: #343434;
 }
 
-.app-container.dark .expert-training__chapter-session-row--depth-1,
-.app-container.dark .expert-training__chapter-session-row--depth-2,
-.app-container.dark .expert-training__chapter-session-row--depth-3 {
+:is(.app-container.dark, body.theme-dark) .expert-training__chapter-session-row--depth-1,
+:is(.app-container.dark, body.theme-dark) .expert-training__chapter-session-row--depth-2,
+:is(.app-container.dark, body.theme-dark) .expert-training__chapter-session-row--depth-3 {
   background: #121212;
 }
 
-.app-container.dark .expert-training__chapter-session-copy strong {
+:is(.app-container.dark, body.theme-dark) .expert-training__chapter-session-copy strong {
   color: #f7f7f8;
 }
 
-.app-container.dark .expert-training__toc-toolbar p,
-.app-container.dark .expert-training__chapter-session-copy span {
+:is(.app-container.dark, body.theme-dark) .expert-training__toc-toolbar p,
+:is(.app-container.dark, body.theme-dark) .expert-training__chapter-session-copy span {
   color: #b9bec7;
 }
 
-.app-container.dark .expert-training__chapter-node > div:first-child > span,
-.app-container.dark .expert-training__chapter-tree-title > svg {
+:is(.app-container.dark, body.theme-dark) .expert-training__chapter-node > div:first-child > span,
+:is(.app-container.dark, body.theme-dark) .expert-training__chapter-tree-title > svg {
   color: #b9bec7;
 }
 
-.app-container.dark .expert-training__chapter-excerpt,
-.app-container.dark .expert-training__chapter-sources,
-.app-container.dark .expert-training__task-material-excerpt,
-.app-container.dark .expert-training__task-material-sources {
+:is(.app-container.dark, body.theme-dark) .expert-training__chapter-excerpt,
+:is(.app-container.dark, body.theme-dark) .expert-training__chapter-sources,
+:is(.app-container.dark, body.theme-dark) .expert-training__task-material-excerpt,
+:is(.app-container.dark, body.theme-dark) .expert-training__task-material-sources {
   background: #171717;
   border-color: #343434;
 }
 
-.app-container.dark .expert-training__excerpt-scroll {
+:is(.app-container.dark, body.theme-dark) .expert-training__excerpt-scroll {
   background: #0f0f0f;
   border-color: #343434;
 }
 
-.app-container.dark .expert-training__excerpt-heading {
+:is(.app-container.dark, body.theme-dark) .expert-training__excerpt-heading {
   color: #f3f4f6;
 }
 
-.app-container.dark .expert-training__excerpt-paragraph,
-.app-container.dark .expert-training__excerpt-list-item,
-.app-container.dark .expert-training__excerpt-empty {
+:is(.app-container.dark, body.theme-dark) .expert-training__excerpt-paragraph,
+:is(.app-container.dark, body.theme-dark) .expert-training__excerpt-list-item,
+:is(.app-container.dark, body.theme-dark) .expert-training__excerpt-empty {
   color: #d1d5db;
 }
 
-.app-container.dark .expert-training__excerpt-list-item {
+:is(.app-container.dark, body.theme-dark) .expert-training__excerpt-list-item {
   background: #21170f;
   border-left-color: #ea580c;
 }
 
-.app-container.dark .expert-training__excerpt-sample-code {
+:is(.app-container.dark, body.theme-dark) .expert-training__excerpt-sample-code {
   background: #111827;
   border-color: #334155;
   border-left-color: #94a3b8;
   color: #e2e8f0;
 }
 
-.app-container.dark .expert-training__chapter-task-builder {
+:is(.app-container.dark, body.theme-dark) .expert-training__chapter-task-builder {
   background: #21170f;
   border-color: #7c3d12;
 }
 
-.app-container.dark .expert-training__chapter-source,
-.app-container.dark .expert-training__task-material-source {
+:is(.app-container.dark, body.theme-dark) .expert-training__chapter-source,
+:is(.app-container.dark, body.theme-dark) .expert-training__task-material-source {
   border-bottom-color: #343434;
 }
 
-.app-container.dark .expert-training__review-actions {
+:is(.app-container.dark, body.theme-dark) .expert-training__review-actions {
   border-top-color: #343434;
 }
 
-.app-container.dark .expert-training__workflow-guide {
+:is(.app-container.dark, body.theme-dark) .expert-training__workflow-guide {
   border-color: #343434;
   background: #111111;
 }
 
-.app-container.dark .expert-training__workflow-guide > div > strong {
+:is(.app-container.dark, body.theme-dark) .expert-training__workflow-guide > div > strong {
   color: #f9fafb;
 }
 
-.app-container.dark .expert-training__workflow-guide > div > span {
+:is(.app-container.dark, body.theme-dark) .expert-training__workflow-guide > div > span {
   color: #d1d5db;
 }
 

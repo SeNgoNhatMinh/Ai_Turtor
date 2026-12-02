@@ -88,12 +88,12 @@
   overflow-wrap: anywhere;
 }
 
-.app-container.dark .expert-task-manager__title strong {
+:is(.app-container.dark, body.theme-dark) .expert-task-manager__title strong {
   color: #f4f4f5;
 }
 
-.app-container.dark .expert-task-manager__title span,
-.app-container.dark .expert-task-manager__toolbar > span {
+:is(.app-container.dark, body.theme-dark) .expert-task-manager__title span,
+:is(.app-container.dark, body.theme-dark) .expert-task-manager__toolbar > span {
   color: #a3a3a3;
 }
 

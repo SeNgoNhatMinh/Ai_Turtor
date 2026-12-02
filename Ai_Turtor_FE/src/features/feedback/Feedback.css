@@ -198,21 +198,21 @@
   overflow-wrap: anywhere;
 }
 
-.app-container.dark .feedback-question,
-.app-container.dark .feedback-bars,
-.app-container.dark .feedback-scale__button {
+:is(.app-container.dark, body.theme-dark) .feedback-question,
+:is(.app-container.dark, body.theme-dark) .feedback-bars,
+:is(.app-container.dark, body.theme-dark) .feedback-scale__button {
   border-color: #2f2f2f;
   background: #171717;
   color: #f9fafb;
 }
 
-.app-container.dark .feedback-scale__button.is-selected {
+:is(.app-container.dark, body.theme-dark) .feedback-scale__button.is-selected {
   border-color: #f37021;
   background: #f37021;
   color: #ffffff;
 }
 
-.app-container.dark .feedback-question legend {
+:is(.app-container.dark, body.theme-dark) .feedback-question legend {
   color: #f9fafb;
 }
 

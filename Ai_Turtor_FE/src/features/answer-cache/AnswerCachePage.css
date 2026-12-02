@@ -83,21 +83,21 @@
   margin-bottom: 0;
 }
 
-.app-container.dark .answer-cache-preview {
+:is(.app-container.dark, body.theme-dark) .answer-cache-preview {
   border-color: rgba(148, 163, 184, 0.24);
   background: #151b26;
   box-shadow: none;
 }
 
-.app-container.dark .answer-cache-preview--original {
+:is(.app-container.dark, body.theme-dark) .answer-cache-preview--original {
   background: #111722;
 }
 
-.app-container.dark .answer-cache-preview__header {
+:is(.app-container.dark, body.theme-dark) .answer-cache-preview__header {
   border-bottom-color: rgba(148, 163, 184, 0.18);
 }
 
-.app-container.dark .answer-cache-preview__identity small {
+:is(.app-container.dark, body.theme-dark) .answer-cache-preview__identity small {
   color: #94a3b8;
 }
 

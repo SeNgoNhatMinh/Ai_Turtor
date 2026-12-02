@@ -31,7 +31,7 @@
   background: #fff5f4 !important;
 }
 
-.app-container.dark .app-action-button--danger.ant-btn-dangerous:not(.ant-btn-primary) {
+:is(.app-container.dark, body.theme-dark) .app-action-button--danger.ant-btn-dangerous:not(.ant-btn-primary) {
   color: #fda29b;
   border-color: #7f1d1d;
   background: #271313;

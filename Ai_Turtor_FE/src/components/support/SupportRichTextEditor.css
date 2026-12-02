@@ -100,7 +100,7 @@
 
 .support-rich-editor__surface pre,
 .support-rich-editor__surface code {
-  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.86rem;
 }
 
@@ -125,47 +125,47 @@
 }
 
 body.theme-dark .support-rich-editor,
-.app-container.dark .support-rich-editor {
+:is(.app-container.dark, body.theme-dark) .support-rich-editor {
   border-color: #3f3f46;
   background: #111;
 }
 
 body.theme-dark .support-rich-editor__toolbar,
-.app-container.dark .support-rich-editor__toolbar {
+:is(.app-container.dark, body.theme-dark) .support-rich-editor__toolbar {
   border-bottom-color: #3f3f46;
   background: #18181b;
 }
 
 body.theme-dark .support-rich-editor__tool,
-.app-container.dark .support-rich-editor__tool {
+:is(.app-container.dark, body.theme-dark) .support-rich-editor__tool {
   color: #e4e4e7;
 }
 
 body.theme-dark .support-rich-editor__tool:hover:not(:disabled),
 body.theme-dark .support-rich-editor__tool.is-active,
-.app-container.dark .support-rich-editor__tool:hover:not(:disabled),
-.app-container.dark .support-rich-editor__tool.is-active {
+:is(.app-container.dark, body.theme-dark) .support-rich-editor__tool:hover:not(:disabled),
+:is(.app-container.dark, body.theme-dark) .support-rich-editor__tool.is-active {
   background: #27272a;
   color: #fafafa;
 }
 
 body.theme-dark .support-rich-editor__surface,
-.app-container.dark .support-rich-editor__surface {
+:is(.app-container.dark, body.theme-dark) .support-rich-editor__surface {
   color: #f4f4f5;
 }
 
 body.theme-dark .support-rich-editor__surface pre,
-.app-container.dark .support-rich-editor__surface pre {
+:is(.app-container.dark, body.theme-dark) .support-rich-editor__surface pre {
   background: #27272a;
 }
 
 body.theme-dark .support-rich-editor__surface a,
-.app-container.dark .support-rich-editor__surface a {
+:is(.app-container.dark, body.theme-dark) .support-rich-editor__surface a {
   color: #93c5fd;
 }
 
 body.theme-dark .support-rich-editor__hint,
-.app-container.dark .support-rich-editor__hint {
+:is(.app-container.dark, body.theme-dark) .support-rich-editor__hint {
   color: #a1a1aa;
 }
 

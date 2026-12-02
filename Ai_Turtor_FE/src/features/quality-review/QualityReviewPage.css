@@ -143,77 +143,77 @@
 }
 
 /* Dark theme: cool slate, not pink. */
-.app-container.dark .quality-review-page > .senior-review-hero {
+:is(.app-container.dark, body.theme-dark) .quality-review-page > .senior-review-hero {
   border-color: #2a3340;
   background: linear-gradient(120deg, #12151a 0%, #171b22 58%, #1b222c 100%);
   box-shadow: none;
 }
 
-.app-container.dark .senior-review-hero__stats > div {
+:is(.app-container.dark, body.theme-dark) .senior-review-hero__stats > div {
   border-color: #334155;
   background: #161b22;
   box-shadow: none;
 }
 
-.app-container.dark .senior-review-hero__stats span {
+:is(.app-container.dark, body.theme-dark) .senior-review-hero__stats span {
   background: #243044;
   color: #93c5fd;
 }
 
-.app-container.dark .senior-review-hero__stats strong {
+:is(.app-container.dark, body.theme-dark) .senior-review-hero__stats strong {
   color: #e8eef6;
 }
 
-.app-container.dark .senior-review-hero__stats small {
+:is(.app-container.dark, body.theme-dark) .senior-review-hero__stats small {
   color: #94a3b8;
 }
 
-.app-container.dark .quality-review-page > .answer-review-workspace {
+:is(.app-container.dark, body.theme-dark) .quality-review-page > .answer-review-workspace {
   border-color: #303030;
   background: #101010;
   box-shadow: none;
 }
 
-.app-container.dark .quality-review-page .senior-review-section {
+:is(.app-container.dark, body.theme-dark) .quality-review-page .senior-review-section {
   border-color: #303030;
   background: #171717;
   color: #b8b8b8;
 }
 
-.app-container.dark .quality-review-page .senior-review-section:hover {
+:is(.app-container.dark, body.theme-dark) .quality-review-page .senior-review-section:hover {
   border-color: #525252;
   background: #1e1e1e;
   color: #f5f5f5;
 }
 
-.app-container.dark .quality-review-page .senior-review-section.is-active {
+:is(.app-container.dark, body.theme-dark) .quality-review-page .senior-review-section.is-active {
   border-color: #60a5fa;
   background: #172033;
   color: #bfdbfe;
   box-shadow: inset 4px 0 0 #60a5fa;
 }
 
-.app-container.dark .quality-review-page .senior-review-section.is-active b {
+:is(.app-container.dark, body.theme-dark) .quality-review-page .senior-review-section.is-active b {
   background: #2563eb;
   color: #ffffff;
 }
 
-.app-container.dark .quality-review-page .review-stage__heading {
+:is(.app-container.dark, body.theme-dark) .quality-review-page .review-stage__heading {
   border-color: #303030;
   background: #171717;
 }
 
-.app-container.dark .quality-review-page .review-stage__step {
+:is(.app-container.dark, body.theme-dark) .quality-review-page .review-stage__step {
   background: #243044;
   color: #93c5fd;
 }
 
-.app-container.dark .quality-review-page .review-stage__step--neutral {
+:is(.app-container.dark, body.theme-dark) .quality-review-page .review-stage__step--neutral {
   background: #292929;
   color: #d4d4d4;
 }
 
-.app-container.dark .quality-review-page .ant-empty-description,
-.app-container.dark .quality-review-page .no-data-text {
+:is(.app-container.dark, body.theme-dark) .quality-review-page .ant-empty-description,
+:is(.app-container.dark, body.theme-dark) .quality-review-page .no-data-text {
   color: #b8b8b8;
 }

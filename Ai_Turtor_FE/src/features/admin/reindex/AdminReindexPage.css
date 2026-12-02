@@ -101,7 +101,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  color: #0f172a;
+  color: var(--color-text-main);
   font-size: 1.7rem;
 }
 
@@ -143,26 +143,26 @@
   margin-bottom: 4px;
 }
 
-.app-container.dark .admin-reindex-page .reindex-hero,
+:is(.app-container.dark, body.theme-dark) .admin-reindex-page .reindex-hero,
 body.theme-dark .admin-reindex-page .reindex-hero {
   background: linear-gradient(135deg, rgba(6, 78, 59, 0.42), rgba(15, 118, 110, 0.24));
 }
 
-.app-container.dark .reindex-hero h2,
+:is(.app-container.dark, body.theme-dark) .reindex-hero h2,
 body.theme-dark .reindex-hero h2 {
   color: #d1fae5;
 }
 
-.app-container.dark .reindex-hero .ant-typography,
+:is(.app-container.dark, body.theme-dark) .reindex-hero .ant-typography,
 body.theme-dark .reindex-hero .ant-typography,
-.app-container.dark .reindex-live p,
+:is(.app-container.dark, body.theme-dark) .reindex-live p,
 body.theme-dark .reindex-live p,
-.app-container.dark .reindex-live strong,
+:is(.app-container.dark, body.theme-dark) .reindex-live strong,
 body.theme-dark .reindex-live strong {
   color: #a7f3d0;
 }
 
-.app-container.dark .reindex-live__percent,
+:is(.app-container.dark, body.theme-dark) .reindex-live__percent,
 body.theme-dark .reindex-live__percent {
   color: #6ee7b7;
 }

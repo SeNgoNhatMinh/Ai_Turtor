@@ -236,39 +236,39 @@
   overflow: auto;
 }
 
-.app-container.dark .scope-bar,
-.app-container.dark .metric-strip__item,
-.app-container.dark .workflow-stepper__number,
-.app-container.dark .master-detail-layout__master,
-.app-container.dark .master-detail-layout__detail {
+:is(.app-container.dark, body.theme-dark) .scope-bar,
+:is(.app-container.dark, body.theme-dark) .metric-strip__item,
+:is(.app-container.dark, body.theme-dark) .workflow-stepper__number,
+:is(.app-container.dark, body.theme-dark) .master-detail-layout__master,
+:is(.app-container.dark, body.theme-dark) .master-detail-layout__detail {
   color: #f9fafb;
   background: #0f0f0f;
   border-color: #2a2a2a;
 }
 
-.app-container.dark .metric-strip__label,
-.app-container.dark .metric-strip__description,
-.app-container.dark .workflow-stepper__description,
-.app-container.dark .action-queue__copy span,
-.app-container.dark .action-queue__empty {
+:is(.app-container.dark, body.theme-dark) .metric-strip__label,
+:is(.app-container.dark, body.theme-dark) .metric-strip__description,
+:is(.app-container.dark, body.theme-dark) .workflow-stepper__description,
+:is(.app-container.dark, body.theme-dark) .action-queue__copy span,
+:is(.app-container.dark, body.theme-dark) .action-queue__empty {
   color: #b9bec7;
 }
 
-.app-container.dark .metric-strip__value,
-.app-container.dark .workflow-stepper__title {
+:is(.app-container.dark, body.theme-dark) .metric-strip__value,
+:is(.app-container.dark, body.theme-dark) .workflow-stepper__title {
   color: #f9fafb;
 }
 
-.app-container.dark .action-queue__item {
+:is(.app-container.dark, body.theme-dark) .action-queue__item {
   border-bottom-color: #2a2a2a;
 }
 
-.app-container.dark .action-queue {
+:is(.app-container.dark, body.theme-dark) .action-queue {
   border-color: #2a2a2a;
 }
 
-.app-container.dark .action-queue__item:hover:not(:disabled),
-.app-container.dark .action-queue__item:focus-visible {
+:is(.app-container.dark, body.theme-dark) .action-queue__item:hover:not(:disabled),
+:is(.app-container.dark, body.theme-dark) .action-queue__item:focus-visible {
   background: #1f1f1f;
   border-color: #454545;
 }

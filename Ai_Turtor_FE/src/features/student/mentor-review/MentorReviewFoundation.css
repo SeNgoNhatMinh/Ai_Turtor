@@ -751,13 +751,13 @@
   color: #52525b;
 }
 
-.app-container.dark .mentor-review-detail__header,
-.app-container.dark .mentor-review-shared-header,
-.app-container.dark .mentor-review-list-card,
-.app-container.dark .mentor-review-detail-card,
-.app-container.dark .mentor-review-block,
-.app-container.dark .mentor-review-waiting,
-.app-container.dark .mentor-review-page .mentor-selection-flow,
+:is(.app-container.dark, body.theme-dark) .mentor-review-detail__header,
+:is(.app-container.dark, body.theme-dark) .mentor-review-shared-header,
+:is(.app-container.dark, body.theme-dark) .mentor-review-list-card,
+:is(.app-container.dark, body.theme-dark) .mentor-review-detail-card,
+:is(.app-container.dark, body.theme-dark) .mentor-review-block,
+:is(.app-container.dark, body.theme-dark) .mentor-review-waiting,
+:is(.app-container.dark, body.theme-dark) .mentor-review-page .mentor-selection-flow,
 body.theme-dark .mentor-review-detail__header,
 body.theme-dark .mentor-review-shared-header,
 body.theme-dark .mentor-review-list-card,
@@ -769,9 +769,9 @@ body.theme-dark .mentor-review-page .mentor-selection-flow {
   background: #111;
 }
 
-.app-container.dark .mentor-review-summary > div,
-.app-container.dark .mentor-ticket-toolbar,
-.app-container.dark .mentor-ticket-filters,
+:is(.app-container.dark, body.theme-dark) .mentor-review-summary > div,
+:is(.app-container.dark, body.theme-dark) .mentor-ticket-toolbar,
+:is(.app-container.dark, body.theme-dark) .mentor-ticket-filters,
 body.theme-dark .mentor-review-summary > div,
 body.theme-dark .mentor-ticket-toolbar,
 body.theme-dark .mentor-ticket-filters {
@@ -780,28 +780,28 @@ body.theme-dark .mentor-ticket-filters {
   color: #a1a1aa;
 }
 
-.app-container.dark .mentor-ticket-filters button.is-active,
+:is(.app-container.dark, body.theme-dark) .mentor-ticket-filters button.is-active,
 body.theme-dark .mentor-ticket-filters button.is-active {
   background: #2a2a2a;
   color: #f9fafb;
 }
 
-.app-container.dark .mentor-review-summary strong,
+:is(.app-container.dark, body.theme-dark) .mentor-review-summary strong,
 body.theme-dark .mentor-review-summary strong {
   color: #f9fafb;
 }
 
-.app-container.dark .mentor-review-page .mentor-selection-flow__heading > .ant-tag,
+:is(.app-container.dark, body.theme-dark) .mentor-review-page .mentor-selection-flow__heading > .ant-tag,
 body.theme-dark .mentor-review-page .mentor-selection-flow__heading > .ant-tag {
   border-color: #3f3f46;
   background: #18181b;
   color: #d4d4d8;
 }
 
-.app-container.dark .mentor-ticket-title,
-.app-container.dark .mentor-ticket-list-title strong,
-.app-container.dark .mentor-review-detail__header h2,
-.app-container.dark .mentor-review-answer-text,
+:is(.app-container.dark, body.theme-dark) .mentor-ticket-title,
+:is(.app-container.dark, body.theme-dark) .mentor-ticket-list-title strong,
+:is(.app-container.dark, body.theme-dark) .mentor-review-detail__header h2,
+:is(.app-container.dark, body.theme-dark) .mentor-review-answer-text,
 body.theme-dark .mentor-ticket-title,
 body.theme-dark .mentor-ticket-list-title strong,
 body.theme-dark .mentor-review-detail__header h2,
@@ -809,46 +809,46 @@ body.theme-dark .mentor-review-answer-text {
   color: #f9fafb;
 }
 
-.app-container.dark .mentor-review-detail__meta span,
+:is(.app-container.dark, body.theme-dark) .mentor-review-detail__meta span,
 body.theme-dark .mentor-review-detail__meta span {
   border-color: #3f3f46;
   background: #181818;
   color: #d4d4d8;
 }
 
-.app-container.dark .mentor-ticket-meta,
+:is(.app-container.dark, body.theme-dark) .mentor-ticket-meta,
 body.theme-dark .mentor-ticket-meta {
   color: #a1a1aa;
 }
 
-.app-container.dark .mentor-ticket-item,
+:is(.app-container.dark, body.theme-dark) .mentor-ticket-item,
 body.theme-dark .mentor-ticket-item {
   border-color: #2f2f2f;
   background: #111;
 }
 
-.app-container.dark .mentor-ticket-item:hover,
-.app-container.dark .mentor-ticket-item.is-active,
+:is(.app-container.dark, body.theme-dark) .mentor-ticket-item:hover,
+:is(.app-container.dark, body.theme-dark) .mentor-ticket-item.is-active,
 body.theme-dark .mentor-ticket-item:hover,
 body.theme-dark .mentor-ticket-item.is-active {
   border-color: #3f3f46;
   background: #181818;
 }
 
-.app-container.dark .mentor-review-block > span,
+:is(.app-container.dark, body.theme-dark) .mentor-review-block > span,
 body.theme-dark .mentor-review-block > span {
   border-bottom-color: #27272a;
   color: #d4d4d8;
 }
 
-.app-container.dark .mentor-review-learning-note,
+:is(.app-container.dark, body.theme-dark) .mentor-review-learning-note,
 body.theme-dark .mentor-review-learning-note {
   border-color: #27272a;
   background: #111;
   color: #a1a1aa;
 }
 
-.app-container.dark .mentor-review-learning-note strong,
+:is(.app-container.dark, body.theme-dark) .mentor-review-learning-note strong,
 body.theme-dark .mentor-review-learning-note strong {
   color: #e4e4e7;
 }
@@ -859,25 +859,25 @@ body.theme-dark .mentor-review-learning-note strong {
   }
 }
 
-.app-container.dark .mentor-review-quiz-item {
+:is(.app-container.dark, body.theme-dark) .mentor-review-quiz-item {
   border-color: #2f2f2f;
   background: #161616;
 }
 
-.app-container.dark .mentor-review-question-text,
-.app-container.dark .mentor-review-quiz-item__options,
-.app-container.dark .mentor-review-quiz-item__result dd {
+:is(.app-container.dark, body.theme-dark) .mentor-review-question-text,
+:is(.app-container.dark, body.theme-dark) .mentor-review-quiz-item__options,
+:is(.app-container.dark, body.theme-dark) .mentor-review-quiz-item__result dd {
   color: #e4e4e7;
 }
 
-.app-container.dark .mentor-review-quiz-item__result dt {
+:is(.app-container.dark, body.theme-dark) .mentor-review-quiz-item__result dt {
   color: #a1a1aa;
 }
 
-.app-container.dark .mentor-review-quiz-item__result dd.is-wrong {
+:is(.app-container.dark, body.theme-dark) .mentor-review-quiz-item__result dd.is-wrong {
   color: #f97066;
 }
 
-.app-container.dark .mentor-review-quiz-item__result dd.is-correct {
+:is(.app-container.dark, body.theme-dark) .mentor-review-quiz-item__result dd.is-correct {
   color: #47cd89;
 }

@@ -214,7 +214,7 @@
   overflow: auto;
 }
 
-.app-container.dark .inline-mentor-card,
+:is(.app-container.dark, body.theme-dark) .inline-mentor-card,
 body.theme-dark .inline-mentor-card {
   --support-bg: #17202b;
   --support-surface: #111923;
@@ -402,69 +402,69 @@ body.theme-dark .inline-mentor-card {
   outline: none;
 }
 
-.app-container.dark .answer-improve-suggestions {
+:is(.app-container.dark, body.theme-dark) .answer-improve-suggestions {
   border-color: #343434;
   background: #171717;
 }
 
-.app-container.dark .answer-improve-suggestion {
+:is(.app-container.dark, body.theme-dark) .answer-improve-suggestion {
   background: #212121;
 }
 
-.app-container.dark .answer-improve-suggestion.is-active,
+:is(.app-container.dark, body.theme-dark) .answer-improve-suggestion.is-active,
 body.theme-dark .answer-improve-suggestion.is-active {
   outline-color: #34d399;
   background: #052e16;
 }
 
-.app-container.dark .answer-improve-suggestions__header strong,
-.app-container.dark .answer-improve-suggestion > span {
+:is(.app-container.dark, body.theme-dark) .answer-improve-suggestions__header strong,
+:is(.app-container.dark, body.theme-dark) .answer-improve-suggestion > span {
   color: #f3f4f6;
 }
 
-.app-container.dark .answer-improve-suggestions__header span,
-.app-container.dark .answer-improve-suggestion__actions button {
+:is(.app-container.dark, body.theme-dark) .answer-improve-suggestions__header span,
+:is(.app-container.dark, body.theme-dark) .answer-improve-suggestion__actions button {
   color: #c7c7c7;
 }
 
-.app-container.dark .answer-improve-suggestion__learned {
+:is(.app-container.dark, body.theme-dark) .answer-improve-suggestion__learned {
   border-color: #166534;
   background: #14271c;
   color: #86efac;
 }
 
-.app-container.dark .answer-improve-suggestion__actions button:hover,
-.app-container.dark .answer-improve-suggestion__actions button:focus-visible {
+:is(.app-container.dark, body.theme-dark) .answer-improve-suggestion__actions button:hover,
+:is(.app-container.dark, body.theme-dark) .answer-improve-suggestion__actions button:focus-visible {
   border-color: #4b5563;
   background: #2f2f2f;
   color: #ffffff;
 }
 
-.app-container.dark .answer-improve-suggestions__search {
+:is(.app-container.dark, body.theme-dark) .answer-improve-suggestions__search {
   border-color: #4b5563;
   background: #212121;
   color: #9ca3af;
 }
 
-.app-container.dark .answer-improve-suggestions__search input {
+:is(.app-container.dark, body.theme-dark) .answer-improve-suggestions__search input {
   color: #f3f4f6;
 }
 
-.app-container.dark .answer-improve-suggestions__empty {
+:is(.app-container.dark, body.theme-dark) .answer-improve-suggestions__empty {
   color: #9ca3af;
 }
 
-.app-container.dark .answer-improve-suggestions__more,
-.app-container.dark .answer-improve-suggestions__collapse {
+:is(.app-container.dark, body.theme-dark) .answer-improve-suggestions__more,
+:is(.app-container.dark, body.theme-dark) .answer-improve-suggestions__collapse {
   border-color: #4b5563;
   background: #212121;
   color: #e5e7eb;
 }
 
-.app-container.dark .answer-improve-suggestions__more:hover,
-.app-container.dark .answer-improve-suggestions__more:focus-visible,
-.app-container.dark .answer-improve-suggestions__collapse:hover,
-.app-container.dark .answer-improve-suggestions__collapse:focus-visible {
+:is(.app-container.dark, body.theme-dark) .answer-improve-suggestions__more:hover,
+:is(.app-container.dark, body.theme-dark) .answer-improve-suggestions__more:focus-visible,
+:is(.app-container.dark, body.theme-dark) .answer-improve-suggestions__collapse:hover,
+:is(.app-container.dark, body.theme-dark) .answer-improve-suggestions__collapse:focus-visible {
   border-color: #6b7280;
   background: #2f2f2f;
   color: #ffffff;

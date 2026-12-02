@@ -90,7 +90,7 @@
     gap: 16px;
     padding: 12px;
     border-radius: 12px;
-    background: #e8eef6;
+    background: var(--color-surface-subtle);
 }
 
 .candidate-card-item {
@@ -289,37 +289,37 @@
     outline: 2px solid rgba(243, 112, 33, 0.18);
 }
 
-.app-container.dark .senior-review-note {
+:is(.app-container.dark, body.theme-dark) .senior-review-note {
     border-color: #3f3f46;
     background: #171717;
     color: #f3f4f6;
 }
 
-.app-container.dark .knowledge-candidate-list {
+:is(.app-container.dark, body.theme-dark) .knowledge-candidate-list {
     background: #0b1220;
 }
 
-.app-container.dark .candidate-card-item,
-.app-container.dark .compare-box {
+:is(.app-container.dark, body.theme-dark) .candidate-card-item,
+:is(.app-container.dark, body.theme-dark) .compare-box {
     border-color: #303030;
     background: #111827;
 }
 
-.app-container.dark .knowledge-candidate-list > .candidate-card-item:nth-child(even) {
+:is(.app-container.dark, body.theme-dark) .knowledge-candidate-list > .candidate-card-item:nth-child(even) {
     background: #172033;
 }
 
-.app-container.dark .compare-qa.teacher-a {
+:is(.app-container.dark, body.theme-dark) .compare-qa.teacher-a {
     border-color: #303030;
     background: #171717;
 }
 
-.app-container.dark .candidate-history-meta {
+:is(.app-container.dark, body.theme-dark) .candidate-history-meta {
     border-color: #303030;
     background: #171717;
 }
 
-.app-container.dark .candidate-card-item__review .ant-input-data-count,
+:is(.app-container.dark, body.theme-dark) .candidate-card-item__review .ant-input-data-count,
 body.theme-dark .candidate-card-item__review .ant-input-data-count {
     color: #b8b8b8;
 }
@@ -361,15 +361,15 @@ body.theme-dark .candidate-card-item__review .ant-input-data-count {
 }
 
 /* ===== Dark mode — đồng bộ với trang admin (Ant Design darkAlgorithm) ===== */
-.app-container.dark .compare-box {
+:is(.app-container.dark, body.theme-dark) .compare-box {
     background: #111827;
 }
 
-.app-container.dark .compare-qa.teacher-a {
+:is(.app-container.dark, body.theme-dark) .compare-qa.teacher-a {
     background: #182131;
 }
 
-.app-container.dark .candidate-history-meta {
+:is(.app-container.dark, body.theme-dark) .candidate-history-meta {
     background: #182131;
 }
 

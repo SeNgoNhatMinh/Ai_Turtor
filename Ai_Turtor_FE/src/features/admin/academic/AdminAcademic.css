@@ -76,12 +76,12 @@
     color: #667085;
 }
 
-.app-container.dark .curriculum-topic-card {
+:is(.app-container.dark, body.theme-dark) .curriculum-topic-card {
     border-color: #344054;
     background: #0d1526;
 }
 
-.app-container.dark .curriculum-topic-card label > span {
+:is(.app-container.dark, body.theme-dark) .curriculum-topic-card label > span {
     color: #98a2b3;
 }
 
@@ -120,17 +120,17 @@
     resize: vertical;
 }
 
-.app-container.dark .rich-markdown-editor {
+:is(.app-container.dark, body.theme-dark) .rich-markdown-editor {
     border-color: #344054;
     background: #111827;
 }
 
-.app-container.dark .rich-markdown-editor__toolbar {
+:is(.app-container.dark, body.theme-dark) .rich-markdown-editor__toolbar {
     background: #182131;
     border-bottom-color: #344054;
 }
 
-.app-container.dark .rich-markdown-editor__divider {
+:is(.app-container.dark, body.theme-dark) .rich-markdown-editor__divider {
     background: #344054;
 }
 
@@ -249,20 +249,20 @@
     white-space: nowrap;
 }
 
-.app-container.dark .admin-academic-page .data-table-card,
+:is(.app-container.dark, body.theme-dark) .admin-academic-page .data-table-card,
 body.theme-dark .admin-academic-page .data-table-card {
     border-color: #2a2a2a;
     background: #0d0d0d;
 }
 
-.app-container.dark .admin-academic-page .data-table-card th:last-child,
-.app-container.dark .admin-academic-page .data-table-card td:last-child,
+:is(.app-container.dark, body.theme-dark) .admin-academic-page .data-table-card th:last-child,
+:is(.app-container.dark, body.theme-dark) .admin-academic-page .data-table-card td:last-child,
 body.theme-dark .admin-academic-page .data-table-card th:last-child,
 body.theme-dark .admin-academic-page .data-table-card td:last-child {
     background: #0d0d0d;
 }
 
-.app-container.dark .admin-academic-page .data-table-card tr:hover td:last-child,
+:is(.app-container.dark, body.theme-dark) .admin-academic-page .data-table-card tr:hover td:last-child,
 body.theme-dark .admin-academic-page .data-table-card tr:hover td:last-child {
     background: #171717;
 }
@@ -282,7 +282,7 @@ body.theme-dark .admin-academic-page .data-table-card tr:hover td:last-child {
     background: var(--color-surface-subtle, #f8fafc);
 }
 
-.app-container.dark .admin-academic-page .admin-enrollment-students-table .data-table-card th:last-child,
+:is(.app-container.dark, body.theme-dark) .admin-academic-page .admin-enrollment-students-table .data-table-card th:last-child,
 body.theme-dark .admin-academic-page .admin-enrollment-students-table .data-table-card th:last-child {
     background: #171717;
 }
@@ -333,13 +333,13 @@ body.theme-dark .admin-academic-page .admin-enrollment-students-table .data-tabl
     white-space: nowrap;
 }
 
-.app-container.dark .admin-mentor-select-option strong,
-.app-container.dark .admin-class-mentor-cell strong {
+:is(.app-container.dark, body.theme-dark) .admin-mentor-select-option strong,
+:is(.app-container.dark, body.theme-dark) .admin-class-mentor-cell strong {
     color: #ececec;
 }
 
-.app-container.dark .admin-mentor-select-option span,
-.app-container.dark .admin-class-mentor-cell span {
+:is(.app-container.dark, body.theme-dark) .admin-mentor-select-option span,
+:is(.app-container.dark, body.theme-dark) .admin-class-mentor-cell span {
     color: #b4b4b4;
 }
 
@@ -348,7 +348,7 @@ body.theme-dark .admin-academic-page .admin-enrollment-students-table .data-tabl
     max-width: 280px;
     overflow: hidden;
     color: #475569;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-family: var(--font-mono);
     font-size: 0.75rem;
     line-height: 1.35;
     text-overflow: ellipsis;
@@ -393,9 +393,9 @@ body.theme-dark .admin-academic-page .admin-enrollment-students-table .data-tabl
 }
 
 body.theme-dark .admin-material-source-text,
-.app-container.dark .admin-material-source-text,
+:is(.app-container.dark, body.theme-dark) .admin-material-source-text,
 body.theme-dark .admin-material-date-text,
-.app-container.dark .admin-material-date-text {
+:is(.app-container.dark, body.theme-dark) .admin-material-date-text {
     color: #a3a3a3;
 }
 
@@ -439,7 +439,7 @@ body.theme-dark .admin-material-date-text,
 }
 
 body.theme-dark .admin-material-loading,
-.app-container.dark .admin-material-loading {
+:is(.app-container.dark, body.theme-dark) .admin-material-loading {
     color: #a3a3a3;
 }
 

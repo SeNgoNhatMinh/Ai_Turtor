@@ -324,7 +324,7 @@
   flex-direction: column;
   gap: 12px;
   padding: 20px 16px;
-  background: var(--color-bg-subtle, #f8fafc);
+  background: var(--color-surface-subtle);
   border-radius: 10px;
   animation: fadeIn 0.3s ease;
 }

@@ -647,51 +647,51 @@
   align-items: center;
 }
 
-.app-container.dark .teacher-classes-header-stats > div,
-.app-container.dark .teacher-class-card,
-.app-container.dark .teacher-gap-column,
-.app-container.dark .teacher-course-memory-strip > div,
-.app-container.dark .teacher-classes-empty,
-.app-container.dark .teacher-classes-page .teacher-action-center .action-queue__empty {
+:is(.app-container.dark, body.theme-dark) .teacher-classes-header-stats > div,
+:is(.app-container.dark, body.theme-dark) .teacher-class-card,
+:is(.app-container.dark, body.theme-dark) .teacher-gap-column,
+:is(.app-container.dark, body.theme-dark) .teacher-course-memory-strip > div,
+:is(.app-container.dark, body.theme-dark) .teacher-classes-empty,
+:is(.app-container.dark, body.theme-dark) .teacher-classes-page .teacher-action-center .action-queue__empty {
   border-color: #303947;
   background: rgba(17, 24, 39, 0.72);
 }
 
-.app-container.dark .teacher-classes-header-stats strong,
-.app-container.dark .teacher-panel-header h3,
-.app-container.dark .teacher-action-center__heading strong,
-.app-container.dark .teacher-class-card__body strong,
-.app-container.dark .teacher-course-memory-strip strong {
+:is(.app-container.dark, body.theme-dark) .teacher-classes-header-stats strong,
+:is(.app-container.dark, body.theme-dark) .teacher-panel-header h3,
+:is(.app-container.dark, body.theme-dark) .teacher-action-center__heading strong,
+:is(.app-container.dark, body.theme-dark) .teacher-class-card__body strong,
+:is(.app-container.dark, body.theme-dark) .teacher-course-memory-strip strong {
   color: #93c5fd;
 }
 
-.app-container.dark .teacher-classes-header-stats span,
-.app-container.dark .teacher-panel-header p,
-.app-container.dark .teacher-action-center__heading span,
-.app-container.dark .teacher-class-card__side em,
-.app-container.dark .teacher-classes-empty span {
+:is(.app-container.dark, body.theme-dark) .teacher-classes-header-stats span,
+:is(.app-container.dark, body.theme-dark) .teacher-panel-header p,
+:is(.app-container.dark, body.theme-dark) .teacher-action-center__heading span,
+:is(.app-container.dark, body.theme-dark) .teacher-class-card__side em,
+:is(.app-container.dark, body.theme-dark) .teacher-classes-empty span {
   color: #94a3b8;
 }
 
-.app-container.dark .teacher-class-card__icon,
-.app-container.dark .teacher-class-chip,
-.app-container.dark .teacher-class-roster__meta span,
-.app-container.dark .teacher-class-card__body em {
+:is(.app-container.dark, body.theme-dark) .teacher-class-card__icon,
+:is(.app-container.dark, body.theme-dark) .teacher-class-chip,
+:is(.app-container.dark, body.theme-dark) .teacher-class-roster__meta span,
+:is(.app-container.dark, body.theme-dark) .teacher-class-card__body em {
   background: rgba(147, 197, 253, 0.12);
   color: #93c5fd;
 }
 
-.app-container.dark .teacher-class-card.is-active {
+:is(.app-container.dark, body.theme-dark) .teacher-class-card.is-active {
   background: rgba(17, 24, 39, 0.92);
   border-color: rgba(147, 197, 253, 0.28);
 }
 
-.app-container.dark .teacher-class-card.is-active .teacher-class-card__icon {
+:is(.app-container.dark, body.theme-dark) .teacher-class-card.is-active .teacher-class-card__icon {
   background: #1d4ed8;
   color: #fff;
 }
 
-.app-container.dark .teacher-panel-refresh {
+:is(.app-container.dark, body.theme-dark) .teacher-panel-refresh {
   border-color: #303947;
   background: #111827;
   color: #93c5fd;
@@ -736,106 +736,106 @@
 }
 
 /* ===== Dark mode — đồng bộ với trang admin (Ant Design darkAlgorithm) ===== */
-.app-container.dark .teacher-classes-header-stats > div {
+:is(.app-container.dark, body.theme-dark) .teacher-classes-header-stats > div {
   border-color: #344054;
   background: #111827;
 }
 
-.app-container.dark .teacher-classes-header-stats strong,
-.app-container.dark .teacher-action-center__heading strong,
-.app-container.dark .teacher-panel-header h3,
-.app-container.dark .teacher-classes-empty {
+:is(.app-container.dark, body.theme-dark) .teacher-classes-header-stats strong,
+:is(.app-container.dark, body.theme-dark) .teacher-action-center__heading strong,
+:is(.app-container.dark, body.theme-dark) .teacher-panel-header h3,
+:is(.app-container.dark, body.theme-dark) .teacher-classes-empty {
   color: #93c5fd;
 }
 
-.app-container.dark .teacher-classes-header-stats span,
-.app-container.dark .teacher-action-center__heading span,
-.app-container.dark .teacher-panel-header p,
-.app-container.dark .teacher-classes-empty span,
-.app-container.dark .teacher-class-card__side em {
+:is(.app-container.dark, body.theme-dark) .teacher-classes-header-stats span,
+:is(.app-container.dark, body.theme-dark) .teacher-action-center__heading span,
+:is(.app-container.dark, body.theme-dark) .teacher-panel-header p,
+:is(.app-container.dark, body.theme-dark) .teacher-classes-empty span,
+:is(.app-container.dark, body.theme-dark) .teacher-class-card__side em {
   color: #94a3b8;
 }
 
-.app-container.dark .teacher-classes-page .teacher-action-center .ant-card-head {
+:is(.app-container.dark, body.theme-dark) .teacher-classes-page .teacher-action-center .ant-card-head {
   border-bottom-color: #344054;
 }
 
-.app-container.dark .teacher-classes-page .teacher-action-center .action-queue__item {
+:is(.app-container.dark, body.theme-dark) .teacher-classes-page .teacher-action-center .action-queue__item {
   border-bottom-color: #1f2a3d;
 }
 
-.app-container.dark .teacher-classes-page .teacher-action-center .action-queue__icon {
+:is(.app-container.dark, body.theme-dark) .teacher-classes-page .teacher-action-center .action-queue__icon {
   background: rgba(59, 130, 246, 0.16);
   color: #93c5fd;
 }
 
-.app-container.dark .teacher-classes-page .teacher-action-center .action-queue__empty,
-.app-container.dark .teacher-classes-empty {
+:is(.app-container.dark, body.theme-dark) .teacher-classes-page .teacher-action-center .action-queue__empty,
+:is(.app-container.dark, body.theme-dark) .teacher-classes-empty {
   background: #0d1522;
 }
 
-.app-container.dark .teacher-action-center__extra em,
-.app-container.dark .teacher-class-card__side small {
+:is(.app-container.dark, body.theme-dark) .teacher-action-center__extra em,
+:is(.app-container.dark, body.theme-dark) .teacher-class-card__side small {
   background: rgba(243, 112, 33, 0.2);
   color: #fdba74;
 }
 
-.app-container.dark .teacher-panel-refresh {
+:is(.app-container.dark, body.theme-dark) .teacher-panel-refresh {
   border-color: #344054;
   background: #111827;
   color: #93c5fd;
 }
 
-.app-container.dark .teacher-panel-refresh:hover:not(:disabled) {
+:is(.app-container.dark, body.theme-dark) .teacher-panel-refresh:hover:not(:disabled) {
   border-color: #3b82f6;
   background: #182131;
 }
 
-.app-container.dark .teacher-class-chip {
+:is(.app-container.dark, body.theme-dark) .teacher-class-chip {
   background: rgba(59, 130, 246, 0.16);
   color: #93c5fd;
 }
 
-.app-container.dark .teacher-class-card {
+:is(.app-container.dark, body.theme-dark) .teacher-class-card {
   border-color: #344054;
   background: #111827;
 }
 
-.app-container.dark .teacher-class-card:hover:not(:disabled) {
+:is(.app-container.dark, body.theme-dark) .teacher-class-card:hover:not(:disabled) {
   border-color: #3b82f6;
   background: #182131;
 }
 
-.app-container.dark .teacher-class-card.is-active {
+:is(.app-container.dark, body.theme-dark) .teacher-class-card.is-active {
   border-color: rgba(59, 130, 246, 0.45);
   background: linear-gradient(180deg, #182131 0%, #111827 100%);
 }
 
-.app-container.dark .teacher-class-card__icon {
+:is(.app-container.dark, body.theme-dark) .teacher-class-card__icon {
   background: rgba(59, 130, 246, 0.16);
   color: #93c5fd;
 }
 
-.app-container.dark .teacher-class-card.is-active .teacher-class-card__icon {
+:is(.app-container.dark, body.theme-dark) .teacher-class-card.is-active .teacher-class-card__icon {
   background: #1d4ed8;
   color: #fff;
 }
 
-.app-container.dark .teacher-class-card__body strong {
+:is(.app-container.dark, body.theme-dark) .teacher-class-card__body strong {
   color: #f8fafc;
 }
 
-.app-container.dark .teacher-class-card__body em {
+:is(.app-container.dark, body.theme-dark) .teacher-class-card__body em {
   background: #1e293b;
   color: #cbd5e1;
 }
 
-.app-container.dark .teacher-class-roster__meta span {
+:is(.app-container.dark, body.theme-dark) .teacher-class-roster__meta span {
   background: #182131;
   color: #93c5fd;
 }
 
-.app-container.dark .teacher-gap-metric {
+:is(.app-container.dark, body.theme-dark) .teacher-gap-metric {
   border-color: #344054;
   background: #111827;
 }
@@ -1169,26 +1169,26 @@
   .topic-insights-students li span { grid-column: 1 / -1; grid-row: 2; }
 }
 
-.app-container.dark .topic-insights-tabs { background: #0d1522; }
-.app-container.dark .topic-insights-tabs button { color: #94a3b8; }
-.app-container.dark .topic-insights-tabs button.is-active { background: #182131; color: #93c5fd; }
-.app-container.dark .topic-insight { border-color: #344054; border-left-color: var(--topic-tone); background: #111827; }
-.app-container.dark .topic-insight__head:hover { background: #182131; }
-.app-container.dark .topic-insight__rank,
-.app-container.dark .topic-insight__pill--individual,
-.app-container.dark .topic-insight__bar { background: #1e293b; color: #cbd5e1; }
-.app-container.dark .topic-insight__title strong,
-.app-container.dark .topic-insights-students li strong { color: #f8fafc; }
-.app-container.dark .topic-insight__meta,
-.app-container.dark .topic-insight__actions,
-.app-container.dark .topic-insight__label,
-.app-container.dark .topic-insights-students li span { color: #94a3b8; }
-.app-container.dark .topic-insight__student { background: rgba(59, 130, 246, 0.16); color: #93c5fd; }
-.app-container.dark .topic-insight__questions li,
-.app-container.dark .topic-insights-students li { background: #0d1522; color: #cbd5e1; }
-.app-container.dark .topic-insight__actions,
-.app-container.dark .topic-insights-students { border-color: #1f2a3d; }
-.app-container.dark .topic-insight__terms span { border-color: #344054; color: #94a3b8; }
-.app-container.dark .topic-insight__actions button,
-.app-container.dark .topic-insights-more { border-color: #344054; background: #111827; color: #93c5fd; }
-.app-container.dark .topic-insights-skeleton span { background: linear-gradient(90deg, #111827 0%, #1e293b 50%, #111827 100%); background-size: 200% 100%; }
+:is(.app-container.dark, body.theme-dark) .topic-insights-tabs { background: #0d1522; }
+:is(.app-container.dark, body.theme-dark) .topic-insights-tabs button { color: #94a3b8; }
+:is(.app-container.dark, body.theme-dark) .topic-insights-tabs button.is-active { background: #182131; color: #93c5fd; }
+:is(.app-container.dark, body.theme-dark) .topic-insight { border-color: #344054; border-left-color: var(--topic-tone); background: #111827; }
+:is(.app-container.dark, body.theme-dark) .topic-insight__head:hover { background: #182131; }
+:is(.app-container.dark, body.theme-dark) .topic-insight__rank,
+:is(.app-container.dark, body.theme-dark) .topic-insight__pill--individual,
+:is(.app-container.dark, body.theme-dark) .topic-insight__bar { background: #1e293b; color: #cbd5e1; }
+:is(.app-container.dark, body.theme-dark) .topic-insight__title strong,
+:is(.app-container.dark, body.theme-dark) .topic-insights-students li strong { color: #f8fafc; }
+:is(.app-container.dark, body.theme-dark) .topic-insight__meta,
+:is(.app-container.dark, body.theme-dark) .topic-insight__actions,
+:is(.app-container.dark, body.theme-dark) .topic-insight__label,
+:is(.app-container.dark, body.theme-dark) .topic-insights-students li span { color: #94a3b8; }
+:is(.app-container.dark, body.theme-dark) .topic-insight__student { background: rgba(59, 130, 246, 0.16); color: #93c5fd; }
+:is(.app-container.dark, body.theme-dark) .topic-insight__questions li,
+:is(.app-container.dark, body.theme-dark) .topic-insights-students li { background: #0d1522; color: #cbd5e1; }
+:is(.app-container.dark, body.theme-dark) .topic-insight__actions,
+:is(.app-container.dark, body.theme-dark) .topic-insights-students { border-color: #1f2a3d; }
+:is(.app-container.dark, body.theme-dark) .topic-insight__terms span { border-color: #344054; color: #94a3b8; }
+:is(.app-container.dark, body.theme-dark) .topic-insight__actions button,
+:is(.app-container.dark, body.theme-dark) .topic-insights-more { border-color: #344054; background: #111827; color: #93c5fd; }
+:is(.app-container.dark, body.theme-dark) .topic-insights-skeleton span { background: linear-gradient(90deg, #111827 0%, #1e293b 50%, #111827 100%); background-size: 200% 100%; }

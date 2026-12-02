@@ -98,33 +98,33 @@
   overflow: hidden;
 }
 
-.app-container.dark .tutor-session-strip,
-.app-container.dark .tutor-session-strip__topics--composer {
+:is(.app-container.dark, body.theme-dark) .tutor-session-strip,
+:is(.app-container.dark, body.theme-dark) .tutor-session-strip__topics--composer {
   border-color: #2a2a2a;
   background: #0b0b0b;
   color: #ececec;
 }
 
-.app-container.dark .tutor-session-strip__heading strong {
+:is(.app-container.dark, body.theme-dark) .tutor-session-strip__heading strong {
   color: #f5f5f5;
 }
 
-.app-container.dark .tutor-session-strip__heading span,
-.app-container.dark .tutor-session-strip__summary {
+:is(.app-container.dark, body.theme-dark) .tutor-session-strip__heading span,
+:is(.app-container.dark, body.theme-dark) .tutor-session-strip__summary {
   color: #a3a3a3;
 }
 
-.app-container.dark .tutor-session-strip__heading button,
-.app-container.dark .tutor-session-strip__topics button {
+:is(.app-container.dark, body.theme-dark) .tutor-session-strip__heading button,
+:is(.app-container.dark, body.theme-dark) .tutor-session-strip__topics button {
   border-color: #3a3a3a;
   background: #171717;
   color: #ececec;
 }
 
-.app-container.dark .tutor-session-strip__heading button:hover,
-.app-container.dark .tutor-session-strip__heading button:focus-visible,
-.app-container.dark .tutor-session-strip__topics button:hover,
-.app-container.dark .tutor-session-strip__topics button:focus-visible {
+:is(.app-container.dark, body.theme-dark) .tutor-session-strip__heading button:hover,
+:is(.app-container.dark, body.theme-dark) .tutor-session-strip__heading button:focus-visible,
+:is(.app-container.dark, body.theme-dark) .tutor-session-strip__topics button:hover,
+:is(.app-container.dark, body.theme-dark) .tutor-session-strip__topics button:focus-visible {
   border-color: #5a5a5a;
   background: #262626;
   color: #ffffff;
@@ -186,7 +186,12 @@
 }
 
 .student-own-llm-banner__secondary {
-  background: #fff !important;
+  background: var(--color-card-bg) !important;
   color: #9a3412 !important;
   border: 1px solid #fdba74 !important;
+}
+/* Dark mode: tinted status surfaces (from the dark-mode audit). */
+body.theme-dark .student-own-llm-banner {
+  background: rgba(251, 146, 60, 0.14);
+  color: #fdba74;
 }

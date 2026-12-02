@@ -49,7 +49,7 @@
     outline-offset: 2px;
 }
 
-.app-container.dark .logo-area:hover {
+:is(.app-container.dark, body.theme-dark) .logo-area:hover {
     background: rgba(255, 255, 255, 0.08);
 }
 
@@ -94,7 +94,7 @@
     background: #202123;
 }
 
-.app-container.dark .theme-mode-switch.ant-switch {
+:is(.app-container.dark, body.theme-dark) .theme-mode-switch.ant-switch {
     background: #404040;
 }
 
@@ -127,13 +127,13 @@
     color: #000000;
 }
 
-.app-container.dark .user-profile-info,
-.app-container.dark .header-logout-button {
+:is(.app-container.dark, body.theme-dark) .user-profile-info,
+:is(.app-container.dark, body.theme-dark) .header-logout-button {
     color: #f9fafb;
 }
 
-.app-container.dark .user-profile-info:hover #current-user-name,
-.app-container.dark .header-logout-button:hover {
+:is(.app-container.dark, body.theme-dark) .user-profile-info:hover #current-user-name,
+:is(.app-container.dark, body.theme-dark) .header-logout-button:hover {
     color: #ffffff;
 }
 
@@ -278,17 +278,17 @@
         display: none;
     }
 
-    .app-container.dark .top-nav {
+    :is(.app-container.dark, body.theme-dark) .top-nav {
         background: #171717;
         border-bottom-color: #2f2f2f;
     }
 
-    .app-container.dark .mobile-navigation-trigger,
-    .app-container.dark .mobile-page-title {
+    :is(.app-container.dark, body.theme-dark) .mobile-navigation-trigger,
+    :is(.app-container.dark, body.theme-dark) .mobile-page-title {
         color: #f9fafb;
     }
 
-    .app-container.dark .mobile-navigation-trigger:active {
+    :is(.app-container.dark, body.theme-dark) .mobile-navigation-trigger:active {
         background: #2a2a2a;
     }
 }

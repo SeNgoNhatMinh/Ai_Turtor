@@ -133,7 +133,7 @@
   width: max-content;
   min-width: 100%;
   color: inherit;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
   line-height: 1.65;
   white-space: pre !important;
@@ -193,7 +193,7 @@
   padding: 14px;
   overflow-x: auto;
   color: #111827;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
   line-height: 1.75;
   white-space: pre-wrap;
