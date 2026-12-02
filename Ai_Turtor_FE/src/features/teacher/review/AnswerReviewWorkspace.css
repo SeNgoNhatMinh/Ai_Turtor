@@ -748,3 +748,11 @@
   background: rgba(243, 112, 33, 0.2);
   color: #fdba74;
 }
+
+:is(.app-container.dark, body.theme-dark) .answer-review-workspace > .ant-segmented {
+  background: var(--color-surface-subtle);
+}
+
+:is(.app-container.dark, body.theme-dark) .answer-review-workspace > .ant-segmented .ant-segmented-item-selected {
+  background: #1f2937;
+}

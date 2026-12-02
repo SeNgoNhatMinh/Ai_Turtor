@@ -671,7 +671,7 @@
 }
 
 .student-course-card:hover {
-  transform: translateY(-5px) rotate(-0.4deg);
+  transform: translateY(-3px);
   box-shadow:
     -7px 10px 0 rgba(75, 61, 39, 0.14),
     0 22px 36px rgba(16, 36, 62, 0.16);

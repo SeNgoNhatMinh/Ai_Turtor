@@ -129,7 +129,7 @@ function CourseSearch({ query, onChange }) {
 const WEEKDAY_LABELS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
 function displayCount(ready, value) {
-  return ready ? (value ?? 0) : '—';
+  return ready ? (Number(value) || 0).toLocaleString('vi-VN') : '—';
 }
 
 function displayPercent(ready, value) {
@@ -179,7 +179,10 @@ function CourseCard({ course, tone, stats, statsReady, isSelected, disabled, onO
         <BookOpen size={28} />
       </span>
       <span className="student-course-code">{course.id}</span>
-      <strong className={`student-course-name ${course.name === DEFAULT_COURSE_NAME ? 'is-fallback' : ''}`}>
+      <strong
+        className={`student-course-name ${course.name === DEFAULT_COURSE_NAME ? 'is-fallback' : ''}`}
+        title={course.name}
+      >
         {course.name}
       </strong>
       <span className="student-course-footer">

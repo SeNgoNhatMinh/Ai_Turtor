@@ -49,7 +49,7 @@
     border: 1px solid var(--color-card-border);
     border-radius: var(--border-radius-md);
     cursor: pointer;
-    transition: all var(--transition-speed) ease;
+    transition: background-color var(--transition-speed) ease, border-color var(--transition-speed) ease, color var(--transition-speed) ease, box-shadow var(--transition-speed) ease;
 }
 
 .session-item-row:hover {

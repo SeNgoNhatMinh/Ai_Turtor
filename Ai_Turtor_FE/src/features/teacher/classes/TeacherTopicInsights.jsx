@@ -15,6 +15,11 @@ import { getUserFacingError } from '../../../services/apiClient';
 import { asArray } from '../../../services/normalizers';
 
 const PAGE_SIZE = 5;
+// A topic can reach the whole class; past this many chips the list stops being readable.
+const STUDENT_CHIP_LIMIT = 12;
+
+const formatNumber = (value) => (Number(value) || 0).toLocaleString('vi-VN');
+const studentLabel = (student) => student.name || student.email || student.studentCode || student.studentId;
 
 const SEVERITY_META = {
   HIGH: { label: 'Nhiều SV', tone: 'high' },
@@ -61,14 +66,14 @@ function TopicRow({ item, rank, expanded, onToggle, onCopyEmails }) {
         <span className="topic-insight__rank">{rank}</span>
         <span className="topic-insight__main">
           <span className="topic-insight__title">
-            <strong>{item.topic}</strong>
+            <strong title={item.topic}>{item.topic}</strong>
             <em className={`topic-insight__pill topic-insight__pill--${meta.tone}`}>{meta.label}</em>
           </span>
           <span className="topic-insight__bar" aria-hidden="true">
             <span style={{ width: `${width}%` }} />
           </span>
           <span className="topic-insight__meta">
-            <span>{item.studentCount} sinh viên · {item.share}% lớp</span>
+            <span>{formatNumber(item.studentCount)} sinh viên · {item.share.toLocaleString('vi-VN')}% lớp</span>
             {item.recoveringCount > 0 ? (
               <span className="topic-insight__recovering">
                 <TrendingUp size={12} /> {item.recoveringCount} đã tiến bộ
@@ -85,11 +90,16 @@ function TopicRow({ item, rank, expanded, onToggle, onCopyEmails }) {
           <div className="topic-insight__section">
             <span className="topic-insight__label"><UserRound size={13} /> Sinh viên gặp khó</span>
             <div className="topic-insight__students">
-              {item.students.map((student) => (
+              {item.students.slice(0, STUDENT_CHIP_LIMIT).map((student) => (
                 <span key={student.studentId} className="topic-insight__student" title={student.email || ''}>
-                  {student.name || student.email || student.studentId}
+                  {studentLabel(student)}
                 </span>
               ))}
+              {item.students.length > STUDENT_CHIP_LIMIT ? (
+                <span className="topic-insight__student topic-insight__student--more">
+                  +{formatNumber(item.students.length - STUDENT_CHIP_LIMIT)} sinh viên khác
+                </span>
+              ) : null}
             </div>
           </div>
 
@@ -184,7 +194,7 @@ export default function TeacherTopicInsights({ teacherId, courseId, classId, cla
           <h3>Chủ đề cần hỗ trợ</h3>
           <p>
             {insights
-              ? `${insights.studentsWithSignals}/${insights.studentCount} sinh viên có tín hiệu yếu`
+              ? `${formatNumber(insights.studentsWithSignals)}/${formatNumber(insights.studentCount)} sinh viên có tín hiệu yếu`
                 + (insights.updatedAt ? ` · cập nhật ${formatDate(insights.updatedAt)}` : '')
               : 'Xếp hạng theo số sinh viên cùng gặp khó'}
           </p>
@@ -261,8 +271,8 @@ export default function TeacherTopicInsights({ teacherId, courseId, classId, cla
               <ul>
                 {insights.studentsNeedingHelp.map((student) => (
                   <li key={student.studentId}>
-                    <strong>{student.name || student.email}</strong>
-                    <span>{asArray(student.topics).slice(0, 3).join(' · ')}</span>
+                    <strong title={student.email || ''}>{studentLabel(student)}</strong>
+                    <span title={asArray(student.topics).join(' · ')}>{asArray(student.topics).slice(0, 3).join(' · ')}</span>
                     <em>{student.weakTopicCount} chủ đề</em>
                   </li>
                 ))}

@@ -23,7 +23,7 @@
     flex-direction: column;
     align-items: center;
     gap: 12px;
-    animation: fadeInUp 0.5s ease;
+    animation: fadeInUp 300ms var(--ease-out);
 }
 
 .ai-avatar-glow {
@@ -68,7 +68,7 @@
     font-size: 0.8rem;
     text-align: left;
     cursor: pointer;
-    transition: all var(--transition-speed) ease;
+    transition: background-color var(--transition-speed) ease, border-color var(--transition-speed) ease, color var(--transition-speed) ease, box-shadow var(--transition-speed) ease;
 }
 
 .suggest-chip:hover {

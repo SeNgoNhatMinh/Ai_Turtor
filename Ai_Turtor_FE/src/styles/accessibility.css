@@ -16,12 +16,25 @@
 
 :where(button, .ant-btn, [role="button"], a[href]) {
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease,
-    box-shadow 160ms ease, transform 120ms ease;
+    box-shadow 160ms ease, transform 160ms var(--ease-out);
 }
 
 /* A pressed button gives way slightly, so the press registers before the response. */
 :where(button, .ant-btn, [role="button"]):not(:disabled):not([aria-disabled="true"]):active {
   transform: scale(0.98);
+}
+
+/* Lift-on-hover belongs to a mouse. On touch, :hover sticks after a tap and
+   leaves the card raised, so the lifts are switched off there. */
+@media (hover: none) {
+  .student-dashboard-hero__side button:hover,
+  .student-quick-card:hover,
+  .student-course-card:hover,
+  .student-course-card:hover .student-course-footer svg,
+  .quiz-item-card:hover,
+  .tt-class-card:hover {
+    transform: none;
+  }
 }
 
 .skip-link {

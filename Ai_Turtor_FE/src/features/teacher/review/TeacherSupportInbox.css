@@ -692,7 +692,8 @@
 :is(.app-container.dark, body.theme-dark) .teacher-support-detail,
 :is(.app-container.dark, body.theme-dark) .teacher-support-ticket,
 :is(.app-container.dark, body.theme-dark) .teacher-support-history > section {
-  border-color: var(--support-border);
+  /* The AI-feedback tab sits outside the inbox that defines --support-border. */
+  border-color: var(--support-border, var(--color-card-border));
   background: #111827;
 }
 

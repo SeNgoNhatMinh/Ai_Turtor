@@ -33,7 +33,7 @@
   height: auto;
   min-height: 100%;
   min-width: 0;
-  animation: fadeInUp 0.4s ease;
+  animation: pageEnter 200ms var(--ease-out);
 }
 
 .portal-section {
@@ -44,10 +44,11 @@
   height: auto;
   min-height: 100%;
   min-width: 0;
-  animation: fadeInUp 0.3s ease both;
+  animation: pageEnter 200ms var(--ease-out) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .portal-view,
   .portal-section { animation: none; }
 }
 

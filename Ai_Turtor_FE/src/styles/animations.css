@@ -21,6 +21,13 @@
     to { opacity: 1; }
 }
 
+@keyframes pageEnter {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+}
+
 @keyframes fadeInUp {
     from {
         opacity: 0;

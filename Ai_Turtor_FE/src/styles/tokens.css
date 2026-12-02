@@ -104,6 +104,8 @@
     --sidebar-width: 260px;
     --header-height: 70px;
     --transition-speed: 0.18s;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
     --reading-measure: 72ch;
 }
 

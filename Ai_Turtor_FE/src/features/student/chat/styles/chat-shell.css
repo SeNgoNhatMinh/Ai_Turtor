@@ -48,7 +48,7 @@
     overflow: visible;
     opacity: 1;
     pointer-events: auto;
-    transition: flex-basis 0.2s ease, width 0.2s ease, max-width 0.2s ease, opacity 0.16s ease;
+    transition: flex-basis 200ms var(--ease-out), width 200ms var(--ease-out), max-width 200ms var(--ease-out), opacity 0.16s ease;
 }
 
 .student-chat-history-pane.is-open {

@@ -932,17 +932,25 @@
 
 .topic-insight__title {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   min-width: 0;
 }
 
 .topic-insight__title strong {
+  /* The topic is what the teacher acts on: allow two lines before clamping. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
+  overflow-wrap: anywhere;
   color: #0f172a;
   font-size: 0.88rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.topic-insight__student--more {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px currentColor;
 }
 
 .topic-insight__pill {
