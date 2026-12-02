@@ -1,3 +1,35 @@
+/* Arial reshaped to Be Vietnam Pro's metrics, so text keeps its layout while the
+   web font loads and nothing shifts when it swaps in. Values are computed from the
+   font files (letter-weighted average width and hhea metrics), not guessed. */
+@font-face {
+    font-family: "Be Vietnam Pro Fallback";
+    src: local("Arial"), local("ArialMT");
+    font-weight: 100 550;
+    size-adjust: 110.23%;
+    ascent-override: 90.72%;
+    descent-override: 24.04%;
+    line-gap-override: 0%;
+}
+/* Bold text has different proportions, so it gets its own matched faces. */
+@font-face {
+    font-family: "Be Vietnam Pro Fallback";
+    src: local("Arial Bold"), local("Arial-BoldMT");
+    font-weight: 551 650;
+    size-adjust: 104.31%;
+    ascent-override: 95.87%;
+    descent-override: 25.41%;
+    line-gap-override: 0%;
+}
+@font-face {
+    font-family: "Be Vietnam Pro Fallback";
+    src: local("Arial Bold"), local("Arial-BoldMT");
+    font-weight: 651 900;
+    size-adjust: 105.58%;
+    ascent-override: 94.71%;
+    descent-override: 25.10%;
+    line-gap-override: 0%;
+}
+
 /* ==========================================
    DESIGN TOKENS — single source of truth.
    Ant Design mirrors these in src/theme/fptTheme.js.
@@ -7,7 +39,7 @@
 
 :root {
     /* Typography: Be Vietnam Pro is drawn for Vietnamese diacritics. */
-    --font-sans: "Be Vietnam Pro", "Segoe UI Variable Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-sans: "Be Vietnam Pro", "Be Vietnam Pro Fallback", "Segoe UI Variable Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     --font-heading: var(--font-sans);
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 

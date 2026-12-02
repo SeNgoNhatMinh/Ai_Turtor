@@ -102,6 +102,12 @@ function CodeRenderer({ inline, className = '', children, ...props }) {
     const inlineText = code.replace(/\s+/g, ' ').trim();
     const hasShortcutKey = /(?:^|[\s+])(?:ctrl|control|alt|shift|cmd|command|option|meta|enter|return|escape|esc|tab|backspace|delete|space|f\d{1,2})(?=$|[\s+])/i.test(inlineText);
     const isKeyboardShortcut = hasShortcutKey && /^[\p{L}\p{N}+\s⌘⌥⇧-]+$/u.test(inlineText);
+    // Vietnamese terms wrapped in backticks (course keywords, concept names) are words,
+    // not code: show them as a keyword tag in the text font instead of monospace.
+    const looksLikeCode = /[=;{}"'`<>]|\w\.\w|\w\(/.test(inlineText);
+    if (!isKeyboardShortcut && !looksLikeCode && /[^\x00-\x7F]/.test(inlineText) && /\p{L}/u.test(inlineText)) {
+      return <span className="ai-answer-keyword">{inlineText}</span>;
+    }
     return (
       <code
         {...props}

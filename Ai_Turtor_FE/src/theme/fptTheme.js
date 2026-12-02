@@ -30,7 +30,7 @@ export const FPT_COLORS = Object.freeze({
 
 // Mirrors --font-sans / --font-mono and the radius scale in styles/tokens.css.
 export const FPT_FONTS = Object.freeze({
-  sans: '"Be Vietnam Pro", "Segoe UI Variable Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+  sans: '"Be Vietnam Pro", "Be Vietnam Pro Fallback", "Segoe UI Variable Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
   mono: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
 });
 export const FPT_RADII = Object.freeze({ sm: 6, md: 10, lg: 14 });
