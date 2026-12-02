@@ -1,5 +1,6 @@
 package com.ragapi.harness.routing;
 
+import com.ragapi.harness.memory.LearningMemoryText;
 import static com.ragapi.util.ValidationUtils.STUDENT_QUESTION_MAX_LENGTH;
 import static com.ragapi.util.ValidationUtils.optionalCodeSnippet;
 import static com.ragapi.util.ValidationUtils.requireMaxLength;
@@ -147,7 +148,8 @@ public class TutorQueryService {
 
             try {
                 if (request != null && userId != null && !userId.isBlank()
-                        && request.getCourseId() != null && !request.getCourseId().isBlank()) {
+                        && request.getCourseId() != null && !request.getCourseId().isBlank()
+                        && LearningMemoryText.canAutoEscalate(resolveQuestion(request))) {
                     QuestionEscalation escalation = mentorEscalationService.createQuestionEscalation(
                             userId,
                             userEmail != null ? userEmail : "user@example.com",

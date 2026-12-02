@@ -1,5 +1,6 @@
 package com.ragapi.harness.routing;
 
+import com.ragapi.harness.memory.LearningMemoryText;
 import static com.ragapi.util.ValidationUtils.STUDENT_QUESTION_MAX_LENGTH;
 import static com.ragapi.util.ValidationUtils.optionalCodeSnippet;
 import static com.ragapi.util.ValidationUtils.requireMaxLength;
@@ -384,7 +385,7 @@ class TutorQueryTurn {
             IntentClassification intent
     ) {
         QuestionEscalation questionEscalation = null;
-        if (userId != null && !userId.isBlank()) {
+        if (userId != null && !userId.isBlank() && LearningMemoryText.canAutoEscalate(question)) {
             questionEscalation = queries.mentorEscalationService.createQuestionEscalation(
                     userId,
                     userEmail != null ? userEmail : "user@example.com",
@@ -849,7 +850,8 @@ class TutorQueryTurn {
                     );
                 }
 
-                if (Boolean.TRUE.equals(state.ragAnswer.getEscalationRecommended())) {
+                if (Boolean.TRUE.equals(state.ragAnswer.getEscalationRecommended())
+                        && LearningMemoryText.canAutoEscalate(state.question)) {
                     questionEscalation = queries.mentorEscalationService.createQuestionEscalation(
                             state.userId,
                             userEmail != null ? userEmail : "user@example.com",

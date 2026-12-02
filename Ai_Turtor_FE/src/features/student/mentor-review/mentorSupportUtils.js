@@ -26,12 +26,24 @@ const PROCESSING_STATUSES = new Set([
   'CHAT_ACTIVE',
 ]);
 
+// Mirrors ApprovedKnowledgeSupport.toStudentVisibleStatus on the backend. The list
+// endpoint returns raw workflow states; without this a ticket the system merely
+// offered to teachers reads "Đã có giảng viên phù hợp" before anyone accepted it.
+const STUDENT_WAITING_STATUSES = new Set(['', 'PENDING_OFFER', 'OFFERED', 'IN_CHAT']);
+const toStudentVisibleStatus = (status) => {
+  if (STUDENT_WAITING_STATUSES.has(status)) return 'WAITING_FOR_MENTOR';
+  if (status === 'ANSWERED_PENDING_SENIOR_REVIEW') return 'MENTOR_ANSWERED_PENDING_SENIOR_REVIEW';
+  if (status === 'ANSWERED_NO_KNOWLEDGE_CANDIDATE' || status === 'ANSWERED_KNOWLEDGE_REJECTED') return 'MENTOR_ANSWERED';
+  if (status === 'RESOLVED_INDEXED') return 'AI_BRAIN_UPDATED';
+  return status;
+};
+
 export const getSupportTicketStatus = (ticket) => {
   const workflowStatus = normalizeSupportStatus(ticket?.status);
   if (ANSWERED_STATUSES.has(workflowStatus) || workflowStatus.includes('ANSWERED')) {
     return workflowStatus;
   }
-  return normalizeSupportStatus(ticket?.studentVisibleStatus) || workflowStatus;
+  return normalizeSupportStatus(ticket?.studentVisibleStatus) || toStudentVisibleStatus(workflowStatus);
 };
 
 export const getMentorAnswer = (ticket) => (

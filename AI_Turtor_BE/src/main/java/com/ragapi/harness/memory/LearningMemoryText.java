@@ -63,6 +63,16 @@ public final class LearningMemoryText {
     }
 
     /**
+     * True when the tutor may hand this message to a teacher on its own. App prompts
+     * (exercise submissions, quiz reviews) and "teach me X" requests from study
+     * suggestions are for the AI to handle, not questions that stumped it.
+     */
+    public static boolean canAutoEscalate(String text) {
+        if (text == null || text.isBlank() || isAppGeneratedPrompt(text)) return false;
+        return !STUDY_REQUEST_PREFIX.matcher(text.strip()).lookingAt();
+    }
+
+    /**
      * The question as the student meant it, or {@code null} when the text is an
      * app-generated prompt. A lesson request keeps its topic ("Đào sâu: X" -> "X").
      */
