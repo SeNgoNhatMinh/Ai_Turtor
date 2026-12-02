@@ -286,6 +286,11 @@ public final class ChapterHeadingUtils {
         return current;
     }
 
+    /** "Chapter 3 …" / "Chương 3 …": a heading that names a numbered chapter. */
+    public static boolean isNumberedChapterTitle(String title) {
+        return title != null && CHAPTER_WORD_NUMBER.matcher(title.trim()).find();
+    }
+
     /** Clickable tutor opening chip: a real unit to start studying, not TOC noise. */
     public static boolean isStudyUnitTitle(String title) {
         return isStudySuggestionTitle(title)

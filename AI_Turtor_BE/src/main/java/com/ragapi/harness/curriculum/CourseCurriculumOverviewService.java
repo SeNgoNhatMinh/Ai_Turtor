@@ -285,11 +285,17 @@ public class CourseCurriculumOverviewService {
         }
         java.util.TreeMap<Integer, Integer> perLevel = new java.util.TreeMap<>();
         bookmarks.forEach(chapter -> perLevel.merge(chapter.getTocLevel(), 1, Integer::sum));
-        Integer chapterLevel = perLevel.entrySet().stream()
-                .filter(entry -> entry.getValue() >= MIN_CHAPTERS_PER_LEVEL)
-                .map(Map.Entry::getKey)
-                .findFirst()
-                .orElse(null);
+        // Books that group chapters under parts ("PART ONE" > "Chapter 1") keep one
+        // stray chapter (often "Chapter 0") at the top level; the level holding the
+        // most "Chapter N" headings is the chapter level.
+        Integer chapterLevel = numberedChapterLevel(bookmarks);
+        if (chapterLevel == null) {
+            chapterLevel = perLevel.entrySet().stream()
+                    .filter(entry -> entry.getValue() >= MIN_CHAPTERS_PER_LEVEL)
+                    .map(Map.Entry::getKey)
+                    .findFirst()
+                    .orElse(null);
+        }
         if (chapterLevel == null || perLevel.size() == 1) {
             return usable;
         }
@@ -297,6 +303,20 @@ public class CourseCurriculumOverviewService {
                 .filter(chapter -> !ChapterOutlineService.DETECTED_FROM_BOOKMARK.equalsIgnoreCase(chapter.getDetectedFrom())
                         || chapter.getTocLevel() == chapterLevel)
                 .toList();
+    }
+
+    /** The bookmark level with the most "Chapter N" headings, if one has at least three. */
+    static Integer numberedChapterLevel(List<ChapterOutlineView> bookmarks) {
+        java.util.TreeMap<Integer, Integer> numbered = new java.util.TreeMap<>();
+        bookmarks.stream()
+                .filter(chapter -> ChapterHeadingUtils.isNumberedChapterTitle(chapter.getTitle()))
+                .forEach(chapter -> numbered.merge(chapter.getTocLevel(), 1, Integer::sum));
+        return numbered.entrySet().stream()
+                .filter(entry -> entry.getValue() >= MIN_CHAPTERS_PER_LEVEL)
+                .max(Map.Entry.<Integer, Integer>comparingByValue()
+                        .thenComparing(Map.Entry.comparingByKey(java.util.Comparator.reverseOrder())))
+                .map(Map.Entry::getKey)
+                .orElse(null);
     }
 
     /** Welcome for a brand-new student chat, through the shared template. */

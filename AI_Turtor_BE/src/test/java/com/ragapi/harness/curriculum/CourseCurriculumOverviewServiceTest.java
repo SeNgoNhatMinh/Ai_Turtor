@@ -282,6 +282,30 @@ class CourseCurriculumOverviewServiceTest {
     }
 
     @Test
+    void chaptersGroupedUnderPartsAreFoundBelowAStrayTopLevelChapter() {
+        // CEA201's book: Chapter 0 sits at the top level, Chapters 1+ under "PART" dividers.
+        List<String> titles = CourseCurriculumOverviewService.studyTitles(List.of(
+                bookmark("Preface", 0),
+                bookmark("Chapter 0 Reader's Guide", 0),
+                bookmark("0.1 Outline of the Book", 1),
+                bookmark("PART ONE OVERVIEW", 0),
+                bookmark("Chapter 1 Introduction", 1),
+                bookmark("1.1 Organization and Architecture", 2),
+                bookmark("Chapter 2 Computer Evolution and Performance", 1),
+                bookmark("PART TWO THE COMPUTER SYSTEM", 0),
+                bookmark("Chapter 3 A Top-Level View of Computer Function", 1),
+                bookmark("Chapter 4 Cache Memory", 1),
+                bookmark("Appendix A Projects for Teaching Computer Organization", 0),
+                bookmark("Appendix B Assembly Language and Related Topics", 0)));
+
+        assertEquals(List.of(
+                "Chapter 1 Introduction",
+                "Chapter 2 Computer Evolution and Performance",
+                "Chapter 3 A Top-Level View of Computer Function",
+                "Chapter 4 Cache Memory"), titles);
+    }
+
+    @Test
     void welcomeRebuildsStaleOutlinesThatOnlyHoldTheMaterialName() {
         ChapterOutlineService outlines = mock(ChapterOutlineService.class);
         when(outlines.suggestChapters("PRF192"))
