@@ -96,7 +96,7 @@
   padding: 12px 20px;
   border: 0;
   border-radius: 12px;
-  background: #ff7a1a;
+  background: var(--color-action-primary);
   color: #fff;
   font-weight: 800;
   cursor: pointer;
@@ -104,7 +104,7 @@
 }
 
 .student-dashboard-hero__side button:hover {
-  background: #f26a08;
+  background: var(--color-action-primary-hover);
   transform: translateY(-1px);
 }
 

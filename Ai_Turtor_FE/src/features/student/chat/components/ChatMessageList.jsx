@@ -402,7 +402,20 @@ function ChatMessageList({
         {messages.length === 0 ? (
           isMessagesLoading ? (
             <div className="chat-answer-loading" role="status">Đang tải cuộc trò chuyện...</div>
-          ) : null
+          ) : (
+            // Shown only when the course has no curriculum overview to open on.
+            <div className="chat-empty-state">
+              <TutorMascot size="lg" className="chat-empty-mascot" />
+              <div className="chat-empty-copy">
+                <h2>{courseId ? `Hỏi AI Tutor về môn ${courseId}` : 'Hỏi AI Tutor về môn học'}</h2>
+                <p>AI Tutor trả lời dựa trên tài liệu của môn và ghi rõ trang tài liệu đã dùng để bạn đối chiếu.</p>
+              </div>
+              <div className="chat-keyword-tip">
+                <strong>{uiCopy.student.chat.keywordTipTitle}</strong>
+                <p>{uiCopy.student.chat.keywordTip}</p>
+              </div>
+            </div>
+          )
         ) : (
           messages.map((message, index) => {
             const messageKey = getMessageKey(message, index);

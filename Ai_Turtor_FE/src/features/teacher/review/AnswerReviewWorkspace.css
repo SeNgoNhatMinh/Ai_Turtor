@@ -114,7 +114,7 @@
 .answer-review-tile:hover .answer-review-tile__cta,
 .answer-review-tile:focus-visible .answer-review-tile__cta,
 .answer-review-tile--red .answer-review-tile__cta {
-  background: #f37021;
+  background: var(--color-action-primary);
   color: #fff;
 }
 
@@ -216,8 +216,6 @@
   color: var(--color-text-muted);
   font-size: 0.68rem;
   font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
 }
 
 .answer-review-text p {
@@ -304,8 +302,6 @@
   color: #0b3b82;
   font-size: 0.68rem;
   font-weight: 750;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .grouped-answer-review__composer-head h5 {
@@ -495,7 +491,7 @@
 }
 
 .senior-review-section.is-active b {
-  background: #f37021;
+  background: var(--color-action-primary);
   color: #ffffff;
 }
 
@@ -638,7 +634,7 @@
 }
 
 :is(.app-container.dark, body.theme-dark) .senior-review-section.is-active b {
-  background: #f37021;
+  background: var(--color-action-primary);
   color: #ffffff;
 }
 

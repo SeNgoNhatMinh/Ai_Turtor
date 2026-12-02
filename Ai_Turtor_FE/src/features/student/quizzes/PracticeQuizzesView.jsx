@@ -105,7 +105,6 @@ function PracticeQuizzesView({
   return (
     <div className="portal-section quiz-page">
       <PageHeader
-        eyebrow="Quiz luyện tập"
         title={uiCopy.student.quizzes.title}
         description={uiCopy.student.quizzes.subtitle}
         actions={(

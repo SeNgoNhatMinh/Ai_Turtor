@@ -133,7 +133,6 @@ textarea.ant-input::placeholder {
   font-size: 0.75rem !important;
   font-weight: 650 !important;
   letter-spacing: 0.025em;
-  text-transform: uppercase;
 }
 
 .ant-tabs-tab-btn,
@@ -153,7 +152,6 @@ textarea.ant-input::placeholder {
   font-size: 0.72rem !important;
   font-weight: 700 !important;
   letter-spacing: 0.055em !important;
-  text-transform: uppercase;
 }
 
 .page-header__title {

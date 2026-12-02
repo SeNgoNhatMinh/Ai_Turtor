@@ -582,8 +582,6 @@
   color: var(--tutor-muted);
   font-size: var(--teacher-list-label-size);
   font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .teacher-topic-list ul {
@@ -667,8 +665,6 @@
   color: var(--tutor-navy);
   font-size: 0.82rem;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .teacher-detail-section__heading {

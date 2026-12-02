@@ -599,16 +599,17 @@ test('student feature pages use readable page headers', async ({ page }) => {
   await signIn(page);
 
   const pages = [
-    ['/student/quizzes', 'Luyện tập bằng quiz theo tài liệu môn học', 'Quiz luyện tập'],
-    ['/student/materials', 'Tài liệu & bài tập', 'Học liệu & bài tập'],
+    ['/student/quizzes', 'Luyện tập bằng quiz theo tài liệu môn học'],
+    ['/student/materials', 'Tài liệu học tập'],
   ];
 
-  for (const [path, title, eyebrow] of pages) {
+  for (const [path, title] of pages) {
     await page.goto(path);
     const header = page.locator('.page-header');
     await expect(header).toBeVisible();
     await expect(header.getByRole('heading', { name: title })).toBeVisible();
-    await expect(header.getByText(eyebrow, { exact: true })).toBeVisible();
+    // The sidebar already names the section; no label repeats it above the title.
+    await expect(header.locator('.page-header__eyebrow')).toHaveCount(0);
     await expect(header).toHaveCSS('border-radius', '20px');
 
     const bounds = await header.boundingBox();

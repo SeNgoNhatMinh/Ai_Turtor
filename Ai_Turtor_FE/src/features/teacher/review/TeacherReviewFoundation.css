@@ -159,8 +159,6 @@
     color: var(--color-text-muted);
     font-size: 0.67rem;
     font-weight: 750;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
 }
 
 .compare-qa p {
@@ -257,8 +255,6 @@
     color: var(--color-text-muted);
     font-size: 0.67rem;
     font-weight: 700;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
 }
 
 .candidate-history-meta strong {

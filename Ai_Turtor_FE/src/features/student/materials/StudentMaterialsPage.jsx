@@ -34,7 +34,6 @@ export default function StudentMaterialsPage({
     <div className="portal-section student-materials-page">
       <PageHeader
         className="student-materials-page__header"
-        eyebrow="Học liệu"
         title={uiCopy.student.materials.title}
         description={uiCopy.student.materials.subtitle}
       />

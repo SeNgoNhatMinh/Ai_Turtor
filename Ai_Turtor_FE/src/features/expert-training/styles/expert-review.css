@@ -236,8 +236,6 @@
   color: #a54c17;
   font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .expert-training__review-list-title {
@@ -453,8 +451,6 @@
   color: #52647b;
   font-size: 10px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
 }
 
 .expert-exam-question strong {

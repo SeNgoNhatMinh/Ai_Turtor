@@ -38,7 +38,7 @@
 .app-error-boundary button:last-child {
   border-color: #f37021;
   color: #fff;
-  background: #f37021;
+  background: var(--color-action-primary);
 }
 
 .app-error-boundary button:focus-visible,

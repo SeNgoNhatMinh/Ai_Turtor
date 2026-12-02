@@ -295,7 +295,6 @@
   font-style: normal;
   font-weight: 750;
   letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 
 .teacher-class-card__side small {
@@ -312,7 +311,7 @@
 
 .teacher-class-card.is-active .teacher-class-card__side small,
 .teacher-class-card:hover:not(:disabled) .teacher-class-card__side small {
-  background: #f37021;
+  background: var(--color-action-primary);
   color: #fff;
 }
 
@@ -540,7 +539,6 @@
   font-size: 0.74rem;
   font-weight: 800;
   letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 
 .teacher-gap-column--risk .teacher-gap-column-header {
@@ -1013,7 +1011,6 @@
   color: #475569;
   font-size: 0.72rem;
   font-weight: 750;
-  text-transform: uppercase;
   letter-spacing: 0.02em;
 }
 

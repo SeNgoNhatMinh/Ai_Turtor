@@ -106,7 +106,6 @@ function FeedbackForm({ saved, loadError, courseId, classId, triggerToast }) {
   return (
     <div className="feedback-page">
       <PageHeader
-        eyebrow="Góp ý trải nghiệm"
         title="Bạn thấy AI Tutor thế nào?"
         description="Khoảng 2 phút. Góp ý của bạn giúp nhóm sửa lỗi và cải thiện câu trả lời của AI. Bạn có thể gửi lại để cập nhật bất cứ lúc nào."
       />

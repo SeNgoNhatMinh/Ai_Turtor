@@ -96,7 +96,7 @@ textarea.ant-input:focus::placeholder {
 .app-container.light .top-nav,
 .app-container.light .main-sidebar,
 .app-container.light .content-wrapper {
-    background-color: #F7F7F5;
+    background-color: var(--color-bg-dark);
 }
 
 .app-container.light .top-nav,

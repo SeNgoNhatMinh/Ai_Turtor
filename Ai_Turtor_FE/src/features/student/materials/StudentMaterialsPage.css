@@ -1,6 +1,6 @@
 .student-materials-page {
   --materials-accent: #f37021;
-  --materials-accent-dark: #d85c0f;
+  --materials-accent-dark: #c24e0c; /* text on white: 4.8:1 (#d85c0f was 3.6:1) */
   --materials-blue: #0b3b82;
   --materials-border: #e3e9f1;
   --materials-muted: #667085;
@@ -165,8 +165,6 @@
   color: var(--materials-accent-dark);
   font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
 }
 
 .student-teacher-materials__header h2,
@@ -669,4 +667,9 @@
 body.theme-dark .student-assignment-submitted__icon {
   background: rgba(74, 222, 128, 0.14);
   color: #86efac;
+}
+
+/* Dark: the accent is also used as text, so it needs a light shade on dark surfaces. */
+:is(.app-container.dark, body.theme-dark) .student-materials-page {
+  --materials-accent-dark: #fdba74;
 }

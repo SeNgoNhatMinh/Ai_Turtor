@@ -122,7 +122,7 @@
 .workflow-stepper__item--complete .workflow-stepper__number,
 .workflow-stepper__item--active .workflow-stepper__number {
   color: #fff;
-  background: var(--color-primary, #f37021);
+  background: var(--color-action-primary);
   border-color: var(--color-primary, #f37021);
 }
 

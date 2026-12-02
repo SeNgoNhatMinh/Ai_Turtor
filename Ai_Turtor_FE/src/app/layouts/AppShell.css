@@ -345,7 +345,7 @@
 .sidebar-learning-card__content small,
 .sidebar-learning-card__content strong,
 .sidebar-learning-card__content span { display: block; }
-.sidebar-learning-card__content small { color: #AEC8E8; font-size: 0.7rem; font-weight: 750; text-transform: uppercase; letter-spacing: 0.04em; }
+.sidebar-learning-card__content small { color: #C7D9EE !important; font-size: 0.78rem; font-weight: 600;}
 .sidebar-learning-card__content strong { overflow: hidden; margin-top: 5px; color: #FFFFFF; font-size: 1rem; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-learning-card__content span { overflow: hidden; margin-top: 3px; color: #C7D9EE; font-size: 0.78rem; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-learning-card button {
@@ -358,7 +358,7 @@
     padding: 10px 11px;
     border: 0;
     border-radius: 10px;
-    background: #FF7A1A;
+    background: var(--color-action-primary);
     color: #FFFFFF;
     font: inherit;
     font-size: 0.78rem;

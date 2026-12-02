@@ -88,8 +88,6 @@
   color: var(--color-primary);
   font-size: 0.68rem;
   font-weight: 750;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 @media (max-width: 640px) {

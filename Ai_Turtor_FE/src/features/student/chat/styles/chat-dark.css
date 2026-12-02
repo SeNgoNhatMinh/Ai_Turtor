@@ -191,17 +191,6 @@
   color: #ffb077 !important;
 }
 
-:is(.app-container.dark, body.theme-dark) .chat-keyword-tip {
-  border-color: rgba(243, 112, 33, 0.35);
-  background: rgba(243, 112, 33, 0.12);
-  color: #ffd7b0;
-}
-
-:is(.app-container.dark, body.theme-dark) .chat-keyword-tip strong,
-:is(.app-container.dark, body.theme-dark) .chat-composer-keyword-tip {
-  color: #ffb077;
-}
-
 :is(.app-container.dark, body.theme-dark) .prompt-starter-card,
 :is(.app-container.dark, body.theme-dark) .answer-action-bar button,
 :is(.app-container.dark, body.theme-dark) .answer-evidence-pill,

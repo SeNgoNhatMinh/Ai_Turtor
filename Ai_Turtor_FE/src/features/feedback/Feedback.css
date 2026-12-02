@@ -95,7 +95,7 @@
 
 .feedback-scale__button.is-selected {
   border-color: #f37021;
-  background: #f37021;
+  background: var(--color-action-primary);
   color: #ffffff;
 }
 
@@ -208,7 +208,7 @@
 
 :is(.app-container.dark, body.theme-dark) .feedback-scale__button.is-selected {
   border-color: #f37021;
-  background: #f37021;
+  background: var(--color-action-primary);
   color: #ffffff;
 }
 

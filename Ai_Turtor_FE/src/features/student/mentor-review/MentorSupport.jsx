@@ -31,7 +31,6 @@ function MentorSupport({
     <div className="portal-section mentor-review-page">
       <PageHeader
         className="mentor-review-shared-header"
-        eyebrow="Trung tâm hỗ trợ học tập"
         title={uiCopy.student.support.title}
         description={uiCopy.student.support.subtitle}
         actions={(

@@ -3,7 +3,6 @@ import { SendOutlined } from '@ant-design/icons';
 import { Select } from 'antd';
 import { Mic, MicOff } from 'lucide-react';
 import { LIMITS, validateChatInput } from '../../../../utils/validators';
-import { uiCopy } from '../../../../constants/uiCopy';
 import { DAILY_SESSION_COMPLETE_MESSAGE } from '../../../../constants/sessionQuota';
 import { useSpeechToText } from '../useSpeechToText';
 
@@ -191,9 +190,6 @@ function ChatComposer({
         </div>
         <div className="chat-composer-meta" aria-live="polite">
           {isListening && <span className="chat-speech-status">Đang nghe...</span>}
-          {canChat && (
-            <span className="chat-composer-keyword-tip">{uiCopy.student.chat.keywordTip}</span>
-          )}
           <span>AI Tutor có thể trả lời sai. Hãy kiểm tra lại thông tin quan trọng.</span>
         </div>
       </div>

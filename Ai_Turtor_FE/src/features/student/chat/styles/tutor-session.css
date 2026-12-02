@@ -178,7 +178,7 @@
 .student-own-llm-banner button {
   border: 0;
   border-radius: 8px;
-  background: #ea580c;
+  background: var(--color-action-primary);
   color: #fff;
   padding: 8px 14px;
   font-weight: 650;
