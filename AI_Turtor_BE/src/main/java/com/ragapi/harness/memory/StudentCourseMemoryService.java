@@ -66,19 +66,19 @@ public class StudentCourseMemoryService {
             memory.setSummary(TextSanitizer.clean(request.getSummary()));
         }
         if (request.getWeakTopics() != null) {
-            memory.setWeakTopics(cleanList(request.getWeakTopics()));
+            memory.setWeakTopics(cleanTopics(request.getWeakTopics()));
         }
         if (request.getWeakTopicDetails() != null) {
             memory.setWeakTopicDetails(cleanWeakTopicDetails(request.getWeakTopicDetails()));
             if (request.getWeakTopics() == null) {
-                memory.setWeakTopics(memory.getWeakTopicDetails().stream()
+                memory.setWeakTopics(cleanTopics(memory.getWeakTopicDetails().stream()
                         .map(StudentWeakTopic::getTopic)
                         .filter(value -> value != null && !value.isBlank())
-                        .toList());
+                        .toList()));
             }
         }
         if (request.getLearnedTopics() != null) {
-            memory.setLearnedTopics(cleanList(request.getLearnedTopics()));
+            memory.setLearnedTopics(cleanTopics(request.getLearnedTopics()));
         }
         if (request.getRecentQuestions() != null) {
             memory.setRecentQuestions(mergeRecentQuestions(memory.getRecentQuestions(), request.getRecentQuestions()));
@@ -101,17 +101,18 @@ public class StudentCourseMemoryService {
         if (courseId == null || courseId.isBlank()) {
             throw new IllegalArgumentException("courseId is required");
         }
-        if (classId != null && !classId.isBlank()) {
-            return repository.findByCourseIdAndClassId(courseId.trim(), classId.trim());
-        }
-        return repository.findByCourseId(courseId.trim());
+        List<StudentCourseMemory> memories = classId != null && !classId.isBlank()
+                ? repository.findByCourseIdAndClassId(courseId.trim(), classId.trim())
+                : repository.findByCourseId(courseId.trim());
+        return memories.stream().map(this::sanitizeExistingMemory).toList();
     }
 
     public java.util.Optional<StudentCourseMemory> findMemory(String studentId, String courseId) {
         if (studentId == null || studentId.isBlank() || courseId == null || courseId.isBlank()) {
             return java.util.Optional.empty();
         }
-        return repository.findByStudentIdAndCourseId(studentId.trim(), courseId.trim());
+        return repository.findByStudentIdAndCourseId(studentId.trim(), courseId.trim())
+                .map(this::sanitizeExistingMemory);
     }
 
     public String buildTutorContext(String studentId, String courseId) {
@@ -243,7 +244,8 @@ public class StudentCourseMemoryService {
             memory.setClassId(classId.trim());
         }
 
-        String normalizedTopic = normalize(topic);
+        // Quiz topics are often plan titles ("Improvement Plan: …"); only real topics are recorded.
+        String normalizedTopic = LearningMemoryText.studyTopic(normalize(topic));
         if (normalizedTopic != null) {
             if (percentage != null && percentage >= 70.0) {
                 List<String> learned = memory.getLearnedTopics() != null
@@ -421,8 +423,8 @@ public class StudentCourseMemoryService {
     private List<String> mergeRecentQuestions(List<String> existing, List<String> incoming) {
         LinkedHashSet<String> questions = new LinkedHashSet<>();
 
-        addNormalized(questions, existing);
-        addNormalized(questions, incoming);
+        addNormalized(questions, studentQuestions(existing));
+        addNormalized(questions, studentQuestions(incoming));
 
         List<String> merged = new ArrayList<>(questions);
         if (merged.size() <= MAX_RECENT_QUESTIONS) {
@@ -430,6 +432,31 @@ public class StudentCourseMemoryService {
         }
 
         return new ArrayList<>(merged.subList(merged.size() - MAX_RECENT_QUESTIONS, merged.size()));
+    }
+
+    /** Questions the student asked; prompts the apps sent for them are dropped. */
+    private List<String> studentQuestions(List<String> values) {
+        if (values == null) {
+            return List.of();
+        }
+        return values.stream()
+                .map(LearningMemoryText::studentQuestion)
+                .filter(value -> value != null)
+                .toList();
+    }
+
+    /** Topic names only: request phrasing is stripped, plan titles and default labels dropped. */
+    private List<String> cleanTopics(List<String> values) {
+        LinkedHashSet<String> cleaned = new LinkedHashSet<>();
+        if (values != null) {
+            for (String value : values) {
+                String topic = LearningMemoryText.studyTopic(normalize(value));
+                if (topic != null && cleaned.stream().noneMatch(item -> item.equalsIgnoreCase(topic))) {
+                    cleaned.add(topic);
+                }
+            }
+        }
+        return new ArrayList<>(cleaned);
     }
 
     private List<String> cleanList(List<String> values) {
@@ -477,9 +504,19 @@ public class StudentCourseMemoryService {
 
     private StudentCourseMemory sanitizeExistingMemory(StudentCourseMemory memory) {
         boolean changed = false;
-        List<String> cleanQuestions = cleanList(memory.getRecentQuestions());
+        List<String> cleanQuestions = cleanList(studentQuestions(memory.getRecentQuestions()));
         if (!cleanQuestions.equals(memory.getRecentQuestions())) {
             memory.setRecentQuestions(trimRecent(cleanQuestions));
+            changed = true;
+        }
+        List<String> cleanLearned = cleanTopics(memory.getLearnedTopics());
+        if (!cleanLearned.equals(memory.getLearnedTopics())) {
+            memory.setLearnedTopics(cleanLearned);
+            changed = true;
+        }
+        List<String> cleanWeak = cleanTopics(memory.getWeakTopics());
+        if (!cleanWeak.equals(memory.getWeakTopics())) {
+            memory.setWeakTopics(cleanWeak);
             changed = true;
         }
         List<String> cleanAnswers = cleanAnswers(memory.getRecentAnswers());

@@ -18,27 +18,28 @@ class TopicInsightAggregatorTest {
         List<CourseEnrollment> enrollments = List.of(
                 enrollment("s1", "An"), enrollment("s2", "Bình"), enrollment("s3", "Chi"), enrollment("s4", "Dũng"));
         Map<String, StudentCourseMemory> memories = new LinkedHashMap<>();
-        put(memories, memory("s1", List.of("Code debugging", "Tóm tắt các câu hỏi gần đây"), List.of(),
-                List.of("Đào sâu: code debugging với breakpoint trong servlet", "Học sinh đã nộp bài. Hãy sửa bài.")));
-        put(memories, memory("s2", List.of("code  debugging", "JSP"), List.of("Code debugging"), List.of()));
-        put(memories, memory("s3", List.of("AI Learning Improvement Plan"), List.of(), List.of()));
+        put(memories, memory("s1", List.of("Vòng lặp for", "Tóm tắt các câu hỏi gần đây"), List.of(),
+                List.of("Đào sâu: vòng lặp for với biến đếm trong Java", "Học sinh đã nộp bài. Hãy sửa bài.")));
+        put(memories, memory("s2", List.of("vòng  lặp for", "JSP"), List.of("Vòng lặp for"), List.of()));
+        // "Code debugging" was a default label, not evidence of a weakness.
+        put(memories, memory("s3", List.of("AI Learning Improvement Plan", "Code debugging"), List.of(), List.of()));
 
         Map<String, Object> result = TopicInsightAggregator.aggregate(new TopicInsightAggregator.Input(enrollments, memories));
 
         assertThat(result.get("studentCount")).isEqualTo(4);
         assertThat(result.get("studentsWithSignals")).isEqualTo(2);
-        assertThat(result.get("filteredNoiseCount")).isEqualTo(2);
+        assertThat(result.get("filteredNoiseCount")).isEqualTo(3);
 
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> topics = (List<Map<String, Object>>) result.get("topics");
-        assertThat(topics).extracting(topic -> topic.get("topic")).containsExactly("Code debugging", "JSP");
+        assertThat(topics).extracting(topic -> topic.get("topic")).containsExactly("Vòng lặp for", "JSP");
 
         Map<String, Object> debugging = topics.get(0);
         assertThat(debugging.get("studentCount")).isEqualTo(2);
         assertThat(debugging.get("share")).isEqualTo(50.0);
         assertThat(debugging.get("severity")).isEqualTo(TopicInsightAggregator.SEVERITY_HIGH);
         assertThat(debugging.get("recoveringCount")).isEqualTo(1);
-        assertThat(debugging.get("sampleQuestions")).isEqualTo(List.of("code debugging với breakpoint trong servlet"));
+        assertThat(debugging.get("sampleQuestions")).isEqualTo(List.of("vòng lặp for với biến đếm trong Java"));
 
         assertThat(topics.get(1).get("severity")).isEqualTo(TopicInsightAggregator.SEVERITY_INDIVIDUAL);
     }

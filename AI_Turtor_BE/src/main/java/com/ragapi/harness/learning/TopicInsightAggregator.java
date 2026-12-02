@@ -3,6 +3,7 @@ package com.ragapi.harness.learning;
 import com.ragapi.entity.CourseEnrollment;
 import com.ragapi.harness.entity.StudentCourseMemory;
 import com.ragapi.harness.entity.StudentWeakTopic;
+import com.ragapi.harness.memory.LearningMemoryText;
 
 import java.text.Normalizer;
 import java.time.LocalDateTime;
@@ -16,7 +17,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * Turns per-student course memories into a ranked "which topics does this class struggle with" view.
@@ -29,24 +29,11 @@ final class TopicInsightAggregator {
     static final String SEVERITY_MEDIUM = "MEDIUM";
     static final String SEVERITY_INDIVIDUAL = "INDIVIDUAL";
 
-    private static final int MAX_TOPIC_LENGTH = 80;
     private static final int MAX_SAMPLE_QUESTIONS = 3;
     private static final int MAX_QUESTION_LENGTH = 160;
     private static final int MAX_STUDENTS_NEEDING_HELP = 5;
 
-    /** Entries the memory writer stores as "weak topics" that are really plan titles or meta notes. */
-    private static final List<Pattern> NOISE_PATTERNS = List.of(
-            Pattern.compile("improvement plan", Pattern.CASE_INSENSITIVE),
-            Pattern.compile("^ai learning", Pattern.CASE_INSENSITIVE),
-            Pattern.compile("^tóm tắt", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE),
-            Pattern.compile("câu hỏi gần đây", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE),
-            Pattern.compile("^(cải thiện|nắm vững|ôn tập|luyện tập)\\s", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
-    );
-
-    /** Prompts the app sends on the student's behalf; they are not questions the student typed. */
-    private static final List<String> SYSTEM_PROMPT_PREFIXES = List.of(
-            "học sinh đã", "hãy ", "ôn lại sau", "tạo quiz", "giải thích lại"
-    );
+    // Topic and question rules live in LearningMemoryText, shared with the memory writer.
 
     private TopicInsightAggregator() {
     }
@@ -163,23 +150,15 @@ final class TopicInsightAggregator {
     }
 
     static String cleanTopic(String raw) {
-        if (raw == null) return null;
-        String value = raw.replaceAll("\\s+", " ").trim();
-        if (value.length() < 2 || value.length() > MAX_TOPIC_LENGTH) return null;
-        for (Pattern pattern : NOISE_PATTERNS) {
-            if (pattern.matcher(value).find()) return null;
-        }
-        return value;
+        return LearningMemoryText.studyTopic(raw);
     }
 
     static List<String> studentQuestions(List<String> recentQuestions) {
         List<String> result = new ArrayList<>();
         for (String raw : safe(recentQuestions)) {
-            if (isBlank(raw)) continue;
-            String firstLine = raw.strip().split("\\R", 2)[0].trim();
-            String lower = firstLine.toLowerCase(Locale.ROOT);
-            if (SYSTEM_PROMPT_PREFIXES.stream().anyMatch(lower::startsWith)) continue;
-            firstLine = firstLine.replaceFirst("(?iu)^(đào sâu|hỏi thêm)\\s*:\\s*", "");
+            String question = LearningMemoryText.studentQuestion(raw);
+            if (question == null) continue;
+            String firstLine = question.split("\\R", 2)[0].trim();
             if (firstLine.length() < 4) continue;
             if (firstLine.length() > MAX_QUESTION_LENGTH) {
                 firstLine = firstLine.substring(0, MAX_QUESTION_LENGTH - 1).trim() + "…";

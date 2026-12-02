@@ -527,10 +527,7 @@ public class CodeMentorService {
         if (text.contains("bean") || text.contains("dependency") || text.contains("injection")) {
             topics.add("Spring dependency injection");
         }
-        if (topics.isEmpty()) {
-            topics.add("Code debugging");
-        }
-
+        // No default topic: asking for code help is not evidence of a weakness.
         return new ArrayList<>(topics);
     }
 

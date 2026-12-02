@@ -4,6 +4,7 @@ import static com.ragapi.harness.adaptive.AdaptiveReviewValues.truncate;
 
 import com.ragapi.harness.entity.AdaptiveLearningReview;
 import com.ragapi.entity.AiMessage;
+import com.ragapi.harness.memory.LearningMemoryText;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -40,6 +41,12 @@ public record CourseLearningHistory(
         for (AiMessage message : messages) {
             String role = message.getRole() == null ? "" : message.getRole().toUpperCase(Locale.ROOT);
             if ("STUDENT".equals(role)) {
+                // Review and grading requests the app sent for the student are not their questions;
+                // the quiz results they lead to are counted from the attempts below.
+                if (LearningMemoryText.isAppGeneratedPrompt(message.getContent())) {
+                    historyLines.add("Ứng dụng gửi yêu cầu chấm/ôn bài thay SV");
+                    continue;
+                }
                 totalQuestions++;
                 recentQuestions.add(truncate(message.getContent(), 200));
                 historyLines.add("SV hỏi: " + truncate(message.getContent(), 300));

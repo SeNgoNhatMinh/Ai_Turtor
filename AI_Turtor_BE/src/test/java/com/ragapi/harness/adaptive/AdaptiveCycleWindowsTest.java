@@ -79,4 +79,20 @@ class AdaptiveCycleWindowsTest {
         assertThat(history.correctPercent()).isEqualTo(50);
         assertThat(history.difficultConcepts()).hasSize(1);
     }
+    @Test
+    void appGeneratedReviewRequestsAreNotCountedAsStudentQuestions() {
+        List<AiMessage> messages = chat(2);
+        messages.get(2).setContent("Ôn lại sau câu trả lời chưa đúng.\nCâu vừa làm: Đa hình là gì?");
+        var check = new UnderstandingCheckPayload("Đa hình là gì?",
+                List.of(new UnderstandingCheckPayload.Option("A", "Đúng"),
+                        new UnderstandingCheckPayload.Option("B", "Sai")), "A", "Giải thích.");
+        messages.get(3).setUnderstandingCheckAttempts(List.of(
+                UnderstandingCheckAttempt.builder().quizIndex(0).check(check).selectedKey("A").correct(true).build()));
+
+        CourseLearningHistory history = CourseLearningHistory.of(messages);
+
+        assertThat(history.totalQuestions()).isEqualTo(1);
+        assertThat(history.recentQuestions()).noneMatch(question -> question.startsWith("Ôn lại sau"));
+        assertThat(history.quizCorrect()).isEqualTo(1);
+    }
 }

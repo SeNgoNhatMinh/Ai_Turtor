@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -59,7 +60,7 @@ class CodeMentorServiceTest {
                 .thenReturn("STANDARD");
         when(directiveService.buildTutorContext("student-1", "PRO192", "SE1840"))
                 .thenReturn("");
-        when(memoryService.getOrCreateMemory("student-1", "PRO192")).thenReturn(memory);
+        lenient().when(memoryService.getOrCreateMemory("student-1", "PRO192")).thenReturn(memory);
         when(conversationService.saveExchangeWithMessages(
                 eq("student-1"), any(), eq("PRO192"), eq("SE1840"), any(), any(), any(),
                 eq("CODE"), any(), any(), any(), any(), any()))
@@ -113,7 +114,7 @@ class CodeMentorServiceTest {
         when(strategyExperiments.chooseForCode("student-1", "CSD201")).thenReturn(choice);
         StudentCourseMemory memory = new StudentCourseMemory();
         memory.setWeakTopics(new ArrayList<>());
-        when(memoryService.getOrCreateMemory("student-1", "CSD201")).thenReturn(memory);
+        lenient().when(memoryService.getOrCreateMemory("student-1", "CSD201")).thenReturn(memory);
         when(directiveService.resolveSupportLevel(any(), any(), any())).thenReturn("STANDARD");
         when(directiveService.buildTutorContext(any(), any(), any())).thenReturn("");
         when(chatService.generate(any())).thenReturn("""
@@ -204,7 +205,7 @@ class CodeMentorServiceTest {
         when(chatService.generate(any())).thenReturn("Biến int không thể nhận trực tiếp một String.");
         when(directiveService.resolveSupportLevel(any(), any(), any())).thenReturn("STANDARD");
         when(directiveService.buildTutorContext(any(), any(), any())).thenReturn("");
-        when(memoryService.getOrCreateMemory("student-1", "PRO192")).thenReturn(memory);
+        lenient().when(memoryService.getOrCreateMemory("student-1", "PRO192")).thenReturn(memory);
         when(conversationService.saveExchangeWithMessages(
                 eq("student-1"), any(), eq("PRO192"), any(), any(), any(), any(),
                 eq("CODE"), any(), any(), any(), any(), any()))
@@ -232,7 +233,7 @@ class CodeMentorServiceTest {
         when(directiveService.buildTutorContext(any(), any(), any())).thenReturn("");
         StudentCourseMemory memory = new StudentCourseMemory();
         memory.setWeakTopics(new ArrayList<>());
-        when(memoryService.getOrCreateMemory("student-1", "CSD201")).thenReturn(memory);
+        lenient().when(memoryService.getOrCreateMemory("student-1", "CSD201")).thenReturn(memory);
         when(chatService.generate(any())).thenReturn("## 1. Chẩn đoán vấn đề\nIn trước rồi mới gọi đệ quy.");
         when(conversationService.saveExchangeWithMessages(
                 eq("student-1"), eq("conversation-1"), eq("CSD201"), any(), any(), any(), any(),
