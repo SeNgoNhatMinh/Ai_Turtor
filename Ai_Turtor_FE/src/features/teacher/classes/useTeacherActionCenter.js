@@ -1,7 +1,6 @@
 import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../../app/queryKeys';
-import { materialsApi } from '../../../services/materialsApi';
 import { teacherReviewApi } from '../../../services/teacherReviewApi';
 import { asArray } from '../../../services/normalizers';
 import { canReviewKnowledge } from '../../../utils/permissions';
@@ -19,7 +18,6 @@ const loadActionItems = async ({ teacherId, role, courseId, classId, signal }) =
   const results = await Promise.allSettled([
     teacherReviewApi.getTeacherEscalations(teacherId, { courseId, classId }, { signal }),
     reviewLoader,
-    materialsApi.getCourseMaterials(courseId, classId, { signal }),
   ]);
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
   if (results.every((result) => result.status === 'rejected')) {
@@ -28,10 +26,6 @@ const loadActionItems = async ({ teacherId, role, courseId, classId, signal }) =
   const value = (index) => results[index].status === 'fulfilled' ? results[index].value : null;
   const escalations = asArray(value(0), 'escalations', 'inbox', 'content').filter((item) => !isClosed(item.status));
   const reviews = Array.isArray(value(1)) ? value(1) : [];
-  const failedMaterials = asArray(value(2), 'materials', 'content').filter((item) => {
-    const status = String(item.indexingStatus || item.status || '').toUpperCase();
-    return status === 'FAILED' || status === 'INDEXING_FAILED' || status === 'ERROR';
-  });
 
   return [
     escalations.length && {
@@ -49,13 +43,6 @@ const loadActionItems = async ({ teacherId, role, courseId, classId, signal }) =
         : 'Kiểm tra phản hồi của sinh viên về câu trả lời AI.',
       status: canReviewKnowledge(role) ? 'NEEDS_SENIOR_REVIEW' : 'NEEDS_MENTOR_REVIEW',
       tab: 'teacher-escalations',
-    },
-    failedMaterials.length && {
-      key: 'failed-materials',
-      title: `${failedMaterials.length} học liệu lập chỉ mục thất bại`,
-      description: 'Xem lỗi và yêu cầu lập chỉ mục lại.',
-      status: 'INDEXING_FAILED',
-      tab: 'teacher-materials',
     },
   ].filter(Boolean);
 };

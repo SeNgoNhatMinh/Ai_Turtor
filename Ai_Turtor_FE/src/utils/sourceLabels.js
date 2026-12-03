@@ -157,7 +157,7 @@ function getMaterialIdFromSource(source) {
   return match?.[1] || text;
 }
 
-export function getMaterialDisplayName(material) {
+function getMaterialDisplayName(material) {
   if (!material) return '';
   return normalizeSourceDisplayName(
     material.fileName ||

@@ -5,7 +5,6 @@ import FeatureErrorBoundary from '../../components/common/FeatureErrorBoundary';
 
 const teacherPages = {
   'teacher-classes': lazy(() => import('../../features/teacher/classes/TeacherClassesPage')),
-  'teacher-materials': lazy(() => import('../../features/teacher/materials/TeacherMaterialsPage')),
   'teacher-escalations': lazy(() => import('../../features/teacher/review/TeacherReviewPage')),
   'teacher-tutoring': lazy(() => import('../../features/teacher/tutoring/TeacherTutoringPage')),
 };

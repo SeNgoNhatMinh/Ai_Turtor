@@ -7,7 +7,6 @@ const studentPages = {
   'student-dashboard': lazy(() => import('../../features/student/dashboard/StudentDashboardPage')),
   'student-chat': lazy(() => import('../../features/student/chat/StudentChatPage')),
   'student-quizzes': lazy(() => import('../../features/student/quizzes/PracticeQuizzesPage')),
-  'student-materials': lazy(() => import('../../features/student/materials/StudentMaterialsPage')),
   'student-escalation': lazy(() => import('../../features/student/mentor-review/MentorReviewPage')),
   'student-feedback': lazy(() => import('../../features/feedback/StudentFeedbackPage')),
 };

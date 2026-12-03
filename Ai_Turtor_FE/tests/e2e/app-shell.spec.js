@@ -282,17 +282,6 @@ test('student login resolves enrollment context and supports dark mode', async (
   await expect(page).toHaveURL(/\/student\/dashboard$/);
 });
 
-test('student materials remains readable in dark mode', async ({ page }) => {
-  await signIn(page);
-  await page.goto('/student/materials');
-  await expect(page.getByRole('heading', { name: 'Tài liệu học tập' })).toBeVisible();
-
-  await page.getByRole('switch', { name: 'Dùng giao diện tối' }).click();
-  await expect(page.locator('.student-materials-page')).toBeVisible();
-  await expect(page.locator('.student-materials-context')).toHaveCSS('background-color', 'rgb(23, 23, 23)');
-  await expect(page.locator('.student-materials-page .ant-table-thead th').first()).toHaveCSS('color', 'rgb(243, 244, 246)');
-});
-
 test('main student workspace does not overflow the viewport', async ({ page }) => {
   await signIn(page);
   if (page.viewportSize().width <= 767) {
@@ -600,7 +589,6 @@ test('student feature pages use readable page headers', async ({ page }) => {
 
   const pages = [
     ['/student/quizzes', 'Luyện tập bằng quiz theo tài liệu môn học'],
-    ['/student/materials', 'Tài liệu học tập'],
   ];
 
   for (const [path, title] of pages) {

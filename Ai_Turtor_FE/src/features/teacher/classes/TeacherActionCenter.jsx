@@ -1,5 +1,5 @@
 import { Alert, Button, Card } from 'antd';
-import { AlertTriangle, ClipboardCheck, FileCheck2, LifeBuoy, RefreshCw } from 'lucide-react';
+import { ClipboardCheck, FileCheck2, LifeBuoy, RefreshCw } from 'lucide-react';
 import ActionQueue from '../../../components/common/ActionQueue';
 import StatusLabel from '../../../components/common/StatusLabel';
 
@@ -8,7 +8,6 @@ const ICONS = {
   'assignment-review': FileCheck2,
   escalations: LifeBuoy,
   'answer-reviews': LifeBuoy,
-  'failed-materials': AlertTriangle,
 };
 
 export default function TeacherActionCenter({ items, loading, error, hasScope, onRefresh, onNavigate }) {

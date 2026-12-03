@@ -10,10 +10,6 @@ export const HEATMAP_CLASS = {
   strong: 'val-none',
 };
 
-export const getRecordId = (record) => (
-  record?.id || record?._id || record?.materialId || record?.assignmentId
-);
-
 // API paths must use ClassSection.classId exactly as stored by the backend.
 // classCode is a display/search alias only (for example SE1833 vs 1833).
 export const getClassOptionValue = (item) => {
@@ -26,10 +22,6 @@ export const getClassOptionValue = (item) => {
   ).trim();
   return classId || classCode || item?.id || '';
 };
-
-export const getClassOptionLabel = (item) => (
-  item?.name || item?.className || item?.classCode || item?.classId || item?.id || 'Class section'
-);
 
 export const getClassCourseId = (item) => {
   const nestedCourseId = item?.course?.courseId || item?.course?.id;

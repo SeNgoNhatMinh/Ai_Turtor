@@ -14,9 +14,10 @@ describe('TeachingStrategyEvidence', () => {
   it('tells a used-but-unchecked strategy apart from one never used', () => {
     render(<TeachingStrategyEvidence summary={summary} currentCode="STEP_BY_STEP" />);
 
-    expect(screen.getByText('Đã dùng 1 lần · chờ kiểm tra')).toBeInTheDocument();
+    expect(screen.getByText('Chờ kiểm tra')).toBeInTheDocument();
+    expect(screen.getByText('đã dùng 1 lần')).toBeInTheDocument();
     expect(screen.getByText('Chưa dùng')).toBeInTheDocument();
-    expect(screen.getByText('1/2 đúng')).toBeInTheDocument();
+    expect(screen.getByText('1/2 câu đúng')).toBeInTheDocument();
   });
 
   it('asks the student to answer the check only in the student view', () => {

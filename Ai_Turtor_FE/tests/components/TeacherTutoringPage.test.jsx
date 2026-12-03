@@ -164,7 +164,10 @@ Giải thích: JSP được biên dịch thành servlet và chạy trên server.
     );
 
     expect(await screen.findByText('Các lớp bạn đang đứng lớp')).toBeVisible();
-    expect(screen.getAllByText(/1 lớp · 2 sinh viên/).length).toBeGreaterThan(0);
+    // Counts sit in their own fixed-width spans, so match on the whole line.
+    const classSummary = (_, element) => /1 lớp · 2 sinh viên/.test(element?.textContent || '')
+      && ![...(element?.children || [])].some((child) => /1 lớp · 2 sinh viên/.test(child.textContent || ''));
+    expect(screen.getAllByText(classSummary).length).toBeGreaterThan(0);
     // No student roster is rendered (or fetched in full) on the overview.
     expect(screen.queryByText('Nguyen Van A')).not.toBeInTheDocument();
     expect(screen.queryByText('Tran Thi B')).not.toBeInTheDocument();

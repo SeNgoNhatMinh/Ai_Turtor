@@ -1,5 +1,4 @@
 export const queryKeys = {
-  teachingBehaviors: (filters = {}) => ['teacher', 'teaching-behaviors', filters],
   studentTeachingRag: (studentId, courseId, classId) => [
     'teacher',
     'student-teaching-rag',

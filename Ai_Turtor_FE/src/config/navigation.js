@@ -46,14 +46,6 @@ const navigationItems = [
     icon: ClipboardList,
   },
   {
-    key: 'student-materials',
-    workspace: 'student',
-    group: 'Học liệu',
-    label: 'Tài liệu học tập',
-    description: 'Xem và tải tài liệu do giảng viên chia sẻ.',
-    icon: BookOpen,
-  },
-  {
     key: 'student-escalation',
     workspace: 'student',
     group: 'Hỗ trợ',
@@ -77,15 +69,6 @@ const navigationItems = [
     label: 'Lớp được phân công',
     description: 'Xem lớp, sinh viên và các chủ đề còn yếu.',
     icon: LayoutGrid,
-  },
-  {
-    key: 'teacher-materials',
-    workspace: 'teacher',
-    allowedAccountRoles: [ACCOUNT_ROLES.TEACHER],
-    group: 'Giảng dạy',
-    label: 'Tài liệu học tập',
-    description: 'Xem học liệu của lớp được phân công.',
-    icon: UploadCloud,
   },
   {
     key: 'teacher-escalations',
