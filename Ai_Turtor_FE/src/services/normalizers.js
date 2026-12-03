@@ -183,7 +183,7 @@ export const pairMessages = (messages) => {
 export const normalizeEscalation = (escalation) => ({
   ...escalation,
   id: escalation.id || escalation.questionEscalationId,
-  questionPreview: escalation.questionPreview || escalation.question || escalation.originalQuestion || escalation.title || 'Support request',
+  questionPreview: escalation.questionPreview || escalation.question || escalation.originalQuestion || escalation.title || 'Yêu cầu hỗ trợ',
   createdAt: escalation.createdAt || escalation.updatedAt || new Date().toISOString(),
   status: escalation.status || 'PENDING',
   studentVisibleStatus: escalation.studentVisibleStatus || '',
@@ -216,9 +216,10 @@ export const normalizeEscalationDetailResponse = (data) => {
 export const normalizeTeacherInboxItem = (item) => ({
   ...item,
   id: item.id || item.questionEscalationId || item.escalationId,
-  student: getPersonDisplayName(item, 'Student'),
-  title: item.questionPreview || item.question || item.title || 'Support request',
-  context: [item.courseId && `Course: ${item.courseId}`, item.classId && `Class: ${item.classId}`].filter(Boolean).join(' | ') || '—',
+  student: getPersonDisplayName(item, '') || item.studentCode || 'Sinh viên',
+  // The inbox returns the escalation entity, whose question lives in originalQuestion.
+  title: item.questionPreview || item.question || item.originalQuestion || item.title || 'Yêu cầu hỗ trợ',
+  context: [item.courseId && `Môn ${item.courseId}`, item.classId && `Lớp ${item.classId}`].filter(Boolean).join(' · '),
   time: item.waitingSince || item.waitingTime || item.createdAt || '',
   status: (item.status || 'PENDING').toLowerCase(),
   originalQuestion: item.originalQuestion || item.question || item.questionPreview || '',

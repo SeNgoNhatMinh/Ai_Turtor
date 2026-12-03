@@ -1,7 +1,7 @@
 import { Tag } from 'antd';
 import { getStatusMeta } from '../../utils/statusLabels';
 
-export default function StatusLabel({ status, className = '' }) {
+export default function StatusLabel({ status, className = '', label }) {
   const item = getStatusMeta(status);
-  return <Tag className={className} color={item.color}>{item.label}</Tag>;
+  return <Tag className={className} color={item.color}>{label || item.label}</Tag>;
 }

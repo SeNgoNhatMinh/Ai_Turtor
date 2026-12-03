@@ -1,11 +1,12 @@
 import { Edit, RefreshCw, Trash2 } from 'lucide-react';
-import { Card, Form, Input, Modal, Select, Switch, Table, Tag } from 'antd';
+import { Card, Form, Grid, Input, Modal, Select, Switch, Table, Tag } from 'antd';
 import ActionButton from '../../../../components/common/ActionButton';
 import { CollectionToolbar } from '../../../../components/common/CollectionControls';
 import EntityActionMenu from '../../../../components/common/EntityActionMenu';
 import StatusLabel from '../../../../components/common/StatusLabel';
 import { confirmDanger } from '../../../../components/common/confirmDialog';
 import { ACCOUNT_ROLES } from '../../../../constants/roles';
+import './UserAccountsTab.css';
 
 const roleOptions = [
   { value: ACCOUNT_ROLES.STUDENT, label: 'Sinh viên' },
@@ -16,6 +17,9 @@ const roleOptions = [
 
 export default function UserAccountsTab({ users }) {
   const [form] = Form.useForm();
+  // Below md the code and email columns fold under the name, so status and the
+  // action menu stay on screen without a sideways scroll.
+  const isWide = Grid.useBreakpoint().md !== false;
 
   const openEditor = (record) => {
     users.openEdit(record);
@@ -23,16 +27,28 @@ export default function UserAccountsTab({ users }) {
   };
 
   const columns = [
-    { title: 'Mã', dataIndex: 'studentCode', key: 'studentCode', width: 140, render: (value, record) => (
+    { title: 'Mã', dataIndex: 'studentCode', key: 'studentCode', width: 140, responsive: ['md'], render: (value, record) => (
       record.role === 'ADMIN' ? '—' : (value || '—')
     ) },
-    { title: 'Email', dataIndex: 'email', key: 'email', ellipsis: true },
-    { title: 'Họ tên', dataIndex: 'fullName', key: 'fullName', render: (value) => value || '—' },
+    { title: 'Email', dataIndex: 'email', key: 'email', ellipsis: true, responsive: ['md'] },
+    {
+      title: 'Họ tên',
+      dataIndex: 'fullName',
+      key: 'fullName',
+      render: (value, record) => (isWide ? (value || '—') : (
+        <span className="admin-user-cell">
+          <strong>{value || record.email || '—'}</strong>
+          <small title={record.email || ''}>
+            {[record.role !== 'ADMIN' && record.studentCode, value && record.email].filter(Boolean).join(' · ')}
+          </small>
+        </span>
+      )),
+    },
     {
       title: 'Trạng thái',
       dataIndex: 'isActive',
       key: 'isActive',
-      width: 140,
+      width: isWide ? 140 : 136,
       render: (value) => (
         value === false
           ? <Tag color="red">Đã khóa</Tag>
@@ -81,7 +97,9 @@ export default function UserAccountsTab({ users }) {
         </CollectionToolbar>
         <Table
           sticky
-          scroll={{ x: 720, y: 520 }}
+          scroll={isWide ? { x: 720, y: 520 } : { y: 520 }}
+          tableLayout={isWide ? undefined : 'fixed'}
+          className="admin-users-table"
           dataSource={users.list}
           columns={columns}
           rowKey="id"
@@ -92,7 +110,7 @@ export default function UserAccountsTab({ users }) {
             total: users.total,
             showSizeChanger: true,
             pageSizeOptions: ['10', '20', '50', '100'],
-            showTotal: (total, range) => `${range[0]}–${range[1]} / ${total}`,
+            showTotal: (total, range) => `${range[0]}–${range[1]} / ${total.toLocaleString('vi-VN')}`,
             onChange: (nextPage, nextSize) => users.setPage(nextPage - 1, nextSize),
           }}
           locale={{ emptyText: users.loading ? 'Đang tải tài khoản...' : 'Không có tài khoản trong vai trò này' }}

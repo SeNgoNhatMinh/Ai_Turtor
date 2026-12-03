@@ -86,6 +86,8 @@ function classAccent(courseId) {
   return CLASS_ACCENTS[hash % CLASS_ACCENTS.length];
 }
 
+const formatCount = (value) => (Number(value) || 0).toLocaleString("vi-VN");
+
 const settledValue = (results, index, fallback) =>
   results[index]?.status === "fulfilled" ? results[index].value : fallback;
 
@@ -370,7 +372,7 @@ export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId
             </div>
             <div>
               <strong>
-                {activeScope ? (tutoringQuery.data?.rosterMeta?.totalElements ?? scopedRows.length) : overviewTotalStudents}
+                {formatCount(activeScope ? (tutoringQuery.data?.rosterMeta?.totalElements ?? scopedRows.length) : overviewTotalStudents)}
               </strong>
               <span>Sinh viên</span>
             </div>
@@ -415,7 +417,7 @@ export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId
                 />
               </label>
               <div className="tt-toolbar__meta">
-                <strong>{tutoringQuery.data?.rosterMeta?.totalElements ?? scopedRows.length} sinh viên</strong>
+                <strong>{formatCount(tutoringQuery.data?.rosterMeta?.totalElements ?? scopedRows.length)} sinh viên</strong>
                 <span>trong {activeScope.label} · chọn sinh viên để xem gợi ý hỗ trợ hoặc đoạn chat gần nhất</span>
               </div>
             </>
@@ -432,7 +434,7 @@ export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId
                 />
               </label>
               <div className="tt-toolbar__meta">
-                <strong>{classScopes.length} lớp · {overviewTotalStudents} sinh viên</strong>
+                <strong>{classScopes.length} lớp · {formatCount(overviewTotalStudents)} sinh viên</strong>
                 <span>bạn được phân công đứng lớp · chọn một lớp ở bên dưới để xem chi tiết</span>
               </div>
             </>
@@ -454,7 +456,7 @@ export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId
           <div className="tt-overview__head">
             <h2>Các lớp bạn đang đứng lớp</h2>
             <p>
-              {classScopes.length} lớp · {overviewTotalStudents} sinh viên.
+              {classScopes.length} lớp · {formatCount(overviewTotalStudents)} sinh viên.
               Chọn một lớp để xem danh sách sinh viên, gợi ý hỗ trợ và đoạn chat gần nhất.
             </p>
           </div>
@@ -488,7 +490,7 @@ export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId
                         {query?.isPending || query?.isFetching
                           ? "Đang đếm sinh viên…"
                           : total > 0
-                            ? `${total} sinh viên`
+                            ? `${formatCount(total)} sinh viên`
                             : "Chưa có sinh viên ghi danh"}
                       </span>
                     </span>

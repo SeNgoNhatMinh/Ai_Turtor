@@ -367,6 +367,8 @@
 }
 
 .teacher-support-ticket__topline strong {
+  /* Block so the ellipsis applies; inline text ran under the delete button. */
+  display: block;
   min-width: 0;
   overflow: hidden;
   color: #172033;
@@ -517,6 +519,12 @@
   font-weight: 800;
   line-height: 1.4;
   white-space: pre-wrap;
+}
+
+.teacher-support-detail__header h3.is-long {
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.6;
 }
 
 .teacher-support-detail__header p,

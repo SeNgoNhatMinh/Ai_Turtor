@@ -1,5 +1,8 @@
 import { Search, X } from 'lucide-react';
+
 import './CollectionControls.css';
+
+const formatCount = (value) => (Number(value) || 0).toLocaleString('vi-VN');
 
 export function CollectionSearch({
   query,
@@ -34,7 +37,9 @@ export function CollectionSearch({
           </button>
         )}
       </div>
-      <span aria-live="polite">{query ? `${filteredCount}/${totalCount} kết quả` : `${totalCount} bản ghi`}</span>
+      <span aria-live="polite">{query
+        ? `${formatCount(filteredCount)}/${formatCount(totalCount)} kết quả`
+        : `${formatCount(totalCount)} bản ghi`}</span>
     </div>
   );
 }

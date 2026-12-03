@@ -16,6 +16,20 @@ import TeacherAnswerModeSelector from './TeacherAnswerModeSelector';
 import KnowledgeAnswerComposer from './KnowledgeAnswerComposer';
 import KnowledgeImageGallery from './KnowledgeImageGallery';
 import './ReviewWorkspace.css';
+
+// What each waiting state means from the teacher's side; the shared labels are
+// written for students ("Đã có giảng viên phù hợp" reads as "you were assigned").
+const TEACHER_STATUS_LABELS = {
+  PENDING_OFFER: 'Đang tìm giảng viên',
+  OFFERED: 'Chờ sinh viên chọn',
+};
+const teacherStatusLabel = (status) => TEACHER_STATUS_LABELS[String(status || '').toUpperCase()];
+
+// Short enough that the status tag beside it is not cut off; the full time is in the tooltip.
+const TICKET_TIME_FORMAT = { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'numeric' };
+
+// Past this length the question reads as body text, not as a heading.
+const LONG_QUESTION = 120;
 import './TeacherSupportInbox.css';
 
 const HISTORY_STATUSES = new Set(['COMPLETED', 'CLOSED', 'CANCELLED']);
@@ -59,8 +73,10 @@ const SupportTicketButton = memo(function SupportTicketButton({ item, selected, 
           <p>{item.title || item.question || 'Yêu cầu hỗ trợ'}</p>
           <span className="teacher-support-ticket__context">{item.context || 'Chưa có thông tin môn học'}</span>
           <span className="teacher-support-ticket__footer">
-            <StatusLabel status={item.status} className="teacher-support-ticket__status" />
-            <time><Clock3 size={12} /> {item.time ? new Date(item.time).toLocaleString('vi-VN') : '—'}</time>
+            <StatusLabel status={item.status} label={teacherStatusLabel(item.status)} className="teacher-support-ticket__status" />
+            <time title={item.time ? new Date(item.time).toLocaleString('vi-VN') : undefined}>
+              <Clock3 size={12} /> {item.time ? new Date(item.time).toLocaleString('vi-VN', TICKET_TIME_FORMAT) : '—'}
+            </time>
           </span>
         </span>
       </button>
@@ -215,12 +231,20 @@ export default function TeacherSupportInbox({
                   <span className="teacher-support-detail__question-icon" aria-hidden="true"><MessageCircle size={18} /></span>
                   <div>
                     <span className="teacher-review-eyebrow">Câu hỏi của sinh viên</span>
-                    <h3>{selectedEscalation.question || selectedEscalation.title}</h3>
+                    <h3
+                      className={
+                        String(selectedEscalation.question || selectedEscalation.title || '').length > LONG_QUESTION
+                          ? 'is-long'
+                          : undefined
+                      }
+                    >
+                      {selectedEscalation.question || selectedEscalation.title}
+                    </h3>
                     <p>{selectedEscalation.student || 'Sinh viên'} · {selectedEscalation.context || '—'}</p>
                   </div>
                 </div>
                 <div className="teacher-support-detail__badges">
-                  <StatusLabel status={selectedEscalation.status} />
+                  <StatusLabel status={selectedEscalation.status} label={teacherStatusLabel(selectedEscalation.status)} />
                   <Tag icon={<MessageCircle size={13} />} color={hasChatHistory ? 'blue' : 'default'}>
                     {hasChatHistory ? 'Có lịch sử chat' : 'Chưa tạo ChatRoom'}
                   </Tag>
