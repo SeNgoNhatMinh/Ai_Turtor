@@ -7,7 +7,7 @@ const STEPS = [
   'Đang chuẩn bị nội dung bài giảng',
 ];
 
-function ChatLoadingSteps() {
+function ChatLoadingSteps({ retrying = false }) {
   const [stepIndex, setStepIndex] = useState(0);
   const [isTakingLonger, setIsTakingLonger] = useState(false);
 
@@ -26,9 +26,11 @@ function ChatLoadingSteps() {
     <div className="chat-loading-steps" role="status" aria-live="polite">
       <span className="chat-typing-dots" aria-hidden="true"><i /><i /><i /></span>
       <div>
-        <span>{STEPS[stepIndex]}</span>
+        <span>{retrying ? 'Đang thử lại với mô hình khác' : STEPS[stepIndex]}</span>
         <small>
-          {isTakingLonger
+          {retrying
+            ? 'Mô hình trước gặp lỗi giữa chừng nên phần đã viết được bỏ đi. AI Tutor đang viết lại từ đầu.'
+            : isTakingLonger
             ? 'Yêu cầu đang mất thêm thời gian để truy xuất và kiểm tra tài liệu môn học.'
             : 'AI Tutor đang chuẩn bị nội dung phù hợp với câu hỏi của bạn.'}
         </small>

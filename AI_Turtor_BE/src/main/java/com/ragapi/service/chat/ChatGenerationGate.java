@@ -19,6 +19,12 @@ public class ChatGenerationGate {
 
     private final ConcurrentHashMap<String, Run> runs = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, String> pendingCancels = new ConcurrentHashMap<>();
+    private AnswerStreamHub answerStreams;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setAnswerStreams(AnswerStreamHub answerStreams) {
+        this.answerStreams = answerStreams;
+    }
 
     public void bind(String traceId, String studentId) {
         if (traceId == null || traceId.isBlank() || studentId == null || studentId.isBlank()) return;
@@ -35,6 +41,8 @@ public class ChatGenerationGate {
     public void release(String traceId) {
         if (traceId == null || traceId.isBlank()) return;
         runs.remove(traceId.trim());
+        // The answer of record is on its way to the student: close the live draft.
+        if (answerStreams != null) answerStreams.complete(traceId.trim());
         String current = MDC.get(TRACE_MDC);
         if (traceId.trim().equals(current)) {
             MDC.remove(TRACE_MDC);
@@ -81,6 +89,14 @@ public class ChatGenerationGate {
             if (traceId != null) throw new GenerationCancelledException(traceId);
         }
     }
+
+    /** Trace and student of the generation running on this thread, or null outside one. */
+    public Owner currentOwner() {
+        Run run = currentRun();
+        return run == null ? null : new Owner(run.traceId, run.studentId);
+    }
+
+    public record Owner(String traceId, String studentId) {}
 
     private Run currentRun() {
         String traceId = MDC.get(TRACE_MDC);

@@ -14,6 +14,7 @@ import com.ragapi.dto.TutorIntentContext;
 import com.ragapi.harness.routing.IntentClassifierService;
 import com.ragapi.harness.routing.TutorQueryService;
 import com.ragapi.harness.util.StudentFacingMessages;
+import com.ragapi.service.chat.AnswerStreamHub;
 import com.ragapi.service.chat.ChatGenerationGate;
 import com.ragapi.service.student.StudentDailyQuestionQuotaService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -23,6 +24,7 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,6 +36,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @Slf4j
 @RestController
@@ -46,6 +50,7 @@ public class TutorController {
     private final IntentClassifierService intentClassifierService;
     private final ChatGenerationGate generationGate;
     private final TutorQueryService tutorQueryService;
+    private final AnswerStreamHub answerStreamHub;
 
     @GetMapping("/tutor/students/{studentId}/courses/{courseId}/question-quota")
     @Operation(summary = "Get today's per-course question quota for a student")
@@ -223,6 +228,31 @@ public class TutorController {
         String traceId = body == null ? "" : body.getOrDefault("traceId", "");
         boolean cancelled = generationGate.cancel(traceId, authentication.getName());
         return ResponseEntity.ok(Map.of("cancelled", cancelled));
+    }
+
+    /**
+     * Live draft of the answer being written for this chat trace, as server-sent
+     * events: "snapshot" (whole text), "delta" (appended text), "done". Only the
+     * student who asked can subscribe; the n8n reply stays the answer of record.
+     */
+    @GetMapping(value = "/ai/answer-stream/{traceId}", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @Operation(summary = "Stream the draft of the answer being generated for a chat trace")
+    public ResponseEntity<SseEmitter> answerStream(
+            @PathVariable String traceId,
+            Authentication authentication,
+            HttpServletResponse response
+    ) {
+        if (authentication == null || authentication.getName() == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        SseEmitter emitter = answerStreamHub.subscribe(traceId, authentication.getName());
+        if (emitter == null) {
+            return ResponseEntity.notFound().build();
+        }
+        // Proxies must pass each event through as it is written.
+        response.setHeader("Cache-Control", "no-cache, no-transform");
+        response.setHeader("X-Accel-Buffering", "no");
+        return ResponseEntity.ok().contentType(MediaType.TEXT_EVENT_STREAM).body(emitter);
     }
 
     @PostMapping("/ai/query")

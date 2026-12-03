@@ -39,11 +39,19 @@ import {
 import TutorMascot from '../../../../components/common/TutorMascot';
 import AmbientLight from '../../../../components/common/AmbientLight';
 import { useMarkdownReveal } from '../useMarkdownReveal';
+import { streamDraftMarkdown } from '../markdownReveal';
 import TtsMessageAction from './TtsMessageAction';
 import { useMessageAudio } from '../useMessageAudio';
 import VoiceSelector from '../../../tts/components/VoiceSelector';
 
 const AiAnswer = lazy(() => import('../../../../components/AiAnswer'));
+
+// A draft is shown once it has body text: the renderer drops a heading that has
+// nothing under it yet, so a heading alone would leave an empty bubble.
+const hasDraft = (message) => Boolean(
+  message?.pending
+  && /\p{L}/u.test(streamDraftMarkdown(message?.streamingAnswer).replace(/^\s*#{1,6}\s.*$/gm, '')),
+);
 
 const REMEDIATION_PROMPT_PREFIX = /^Ôn lại sau câu (?:trả lời chưa đúng|kiểm tra chưa có đáp án)\./i;
 const REMEDIATION_QUESTION = /^Câu vừa làm:\s*(.+)$/im;
@@ -84,6 +92,25 @@ function followRevealIfAtBottom(messagesEndRef) {
   const gap = container.scrollHeight - container.scrollTop - container.clientHeight;
   if (gap > FOLLOW_THRESHOLD_PX) return;
   container.scrollTop = container.scrollHeight;
+}
+
+/**
+ * The answer while the model is still writing it, fed by the backend stream.
+ * Same row and markdown renderer as the finished answer, so the swap to the
+ * final text does not move anything.
+ */
+function StreamingDraftAnswer({ draft, materialSourceMap, messagesEndRef }) {
+  const markdown = streamDraftMarkdown(draft);
+  useEffect(() => {
+    followRevealIfAtBottom(messagesEndRef);
+  }, [markdown, messagesEndRef]);
+  return (
+    <div className="chat-reveal-region is-streaming" aria-busy="true" aria-live="off">
+      <Suspense fallback={<div className="chat-stream-plain">{markdown}</div>}>
+        <AiAnswer markdown={markdown} streaming sourceMap={materialSourceMap} hideSourceSection />
+      </Suspense>
+    </div>
+  );
 }
 
 function StudentLiveAnswer({
@@ -488,7 +515,7 @@ function ChatMessageList({
                   </div>
                 ) : null}
 
-                {!message.pending && (
+                {(!message.pending || hasDraft(message)) && (
                   <div className="chat-gpt-message-row ai">
                     <div className="chat-gpt-bubble-ai">
                       <div className="chat-gpt-ai-avatar">
@@ -506,7 +533,14 @@ function ChatMessageList({
                           </div>
                         )}
 
-                        {!tutorTurnFailed && (
+                        {message.pending && (
+                          <StreamingDraftAnswer
+                            draft={message.streamingAnswer}
+                            materialSourceMap={materialSourceMap}
+                            messagesEndRef={messagesEndRef}
+                          />
+                        )}
+                        {!message.pending && !tutorTurnFailed && (
                           <StudentLiveAnswer
                             activeSessionId={activeSessionId}
                             activeSessionMaxTurnsReached={activeSessionMaxTurnsReached}
@@ -566,12 +600,12 @@ function ChatMessageList({
           })
         )}
 
-        {isAiLoading && (
+        {isAiLoading && !hasDraft(latestMessage) && (
           <div className="chat-gpt-loading">
             <div className="chat-gpt-loading-avatar">
               <TutorMascot size="sm" />
             </div>
-            <ChatLoadingSteps />
+            <ChatLoadingSteps retrying={Boolean(latestMessage?.pending && latestMessage?.streamRetrying)} />
           </div>
         )}
         {activeSessionMaxTurnsReached && !isAiLoading && messages.length > 0 && (

@@ -1,4 +1,4 @@
-import { extractUnderstandingCheck } from './understandingCheck.js';
+import { cutAtUnderstandingCheck, extractUnderstandingCheck } from './understandingCheck.js';
 
 const REVEAL_MIN_CHARS = 32;
 
@@ -77,7 +77,21 @@ export function safeRevealMarkdown(source, index) {
   const full = String(source || '');
   const end = Math.min(full.length, Math.max(0, Number(index) || 0));
   if (end >= full.length) return full;
-  let text = full.slice(0, end);
+  return safePartialMarkdown(full.slice(0, end));
+}
+
+/**
+ * The live draft of an answer still being generated, ready to render: nothing
+ * from the understanding check on (its answer key must stay hidden until the
+ * student answers), and no half-written markdown.
+ */
+export function streamDraftMarkdown(draft) {
+  return safePartialMarkdown(cutAtUnderstandingCheck(String(draft || '')));
+}
+
+/** Text that is known to be cut mid-answer, trimmed so it still renders cleanly. */
+export function safePartialMarkdown(partial) {
+  let text = String(partial || '');
 
   // A display-math block renders only once closed.
   if (countOf(text, '$$') % 2 === 1) text = text.slice(0, text.lastIndexOf('$$'));

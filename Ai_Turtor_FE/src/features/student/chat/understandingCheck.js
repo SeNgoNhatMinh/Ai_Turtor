@@ -289,6 +289,20 @@ export function answerWaitsForQuiz(markdown, understandingCheck) {
   return Boolean(extractUnderstandingCheck(markdown)?.quiz);
 }
 
+// Lines that would reveal an answer key while a quiz is still being written.
+const DRAFT_ANSWER_KEY = /^[\t ]*[-*+]?[\t ]*\**[\t ]*(?:đáp án|dap an|correct answer|answer key)\b/im;
+
+/** A draft answer up to (not including) its understanding check or any answer key. */
+export function cutAtUnderstandingCheck(markdown) {
+  const text = normalizeQuizNewlines(markdown);
+  let end = text.length;
+  const heading = CHECK_HEADING.exec(text);
+  if (heading) end = Math.min(end, heading.index);
+  const key = DRAFT_ANSWER_KEY.exec(text);
+  if (key) end = Math.min(end, key.index);
+  return text.slice(0, end).trimEnd();
+}
+
 export function extractUnderstandingCheck(markdown) {
   const text = normalizeQuizNewlines(markdown);
   const heading = CHECK_HEADING.exec(text);

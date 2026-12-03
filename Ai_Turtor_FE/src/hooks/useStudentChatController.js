@@ -7,6 +7,8 @@ import { supportChatApi } from '../services/supportChatApi';
 import { n8nService } from '../services/n8nService';
 import { createHarnessTraceId } from '../features/ai-harness/trace';
 import { readStudentOwnLlm } from '../features/student/chat/studentOwnLlm';
+import { followAnswerStream } from '../features/student/chat/answerStream';
+import { streamDraftMarkdown } from '../features/student/chat/markdownReveal';
 import {
   buildAiServiceErrorMessage,
   isAiServiceErrorText,
@@ -190,7 +192,7 @@ export function useStudentChatController({
     // while the AI is composing. Never write into the currently open one.
     // Set when a new chat adopts the conversation the backend created for it.
     let adoptedSessionId = '';
-    const applyToTargetTurn = (transform) => {
+    const applyToTargetTurn = (transform, { onlyExisting = false } = {}) => {
       const apply = (list) => {
         const items = Array.isArray(list) ? [...list] : [];
         const index = items.findIndex((item) => (
@@ -199,7 +201,7 @@ export function useStudentChatController({
         // The pending turn can vanish if the origin conversation refetches
         // from the server mid-flight; append the finished turn instead of
         // overwriting whatever exchange happens to be last.
-        if (index < 0) return [...items, transform({})];
+        if (index < 0) return onlyExisting ? list : [...items, transform({})];
         items[index] = transform(items[index] || {});
         return items;
       };
@@ -214,6 +216,29 @@ export function useStudentChatController({
       // another conversation: write nothing anywhere. The answer is
       // persisted server-side and loads with its own conversation.
     };
+
+    // Live draft: the backend streams the answer as the model writes it, keyed by
+    // the trace id n8n forwards. The n8n reply below stays the answer of record
+    // and replaces the draft when it lands.
+    const draftController = new AbortController();
+    const stopDraft = () => draftController.abort();
+    requestController.signal.addEventListener('abort', stopDraft, { once: true });
+    let draftText = '';
+    if (dailyQuota.remaining > 0) {
+      followAnswerStream({
+        traceId: generationTraceId,
+        signal: draftController.signal,
+        onText: (nextText, { retrying = false } = {}) => {
+          if (canceledAiRequestIdsRef.current.has(requestId)) return;
+          draftText = nextText;
+          applyToTargetTurn((current) => (
+            current.pending
+              ? { ...current, streamingAnswer: nextText, streamRetrying: retrying }
+              : current
+          ), { onlyExisting: true });
+        },
+      });
+    }
 
     try {
       if (dailyQuota.remaining <= 0) {
@@ -469,7 +494,10 @@ export function useStudentChatController({
         aiServiceError: isAiServiceError,
         retryable: isAiServiceError,
         pending: false,
-        revealAnswer: !isAiServiceError,
+        streamingAnswer: '',
+        streamRetrying: false,
+        // Already read live while it was written: show the final text as is.
+        revealAnswer: !isAiServiceError && !draftText.trim(),
       };
 
       applyToTargetTurn(() => finalTurn);
@@ -569,6 +597,7 @@ export function useStudentChatController({
         }
       }
     } finally {
+      stopDraft();
       completeActiveChatGeneration(requestId);
       if (activeGenerationTraceIdRef.current === generationTraceId) {
         activeGenerationTraceIdRef.current = '';
@@ -696,9 +725,14 @@ export function useStudentChatController({
         }
       }
       if (index >= 0) {
+        // Like ChatGPT: what was already written stays, with a note that it stopped.
+        const partial = streamDraftMarkdown(updated[index].streamingAnswer || '');
         updated[index] = {
           ...updated[index],
-          answer: 'Đã dừng tạo câu trả lời. Bạn có thể chỉnh sửa câu hỏi hoặc thử nội dung khác.',
+          answer: partial
+            ? `${partial}\n\n*Đã dừng tạo câu trả lời.*`
+            : 'Đã dừng tạo câu trả lời. Bạn có thể chỉnh sửa câu hỏi hoặc thử nội dung khác.',
+          streamingAnswer: '',
           pending: false,
           canceled: true,
         };

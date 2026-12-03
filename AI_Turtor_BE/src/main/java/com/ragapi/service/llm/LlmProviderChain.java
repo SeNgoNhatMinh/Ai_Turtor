@@ -261,6 +261,12 @@ final class LlmProviderChain {
         return blockedUntil != null && clock.instant().isBefore(blockedUntil);
     }
 
+    /** A failure worth one non-streaming retry on the same provider: not quota, key or bad request. */
+    static boolean isStreamingFallbackCandidate(Throwable error) {
+        return classifyFailure(error) == FailureKind.TRANSIENT
+                && !normalizeFailureText(summarize(error)).contains("timeout");
+    }
+
     static boolean isRetryableProviderFailure(Throwable error) {
         return classifyFailure(error) != FailureKind.FATAL_REQUEST;
     }

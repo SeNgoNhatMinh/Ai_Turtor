@@ -6,7 +6,9 @@
 
 http://:{$PORT:8080} {
 	bind 0.0.0.0
-	encode zstd gzip
+	# The live answer stream must reach the browser event by event, uncompressed.
+	@compressible not path /api/ai/answer-stream/*
+	encode @compressible zstd gzip
 	root * /srv
 
 	# Security headers for every response. HSTS only takes effect over HTTPS (Railway);
@@ -23,6 +25,13 @@ http://:{$PORT:8080} {
 
 	handle /health {
 		respond "ok" 200
+	}
+
+	handle /api/ai/answer-stream/* {
+		reverse_proxy {$API_UPSTREAM:https://backend-production-d3dc.up.railway.app} {
+			header_up -Origin
+			flush_interval -1
+		}
 	}
 
 	handle /api/* {
