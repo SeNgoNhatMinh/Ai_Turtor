@@ -208,14 +208,14 @@ export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId
     ),
   }));
   const overviewTotalStudents = overviewBundles.reduce((sum, item) => sum + item.total, 0);
-  const filteredOverviewBundles = useMemo(() => {
-    const keyword = classQuery.trim().toLowerCase();
-    if (!keyword) return overviewBundles;
-    return overviewBundles.filter(({ scope }) =>
+  // overviewBundles is rebuilt every render, so memoising this filter never hit.
+  const classKeyword = classQuery.trim().toLowerCase();
+  const filteredOverviewBundles = classKeyword
+    ? overviewBundles.filter(({ scope }) =>
       [scope.courseId, scope.classId, scope.className, scope.label]
         .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(keyword)));
-  }, [classQuery, overviewBundles]);
+        .some((value) => String(value).toLowerCase().includes(classKeyword)))
+    : overviewBundles;
   const overviewLoading = Boolean(teacherId && !activeScope
     && overviewQueries.some((query) => query?.isPending || query?.isFetching));
   const loading =
@@ -417,7 +417,7 @@ export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId
                 />
               </label>
               <div className="tt-toolbar__meta">
-                <strong>{formatCount(tutoringQuery.data?.rosterMeta?.totalElements ?? scopedRows.length)} sinh viên</strong>
+                <strong><span className="tt-count">{formatCount(tutoringQuery.data?.rosterMeta?.totalElements ?? scopedRows.length)}</span> sinh viên</strong>
                 <span>trong {activeScope.label} · chọn sinh viên để xem gợi ý hỗ trợ hoặc đoạn chat gần nhất</span>
               </div>
             </>
@@ -434,7 +434,7 @@ export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId
                 />
               </label>
               <div className="tt-toolbar__meta">
-                <strong>{classScopes.length} lớp · {formatCount(overviewTotalStudents)} sinh viên</strong>
+                <strong>{classScopes.length} lớp · <span className="tt-count">{formatCount(overviewTotalStudents)}</span> sinh viên</strong>
                 <span>bạn được phân công đứng lớp · chọn một lớp ở bên dưới để xem chi tiết</span>
               </div>
             </>
@@ -456,7 +456,7 @@ export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId
           <div className="tt-overview__head">
             <h2>Các lớp bạn đang đứng lớp</h2>
             <p>
-              {classScopes.length} lớp · {formatCount(overviewTotalStudents)} sinh viên.
+              {classScopes.length} lớp · <span className="tt-count">{formatCount(overviewTotalStudents)}</span> sinh viên.
               Chọn một lớp để xem danh sách sinh viên, gợi ý hỗ trợ và đoạn chat gần nhất.
             </p>
           </div>

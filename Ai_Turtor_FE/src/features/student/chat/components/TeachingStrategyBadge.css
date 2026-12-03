@@ -47,68 +47,209 @@
 
 .tsb-popover {
   display: grid;
-  gap: 8px;
-  width: min(340px, 80vw);
+  gap: 12px;
+  width: min(380px, 86vw);
 }
 
-.tsb-popover__reason {
-  margin: 0;
+.tsb-popover-root .ant-popover-title {
+  margin-bottom: 10px;
+  font-size: 0.95rem;
+}
+
+/* Current strategy */
+.tsb-current {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #dbe7f7;
+  border-radius: 12px;
+  background: #f5f9ff;
+}
+
+.tsb-current.is-exploring {
+  border-color: #f3d6a8;
+  background: #fffaf1;
+}
+
+.tsb-current__icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(15, 45, 82, 0.08);
+  color: #1e3a5f;
+}
+
+.tsb-current.is-exploring .tsb-current__icon {
+  background: rgba(180, 110, 10, 0.12);
+  color: #9a5a04;
+}
+
+.tsb-current__title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
   color: #0f2d52;
-  font-weight: 650;
+  font-size: 0.9rem;
 }
 
-.tsb-popover__how,
-.tsb-empty {
-  margin: 0;
-  color: #64748b;
+.tsb-current__state {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(15, 45, 82, 0.08);
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tsb-current.is-exploring .tsb-current__state {
+  background: rgba(180, 110, 10, 0.14);
+  color: #7c4a03;
+}
+
+.tsb-current p {
+  margin: 3px 0 0;
+  color: #475569;
   font-size: 0.78rem;
   line-height: 1.45;
 }
 
+.tsb-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  color: #0f2d52;
+  font-size: 0.74rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tsb-section-head__meta {
+  color: #94a3b8;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.tsb-popover__how,
+.tsb-empty,
+.tsb-hint {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+.tsb-popover__how {
+  padding-top: 10px;
+  border-top: 1px solid #eef2f7;
+}
+
+.tsb-hint {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fffaf1;
+  color: #7c4a03;
+}
+
+/* Evidence rows: name + tags | value, bar underneath across the full row */
 .tsb-evidence {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.tsb-evidence li {
+.tsb-evidence__row {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 12px;
   align-items: center;
 }
 
 .tsb-evidence__label {
   display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
   align-items: center;
-  gap: 6px;
-  font-size: 0.8rem;
+  min-width: 0;
+}
+
+.tsb-evidence__name {
+  color: #1e293b;
+  font-size: 0.84rem;
   font-weight: 650;
 }
 
-.tsb-evidence__label em {
+.tsb-evidence__row.is-unused .tsb-evidence__name {
+  color: #94a3b8;
+}
+
+.tsb-tag {
   padding: 1px 7px;
   border-radius: 999px;
-  background: #dcfce7;
-  color: #166534;
   font-size: 0.66rem;
   font-style: normal;
   font-weight: 750;
+  white-space: nowrap;
 }
 
-.tsb-evidence__label em.is-current {
+.tsb-tag--best {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.tsb-tag--current {
   background: #eef2ff;
   color: #3730a3;
 }
 
+.tsb-evidence__value {
+  display: grid;
+  justify-items: end;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.tsb-evidence__value strong {
+  color: #0f172a;
+  font-size: 0.84rem;
+  font-weight: 750;
+}
+
+.tsb-evidence__value small {
+  color: #94a3b8;
+  font-size: 0.68rem;
+}
+
+.tsb-evidence__value.is-waiting strong {
+  color: #9a5a04;
+  font-size: 0.74rem;
+}
+
+.tsb-evidence__value.is-unused strong {
+  color: #94a3b8;
+  font-size: 0.74rem;
+  font-weight: 650;
+}
+
 .tsb-evidence__bar {
-  grid-column: 1 / 2;
+  grid-column: 1 / -1;
   height: 6px;
   overflow: hidden;
   border-radius: 999px;
   background: #eef2f7;
+}
+
+.tsb-evidence__row.is-waiting .tsb-evidence__bar {
+  background: repeating-linear-gradient(-45deg, #fdf0d9 0 6px, #fff8ec 6px 12px);
 }
 
 .tsb-evidence__bar span {
@@ -118,17 +259,12 @@
   background: #94a3b8;
 }
 
-.tsb-evidence li.is-best .tsb-evidence__bar span {
-  background: #16a34a;
+.tsb-evidence__row.is-checked:not(.is-best) .tsb-evidence__bar span {
+  background: #64748b;
 }
 
-.tsb-evidence__value {
-  grid-column: 2 / 3;
-  grid-row: 1 / 3;
-  color: #475569;
-  font-size: 0.74rem;
-  font-weight: 650;
-  white-space: nowrap;
+.tsb-evidence__row.is-best .tsb-evidence__bar span {
+  background: #16a34a;
 }
 
 :is(.app-container.dark, body.theme-dark) .tsb-chip {
@@ -143,20 +279,51 @@
   color: #fcd34d;
 }
 
-:is(.app-container.dark, body.theme-dark) .tsb-popover__reason {
+:is(.app-container.dark, body.theme-dark) .tsb-current {
+  border-color: #334155;
+  background: #111827;
+}
+
+:is(.app-container.dark, body.theme-dark) .tsb-current.is-exploring {
+  border-color: #92400e;
+  background: rgba(146, 64, 14, 0.16);
+}
+
+:is(.app-container.dark, body.theme-dark) .tsb-current__title,
+:is(.app-container.dark, body.theme-dark) .tsb-section-head,
+:is(.app-container.dark, body.theme-dark) .tsb-evidence__name,
+:is(.app-container.dark, body.theme-dark) .tsb-evidence__value strong {
   color: #e2e8f0;
+}
+
+:is(.app-container.dark, body.theme-dark) .tsb-current p,
+:is(.app-container.dark, body.theme-dark) .tsb-popover__how {
+  color: #94a3b8;
+}
+
+:is(.app-container.dark, body.theme-dark) .tsb-popover__how {
+  border-top-color: #1f2937;
+}
+
+:is(.app-container.dark, body.theme-dark) .tsb-hint {
+  background: rgba(146, 64, 14, 0.16);
+  color: #fcd34d;
 }
 
 :is(.app-container.dark, body.theme-dark) .tsb-evidence__bar {
   background: #1f2937;
 }
 
-:is(.app-container.dark, body.theme-dark) .tsb-evidence__label em {
+:is(.app-container.dark, body.theme-dark) .tsb-evidence__row.is-waiting .tsb-evidence__bar {
+  background: repeating-linear-gradient(-45deg, rgba(146, 64, 14, 0.3) 0 6px, rgba(146, 64, 14, 0.12) 6px 12px);
+}
+
+:is(.app-container.dark, body.theme-dark) .tsb-tag--best {
   background: rgba(74, 222, 128, 0.14);
   color: #86efac;
 }
 
-:is(.app-container.dark, body.theme-dark) .tsb-evidence__label em.is-current {
+:is(.app-container.dark, body.theme-dark) .tsb-tag--current {
   background: rgba(129, 140, 248, 0.16);
   color: #c7d2fe;
 }

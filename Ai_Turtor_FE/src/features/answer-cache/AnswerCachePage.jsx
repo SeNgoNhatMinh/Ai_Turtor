@@ -29,19 +29,6 @@ export default function AnswerCachePage({
           : 'Kiểm soát chất lượng cache semantic: duyệt câu trả lời đúng, sửa nội dung sai hoặc tắt entry không phù hợp.'}
       />
 
-      {scope.coursesError && (
-        <Alert className="answer-cache-alert" type="warning" showIcon title={scope.coursesError} />
-      )}
-
-      {!courseId && !scope.loadingCourses && (
-        <Alert
-          className="answer-cache-alert"
-          type="info"
-          showIcon
-          title="Chọn môn học để xem cache câu trả lời AI."
-        />
-      )}
-
       {controller.error && (
         <Alert className="answer-cache-alert" type="error" showIcon title={controller.error} />
       )}
@@ -70,13 +57,31 @@ export default function AnswerCachePage({
         }}
       />
 
-      {courseId && <AnswerCacheStats stats={controller.stats} />}
-      {courseId && controller.diagnostics && (
+      {/* Course hints arrive after the course list loads; below the filters they
+          fill the empty content area instead of pushing the filters down. */}
+      {scope.coursesError && (
+        <Alert className="answer-cache-alert" type="warning" showIcon title={scope.coursesError} />
+      )}
+      {!courseId && !scope.loadingCourses && (
         <Alert
           className="answer-cache-alert"
           type="info"
           showIcon
-          title={`Cache đang ${controller.diagnostics.enabled ? 'bật' : 'tắt'} · Redis: ${controller.diagnostics.redisAvailable ? 'sẵn sàng' : 'đang fallback MongoDB'} · Semantic sớm ≥ ${Math.round((controller.diagnostics.semanticEarlyMinSimilarity || 0) * 100)}% · Semantic kiểm chứng ≥ ${Math.round((controller.diagnostics.semanticVerifiedMinSimilarity || 0) * 100)}%`}
+          title="Chọn môn học để xem cache câu trả lời AI."
+        />
+      )}
+
+      {courseId && <AnswerCacheStats stats={controller.stats} />}
+      {/* Rendered from the start with a placeholder so the table below does
+          not drop when the diagnostics arrive. */}
+      {courseId && (
+        <Alert
+          className="answer-cache-alert"
+          type="info"
+          showIcon
+          title={controller.diagnostics
+            ? `Cache đang ${controller.diagnostics.enabled ? 'bật' : 'tắt'} · Redis: ${controller.diagnostics.redisAvailable ? 'sẵn sàng' : 'đang fallback MongoDB'} · Semantic sớm ≥ ${Math.round((controller.diagnostics.semanticEarlyMinSimilarity || 0) * 100)}% · Semantic kiểm chứng ≥ ${Math.round((controller.diagnostics.semanticVerifiedMinSimilarity || 0) * 100)}%`
+            : controller.loading ? 'Đang kiểm tra cấu hình cache…' : 'Chưa đọc được cấu hình cache.'}
         />
       )}
 

@@ -82,6 +82,15 @@
   font: inherit;
 }
 
+/* The count goes from "0 bản ghi" to "1.284 bản ghi" when data lands; a reserved,
+   right-aligned slot keeps the search field beside it from shrinking. */
+.collection-search-bar > span {
+  flex: 0 0 auto;
+  min-width: 12ch;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 .collection-search-bar > span,
 .collection-pagination {
   color: #667085;

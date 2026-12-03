@@ -245,8 +245,11 @@ public class StrategyExperimentService {
     static StrategySummary summarize(String studentId, String courseId,
                                      List<TeachingStrategyCatalog> candidates,
                                      Map<String, StudentStrategyStats> stats) {
+        // "Best for you" needs enough checks AND a passing record: the only strategy
+        // with 3 checks used to win even at 0/3 correct.
         TeachingStrategyCatalog best = candidates.stream()
                 .filter(strategy -> checksOf(stats.get(strategy.code())) >= CONFIDENT_CHECKS)
+                .filter(strategy -> 2L * correctOf(stats.get(strategy.code())) >= checksOf(stats.get(strategy.code())))
                 .max(Comparator.comparingDouble(strategy -> posteriorMean(stats.get(strategy.code()))))
                 .orElse(null);
         List<StrategyEvidence> rows = new ArrayList<>();

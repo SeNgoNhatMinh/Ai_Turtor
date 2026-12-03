@@ -5,13 +5,34 @@ import { FlaskConical, Target } from 'lucide-react';
 import { tutorSessionApi } from '../../../../services/tutorSessionApi';
 import './TeachingStrategyBadge.css';
 
-// A strategy can be used before any understanding check is answered; that is
-// "waiting for a check", not "never tried".
-const evidenceValue = (row) => {
-  if (row.checks > 0) return `${row.correct}/${row.checks} đúng`;
-  if (row.uses > 0) return `Đã dùng ${row.uses} lần · chờ kiểm tra`;
-  return 'Chưa dùng';
-};
+// "Best for you" also needs a passing record; older backends marked the only
+// strategy with 3 checks as best even at 0/3.
+const isProvenBest = (row) => Boolean(row.best) && row.checks > 0 && (row.successPercent ?? 0) >= 50;
+
+/** Right-hand value: result when checked, otherwise where the strategy stands. */
+function EvidenceValue({ row }) {
+  if (row.checks > 0) {
+    return (
+      <span className="tsb-evidence__value">
+        <strong>{row.successPercent ?? 0}%</strong>
+        <small>{row.correct}/{row.checks} câu đúng</small>
+      </span>
+    );
+  }
+  if (row.uses > 0) {
+    return (
+      <span className="tsb-evidence__value is-waiting">
+        <strong>Chờ kiểm tra</strong>
+        <small>đã dùng {row.uses} lần</small>
+      </span>
+    );
+  }
+  return (
+    <span className="tsb-evidence__value is-unused">
+      <strong>Chưa dùng</strong>
+    </span>
+  );
+}
 
 /** Evidence list: each strategy's share of correct understanding checks for this student. */
 export function TeachingStrategyEvidence({ summary, currentCode = '', showStudentHint = false }) {
@@ -22,27 +43,29 @@ export function TeachingStrategyEvidence({ summary, currentCode = '', showStuden
   }
   return (
     <>
-    {awaitingCheck && (
-      <p className="tsb-empty">Trả lời câu “Kiểm tra hiểu” bên dưới câu trả lời để AI biết cách giảng này có hợp với bạn không.</p>
-    )}
-    <ul className="tsb-evidence" aria-label="Hiệu quả từng cách giảng">
-      {rows.map((row) => {
-        const percent = row.successPercent;
-        return (
-          <li key={row.code} className={row.best ? 'is-best' : ''}>
-            <div className="tsb-evidence__label">
-              <span>{row.name}</span>
-              {row.best && <em>Hợp với bạn nhất</em>}
-              {!row.best && row.code === currentCode && <em className="is-current">Câu này</em>}
-            </div>
-            <div className="tsb-evidence__bar" aria-hidden="true">
-              <span style={{ width: `${percent ?? 0}%` }} />
-            </div>
-            <span className="tsb-evidence__value">{evidenceValue(row)}</span>
-          </li>
-        );
-      })}
-    </ul>
+      {awaitingCheck && (
+        <p className="tsb-hint">Trả lời câu “Kiểm tra hiểu” bên dưới câu trả lời để AI biết cách giảng này có hợp với bạn không.</p>
+      )}
+      <ul className="tsb-evidence" aria-label="Hiệu quả từng cách giảng">
+        {rows.map((row) => {
+          const best = isProvenBest(row);
+          const current = row.code === currentCode;
+          const state = row.checks > 0 ? 'checked' : row.uses > 0 ? 'waiting' : 'unused';
+          return (
+            <li key={row.code} className={`tsb-evidence__row is-${state}${best ? ' is-best' : ''}${current ? ' is-current' : ''}`}>
+              <div className="tsb-evidence__label">
+                <span className="tsb-evidence__name">{row.name}</span>
+                {best && <em className="tsb-tag tsb-tag--best">Hợp nhất</em>}
+                {current && <em className="tsb-tag tsb-tag--current">Câu này</em>}
+              </div>
+              <EvidenceValue row={row} />
+              <div className="tsb-evidence__bar" aria-hidden="true">
+                <span style={{ width: `${row.checks > 0 ? Math.max(row.successPercent ?? 0, 2) : 0}%` }} />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </>
   );
 }
@@ -62,13 +85,25 @@ export default function TeachingStrategyBadge({ strategy, studentId, courseId })
   });
   if (!strategy?.code) return null;
   const Icon = strategy.exploring ? FlaskConical : Target;
+  const totalChecks = Number(summaryQuery.data?.totalChecks) || 0;
   const content = (
     <div className="tsb-popover">
-      <p className="tsb-popover__reason">{strategy.reason}</p>
-      <p className="tsb-popover__how">
-        AI lần lượt áp dụng nhiều cách giảng khác nhau và đo xem sau mỗi cách bạn trả lời câu “Kiểm tra hiểu” đúng bao nhiêu,
-        rồi ưu tiên cách giúp bạn hiểu bài nhất.
-      </p>
+      <section className={`tsb-current${strategy.exploring ? ' is-exploring' : ' is-proven'}`}>
+        <span className="tsb-current__icon"><Icon size={16} aria-hidden="true" /></span>
+        <div>
+          <div className="tsb-current__title">
+            <strong>{strategy.name}</strong>
+            <span className="tsb-current__state">{strategy.exploring ? 'Đang thử' : 'Hợp với bạn'}</span>
+          </div>
+          {strategy.reason && <p>{strategy.reason}</p>}
+        </div>
+      </section>
+
+      <div className="tsb-section-head">
+        <span>Kết quả từng cách giảng</span>
+        {totalChecks > 0 && <span className="tsb-section-head__meta">{totalChecks} lần kiểm tra</span>}
+      </div>
+
       {summaryQuery.isPending && open ? (
         <p className="tsb-empty">Đang tải…</p>
       ) : summaryQuery.isError ? (
@@ -76,6 +111,11 @@ export default function TeachingStrategyBadge({ strategy, studentId, courseId })
       ) : (
         <TeachingStrategyEvidence summary={summaryQuery.data} currentCode={strategy.code} showStudentHint />
       )}
+
+      <p className="tsb-popover__how">
+        AI thử lần lượt nhiều cách giảng, xem sau mỗi cách bạn trả lời câu “Kiểm tra hiểu” đúng bao nhiêu,
+        rồi ưu tiên cách giúp bạn hiểu bài nhất.
+      </p>
     </div>
   );
   return (
@@ -86,6 +126,7 @@ export default function TeachingStrategyBadge({ strategy, studentId, courseId })
       open={open}
       onOpenChange={setOpen}
       placement="topLeft"
+      classNames={{ root: 'tsb-popover-root' }}
     >
       <button
         type="button"
@@ -94,7 +135,7 @@ export default function TeachingStrategyBadge({ strategy, studentId, courseId })
       >
         <Icon size={13} aria-hidden="true" />
         <span>Cách giảng: <strong>{strategy.name}</strong></span>
-        <span className="tsb-chip__state">{strategy.exploring ? 'đang áp dụng' : 'hợp với bạn'}</span>
+        <span className="tsb-chip__state">{strategy.exploring ? 'đang thử' : 'hợp với bạn'}</span>
       </button>
     </Popover>
   );

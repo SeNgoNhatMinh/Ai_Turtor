@@ -1204,3 +1204,12 @@ body.theme-dark .teacher-tutoring-btn.is-secondary:hover {
   border-color: var(--color-card-border);
   background: var(--color-card-bg);
 }
+
+/* Student counts grow from 0 to their real value as rosters load; a fixed
+   slot keeps the words after them from sliding along the line. */
+.tt-count {
+  display: inline-block;
+  min-width: 4ch;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
