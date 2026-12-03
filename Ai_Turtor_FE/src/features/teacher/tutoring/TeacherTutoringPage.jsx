@@ -216,13 +216,15 @@ export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(classKeyword)))
     : overviewBundles;
+  // Only a first load (no data yet) shows the loading state. Background refetches
+  // (window focus, realtime, stale data) keep the current list on screen, so the
+  // page — and the blurred backdrop behind an open drawer — does not flash.
   const overviewLoading = Boolean(teacherId && !activeScope
-    && overviewQueries.some((query) => query?.isPending || query?.isFetching));
+    && overviewQueries.some((query) => query?.isPending));
   const loading =
     Boolean(teacherId) &&
     (classesQuery.isPending ||
-      classesQuery.isFetching ||
-      (Boolean(activeScope) && (tutoringQuery.isPending || tutoringQuery.isFetching)));
+      (Boolean(activeScope) && tutoringQuery.isPending));
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -487,7 +489,7 @@ export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId
                       <span className="tt-class-section__course">{scope.courseId}</span>
                       <span className="tt-class-card__meta">
                         <Users size={14} />
-                        {query?.isPending || query?.isFetching
+                        {query?.isPending
                           ? "Đang đếm sinh viên…"
                           : total > 0
                             ? `${formatCount(total)} sinh viên`
