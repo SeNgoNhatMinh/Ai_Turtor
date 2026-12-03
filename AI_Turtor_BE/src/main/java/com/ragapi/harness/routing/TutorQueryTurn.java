@@ -677,6 +677,9 @@ class TutorQueryTurn {
             String teachingMode = state.persistTurn ? state.intent.getSubIntent() : "EXPLAIN_CONCEPT";
             boolean learningPathOnly = "LEARNING_PATH".equalsIgnoreCase(teachingMode)
                     || StudentChatIntentDetector.isTopiclessStudyRequest(state.question);
+            // A standalone question from a student with no teacher directive is answered from the
+            // course material alone, so the answer is safe to cache and reuse for classmates.
+            boolean sharedAnswer = isSharedStandaloneQuestion(state, request, refuseWorker, learningPathOnly, teachingMode);
             TeachingPlan teachingPlan = null;
             boolean chapterInMemory = queries.chapterExcerptCache != null
                     && queries.chapterExcerptCache.match(state.courseId, state.question).isPresent();
@@ -684,7 +687,7 @@ class TutorQueryTurn {
                 log.info("Skipping teaching-behavior embedding; indexed chapter is already in memory (courseId={})",
                         state.courseId);
             }
-            if (embedsTeachingBehavior(refuseWorker, learningPathOnly, state.guidedLesson, chapterInMemory)) {
+            if (!sharedAnswer && embedsTeachingBehavior(refuseWorker, learningPathOnly, state.guidedLesson, chapterInMemory)) {
                 String domain = state.intent.getDomain() != null && !state.intent.getDomain().isBlank()
                         ? state.intent.getDomain()
                         : request.getHarnessDomain();
@@ -700,7 +703,7 @@ class TutorQueryTurn {
             }
             // One primary explanation strategy, chosen from this student's own
             // understanding-check results (tried first, then the proven one).
-            if (shouldChooseStrategy(state, refuseWorker, learningPathOnly)) {
+            if (!sharedAnswer && shouldChooseStrategy(state, refuseWorker, learningPathOnly)) {
                 state.strategyChoice = queries.strategyExperiments.choose(state.userId, state.courseId);
                 if (state.strategyChoice != null) {
                     String strategyBlock = primaryStrategyBlock(state.strategyChoice);
@@ -776,6 +779,9 @@ class TutorQueryTurn {
                 state.ragAnswer = queries.courseAnswerService.answerTutorInteraction(
                         state.question, state.courseId, state.intent.getSubIntent(),
                         state.pedagogicalContext, learnerContext, state.recentHistoryContext);
+            } else if (sharedAnswer) {
+                state.ragAnswer = queries.courseAnswerService.askWithConfidence(
+                        state.question, state.courseId, state.classId, teachingMode, null);
             } else if (state.provenanceIntent != null) {
                 state.ragAnswer = queries.courseAnswerService.askWithImprovePlanContext(
                         state.question, state.courseId, state.classId, state.pedagogicalContext, learnerContext,
@@ -951,6 +957,31 @@ class TutorQueryTurn {
             applyDailyQuota(response, state.userId, state.courseId);
 
             return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Questions that stand on their own ("What is a Servlet?") are answered without the student's
+     * memory, plan or strategy, so the answer holds no personal data and the shared answer cache
+     * can store and serve it. Follow-ups, lessons, re-teaching after a quiz, improve-plan turns and
+     * students with an active teacher directive keep the fully personalized path.
+     */
+    private boolean isSharedStandaloneQuestion(
+            TurnState state, AiQueryRequest request, boolean refuseWorker, boolean learningPathOnly, String teachingMode) {
+        String directive = state.tutorGuidance == null ? null : state.tutorGuidance.tutorContext();
+        return state.persistTurn
+                && !refuseWorker
+                && !learningPathOnly
+                && !state.guidedLesson
+                && state.provenanceIntent == null
+                && state.improvePlanIntent == null
+                && (request.getCodeSnippet() == null || request.getCodeSnippet().isBlank())
+                && !"LESSON_TEACH".equalsIgnoreCase(teachingMode)
+                && !"LESSON_DEEP_PATH".equalsIgnoreCase(teachingMode)
+                && "STANDARD".equalsIgnoreCase(state.sessionSupportLevel)
+                && (directive == null || directive.isBlank())
+                && !queries.isUnderstandingRemediation(state.question)
+                && !CourseAnswerRequestPolicyService.isFinishedWorkReview(state.question)
+                && !StudentChatIntentDetector.isDependentFollowUp(state.question);
     }
 
     private boolean shouldChooseStrategy(TurnState state, boolean refuseWorker, boolean learningPathOnly) {
