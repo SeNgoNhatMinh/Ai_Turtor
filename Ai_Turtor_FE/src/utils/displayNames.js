@@ -83,3 +83,24 @@ export const findPersonById = (people = [], id = '') => {
     || getPersonEmail(person).toLowerCase() === target
   )) || null;
 };
+
+const nameWords = (name) => String(name || '')
+  .normalize('NFC')
+  .trim()
+  .split(/\s+/)
+  .filter((word) => /\p{L}/u.test(word));
+
+/** The given name. Vietnamese names put it last: "Ngô Nhật Minh" -> "Minh". */
+export const getGivenName = (name) => {
+  const words = nameWords(name);
+  return words[words.length - 1] || '';
+};
+
+/** Avatar letters that end on the given name: "Ngô Nhật Minh" -> "NM", "Jo" -> "JO". */
+export const getNameInitials = (name, fallback = '') => {
+  const words = nameWords(name);
+  if (!words.length) return fallback;
+  const firstLetter = (word) => Array.from(word).find((char) => /\p{L}/u.test(char)) || '';
+  if (words.length === 1) return Array.from(words[0]).slice(0, 2).join('').toUpperCase();
+  return `${firstLetter(words[words.length - 2])}${firstLetter(words[words.length - 1])}`.toUpperCase();
+};

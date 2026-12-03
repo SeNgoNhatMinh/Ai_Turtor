@@ -10,6 +10,7 @@ import {
 import { getAccountRoleLabel, normalizeAccountRole } from '../constants/roles';
 import { includesSearchText } from '../utils/searchText';
 import FptBrand from './common/FptBrand';
+import { getNameInitials } from '../utils/displayNames';
 import './MobileNavigationDrawer.css';
 
 function MobileNavigationDrawer({
@@ -29,6 +30,7 @@ function MobileNavigationDrawer({
   const normalizedRole = normalizeAccountRole(accountRole || activeRole);
   const roleLabel = getAccountRoleLabel(normalizedRole);
   const navigation = useMemo(() => getNavigationForRole(normalizedRole), [normalizedRole]);
+  const avatarText = getNameInitials(currentUser?.fullName || roleLabel, 'AI');
   const selectedKey = resolveNavigationSelection(activeTab);
   const openParentKey = findOpenMenuKey(navigation, selectedKey);
   const items = useMemo(() => {
@@ -83,7 +85,7 @@ function MobileNavigationDrawer({
     >
       <div className="mobile-navigation-drawer__profile">
         <div className="mobile-navigation-drawer__avatar" aria-hidden="true">
-          {(currentUser?.fullName || roleLabel).slice(0, 2).toUpperCase()}
+          {avatarText}
         </div>
         <div>
           <strong>{currentUser?.fullName || roleLabel}</strong>

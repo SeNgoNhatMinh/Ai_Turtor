@@ -19,6 +19,7 @@ import { studentLearningApi } from '../../../services/studentLearningApi';
 import { includesSearchText } from '../../../utils/searchText';
 import TutorMascot from '../../../components/common/TutorMascot';
 import AmbientLight from '../../../components/common/AmbientLight';
+import { getGivenName } from '../../../utils/displayNames';
 import './StudentDashboardPage.css';
 
 const EMPTY_ENROLLMENTS = [];
@@ -431,7 +432,7 @@ export default function StudentDashboardPage({ currentUser, studentId, courseId,
       <section className="student-dashboard-hero has-ambient-light" aria-label="Tổng quan học tập">
         <AmbientLight variant="hero" />
         <div>
-          <h1>Chào {name}</h1>
+          <h1>Chào {getGivenName(name) || name}</h1>
           <p>Chọn môn và tiếp tục học cùng AI Tutor.</p>
           <ul className="student-dashboard-stats">
             <li><GraduationCap size={15} aria-hidden="true" /><strong>{courses.length}</strong> môn</li>

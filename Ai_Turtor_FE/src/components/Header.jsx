@@ -8,6 +8,7 @@ import {
 import { Switch } from 'antd';
 import { getAccountRoleLabel, normalizeAccountRole } from '../constants/roles';
 import NotificationBell from '../features/notifications/NotificationBell';
+import { getNameInitials } from '../utils/displayNames';
 import FptBrand from './common/FptBrand';
 
 const ProfileModal = lazy(() => import('./common/ProfileModal'));
@@ -47,8 +48,7 @@ function Header({
   };
 
   const getAvatarText = () => {
-    if (currentUser?.fullName) return currentUser.fullName.substring(0, 2).toUpperCase();
-    return roleLabel.substring(0, 2).toUpperCase();
+    return getNameInitials(currentUser?.fullName) || getNameInitials(roleLabel, 'AI');
   };
 
   return (

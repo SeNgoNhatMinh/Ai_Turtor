@@ -1,4 +1,4 @@
-import { findPersonById, getPersonDisplayName, getPersonEmail, getPersonId } from '../../../utils/displayNames.js';
+import { findPersonById, getNameInitials, getPersonDisplayName, getPersonEmail, getPersonId } from '../../../utils/displayNames.js';
 
 const SUPPORT_LABELS = {
   HIGH_SUPPORT: 'Hướng dẫn kỹ',
@@ -25,15 +25,10 @@ export function mergeRosterIdentity(record, roster = []) {
 }
 
 export function studentInitials(record) {
-  const name = getPersonDisplayName(record, '');
-  const parts = name.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-  }
+  const initials = getNameInitials(getPersonDisplayName(record, ''));
+  if (initials) return initials;
   const code = String(record?.studentCode || '').trim();
-  if (parts[0]) return parts[0].slice(0, 2).toUpperCase();
-  if (code) return code.slice(0, 2).toUpperCase();
-  return 'SV';
+  return code ? code.slice(0, 2).toUpperCase() : 'SV';
 }
 
 export function formatTeacherStudentLabel(record, fallback = 'Sinh viên') {
