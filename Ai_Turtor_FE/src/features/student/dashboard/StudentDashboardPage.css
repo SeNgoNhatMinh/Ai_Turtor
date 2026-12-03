@@ -1233,3 +1233,14 @@ body.theme-dark .student-dashboard-metric.is-purple > span {
   background: rgba(167, 139, 250, 0.16);
   color: #ddd6fe;
 }
+
+/* Counts use fixed-width digits; the loading placeholder reserves two of them. */
+.dashboard-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-count.is-pending {
+  display: inline-block;
+  min-width: 2ch;
+  text-align: center;
+}

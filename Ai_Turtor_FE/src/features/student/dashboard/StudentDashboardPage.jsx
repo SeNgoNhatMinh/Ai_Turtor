@@ -129,8 +129,11 @@ function CourseSearch({ query, onChange }) {
 
 const WEEKDAY_LABELS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
+// While stats load, the placeholder holds the width of a typical count so the
+// chips and cards around it don't widen when the real number lands.
 function displayCount(ready, value) {
-  return ready ? (Number(value) || 0).toLocaleString('vi-VN') : '—';
+  if (!ready) return <span className="dashboard-count is-pending">—</span>;
+  return <span className="dashboard-count">{(Number(value) || 0).toLocaleString('vi-VN')}</span>;
 }
 
 function displayPercent(ready, value) {
