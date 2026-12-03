@@ -1,10 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
-  nextRevealIndex,
+  revealDurationMs,
+  revealIndexAt,
   revealSourceMarkdown,
-  revealStepSize,
+  safeRevealMarkdown,
   shouldRevealAnswer,
 } from './markdownReveal';
+
+// Re-rendering the markdown every frame is wasted work: text that grows 25 times
+// a second already reads as continuous, at less than half the parsing cost.
+const COMMIT_INTERVAL_MS = 40;
 
 function usePrefersReducedMotion() {
   const [reduced, setReduced] = useState(() => (
@@ -24,6 +29,11 @@ function usePrefersReducedMotion() {
   return reduced;
 }
 
+/**
+ * Reveals a fresh answer at reading pace. Time-based, so it keeps pace on any
+ * refresh rate and catches up at once when the tab was in the background.
+ * `finish()` shows everything immediately.
+ */
 export function useMarkdownReveal(markdown, enabled = false) {
   const full = String(markdown || '');
   const source = revealSourceMarkdown(full);
@@ -35,23 +45,36 @@ export function useMarkdownReveal(markdown, enabled = false) {
   useEffect(() => {
     if (!animate) return undefined;
 
-    let current = 0;
+    const duration = revealDurationMs(source.length);
     let frame = 0;
-    const step = revealStepSize(source.length);
-    const tick = () => {
-      current = nextRevealIndex(source, current, step);
-      setRevealState({ source, index: current });
-      if (current < source.length) {
-        frame = window.requestAnimationFrame(tick);
+    let start = 0;
+    let lastCommit = -Infinity;
+    let committed = -1;
+    const tick = (now) => {
+      if (!start) start = now;
+      const next = revealIndexAt(source, now - start, duration);
+      const finished = next >= source.length;
+      if (next !== committed && (finished || now - lastCommit >= COMMIT_INTERVAL_MS)) {
+        committed = next;
+        lastCommit = now;
+        setRevealState((state) => (
+          state.source === source && state.index >= next ? state : { source, index: next }
+        ));
       }
+      if (!finished) frame = window.requestAnimationFrame(tick);
     };
     frame = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(frame);
   }, [animate, source]);
 
+  const finish = useCallback(() => {
+    setRevealState({ source, index: source.length });
+  }, [source]);
+
   const done = !animate || index >= source.length;
   return {
-    text: done ? full : source.slice(0, index),
+    text: done ? full : safeRevealMarkdown(source, index),
     done,
+    finish,
   };
 }

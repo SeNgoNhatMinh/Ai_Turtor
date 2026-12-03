@@ -74,14 +74,15 @@ function getLearningEventCard(message) {
   return getRemediationRequest(message);
 }
 
-function scrollChatToEnd(messagesEndRef) {
-  const marker = messagesEndRef?.current;
-  const container = marker?.closest('.chat-workspace-messages-container');
+// While an answer is being revealed the view follows it, but only if the student
+// is already reading near the bottom. Scrolling up to re-read stops the follow.
+const FOLLOW_THRESHOLD_PX = 240;
+
+function followRevealIfAtBottom(messagesEndRef) {
+  const container = messagesEndRef?.current?.closest('.chat-workspace-messages-container');
   if (!container) return;
-  if (typeof container.scrollTo === 'function') {
-    container.scrollTo({ top: container.scrollHeight, behavior: 'auto' });
-    return;
-  }
+  const gap = container.scrollHeight - container.scrollTop - container.clientHeight;
+  if (gap > FOLLOW_THRESHOLD_PX) return;
   container.scrollTop = container.scrollHeight;
 }
 
@@ -140,7 +141,7 @@ function StudentLiveAnswer({
     ? stripCurriculumStarterSection(fullMarkdown)
     : fullMarkdown;
   const reveal = Boolean(message.revealAnswer) && !tutorTurnFailed && !message.canceled;
-  const { text: revealedMarkdown, done } = useMarkdownReveal(displayMarkdown, reveal);
+  const { text: revealedMarkdown, done, finish: finishReveal } = useMarkdownReveal(displayMarkdown, reveal);
   const showTtsAction = ttsEnabled && !message.canceled && Boolean(fullMarkdown.trim());
   const showGeneralActions = !message.canceled && !message.sessionComplete && !isWelcomeTurn;
   const nextStudySuggestions = [
@@ -178,7 +179,7 @@ function StudentLiveAnswer({
 
   useEffect(() => {
     if (!reveal || done) return;
-    scrollChatToEnd(messagesEndRef);
+    followRevealIfAtBottom(messagesEndRef);
   }, [done, messagesEndRef, reveal, revealedMarkdown]);
 
   return (
@@ -188,6 +189,12 @@ function StudentLiveAnswer({
           {ttsControl}
         </div>
       )}
+      {reveal && !done && (
+        <button type="button" className="chat-reveal-skip" onClick={finishReveal}>
+          Hiện toàn bộ
+        </button>
+      )}
+      <div className="chat-reveal-region" aria-busy={reveal && !done ? 'true' : undefined}>
       <Suspense fallback={<div className="chat-answer-loading">Đang định dạng câu trả lời...</div>}>
         <AiAnswer
           markdown={revealedMarkdown}
@@ -224,6 +231,7 @@ function StudentLiveAnswer({
           hideSourceSection
         />
       </Suspense>
+      </div>
 
       {done && message.teachingStrategy && !message.canceled && (
         <TeachingStrategyBadge

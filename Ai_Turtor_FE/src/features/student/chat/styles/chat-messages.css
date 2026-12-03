@@ -825,3 +825,27 @@
     opacity: 0.7;
   }
 }
+
+/* Skip the gradual reveal. Sits at the top of the answer so it stays put while
+   the text grows below it. */
+.chat-reveal-skip {
+  float: right;
+  margin: 0 0 6px 12px;
+  padding: 4px 10px;
+  border: 1px solid var(--color-card-border);
+  border-radius: 999px;
+  background: var(--color-card-bg);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.chat-reveal-skip:hover {
+  color: var(--color-text-primary, inherit);
+  border-color: var(--color-navigation-soft, var(--color-card-border));
+}
+
+.chat-reveal-region {
+  min-width: 0;
+}
