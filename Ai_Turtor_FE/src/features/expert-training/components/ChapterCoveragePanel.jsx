@@ -112,7 +112,7 @@ export default function ChapterCoveragePanel({
     if (!chapter) return;
     confirmDanger({
       title: 'Xóa mục này khỏi mục lục?',
-      content: 'Mục sẽ biến khỏi danh sách huấn luyện. File PDF gốc vẫn giữ nguyên.',
+      content: 'Mục sẽ biến khỏi danh sách đánh giá. File PDF gốc vẫn giữ nguyên.',
       okText: 'Xóa khỏi mục lục',
       cancelText: 'Hủy',
       onOk: async () => {
@@ -132,18 +132,18 @@ export default function ChapterCoveragePanel({
           type="info"
           showIcon
           title="Senior bắt đầu chương train"
-          description="Giảng viên nhận việc Q&A vàng sau khi Senior bấm Bắt đầu chương."
+          description="Giảng viên nhận việc đánh giá sau khi Senior bấm Bắt đầu chương."
         />
       )}
 
       {(!loading || chapters.length > 0) && (
         <MetricStrip
-          ariaLabel="Tiến độ huấn luyện theo chương"
+          ariaLabel="Tiến độ đánh giá theo chương"
           items={[
             { key: 'total', label: 'Chương', value: summary.total, description: 'Trong mục lục đã index' },
             { key: 'idle', label: 'Chưa train', value: summary.notStarted, description: 'Chưa giao Teacher' },
             { key: 'exam', label: 'Bài đánh giá', value: summary.exam, description: 'Chờ Senior xem điểm' },
-            { key: 'rag', label: 'Đã nạp RAG', value: summary.indexed, description: 'Q&A vàng đã vào brain' },
+            { key: 'rag', label: 'Đã nạp RAG', value: summary.indexed, description: 'Câu hỏi đánh giá đã vào RAG' },
           ]}
         />
       )}
@@ -152,7 +152,7 @@ export default function ChapterCoveragePanel({
         <div className="expert-training__toc-toolbar">
           <div>
             <h2 id="chapter-coverage-heading">Mục lục giáo trình</h2>
-            <p>Chọn chương đã embed, giao Teacher viết Q&A vàng. Tài liệu URL sẽ tách từng mục website.</p>
+            <p>Chọn chương đã embed, giao Teacher đánh giá bài giảng AI. Tài liệu URL sẽ tách từng mục website.</p>
           </div>
           <div className="expert-training__toc-toolbar-actions">
             {canReview && (

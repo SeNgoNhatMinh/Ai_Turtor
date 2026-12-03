@@ -104,7 +104,7 @@ export function useExpertTrainingController({
       questionCount: options?.questionCount || 2,
       dueAt: options?.dueAt,
     }),
-    successMessage: 'Đã bắt đầu chương. Giảng viên có thể nhận việc Q&A vàng.',
+    successMessage: 'Đã bắt đầu chương. Giảng viên có thể nhận việc đánh giá.',
     refresh: () => Promise.allSettled([loadTasks(), loadChapters()]),
   }), [courseId, loadChapters, loadTasks, runMutation, userId]);
 
@@ -116,7 +116,7 @@ export function useExpertTrainingController({
     return runMutation({
       key: `ignore-chapter:${chapterKey}`,
       action: () => expertTrainingApi.ignoreChapter(courseId, chapterKey),
-      successMessage: 'Đã ẩn mục khỏi danh sách huấn luyện. File PDF vẫn giữ nguyên.',
+      successMessage: 'Đã ẩn mục khỏi danh sách đánh giá. File PDF vẫn giữ nguyên.',
       refresh: loadChapters,
     });
   }, [courseId, loadChapters, runMutation]);

@@ -110,8 +110,8 @@ const navigationItems = [
     workspace: 'teacher',
     allowedAccountRoles: [ACCOUNT_ROLES.TEACHER],
     group: 'Chất lượng AI',
-    label: 'Q&A huấn luyện AI',
-    description: 'Nhận việc viết Q&A vàng theo chương giáo trình.',
+    label: 'Đánh giá bài giảng AI',
+    description: 'Nhận chương Senior giao, đặt câu hỏi theo giáo trình và chấm cách AI giảng.',
     icon: BrainCircuit,
   },
   {
@@ -120,7 +120,7 @@ const navigationItems = [
     allowedAccountRoles: [ACCOUNT_ROLES.SENIOR_MENTOR],
     group: 'Kiểm duyệt chuyên môn',
     label: 'Kiểm tra đánh giá AI',
-    description: 'Mục lục sách, giao Q&A vàng, xem bài đánh giá rồi nạp RAG.',
+    description: 'Mở chương từ mục lục sách, giao Teacher đánh giá bài giảng AI, duyệt kết quả rồi nạp RAG.',
     icon: BrainCircuit,
   },
   {

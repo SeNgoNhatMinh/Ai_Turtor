@@ -48,7 +48,7 @@ export default function TeacherExpertContributionPage({
     <div className="portal-section expert-training-page expert-training-page--teacher">
       <PageHeader
         eyebrow="Chất lượng AI"
-        title="Danh sách Q&A theo giáo trình"
+        title="Câu hỏi đánh giá theo chương"
         description="Thêm nhiều câu vào list (nháp) → Cho AI đánh giá lần 1 (chưa gắn ý) → đánh giá lại với ý GV → gửi Senior."
         actions={<ActionButton icon={<ArrowLeft size={16} />} onClick={goBack}>Về danh sách task</ActionButton>}
       />

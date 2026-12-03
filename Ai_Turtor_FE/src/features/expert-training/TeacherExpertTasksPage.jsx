@@ -133,7 +133,7 @@ export default function TeacherExpertTasksPage({
 
       {courseId && (
         <MetricStrip
-          ariaLabel="Tổng quan công việc Q&A vàng"
+          ariaLabel="Tổng quan việc đánh giá bài giảng AI"
           items={[
             {
               key: 'available',

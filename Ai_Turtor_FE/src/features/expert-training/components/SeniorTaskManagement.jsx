@@ -37,7 +37,7 @@ function toDateTimeLocal(value) {
 }
 
 function taskTitleForChapter(chapter) {
-  return chapter ? `Q&A vàng — ${chapter}` : '';
+  return chapter ? `Đánh giá bài giảng — ${chapter}` : '';
 }
 
 export default function SeniorTaskManagement({
@@ -138,7 +138,7 @@ export default function SeniorTaskManagement({
           dueAt: values.dueAt || null,
           createdBy: currentUser?.userId || currentUser?.id || '',
         });
-        triggerToast?.('Đã tạo task Q&A vàng.');
+        triggerToast?.('Đã tạo task đánh giá.');
       } else {
         await expertTrainingApi.updateTask(editor.task.id, {
           title: values.title,
@@ -258,7 +258,7 @@ export default function SeniorTaskManagement({
     <section className="expert-training__section expert-task-manager" aria-labelledby="task-manager-heading">
       <div className="expert-training__section-heading">
         <div>
-          <h2 id="task-manager-heading">Quản lý task Q&A vàng</h2>
+          <h2 id="task-manager-heading">Quản lý task đánh giá bài giảng</h2>
           <p>Search và phân trang ở server; chỉ tải tối đa 100 task mỗi trang.</p>
         </div>
         <Space wrap>
@@ -320,7 +320,7 @@ export default function SeniorTaskManagement({
       </AsyncState>
 
       <Modal
-        title={editor?.mode === 'create' ? 'Tạo task Q&A vàng' : 'Chỉnh sửa task'}
+        title={editor?.mode === 'create' ? 'Tạo task đánh giá' : 'Chỉnh sửa task'}
         open={Boolean(editor)}
         onCancel={() => setEditor(null)}
         onOk={saveTask}

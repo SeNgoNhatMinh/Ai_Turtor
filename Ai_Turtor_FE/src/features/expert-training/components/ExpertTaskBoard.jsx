@@ -218,8 +218,8 @@ export default function ExpertTaskBoard({
     <section className="expert-training__section" aria-labelledby="tasks-heading">
       <div className="expert-training__section-heading">
         <div>
-          <h2 id="tasks-heading">Việc Q&A huấn luyện AI</h2>
-          <p>Mỗi task do Senior mở từ một chương đã index và chỉ yêu cầu một Q&A vàng.</p>
+          <h2 id="tasks-heading">Chương được giao đánh giá</h2>
+          <p>Mỗi task do Senior mở từ một chương đã index và chỉ yêu cầu một câu hỏi đánh giá.</p>
         </div>
         <ActionButton icon={<RefreshCw size={16} />} onClick={onRefresh} loading={loading}>
           Làm mới

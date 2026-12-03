@@ -18,7 +18,7 @@ const SeniorTaskManagement = lazy(() => import('./components/SeniorTaskManagemen
 const VALID_TABS = new Set(['coverage', 'tasks', 'review', 'harness']);
 
 function SectionFallback() {
-  return <AsyncState loading loadingLabel="Đang tải huấn luyện AI..." loadingRows={6} />;
+  return <AsyncState loading loadingLabel="Đang tải đánh giá bài giảng AI..." loadingRows={6} />;
 }
 
 const courseLabel = (course) => (
@@ -155,8 +155,8 @@ export default function ExpertTrainingPage({
   return (
     <div className="portal-section expert-training-page expert-training-page--reviewer">
       <PageHeader
-        eyebrow={workspaceMode === 'admin' ? 'Giám sát AI' : 'Huấn luyện AI'}
-        title={workspaceMode === 'admin' ? 'Huấn luyện AI Tutor' : 'Đánh giá bài giảng của AI theo giáo trình'}
+        eyebrow={workspaceMode === 'admin' ? 'Giám sát AI' : 'Chất lượng AI'}
+        title={workspaceMode === 'admin' ? 'Đánh giá bài giảng AI' : 'Đánh giá bài giảng của AI theo giáo trình'}
         description="Chọn chương → Teacher soạn tóm tắt + Đánh giá lại (xem trước câu SV) → Senior chỉ duyệt nạp TRAINING vào RAG."
       />
 
@@ -193,7 +193,7 @@ export default function ExpertTrainingPage({
         error={controller.errors.courses}
         empty={!controller.loading.courses && !controller.errors.courses && !controller.courses.length}
         emptyTitle="Chưa có môn học khả dụng"
-        emptyDescription="Tạo môn học và index giáo trình trước khi huấn luyện AI."
+        emptyDescription="Tạo môn học và index giáo trình trước khi đánh giá bài giảng AI."
         onRetry={controller.loadCourses}
       >
         {courseId ? (

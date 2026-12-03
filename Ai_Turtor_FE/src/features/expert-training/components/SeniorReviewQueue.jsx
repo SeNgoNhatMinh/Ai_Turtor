@@ -138,7 +138,7 @@ export default function SeniorReviewQueue({
         onChange={setFilter}
         options={[
           { value: 'ALL', label: `Tất cả (${queue.length})` },
-          { value: 'GOLD_QA', label: 'Q&A vàng' },
+          { value: 'GOLD_QA', label: 'Câu hỏi đánh giá' },
         ]}
       />
       <CollectionSearch
@@ -154,7 +154,7 @@ export default function SeniorReviewQueue({
         error={error}
         empty={!loading && !error && !collection.filteredCount}
         emptyTitle="Chưa có bài đánh giá"
-        emptyDescription="Khi giảng viên nộp Q&A vàng, hệ thống chấm AI rồi hiện bài đánh giá tại đây."
+        emptyDescription="Khi giảng viên nộp câu hỏi đánh giá, hệ thống chấm AI rồi hiện bài đánh giá tại đây."
         onRetry={onRefresh}
       >
         <div className="expert-training__review-list" role="list">
@@ -170,7 +170,7 @@ export default function SeniorReviewQueue({
                 onClick={() => onSelectReview(entry.id)}
               >
                 <span className="expert-training__review-list-topline">
-                  <span className="expert-training__review-kind">{entry.kind === 'GOLD_QA' ? 'Q&A vàng' : 'Rubric'}</span>
+                  <span className="expert-training__review-kind">{entry.kind === 'GOLD_QA' ? 'Câu hỏi đánh giá' : 'Rubric'}</span>
                   <StatusLabel status={item.status} />
                 </span>
                 <span className="expert-training__review-list-title">{title}</span>
