@@ -1234,13 +1234,16 @@ body.theme-dark .student-dashboard-metric.is-purple > span {
   color: #ddd6fe;
 }
 
-/* Counts use fixed-width digits; the loading placeholder reserves two of them. */
+/* Pending and loaded counts share one box: a 1–2 digit number lands in the
+   same width as the placeholder, so the chips around it hold still. */
 .dashboard-count {
-  font-variant-numeric: tabular-nums;
-}
-
-.dashboard-count.is-pending {
   display: inline-block;
   min-width: 2ch;
+  font-variant-numeric: tabular-nums;
   text-align: center;
+}
+
+/* Course-wide totals in the hero run into the hundreds; reserve three digits. */
+.student-dashboard-stats .dashboard-count {
+  min-width: 3ch;
 }

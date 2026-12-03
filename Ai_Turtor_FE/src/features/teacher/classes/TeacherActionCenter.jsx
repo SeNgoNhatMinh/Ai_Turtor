@@ -1,6 +1,7 @@
-import { Alert, Button, Card, Skeleton } from 'antd';
+import { Alert, Button, Card } from 'antd';
 import { AlertTriangle, ClipboardCheck, FileCheck2, LifeBuoy, RefreshCw } from 'lucide-react';
 import ActionQueue from '../../../components/common/ActionQueue';
+import StatusLabel from '../../../components/common/StatusLabel';
 
 const ICONS = {
   'quiz-review': ClipboardCheck,
@@ -34,10 +35,18 @@ export default function TeacherActionCenter({ items, loading, error, hasScope, o
       {!hasScope ? (
         <Alert type="info" showIcon title="Chọn môn và lớp để tải hàng chờ công việc." />
       ) : loading ? (
-        // One queue row tall: the same height as a single task group or the empty notice,
-        // so the panels below stay put when the queue arrives.
-        <div className="teacher-action-center__skeleton">
-          <Skeleton active title={false} paragraph={{ rows: 1, width: '60%' }} />
+        // A ghost of one real queue row (same markup and classes, transparent text),
+        // so it wraps and measures exactly like the row that replaces it at any width.
+        <div className="action-queue teacher-action-center__ghost" aria-busy="true" aria-label="Đang tải việc cần xử lý">
+          {/* A disabled button, like the real row, so it gets the same UA font metrics. */}
+          <button type="button" className="action-queue__item" aria-hidden="true" tabIndex={-1} disabled>
+            <span className="action-queue__icon" />
+            <span className="action-queue__copy">
+              <strong>0 yêu cầu hỗ trợ đang mở</strong>
+              <span>Trao đổi và gửi câu trả lời chính thức cho sinh viên.</span>
+            </span>
+            <StatusLabel status="OPEN" />
+          </button>
         </div>
       ) : (
         <>

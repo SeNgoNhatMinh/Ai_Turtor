@@ -1198,14 +1198,41 @@
 :is(.app-container.dark, body.theme-dark) .topic-insights-more { border-color: #344054; background: #111827; color: #93c5fd; }
 :is(.app-container.dark, body.theme-dark) .topic-insights-skeleton span { background: linear-gradient(90deg, #111827 0%, #1e293b 50%, #111827 100%); background-size: 200% 100%; }
 
-/* Loading row: same height as one .action-queue__item (min-height 58px). */
-.teacher-action-center__skeleton {
-  display: flex;
-  align-items: center;
-  min-height: 58px;
-  padding: 10px 12px;
+/* Loading row: a ghost .action-queue__item. Text keeps its real line boxes, so the
+   row wraps (and measures) like a loaded one, but it is painted as shimmer bars. */
+.teacher-action-center__ghost .action-queue__item {
+  cursor: default;
 }
 
-.teacher-action-center__skeleton .ant-skeleton-paragraph {
-  margin: 0;
+.teacher-action-center__ghost .action-queue__icon {
+  background: #eef2f7;
+}
+
+.teacher-action-center__ghost .action-queue__copy strong,
+.teacher-action-center__ghost .action-queue__copy span,
+.teacher-action-center__ghost .ant-tag {
+  border-radius: 6px;
+  background: linear-gradient(90deg, #eef2f7 25%, #f6f8fb 37%, #eef2f7 63%) 0 0 / 400% 100%;
+  color: transparent !important;
+  animation: teacher-ghost-shimmer 1.4s ease infinite;
+}
+
+:is(.app-container.dark, body.theme-dark) .teacher-action-center__ghost .action-queue__icon,
+:is(.app-container.dark, body.theme-dark) .teacher-action-center__ghost .action-queue__copy strong,
+:is(.app-container.dark, body.theme-dark) .teacher-action-center__ghost .action-queue__copy span,
+:is(.app-container.dark, body.theme-dark) .teacher-action-center__ghost .ant-tag {
+  background: linear-gradient(90deg, #111827 25%, #1e293b 37%, #111827 63%) 0 0 / 400% 100%;
+}
+
+@keyframes teacher-ghost-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .teacher-action-center__ghost .action-queue__copy strong,
+  .teacher-action-center__ghost .action-queue__copy span,
+  .teacher-action-center__ghost .ant-tag {
+    animation: none;
+  }
 }
