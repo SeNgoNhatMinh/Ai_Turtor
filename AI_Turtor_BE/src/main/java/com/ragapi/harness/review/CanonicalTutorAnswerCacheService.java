@@ -144,7 +144,7 @@ public class CanonicalTutorAnswerCacheService {
         log.info("Exact tutor answer cache hit for courseId={}", courseId);
         CanonicalTutorAnswer entry = exact.get();
         CourseRagAnswer answer = toRagAnswer(entry);
-        if (!hasSourceEvidence(answer)) {
+        if (!hasSourceEvidence(answer) && !TutorAnswerCacheSeniorService.isSeniorReviewed(entry)) {
             log.info("Exact tutor answer cache requires evidence refresh for courseId={}", courseId);
             return Optional.empty();
         }
@@ -392,7 +392,8 @@ public class CanonicalTutorAnswerCacheService {
             return Optional.empty();
         }
         return repository.findById(key)
-                .filter(entry -> entry.getExpiresAt() == null || entry.getExpiresAt().isAfter(LocalDateTime.now()))
+                .filter(entry -> TutorAnswerCacheSeniorService.isSeniorReviewed(entry)
+                        || entry.getExpiresAt() == null || entry.getExpiresAt().isAfter(LocalDateTime.now()))
                 .filter(TutorAnswerCacheSeniorService::isUsableForStudents)
                 .filter(entry -> !StudentFacingMessages.isUnavailableMessage(entry.getAnswer()))
                 .filter(entry -> !StudentFacingMessages.isInsufficientMaterialAnswer(entry.getAnswer()))
@@ -425,6 +426,12 @@ public class CanonicalTutorAnswerCacheService {
             List<Float> questionEmbedding
     ) {
         if (!enabled) {
+            return;
+        }
+        // Never overwrite an answer a senior has approved or corrected.
+        if (mongoTemplate.exists(Query.query(Criteria.where("_id").is(key).and("reviewStatus").in(
+                TutorAnswerCacheSeniorService.STATUS_SENIOR_APPROVED,
+                TutorAnswerCacheSeniorService.STATUS_SENIOR_CORRECTED)), CanonicalTutorAnswer.class)) {
             return;
         }
         LocalDateTime now = LocalDateTime.now();

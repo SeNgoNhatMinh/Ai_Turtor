@@ -59,6 +59,7 @@ function StudentMentorFlow({ escalation, currentUser, compact = false, onEscalat
   const selectedMentorOnline = selectedMentor?.online === true;
   const status = normalizeStatus(detail?.status || escalation?.status);
   const chatRoomId = detail?.chatRoomId || escalation?.chatRoomId || "";
+  const isClosed = status.includes("ANSWERED") || ["COMPLETED", "CANCELLED", "CLOSED", "RESOLVED"].includes(status);
   const statusLabel =
     mentors.length > 0
       ? STATUS_LABELS[status] || status || STATUS_LABELS.PENDING_OFFER
@@ -125,7 +126,7 @@ function StudentMentorFlow({ escalation, currentUser, compact = false, onEscalat
   });
 
   const findMentors = () => {
-    if (!escalationId || offerMutation.isPending) return;
+    if (!escalationId || isClosed || offerMutation.isPending) return;
     autoOfferEscalationIdRef.current = escalationId;
     offerMutation.mutate();
   };
@@ -141,8 +142,10 @@ function StudentMentorFlow({ escalation, currentUser, compact = false, onEscalat
   });
 
   useEffect(() => {
+    // A closed ticket must never trigger an offer: the backend would reopen it.
     if (
       !escalationId ||
+      isClosed ||
       chatRoomId ||
       hasLoadedOffer ||
       autoOfferEscalationIdRef.current === escalationId ||
@@ -153,7 +156,7 @@ function StudentMentorFlow({ escalation, currentUser, compact = false, onEscalat
     }
     autoOfferEscalationIdRef.current = escalationId;
     offerMutation.mutate();
-  }, [chatRoomId, escalationId, hasLoadedOffer, mentors.length, offerMutation]);
+  }, [chatRoomId, escalationId, hasLoadedOffer, isClosed, mentors.length, offerMutation]);
 
   const chooseMentor = () => {
     if (!escalationId || !userId || !effectiveMentorId || selectMutation.isPending) return;

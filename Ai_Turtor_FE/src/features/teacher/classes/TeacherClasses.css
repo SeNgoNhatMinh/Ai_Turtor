@@ -1197,3 +1197,15 @@
 :is(.app-container.dark, body.theme-dark) .topic-insight__actions button,
 :is(.app-container.dark, body.theme-dark) .topic-insights-more { border-color: #344054; background: #111827; color: #93c5fd; }
 :is(.app-container.dark, body.theme-dark) .topic-insights-skeleton span { background: linear-gradient(90deg, #111827 0%, #1e293b 50%, #111827 100%); background-size: 200% 100%; }
+
+/* Loading row: same height as one .action-queue__item (min-height 58px). */
+.teacher-action-center__skeleton {
+  display: flex;
+  align-items: center;
+  min-height: 58px;
+  padding: 10px 12px;
+}
+
+.teacher-action-center__skeleton .ant-skeleton-paragraph {
+  margin: 0;
+}

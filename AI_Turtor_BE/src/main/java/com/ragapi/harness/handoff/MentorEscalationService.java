@@ -281,6 +281,17 @@ public class MentorEscalationService {
 
         QuestionEscalation request = opt.get();
         requireStudentOwner(request, userId, "request mentor suggestions");
+        if (isClosedEscalation(request.getStatus())) {
+            // Opening a cancelled or finished ticket must not reopen it as OFFERED.
+            return MentorEscalationOfferResponse.builder()
+                    .questionEscalationId(request.getId())
+                    .shouldOfferMentorHelp(false)
+                    .suggestedMentors(Collections.emptyList())
+                    .message("Yêu cầu này đã đóng.")
+                    .escalationRoute(request.getEscalationRoute())
+                    .routeReason(request.getRouteReason())
+                    .build();
+        }
         if ("IN_CHAT".equalsIgnoreCase(request.getStatus())
                 && request.getChatRoomId() != null
                 && !request.getChatRoomId().isBlank()) {
@@ -460,6 +471,13 @@ public class MentorEscalationService {
 
     public List<QuestionEscalation> getPendingQuestionEscalations() {
         return questionEscalationRepository.findByStatus("PENDING_OFFER");
+    }
+
+    private static boolean isClosedEscalation(String status) {
+        if (status == null) return false;
+        String s = status.trim().toUpperCase(java.util.Locale.ROOT);
+        return s.startsWith("ANSWERED") || s.equals("CANCELLED") || s.equals("COMPLETED")
+                || s.equals("CLOSED") || s.equals("RESOLVED");
     }
 
     private MentorEscalationOfferResponse buildExistingChatOffer(QuestionEscalation request) {

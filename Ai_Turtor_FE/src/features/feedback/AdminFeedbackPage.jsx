@@ -94,6 +94,8 @@ export default function AdminFeedbackPage() {
     { title: 'Gửi lúc', dataIndex: 'updatedAt', key: 'updatedAt', width: 150, render: (value) => (value ? new Date(value).toLocaleString('vi-VN') : '—') },
   ];
 
+  const isEmpty = count === 0 && !summaryQuery.isPending;
+
   return (
     <div className="feedback-admin-page">
       <PageHeader
@@ -122,7 +124,7 @@ export default function AdminFeedbackPage() {
         ]}
       />
 
-      {count === 0 && !summaryQuery.isPending ? (
+      {isEmpty ? (
         <Alert type="info" showIcon message="Chưa có góp ý nào" description="Sinh viên mở mục Góp ý trải nghiệm trong menu để trả lời; kết quả hiện ở đây." />
       ) : (
         <div className="feedback-admin-grid">
@@ -144,6 +146,9 @@ export default function AdminFeedbackPage() {
         </div>
       )}
 
+      {/* Nothing to search while there are no answers; the empty notice takes the
+          charts' place and nothing below it is left to jump. */}
+      {!isEmpty && (<>
       <Input.Search
         id="feedback-search"
         allowClear
@@ -173,6 +178,7 @@ export default function AdminFeedbackPage() {
           ),
         }}
       />
+      </>)}
     </div>
   );
 }

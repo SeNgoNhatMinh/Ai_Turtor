@@ -74,7 +74,7 @@ export function useStudentChatController({
     turnLimitNotice,
     activeSessionQuestionCount,
     activeSessionMaxTurnsReached,
-    setActiveSessionId,
+    adoptNewChatConversation,
     setActiveSessionTitle,
     setMessages,
     setMessagesForConversation,
@@ -188,6 +188,8 @@ export function useStudentChatController({
     // The reply must land in the conversation where the question was asked
     // (previousSessionId), even if the student opens another conversation
     // while the AI is composing. Never write into the currently open one.
+    // Set when a new chat adopts the conversation the backend created for it.
+    let adoptedSessionId = '';
     const applyToTargetTurn = (transform) => {
       const apply = (list) => {
         const items = Array.isArray(list) ? [...list] : [];
@@ -201,8 +203,9 @@ export function useStudentChatController({
         items[index] = transform(items[index] || {});
         return items;
       };
-      if (previousSessionId) {
-        setMessagesForConversation(previousSessionId, apply);
+      const targetSessionId = previousSessionId || adoptedSessionId;
+      if (targetSessionId) {
+        setMessagesForConversation(targetSessionId, apply);
       } else if (!getActiveSessionId()) {
         // Asked from the new-chat screen and the student is still there.
         setMessages(apply);
@@ -409,7 +412,8 @@ export function useStudentChatController({
       // still on the new-chat screen; never yank them out of a
       // conversation they opened while waiting.
       if (!previousSessionId && responseConversationId && !getActiveSessionId()) {
-        setActiveSessionId(responseConversationId);
+        adoptedSessionId = responseConversationId;
+        adoptNewChatConversation(responseConversationId);
         setActiveSessionTitle(displayConversationTitle);
       }
       rememberActiveChatConversation(requestId, {

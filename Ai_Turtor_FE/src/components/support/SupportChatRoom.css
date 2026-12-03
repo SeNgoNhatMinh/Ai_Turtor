@@ -322,7 +322,10 @@ body.theme-dark .support-chat-room__hint {
   display: grid;
   justify-items: center;
   gap: 12px;
-  min-height: 0;
+  align-content: center;
+  /* Same height while searching (one spinner line) and after (illustration + button),
+     so the blocks below don't jump when the search finishes. */
+  min-height: 142px;
   padding: 12px 8px 4px;
   color: #52525b;
 }

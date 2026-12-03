@@ -134,6 +134,7 @@ public class TutorAnswerCacheSeniorService {
         requireSenior(request);
         CanonicalTutorAnswer entry = requireEntry(cacheId);
         entry.setReviewStatus(STATUS_SENIOR_APPROVED);
+        keepReviewedAnswer(entry);
         applySeniorMetadata(entry, request, null);
         CanonicalTutorAnswer saved = repository.save(entry);
         cacheService.evictExactRagAnswer(cacheId);
@@ -149,6 +150,7 @@ public class TutorAnswerCacheSeniorService {
         }
         entry.setAnswer(TextSanitizer.cleanForStudentAnswer(corrected));
         entry.setReviewStatus(STATUS_SENIOR_CORRECTED);
+        keepReviewedAnswer(entry);
         applySeniorMetadata(entry, request, corrected);
         log.info("Senior corrected tutor answer cache id={} courseId={}", cacheId, entry.getCourseId());
         CanonicalTutorAnswer saved = repository.save(entry);
@@ -197,12 +199,14 @@ public class TutorAnswerCacheSeniorService {
                 entry.setReviewStatus(STATUS_DISABLED);
             } else if ("APPROVE_FEEDBACK".equals(normalizedDecision)) {
                 entry.setReviewStatus(STATUS_SENIOR_APPROVED);
+                keepReviewedAnswer(entry);
             } else if ("CREATE_KNOWLEDGE_CANDIDATE".equals(normalizedDecision) && hasText(correctedAnswer)) {
                 if (entry.getOriginalAnswer() == null || entry.getOriginalAnswer().isBlank()) {
                     entry.setOriginalAnswer(entry.getAnswer());
                 }
                 entry.setAnswer(TextSanitizer.cleanForStudentAnswer(correctedAnswer));
                 entry.setReviewStatus(STATUS_SENIOR_CORRECTED);
+                keepReviewedAnswer(entry);
             }
             repository.save(entry);
             cacheService.evictExactRagAnswer(entry.getId());
@@ -215,6 +219,21 @@ public class TutorAnswerCacheSeniorService {
 
     public static boolean isUsableForStudents(CanonicalTutorAnswer entry) {
         return entry != null && !STATUS_DISABLED.equals(normalizeReviewStatus(entry.getReviewStatus()));
+    }
+
+    /** A senior-reviewed answer is a curated answer, not a temporary cache entry. */
+    public static boolean isSeniorReviewed(CanonicalTutorAnswer entry) {
+        if (entry == null) return false;
+        String status = normalizeReviewStatus(entry.getReviewStatus());
+        return STATUS_SENIOR_APPROVED.equals(status) || STATUS_SENIOR_CORRECTED.equals(status);
+    }
+
+    private static void keepReviewedAnswer(CanonicalTutorAnswer entry) {
+        // Approval used to leave the 168h TTL in place, so approved answers silently expired.
+        java.time.LocalDateTime keepUntil = java.time.LocalDateTime.now().plusYears(1);
+        if (entry.getExpiresAt() == null || entry.getExpiresAt().isBefore(keepUntil)) {
+            entry.setExpiresAt(keepUntil);
+        }
     }
 
     public static String normalizeReviewStatus(String reviewStatus) {

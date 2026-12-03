@@ -12,6 +12,7 @@ import {
   getAssignedMentor,
   getMentorAnswer,
   getSupportTicketStatus,
+  isAnsweredTicket,
   normalizeSupportStatus,
 } from '../mentorSupportUtils';
 
@@ -72,6 +73,8 @@ function SupportConversationDetail({
   const aiSnapshot = getAiSnapshot(ticket);
   const status = normalizeSupportStatus(ticket.status);
   const isChatActive = ['IN_CHAT', 'CHAT_ACTIVE', 'MENTOR_SELECTED'].includes(status);
+  // Answered or closed tickets have nothing left to start: no mentor picker, no "waiting" notice.
+  const isClosed = isAnsweredTicket(ticket) || ['COMPLETED', 'CLOSED', 'CANCELLED'].includes(status);
   const question = describeSupportQuestion(ticket);
 
   return (
@@ -100,79 +103,83 @@ function SupportConversationDetail({
               description={error}
             />
           )}
-          {isLoading && (
+          {/* While the detail loads, the skeleton stands alone: the blocks below would
+              otherwise jump when it is swapped for content of a different height. */}
+          {isLoading ? (
             <div className="mentor-review-detail-loading">
               <Skeleton active paragraph={{ rows: 3 }} />
             </div>
-          )}
-
-          {(question.body || question.quizItems.length > 0) && (
-            <ReviewBlock label="Câu hỏi của bạn" icon={<MessageSquareText size={15} />}>
-              {question.quizItems.length > 0 ? (
-                <div className="mentor-review-quiz-list">
-                  {question.quizItems.map((item, index) => (
-                    <QuizItemSummary
-                      key={`${index}-${item.question}`}
-                      item={item}
-                      index={index}
-                      total={question.quizItems.length}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <p className="mentor-review-question-text">{question.body}</p>
-              )}
-            </ReviewBlock>
-          )}
-
-          {aiSnapshot && (
-            <ReviewBlock label="Câu trả lời AI trước đó" tone="ai" icon={<Bot size={15} />}>
-              <div className="mentor-review-markdown">
-                <MarkdownRenderer markdown={aiSnapshot} />
-              </div>
-            </ReviewBlock>
-          )}
-
-          {mentorAnswer ? (
-            <ReviewBlock
-              label={assignedMentor ? `Câu trả lời từ ${assignedMentor}` : 'Câu trả lời của giảng viên'}
-              tone="answer"
-              icon={<GraduationCap size={15} />}
-            >
-              <div className="mentor-review-markdown">
-                <MarkdownRenderer markdown={mentorAnswer} />
-              </div>
-              <KnowledgeImageGallery images={ticket.mentorAnswerImages} />
-            </ReviewBlock>
           ) : (
             <>
-              <StudentMentorFlow
-                key={ticket.id}
-                escalation={ticket}
-                currentUser={currentUser}
-                onEscalationChange={onEscalationChange}
-              />
-              {!isChatActive && (
-                <div className="mentor-review-waiting">
-                  <Clock3 size={19} aria-hidden="true" />
-                  <div>
-                    <h3>Đang chờ bắt đầu hỗ trợ</h3>
-                    <p>
-                      Hệ thống cần tìm giảng viên phụ trách môn/lớp, sau đó bạn chọn giảng viên để mở cuộc trò chuyện hai chiều.
-                    </p>
-                  </div>
-                </div>
+              {(question.body || question.quizItems.length > 0) && (
+                <ReviewBlock label="Câu hỏi của bạn" icon={<MessageSquareText size={15} />}>
+                  {question.quizItems.length > 0 ? (
+                    <div className="mentor-review-quiz-list">
+                      {question.quizItems.map((item, index) => (
+                        <QuizItemSummary
+                          key={`${index}-${item.question}`}
+                          item={item}
+                          index={index}
+                          total={question.quizItems.length}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mentor-review-question-text">{question.body}</p>
+                  )}
+                </ReviewBlock>
               )}
+
+              {aiSnapshot && (
+                <ReviewBlock label="Câu trả lời AI trước đó" tone="ai" icon={<Bot size={15} />}>
+                  <div className="mentor-review-markdown">
+                    <MarkdownRenderer markdown={aiSnapshot} />
+                  </div>
+                </ReviewBlock>
+              )}
+
+              {mentorAnswer ? (
+                <ReviewBlock
+                  label={assignedMentor ? `Câu trả lời từ ${assignedMentor}` : 'Câu trả lời của giảng viên'}
+                  tone="answer"
+                  icon={<GraduationCap size={15} />}
+                >
+                  <div className="mentor-review-markdown">
+                    <MarkdownRenderer markdown={mentorAnswer} />
+                  </div>
+                  <KnowledgeImageGallery images={ticket.mentorAnswerImages} />
+                </ReviewBlock>
+              ) : !isClosed && (
+                <>
+                  <StudentMentorFlow
+                    key={ticket.id}
+                    escalation={ticket}
+                    currentUser={currentUser}
+                    onEscalationChange={onEscalationChange}
+                  />
+                  {!isChatActive && (
+                    <div className="mentor-review-waiting">
+                      <Clock3 size={19} aria-hidden="true" />
+                      <div>
+                        <h3>Đang chờ bắt đầu hỗ trợ</h3>
+                        <p>
+                          Hệ thống cần tìm giảng viên phụ trách môn/lớp, sau đó bạn chọn giảng viên để mở cuộc trò chuyện hai chiều.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+
+              <div className="mentor-review-learning-note" role="note">
+                <ShieldCheck size={18} aria-hidden="true" />
+                <div>
+                  <strong>Kiểm soát tri thức AI</strong>
+                  <span>Câu trả lời của giảng viên chỉ được đưa vào RAG sau khi Senior Mentor hoặc Admin phê duyệt.</span>
+                </div>
+              </div>
             </>
           )}
-
-          <div className="mentor-review-learning-note" role="note">
-            <ShieldCheck size={18} aria-hidden="true" />
-            <div>
-              <strong>Kiểm soát tri thức AI</strong>
-              <span>Câu trả lời của giảng viên chỉ được đưa vào RAG sau khi Senior Mentor hoặc Admin phê duyệt.</span>
-            </div>
-          </div>
         </div>
       </div>
     </section>

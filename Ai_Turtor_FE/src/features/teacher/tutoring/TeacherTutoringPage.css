@@ -23,6 +23,9 @@
 .teacher-tutoring-page {
   display: grid;
   gap: 16px;
+  /* The page fills the viewport (min-height: 100%); keep rows at their own height
+     instead of stretching them, or the header grows and shrinks as content loads. */
+  align-content: start;
 }
 
 .teacher-tutoring-page > .page-header {

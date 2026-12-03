@@ -136,6 +136,22 @@ export function useConversationSessions({
     }
   }, [queryClient, userId]);
 
+  // Adopting the conversation the backend created for a new chat. The turns
+  // written on the new-chat screen move with it; otherwise the switch reloads
+  // the list from the server and the fresh answer appears all at once
+  // instead of being revealed.
+  const adoptNewChatConversation = useCallback((conversationId) => {
+    if (!conversationId) return;
+    const draft = queryClient.getQueryData(queryKeys.conversationMessages(null, userId));
+    if (Array.isArray(draft) && draft.length) {
+      queryClient.setQueryData(
+        queryKeys.conversationMessages(conversationId, userId),
+        (current) => (Array.isArray(current) && current.length ? current : draft),
+      );
+    }
+    setActiveSessionId(conversationId);
+  }, [queryClient, setActiveSessionId, userId]);
+
   // Entering the chat starts on a clean new-chat screen, unless a lesson
   // answer is still being written into that empty screen.
   useEffect(() => {
@@ -427,6 +443,7 @@ export function useConversationSessions({
     activeSessionQuestionCount,
     activeSessionMaxTurnsReached,
     setActiveSessionId,
+    adoptNewChatConversation,
     setActiveSessionTitle,
     setMessages,
     setMessagesForConversation,

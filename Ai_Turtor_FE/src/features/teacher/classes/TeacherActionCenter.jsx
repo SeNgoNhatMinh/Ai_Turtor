@@ -34,7 +34,11 @@ export default function TeacherActionCenter({ items, loading, error, hasScope, o
       {!hasScope ? (
         <Alert type="info" showIcon title="Chọn môn và lớp để tải hàng chờ công việc." />
       ) : loading ? (
-        <Skeleton active title={false} paragraph={{ rows: 3 }} />
+        // One queue row tall: the same height as a single task group or the empty notice,
+        // so the panels below stay put when the queue arrives.
+        <div className="teacher-action-center__skeleton">
+          <Skeleton active title={false} paragraph={{ rows: 1, width: '60%' }} />
+        </div>
       ) : (
         <>
           {error && <Alert type="warning" showIcon title={error} className="teacher-action-center__error" />}
