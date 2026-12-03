@@ -1,342 +1,252 @@
-import React from 'react';
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Row, Col, Card, Statistic, Space, Alert, Button, Typography, Tag, Input } from 'antd';
+import { Tooltip } from 'antd';
 import {
-  Users, GraduationCap, Library, AlertTriangle, RefreshCw, Server, FileText,
+  Activity,
+  AlertTriangle,
+  ArrowUpRight,
   BookOpenCheck,
+  Database,
+  GraduationCap,
+  Library,
+  RefreshCw,
+  ShieldCheck,
+  Users,
 } from 'lucide-react';
-import { diagnosticsApi } from '../../../services/diagnosticsApi';
-import { normalizeLlmProviders } from '../../../services/adminAiLogsApi';
-import { env } from '../../../config/env';
-import { getUserFacingError } from '../../../services/apiClient';
-import ActionQueue from '../../../components/common/ActionQueue';
-import AppTabs from '../../../components/common/AppTabs';
-import SearchableTable from '../../../components/common/SearchableTable';
-import { queryKeys } from '../../../app/queryKeys';
+import { adminAiLogsApi } from '../../../services/adminAiLogsApi';
+import { formatClock, formatDuration, traceStatus } from '../ai-traces/traceFormat';
+import './AdminDashboard.css';
 
-const { Text } = Typography;
+const PULSE_SIZE = 40;
+const ANSWERED = ['SUCCESS', 'PARTIAL', 'SKIPPED'];
+const PROBLEMS = ['FAILED', 'TIMED_OUT', 'INCOMPLETE'];
 
-function AdminDashboard({
-  adminStats = {},
-  diagnosticsOutput,
-  isDiagnosticsRunning,
-  runDiagnostics,
-  onNavigate,
-}) {
-  const [traceId, setTraceId] = React.useState('');
-  const [requestedTraceId, setRequestedTraceId] = React.useState('');
-  const logFilters = React.useMemo(() => ({ limit: 50 }), []);
-  const logsQuery = useQuery({
-    queryKey: queryKeys.adminHarnessLogs(logFilters),
-    queryFn: ({ signal }) => diagnosticsApi.getHarnessLogs(logFilters, { signal }),
+const KPIS = [
+  { key: 'users', label: 'Tài khoản', hint: 'Sinh viên, giảng viên, quản trị', icon: Users, tone: 'orange', to: '/admin/users/students', value: (s) => s.users ?? s.totalUsers },
+  { key: 'mentors', label: 'Giảng viên', hint: 'Hồ sơ đang có trong hệ thống', icon: GraduationCap, tone: 'green', to: '/admin/users/teachers', value: (s) => s.mentors },
+  { key: 'courses', label: 'Môn học', hint: 'Môn đang được quản lý', icon: Library, tone: 'blue', to: '/admin/academic/courses', value: (s) => s.courses ?? s.totalCourses },
+  { key: 'escalations', label: 'Yêu cầu hỗ trợ', hint: 'Câu hỏi sinh viên chuyển lên', icon: AlertTriangle, tone: 'amber', to: '/admin/users/escalations', value: (s) => s.escalations },
+];
+
+const HUBS = [
+  {
+    key: 'people',
+    title: 'Con người',
+    description: 'Tài khoản, vai trò và hồ sơ giảng viên.',
+    icon: Users,
+    links: [
+      { label: 'Sinh viên', to: '/admin/users/students' },
+      { label: 'Giảng viên', to: '/admin/users/teachers' },
+      { label: 'Yêu cầu hỗ trợ', to: '/admin/users/escalations' },
+    ],
+  },
+  {
+    key: 'academic',
+    title: 'Học vụ',
+    description: 'Môn học, lớp học phần, ghi danh và học liệu.',
+    icon: BookOpenCheck,
+    links: [
+      { label: 'Môn học', to: '/admin/academic/courses' },
+      { label: 'Ghi danh', to: '/admin/academic/enrollments' },
+      { label: 'Học liệu', to: '/admin/academic/materials' },
+    ],
+  },
+  {
+    key: 'ai',
+    title: 'Giám sát AI',
+    description: 'Provider LLM, truy vết yêu cầu và cache câu trả lời.',
+    icon: ShieldCheck,
+    links: [
+      { label: 'Truy vết yêu cầu', to: '/admin/ai-traces' },
+      { label: 'LLM provider', to: '/admin/ai-logs/providers' },
+      { label: 'Cache câu trả lời', to: '/admin/answer-cache' },
+    ],
+  },
+  {
+    key: 'knowledge',
+    title: 'Tri thức',
+    description: 'Nạp lại tài liệu và quản lý ghi chú đã duyệt.',
+    icon: Database,
+    links: [
+      { label: 'Reindex tài liệu', to: '/admin/reindex' },
+      { label: 'Index Senior', to: '/admin/indexed-teaching-notes' },
+      { label: 'Góp ý trải nghiệm', to: '/admin/feedback' },
+    ],
+  },
+];
+
+function formatCount(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number.toLocaleString('vi-VN') : '0';
+}
+
+function median(values) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+/** Bar height on a log scale, so a 30 s timeout doesn't flatten every normal answer. */
+function barHeight(ms) {
+  const value = Math.max(300, Number(ms) || 300);
+  const ratio = Math.log10(value / 300) / Math.log10(60_000 / 300);
+  return `${Math.round(18 + 82 * Math.min(1, Math.max(0, ratio)))}%`;
+}
+
+function AiPulse({ onNavigate }) {
+  const query = useQuery({
+    queryKey: ['admin', 'ai-traces', 'pulse'],
+    queryFn: ({ signal }) => adminAiLogsApi.getTraceRequests({ page: 0, size: PULSE_SIZE }, { signal }),
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
     staleTime: 15_000,
   });
-  const traceQuery = useQuery({
-    queryKey: queryKeys.adminHarnessTrace(requestedTraceId),
-    queryFn: ({ signal }) => diagnosticsApi.getTraceLogs(requestedTraceId, { signal }),
-    enabled: Boolean(requestedTraceId),
-    staleTime: 60_000,
-  });
-  const logsPayload = logsQuery.data;
-  const logs = Array.isArray(logsPayload) ? logsPayload : logsPayload?.content || logsPayload?.logs || [];
-  const logsLoading = logsQuery.isPending || logsQuery.isFetching;
-  const logsError = logsQuery.error
-    ? getUserFacingError(logsQuery.error, 'Không thể tải nhật ký AI Harness.')
-    : '';
-  const traceOutput = traceQuery.data || null;
-  const traceError = traceQuery.error
-    ? getUserFacingError(traceQuery.error, 'Không thể tải trace này.')
-    : '';
-  const loadLogs = () => logsQuery.refetch();
-  const loadTrace = (nextTraceId = traceId) => {
-    const normalizedTraceId = String(nextTraceId || '').trim();
-    if (!normalizedTraceId) return;
-    if (normalizedTraceId === requestedTraceId) {
-      traceQuery.refetch();
-      return;
-    }
-    setRequestedTraceId(normalizedTraceId);
-  };
-
-  const harnessLabel = env.n8nEnabled
-    ? env.n8nStrict ? 'n8n strict' : 'Đã bật n8n harness'
-    : 'Gọi backend trực tiếp';
-  const harnessColor = env.n8nEnabled ? 'processing' : 'default';
-  const providerRows = normalizeLlmProviders({ providers: diagnosticsOutput?.providers || [] });
-
-  const renderProviderStatus = (provider) => {
-    if (provider.adminDeleted) return <Tag>Đã xóa khỏi chain</Tag>;
-    if (provider.effectiveEnabled) return <Tag color="success">Đang hoạt động</Tag>;
-    if (!provider.envEnabled) return <Tag color="warning">Môi trường đang tắt</Tag>;
-    if (!provider.apiKeyConfigured) return <Tag color="error">Thiếu API key</Tag>;
-    if (!provider.effectiveModel) return <Tag color="warning">Thiếu model</Tag>;
-    return <Tag>Đã tắt</Tag>;
-  };
-
-  const diagnosticsTabs = [
-    {
-      key: 'health',
-      label: <><Server size={14} style={{ marginRight: 6 }} />Trạng thái hệ thống</>,
-      children: (
-        <Card
-          title="Kiểm tra kết nối dịch vụ"
-          extra={(
-            <Space>
-              <Tag color={harnessColor}>{harnessLabel}</Tag>
-              <Button
-                type="primary"
-                icon={<RefreshCw size={14} className={isDiagnosticsRunning ? 'spinning' : ''} />}
-                onClick={runDiagnostics}
-                loading={isDiagnosticsRunning}
-              >
-                Kiểm tra
-              </Button>
-            </Space>
-          )}
-          hoverable
-        >
-          {diagnosticsOutput ? (
-            <Space orientation="vertical" style={{ width: '100%' }} size="middle">
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Text>Khóa OpenRouter:</Text>
-                <Tag color={diagnosticsOutput.apiKeyValid ? 'success' : 'error'}>
-                  {diagnosticsOutput.apiKeyValid ? 'Hợp lệ' : 'Có lỗi'}
-                </Tag>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Text>Kết nối OpenRouter:</Text>
-                <Tag color={diagnosticsOutput.openRouterConnectivity ? 'success' : 'error'}>
-                  {diagnosticsOutput.openRouterConnectivity ? 'Đã kết nối' : 'Ngoại tuyến'}
-                </Tag>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Text>Ollama (Embedding):</Text>
-                <Tag color={diagnosticsOutput.ollamaConnectivity ? 'success' : 'error'}>
-                  {diagnosticsOutput.ollamaConnectivity ? 'Trực tuyến' : 'Ngoại tuyến'}
-                </Tag>
-              </div>
-              {providerRows.length > 0 ? (
-                <>
-                  <Alert
-                    type="info"
-                    showIcon
-                    title={`${diagnosticsOutput.activeProviderCount ?? providerRows.filter((item) => item.effectiveEnabled).length} / ${diagnosticsOutput.providerCount ?? providerRows.length} provider LLM đang hoạt động trong chain`}
-                    description="Danh sách dưới đây phản ánh đúng cấu hình fallback Groq, NVIDIA NIM, OpenRouter và Ollama từ Backend."
-                  />
-                  <SearchableTable
-                    size="small"
-                    pagination={false}
-                    rowKey="providerId"
-                    dataSource={providerRows}
-                    columns={[
-                      {
-                        title: 'Provider',
-                        dataIndex: 'label',
-                        key: 'label',
-                        render: (value, record) => (
-                          <Space direction="vertical" size={0}>
-                            <Text strong>{value}</Text>
-                            <Text type="secondary" style={{ fontSize: 12 }}>{record.providerId}</Text>
-                          </Space>
-                        ),
-                      },
-                      {
-                        title: 'Model',
-                        dataIndex: 'effectiveModel',
-                        key: 'effectiveModel',
-                        ellipsis: true,
-                        render: (value) => value || 'Chưa cấu hình',
-                      },
-                      {
-                        title: 'Trạng thái',
-                        key: 'status',
-                        width: 150,
-                        render: (_, record) => renderProviderStatus(record),
-                      },
-                    ]}
-                  />
-                  <Button type="link" onClick={() => onNavigate?.('/admin/ai-logs')} style={{ paddingInline: 0 }}>
-                    Mở trang quản lý LLM provider chi tiết
-                  </Button>
-                </>
-              ) : (
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <Text>Mô hình LLM chính:</Text>
-                  <Text strong>{diagnosticsOutput.configDetails?.activeModel || 'Chưa xác định'}</Text>
-                </div>
-              )}
-            </Space>
-          ) : (
-            <Alert title="Bấm Kiểm tra để xác minh kết nối AI và cơ sở dữ liệu." type="info" showIcon />
-          )}
-        </Card>
-      ),
-    },
-    {
-      key: 'logs',
-      label: <><FileText size={14} style={{ marginRight: 6 }} />Nhật ký & trace</>,
-      children: (
-        <>
-          <Card
-            title="Nhật ký AI Harness"
-            hoverable
-            extra={<Button size="small" onClick={loadLogs} icon={<RefreshCw size={14} />}>Làm mới</Button>}
-            style={{ marginBottom: 16 }}
-          >
-            {logsError && (
-              <Alert
-                type="warning"
-                showIcon
-                title={logsError}
-                action={<Button size="small" onClick={loadLogs}>Thử lại</Button>}
-                style={{ marginBottom: 12 }}
-              />
-            )}
-            <SearchableTable
-              dataSource={logs}
-              rowKey={(record, index) => record.id || record.timestamp || record.traceId || `log-${index}`}
-              size="small"
-              loading={logsLoading}
-              pagination={{ pageSize: 5 }}
-              columns={[
-                { title: 'Thời gian', dataIndex: 'timestamp', key: 'time', render: (value) => value ? new Date(value).toLocaleString('vi-VN') : '—' },
-                { title: 'Mức độ', dataIndex: 'level', key: 'level', render: (value) => <Tag color={value === 'ERROR' ? 'red' : value === 'WARN' ? 'orange' : 'blue'}>{value || 'INFO'}</Tag> },
-                { title: 'Nội dung', dataIndex: 'message', key: 'msg', ellipsis: true },
-                {
-                  title: 'Mã trace',
-                  dataIndex: 'traceId',
-                  key: 'traceId',
-                  render: (value) => value ? (
-                    <Button
-                      type="link"
-                      size="small"
-                      onClick={() => {
-                        setTraceId(value);
-                        loadTrace(value);
-                      }}
-                    >
-                      {value}
-                    </Button>
-                  ) : '—',
-                },
-              ]}
-            />
-          </Card>
-          <Card title="Xem chi tiết trace" hoverable>
-            <Space style={{ width: '100%', marginBottom: 16 }}>
-              <Input
-                placeholder="Nhập mã trace"
-                value={traceId}
-                onChange={(event) => setTraceId(event.target.value)}
-                style={{ width: 300 }}
-              />
-              <Button type="primary" onClick={() => loadTrace()} loading={traceQuery.isFetching} disabled={!traceId.trim()}>Tải trace</Button>
-            </Space>
-            {traceError && <Alert type="warning" showIcon title={traceError} style={{ marginBottom: 12 }} />}
-            {traceOutput && (
-              <pre style={{ background: '#f5f5f5', padding: 12, borderRadius: 6, maxHeight: 300, overflow: 'auto', fontSize: 12 }}>
-                {JSON.stringify(traceOutput, null, 2)}
-              </pre>
-            )}
-          </Card>
-        </>
-      ),
-    },
-  ];
+  const data = query.data;
+  const recent = useMemo(() => [...(data?.items || [])].reverse(), [data]);
+  const counts = data?.statusCounts || {};
+  const total = Object.values(counts).reduce((sum, value) => sum + Number(value || 0), 0);
+  const answered = ANSWERED.reduce((sum, key) => sum + Number(counts[key] || 0), 0);
+  const problems = PROBLEMS.reduce((sum, key) => sum + Number(counts[key] || 0), 0);
+  const rate = total ? Math.round((answered / total) * 1000) / 10 : null;
+  const typical = median(recent
+    .filter((item) => ['SUCCESS', 'PARTIAL'].includes(item.status) && item.durationMs != null)
+    .map((item) => Number(item.durationMs)));
+  const ready = Boolean(data);
 
   return (
-    <div className="portal-view">
-      <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
-        <Col xs={12} lg={6}>
-          <Card
-            hoverable
-            className="glass-card"
-            style={{ borderLeft: '3px solid #F37021', cursor: 'pointer' }}
-            onClick={() => onNavigate?.('/admin/users/students')}
-            role="link"
-            aria-label="Mở danh sách tài khoản sinh viên"
-          >
-            <Statistic
-              title={<Text type="secondary">Tổng tài khoản</Text>}
-              value={adminStats.users ?? adminStats.totalUsers ?? 0}
-              styles={{ content: { color: '#F37021', fontWeight: 700 } }}
-              prefix={<Users size={20} />}
-            />
-          </Card>
-        </Col>
-        <Col xs={12} lg={6}>
-          <Card
-            hoverable
-            className="glass-card"
-            style={{ borderLeft: '3px solid #52c41a', cursor: 'pointer' }}
-            onClick={() => onNavigate?.('/admin/users/teachers')}
-            role="link"
-            aria-label="Mở danh sách tài khoản giảng viên"
-          >
-            <Statistic
-              title={<Text type="secondary">Giảng viên</Text>}
-              value={adminStats.mentors ?? 0}
-              styles={{ content: { color: '#52c41a', fontWeight: 700 } }}
-              prefix={<GraduationCap size={20} />}
-            />
-          </Card>
-        </Col>
-        <Col xs={12} lg={6}>
-          <Card hoverable className="glass-card" style={{ borderLeft: '3px solid #F37021' }}>
-            <Statistic
-              title={<Text type="secondary">Môn học</Text>}
-              value={adminStats.courses ?? adminStats.totalCourses ?? 0}
-              styles={{ content: { color: '#F37021', fontWeight: 700 } }}
-              prefix={<Library size={20} />}
-            />
-          </Card>
-        </Col>
-        <Col xs={12} lg={6}>
-          <Card
-            hoverable
-            className="glass-card"
-            style={{ borderLeft: '3px solid #fa8c16', cursor: 'pointer' }}
-            onClick={() => onNavigate?.('/admin/users/escalations')}
-            role="link"
-            aria-label="Mở yêu cầu hỗ trợ"
-          >
-            <Statistic
-              title={<Text type="secondary">Tổng yêu cầu hỗ trợ</Text>}
-              value={adminStats.escalations ?? 0}
-              styles={{ content: { color: '#fa8c16', fontWeight: 700 } }}
-              prefix={<AlertTriangle size={20} />}
-            />
-          </Card>
-        </Col>
-      </Row>
+    <section className="admin-pulse" aria-labelledby="admin-pulse-title">
+      <header className="admin-pulse__head">
+        <div>
+          <span className="admin-pulse__eyebrow"><Activity size={14} aria-hidden /> Nhịp AI</span>
+          <h2 id="admin-pulse-title">Gia sư AI đang trả lời thế nào</h2>
+        </div>
+        <button type="button" className="admin-link-button" onClick={() => onNavigate?.('/admin/ai-traces')}>
+          Mở truy vết <ArrowUpRight size={15} aria-hidden />
+        </button>
+      </header>
 
-      <Row gutter={[16, 16]}>
-        <Col xs={24} lg={12}>
-          <Card title="Việc quản trị cần xử lý" hoverable>
-            <ActionQueue
-              items={[
-                {
-                  key: 'users',
-                  title: 'Quản lý tài khoản và giảng viên',
-                  description: 'Kiểm tra vai trò, trạng thái tài khoản và dữ liệu import.',
-                  icon: Users,
-                  onClick: () => onNavigate?.('/admin/users/students'),
-                },
-                {
-                  key: 'academic',
-                  title: 'Quản lý môn học, lớp và học liệu',
-                  description: 'Cập nhật môn học, lớp học phần, ghi danh và tài liệu dùng chung.',
-                  icon: BookOpenCheck,
-                  onClick: () => onNavigate?.('/admin/academic/enrollments'),
-                },
-              ]}
-            />
-          </Card>
-        </Col>
-        <Col xs={24} lg={12}>
-          <AppTabs defaultActiveKey="health" items={diagnosticsTabs} />
-        </Col>
-      </Row>
+      {query.isError ? (
+        <div className="admin-pulse__empty">
+          <p>Chưa tải được dữ liệu AI.</p>
+          <button type="button" className="admin-link-button" onClick={() => query.refetch()}>
+            <RefreshCw size={14} aria-hidden /> Thử lại
+          </button>
+        </div>
+      ) : (
+        <div className="admin-pulse__body">
+          <dl className="admin-pulse__stats">
+            <div className="admin-pulse__stat admin-pulse__stat--hero">
+              <dt>Trả lời được</dt>
+              <dd className="admin-num">{ready ? (rate == null ? '—' : `${rate.toLocaleString('vi-VN')}%`) : '—'}</dd>
+              <span className="admin-pulse__sub">{ready ? `${formatCount(answered)} / ${formatCount(total)} yêu cầu đang lưu` : 'Đang tải…'}</span>
+            </div>
+            <div className="admin-pulse__stat">
+              <dt>Thời gian điển hình</dt>
+              <dd className="admin-num">{ready ? formatDuration(typical) : '—'}</dd>
+              <span className="admin-pulse__sub">trung vị {PULSE_SIZE} yêu cầu gần nhất</span>
+            </div>
+            <div className={`admin-pulse__stat ${problems ? 'admin-pulse__stat--alert' : ''}`}>
+              <dt>Cần xem lại</dt>
+              <dd className="admin-num">{ready ? formatCount(problems) : '—'}</dd>
+              <span className="admin-pulse__sub">lỗi, timeout hoặc dừng giữa chừng</span>
+            </div>
+          </dl>
+
+          <div className="admin-pulse__strip-wrap">
+            <div
+              className="admin-pulse__strip"
+              role="img"
+              aria-label={`${recent.length} yêu cầu gần nhất; cột cao hơn là xử lý lâu hơn`}
+            >
+              {Array.from({ length: PULSE_SIZE }, (_, index) => {
+                const item = recent[index - (PULSE_SIZE - recent.length)];
+                if (!item) return <span key={`empty-${index}`} className="admin-pulse__bar admin-pulse__bar--empty" />;
+                const meta = traceStatus(item.status);
+                return (
+                  <Tooltip key={item.traceId} title={`${formatClock(item.startedAt)} · ${formatDuration(item.durationMs)} · ${meta.label}`}>
+                    <span
+                      className={`admin-pulse__bar admin-pulse__bar--${meta.color}`}
+                      style={{ height: barHeight(item.durationMs) }}
+                      onClick={() => onNavigate?.(`/admin/ai-traces?trace=${encodeURIComponent(item.traceId)}`)}
+                    />
+                  </Tooltip>
+                );
+              })}
+            </div>
+            <div className="admin-pulse__axis">
+              <span>Cũ hơn</span>
+              <ul className="admin-pulse__legend">
+                <li><i className="admin-pulse__dot admin-pulse__dot--success" />Thành công</li>
+                <li><i className="admin-pulse__dot admin-pulse__dot--warning" />Timeout</li>
+                <li><i className="admin-pulse__dot admin-pulse__dot--error" />Lỗi</li>
+                <li><i className="admin-pulse__dot admin-pulse__dot--default" />Bỏ qua</li>
+              </ul>
+              <span>Mới nhất</span>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function AdminDashboard({ adminStats = {}, statsReady = true, onNavigate }) {
+  return (
+    <div className="admin-home">
+      <ul className="admin-home__kpis">
+        {KPIS.map((kpi) => {
+          const Icon = kpi.icon;
+          return (
+            <li key={kpi.key}>
+              <button
+                type="button"
+                className={`admin-kpi admin-kpi--${kpi.tone}`}
+                onClick={() => onNavigate?.(kpi.to)}
+                aria-label={`${kpi.label}: mở danh sách`}
+              >
+                <span className="admin-kpi__icon"><Icon size={18} aria-hidden /></span>
+                <span className="admin-kpi__label">{kpi.label}</span>
+                <span className="admin-kpi__value admin-num">
+                  {statsReady ? formatCount(kpi.value(adminStats)) : '—'}
+                </span>
+                <span className="admin-kpi__hint">{kpi.hint}</span>
+                <ArrowUpRight size={16} className="admin-kpi__arrow" aria-hidden />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      <AiPulse onNavigate={onNavigate} />
+
+      <section aria-labelledby="admin-hubs-title">
+        <h2 id="admin-hubs-title" className="admin-home__section-title">Khu quản trị</h2>
+        <div className="admin-hubs">
+          {HUBS.map((hub) => {
+            const Icon = hub.icon;
+            return (
+              <article key={hub.key} className={`admin-hub admin-hub--${hub.key}`}>
+                <div className="admin-hub__head">
+                  <span className="admin-hub__icon"><Icon size={18} aria-hidden /></span>
+                  <div>
+                    <h3>{hub.title}</h3>
+                    <p>{hub.description}</p>
+                  </div>
+                </div>
+                <div className="admin-hub__links">
+                  {hub.links.map((link) => (
+                    <button key={link.to} type="button" onClick={() => onNavigate?.(link.to)}>
+                      {link.label}
+                      <ArrowUpRight size={14} aria-hidden />
+                    </button>
+                  ))}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }

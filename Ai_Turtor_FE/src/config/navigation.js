@@ -16,6 +16,7 @@ import {
   RefreshCw,
   Database,
   MessageSquareHeart,
+  Activity,
 } from 'lucide-react';
 import { ACCOUNT_ROLES, getWorkspaceRole, normalizeAccountRole } from '../constants/roles';
 
@@ -284,6 +285,15 @@ const navigationItems = [
         description: 'Nhật ký câu hỏi, câu trả lời và trạng thái xử lý.',
       },
     ],
+  },
+  {
+    key: 'admin-ai-traces',
+    workspace: 'admin',
+    allowedAccountRoles: [ACCOUNT_ROLES.ADMIN],
+    group: 'Giám sát AI',
+    label: 'Truy vết yêu cầu AI',
+    description: 'Từng câu hỏi qua pipeline AI: worker, thời gian, bước lỗi và output.',
+    icon: Activity,
   },
   {
     key: 'admin-answer-cache',

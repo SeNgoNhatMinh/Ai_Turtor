@@ -10,6 +10,7 @@ const adminPages = {
   'admin-ai-logs-providers': lazy(() => import('../../features/admin/ai-logs/AdminAiLogsPage')),
   'admin-ai-logs-stats': lazy(() => import('../../features/admin/ai-logs/AdminAiLogsPage')),
   'admin-ai-logs-history': lazy(() => import('../../features/admin/ai-logs/AdminAiLogsPage')),
+  'admin-ai-traces': lazy(() => import('../../features/admin/ai-traces/AdminAiTracesPage')),
   'admin-answer-cache': lazy(() => import('../../features/admin/answer-cache/AdminAnswerCachePage')),
   'admin-reindex': lazy(() => import('../../features/admin/reindex/AdminReindexPage')),
   'admin-feedback': lazy(() => import('../../features/feedback/AdminFeedbackPage')),

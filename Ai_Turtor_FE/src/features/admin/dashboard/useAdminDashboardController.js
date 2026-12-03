@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '../../../app/queryKeys';
 import { diagnosticsApi } from '../../../services/diagnosticsApi';
 import { adminAcademicApi } from '../../../services/adminAcademicApi';
@@ -19,10 +19,6 @@ export function useAdminDashboardController({ triggerToast }) {
     staleTime: 30_000,
   });
 
-  const diagnosticsMutation = useMutation({
-    mutationFn: () => diagnosticsApi.runLlmDiagnostics(),
-  });
-
   useEffect(() => {
     if (!statsQuery.error) return;
     triggerToast?.(getUserFacingError(statsQuery.error, 'Không thể tải số liệu tổng quan.'), 'error');
@@ -37,24 +33,11 @@ export function useAdminDashboardController({ triggerToast }) {
   ], loadAdminStats);
   useRealtimeReconnect(loadAdminStats);
 
-  const runDiagnostics = useCallback(async () => {
-    if (diagnosticsMutation.isPending) return;
-    triggerToast?.('Đang kiểm tra kết nối hệ thống...');
-    try {
-      await diagnosticsMutation.mutateAsync();
-      triggerToast?.('Đã hoàn tất kiểm tra hệ thống.');
-    } catch (error) {
-      triggerToast?.(getUserFacingError(error, 'Không thể chạy kiểm tra hệ thống.'), 'error');
-    }
-  }, [diagnosticsMutation, triggerToast]);
-
   return {
     adminStats: statsQuery.data || {},
-    diagnosticsOutput: diagnosticsMutation.data || null,
-    isDiagnosticsRunning: diagnosticsMutation.isPending,
+    statsReady: Boolean(statsQuery.data),
     statsLoading: statsQuery.isPending || statsQuery.isFetching,
     statsError: statsQuery.error,
     loadAdminStats,
-    runDiagnostics,
   };
 }

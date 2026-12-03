@@ -1,8 +1,8 @@
 import { Alert } from 'antd';
+import { Link } from 'react-router-dom';
 import PageHeader from '../../../components/common/PageHeader';
 import AiLogFilters from './components/AiLogFilters';
 import AiLogMetrics from './components/AiLogMetrics';
-import AiWorkerTracePanel from './components/AiWorkerTracePanel';
 import AiRequestLogsTable from './components/AiRequestLogsTable';
 import LlmProviderManagementTable from './components/LlmProviderManagementTable';
 import ProviderStatusTable from './components/ProviderStatusTable';
@@ -48,8 +48,8 @@ export default function AdminAiLogsPage({ section = 'providers' }) {
           className="admin-ai-logs-observability-note"
           type="info"
           showIcon
-          message="Mức quan sát hiện tại"
-          description="FE hiển thị trạng thái từ lịch sử hội thoại. Để xem từng bước như retrieval, rerank, prompt, provider/model, retry, timeout và stack trace, backend cần phát sinh trace ID cùng event logs cho từng bước."
+          message="Cần xem từng bước của một yêu cầu?"
+          description={<>Trang <Link to="/admin/ai-traces">Truy vết yêu cầu AI</Link> cho thấy từng worker, thời gian chạy, bước lỗi và output theo trace ID.</>}
         />
       )}
       {section === 'history' && controller.error && (
@@ -95,9 +95,14 @@ export default function AdminAiLogsPage({ section = 'providers' }) {
             providerConfigs={controller.providerConfigs}
             loading={controller.providerLoading}
           />
-          <div style={{ marginTop: 16 }}>
-            <AiWorkerTracePanel />
-          </div>
+          <Alert
+            className="admin-ai-logs-observability-note"
+            style={{ marginTop: 16 }}
+            type="info"
+            showIcon
+            message="Nhật ký worker đã chuyển sang trang riêng"
+            description={<Link to="/admin/ai-traces">Mở trang Truy vết yêu cầu AI</Link>}
+          />
         </>
       )}
       {section === 'history' && (

@@ -49,6 +49,22 @@ export const adminAiLogsApi = {
       signal: options.signal,
     });
   },
+  async getTraceRequests(filters = {}, options = {}) {
+    const params = new URLSearchParams();
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && String(value).trim() !== '') params.set(key, String(value));
+    });
+    return request(`${API_BASE_URL}/admin/ai-worker-traces/requests?${params}`, {
+      ...preserveAdminSession,
+      signal: options.signal,
+    });
+  },
+  async getTrace(traceId, options = {}) {
+    return request(`${API_BASE_URL}/admin/ai-worker-traces/${encodePath(traceId)}`, {
+      ...preserveAdminSession,
+      signal: options.signal,
+    });
+  },
   async getLogs(filters = {}, options = {}) {
     const params = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => {

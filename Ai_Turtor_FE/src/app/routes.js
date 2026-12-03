@@ -76,6 +76,13 @@ export const appRoutes = [
   { role: 'admin', tab: 'admin-ai-logs', path: '/admin/ai-logs', navigationPath: true },
   {
     role: 'admin',
+    tab: 'admin-ai-traces',
+    path: '/admin/ai-traces',
+    allowedAccountRoles: ['ADMIN'],
+    navigationPath: true,
+  },
+  {
+    role: 'admin',
     tab: 'admin-answer-cache',
     path: '/admin/answer-cache',
     allowedAccountRoles: ['ADMIN'],

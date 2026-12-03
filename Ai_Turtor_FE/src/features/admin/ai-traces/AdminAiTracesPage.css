@@ -1,0 +1,313 @@
+.admin-ai-traces-page {
+  min-width: 0;
+  align-content: start;
+}
+
+.trace-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Trace ID: monospace so IDs line up and read character by character. */
+.trace-id code {
+  padding: 2px 6px;
+  border: 1px solid var(--color-card-border);
+  border-radius: 6px;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-main);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.trace-id--full code {
+  display: inline-block;
+  max-width: 100%;
+  font-size: 13px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.trace-id__tooltip {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.admin-ai-traces-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.admin-ai-traces-filters {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.trace-filter {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.trace-filter__count {
+  min-width: 2.5ch;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  text-align: center;
+}
+
+.admin-ai-traces-actions {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.admin-ai-traces-search {
+  width: min(320px, 100%);
+}
+
+.admin-ai-traces-live {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.admin-ai-traces-alert {
+  margin-bottom: 16px;
+}
+
+.admin-ai-traces-row {
+  cursor: pointer;
+}
+
+.admin-ai-traces-row.is-open > td {
+  background: color-mix(in srgb, var(--color-primary) 8%, transparent) !important;
+}
+
+.admin-ai-traces-row:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+.trace-time,
+.trace-student {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.trace-route {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.trace-workers {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.trace-workers__dot {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 22px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.trace-workers__dot--success { background: color-mix(in srgb, var(--color-success) 16%, transparent); color: var(--color-success); }
+.trace-workers__dot--error { background: color-mix(in srgb, var(--color-error) 16%, transparent); color: var(--color-error); }
+.trace-workers__dot--warning,
+.trace-workers__dot--orange { background: color-mix(in srgb, var(--color-warning) 18%, transparent); color: var(--color-warning); }
+.trace-workers__dot--processing { background: color-mix(in srgb, var(--color-info) 16%, transparent); color: var(--color-info); }
+.trace-workers__dot--default,
+.trace-workers__dot--purple,
+.trace-workers__dot--cyan { background: var(--color-surface-subtle); color: var(--color-text-secondary); }
+.trace-workers__dot--none { border-color: var(--color-card-border); border-style: dashed; color: var(--color-text-faint); }
+
+/* Drawer */
+.trace-drawer__title {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.trace-drawer__body {
+  display: grid;
+  gap: 20px;
+}
+
+.trace-drawer__id {
+  display: grid;
+  gap: 4px;
+}
+
+.trace-drawer__heading.ant-typography {
+  margin: 0 0 10px;
+}
+
+.trace-waterfall {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trace-waterfall__row {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.1fr) minmax(120px, 2fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+
+.trace-waterfall__label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.trace-waterfall__model {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trace-waterfall__track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--color-surface-subtle);
+}
+
+.trace-waterfall__bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: var(--color-success);
+}
+
+.trace-waterfall__bar--error { background: var(--color-error); }
+.trace-waterfall__bar--warning,
+.trace-waterfall__bar--orange { background: var(--color-warning); }
+.trace-waterfall__bar--processing { background: var(--color-info); }
+.trace-waterfall__bar--default { background: var(--color-text-faint); }
+
+.trace-waterfall__meta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 150px;
+}
+
+.trace-timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trace-timeline__item {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--color-card-border);
+}
+
+.trace-timeline__item--error .trace-timeline__content {
+  padding-left: 10px;
+  border-left: 3px solid var(--color-error);
+}
+
+.trace-timeline__item--warning .trace-timeline__content,
+.trace-timeline__item--orange .trace-timeline__content {
+  padding-left: 10px;
+  border-left: 3px solid var(--color-warning);
+}
+
+.trace-timeline__offset {
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-align: right;
+}
+
+.trace-timeline__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+}
+
+.trace-timeline__head .ant-tag {
+  margin-inline-end: 0;
+}
+
+.trace-timeline__detail {
+  display: block;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.trace-timeline__output {
+  margin-top: 6px;
+}
+
+.trace-timeline__output summary {
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.trace-timeline__output pre {
+  max-height: 320px;
+  margin: 8px 0 0;
+  padding: 12px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--color-surface-subtle);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .trace-waterfall__row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .trace-waterfall__meta {
+    justify-content: flex-start;
+  }
+
+  .trace-timeline__item {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .trace-timeline__offset {
+    text-align: left;
+  }
+}

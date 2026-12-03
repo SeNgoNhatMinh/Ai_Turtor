@@ -12,9 +12,7 @@ export default function AdminDashboardPage({ triggerToast }) {
       <PageHeader {...uiCopy.admin.dashboard} eyebrow="Quản trị hệ thống" />
       <AdminDashboard
         adminStats={dashboard.adminStats}
-        diagnosticsOutput={dashboard.diagnosticsOutput}
-        isDiagnosticsRunning={dashboard.isDiagnosticsRunning}
-        runDiagnostics={dashboard.runDiagnostics}
+        statsReady={dashboard.statsReady}
         onNavigate={navigate}
       />
     </div>

@@ -1,43 +1,35 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminDashboard from '../../src/features/admin/dashboard/AdminDashboard';
-import { diagnosticsApi } from '../../src/services/diagnosticsApi';
+import { adminAiLogsApi } from '../../src/services/adminAiLogsApi';
 
-vi.mock('../../src/services/diagnosticsApi', () => ({
-  diagnosticsApi: {
-    getHarnessLogs: vi.fn(),
-    getTraceLogs: vi.fn(),
-  },
+vi.mock('../../src/services/adminAiLogsApi', () => ({
+  adminAiLogsApi: { getTraceRequests: vi.fn() },
 }));
 
-describe('AdminDashboard canonical actions', () => {
+const renderDashboard = (props) => render(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <AdminDashboard adminStats={{ users: 12, mentors: 3, courses: 4, escalations: 2 }} {...props} />
+  </QueryClientProvider>,
+);
+
+describe('AdminDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    diagnosticsApi.getHarnessLogs.mockRejectedValue(new Error('endpoint unavailable'));
+    adminAiLogsApi.getTraceRequests.mockResolvedValue({ items: [], statusCounts: { SUCCESS: 9, FAILED: 1 } });
   });
 
-  it('uses real navigation actions and never manufactures activity or logs', async () => {
+  it('navigates from KPI cards and hubs, without system status or trace logs', async () => {
     const onNavigate = vi.fn();
-    render(
-      <AdminDashboard
-        adminStats={{ users: 12, mentors: 3, courses: 4, escalations: 2 }}
-        diagnosticsOutput={null}
-        isDiagnosticsRunning={false}
-        runDiagnostics={vi.fn()}
-        onNavigate={onNavigate}
-      />,
-    );
+    renderDashboard({ onNavigate });
 
-    expect(screen.queryByText('Weekly Query Activity')).not.toBeInTheDocument();
-    expect(screen.queryByText('Chart is being updated...')).not.toBeInTheDocument();
-    expect(screen.queryByText('Log service unavailable or endpoint missing.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Trạng thái hệ thống')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nhật ký & trace/)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Quản lý tài khoản và giảng viên/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Tài khoản: mở danh sách/i }));
     expect(onNavigate).toHaveBeenCalledWith('/admin/users/students');
 
-    await waitFor(
-      () => expect(diagnosticsApi.getHarnessLogs).toHaveBeenCalledTimes(1),
-      { timeout: 5000 },
-    );
-  }, 15000);
+    expect(await screen.findByText('90%')).toBeInTheDocument();
+  });
 });
