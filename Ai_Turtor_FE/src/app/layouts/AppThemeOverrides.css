@@ -194,3 +194,71 @@ a {
     flex: 1;
 }
 
+
+/*
+ * Collapsed sidebar: one rule for every row type. AntD, this file and
+ * application-responsive.css each styled collapsed items differently, so plain
+ * items sat on the left edge while submenus were centred, and group labels
+ * were cut to "Hệ ...". Every row is now a centred 48px square and group
+ * labels become a thin divider.
+ */
+.main-sidebar.main-sidebar--collapsed .ant-menu .ant-menu-item,
+.main-sidebar.main-sidebar--collapsed .ant-menu .ant-menu-submenu > .ant-menu-submenu-title {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 48px !important;
+    min-width: 48px !important;
+    height: 48px !important;
+    margin: 4px auto !important;
+    padding: 0 !important;
+    border-radius: 13px;
+    line-height: 1;
+}
+
+.main-sidebar.main-sidebar--collapsed .ant-menu .ant-menu-item-icon,
+.main-sidebar.main-sidebar--collapsed .ant-menu .ant-menu-submenu-title > svg {
+    flex: 0 0 auto;
+    margin: 0 !important;
+}
+
+.main-sidebar.main-sidebar--collapsed .ant-menu .ant-menu-title-content,
+.main-sidebar.main-sidebar--collapsed .ant-menu .ant-menu-submenu-arrow {
+    display: none !important;
+}
+
+.main-sidebar.main-sidebar--collapsed .ant-menu .ant-menu-item-group-title {
+    height: 1px;
+    margin: 10px 14px !important;
+    padding: 0 !important;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.18);
+    color: transparent !important;
+    font-size: 0 !important;
+}
+
+.main-sidebar.main-sidebar--collapsed .ant-menu .ant-menu-item-group:first-child > .ant-menu-item-group-title {
+    display: none;
+}
+
+:is(.app-container.dark, body.theme-dark) .main-sidebar.main-sidebar--collapsed .ant-menu .ant-menu-item-group-title {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+/* Expanded sidebar: submenu titles ("Tài khoản") had AntD's 4px side margin,
+   so their icon sat 4px right of every other row. */
+.main-sidebar.main-sidebar--expanded .ant-menu .ant-menu-submenu > .ant-menu-submenu-title {
+    width: 100%;
+    margin-inline: 0;
+}
+
+/* Collapsed sidebar: a classic (non-overlay) scrollbar took ~11px from the
+   72px rail and pushed every row left of the toggle button. The rail stays
+   scrollable by wheel/trackpad/keyboard; only the bar itself is hidden. */
+.main-sidebar.main-sidebar--collapsed .sidebar-menu-wrap {
+    scrollbar-width: none;
+}
+
+.main-sidebar.main-sidebar--collapsed .sidebar-menu-wrap::-webkit-scrollbar {
+    display: none;
+}
