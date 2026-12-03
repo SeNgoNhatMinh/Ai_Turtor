@@ -194,9 +194,10 @@ public class TeachingBehaviorService {
     // ------------------------------------------------------ review lifecycle
 
     /**
-     * Turns a fresh review's recommendations into AI_PENDING behaviors for the
-     * student so the tutor applies them while the teacher has not decided yet.
-     * Older AI_PENDING behaviors of the same student/course are superseded.
+     * Turns a fresh review's recommendations into the student's AI-chosen
+     * teaching behaviors. They are approved by the AI itself and applied right
+     * away (teachers no longer review them). Earlier AI-chosen behaviors of the
+     * same student/course are retired; behaviors a teacher added are kept.
      */
     public List<TeachingBehavior> createPendingFromReview(AdaptiveLearningReview review) {
         if (review == null || trimToNull(review.getStudentId()) == null || trimToNull(review.getCourseId()) == null) {
@@ -204,7 +205,10 @@ public class TeachingBehaviorService {
         }
         LocalDateTime now = LocalDateTime.now();
         repository.findByScopeAndStudentIdAndCourseIdAndStatusIn(
-                        SCOPE_STUDENT, review.getStudentId(), review.getCourseId(), List.of(STATUS_AI_PENDING))
+                        SCOPE_STUDENT, review.getStudentId(), review.getCourseId(),
+                        List.of(STATUS_AI_PENDING, STATUS_APPROVED))
+                .stream()
+                .filter(previous -> PedagogicalDirectiveService.AI_ACTOR_ID.equals(previous.getCreatedBy()))
                 .forEach(previous -> {
                     previous.setStatus(STATUS_RETIRED);
                     previous.setUpdatedAt(now);
@@ -239,8 +243,8 @@ public class TeachingBehaviorService {
                         .description(recommendation.getTargetLearningProblem())
                         .targetSignals(signals)
                         .version(1)
-                        .approvalStatus(APPROVAL_PENDING)
-                        .status(STATUS_AI_PENDING)
+                        .approvalStatus(APPROVAL_APPROVED)
+                        .status(STATUS_APPROVED)
                         .sourceReviewId(review.getId())
                         .createdBy(PedagogicalDirectiveService.AI_ACTOR_ID)
                         .createdByName("AI Tutor (tự động)")
@@ -268,8 +272,8 @@ public class TeachingBehaviorService {
                     .instruction(recommendation)
                     .targetSignals(signals)
                     .version(1)
-                    .approvalStatus(APPROVAL_PENDING)
-                    .status(STATUS_AI_PENDING)
+                    .approvalStatus(APPROVAL_APPROVED)
+                    .status(STATUS_APPROVED)
                     .sourceReviewId(review.getId())
                     .createdBy(PedagogicalDirectiveService.AI_ACTOR_ID)
                     .createdByName("AI Tutor (tự động)")
@@ -304,7 +308,7 @@ public class TeachingBehaviorService {
         Set<String> coveredKeys = new HashSet<>();
         for (TeachingBehavior behavior : repository.findBySourceReviewId(review.getId())) {
             if (!SCOPE_STUDENT.equals(behavior.getScope())) continue;
-            if (!Set.of(STATUS_AI_PENDING, STATUS_RETIRED).contains(behavior.getStatus())
+            if (!Set.of(STATUS_AI_PENDING, STATUS_APPROVED, STATUS_RETIRED).contains(behavior.getStatus())
                     || !PedagogicalDirectiveService.AI_ACTOR_ID.equals(behavior.getCreatedBy())) {
                 continue;
             }

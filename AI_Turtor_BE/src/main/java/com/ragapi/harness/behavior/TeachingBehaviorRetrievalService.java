@@ -162,8 +162,9 @@ public class TeachingBehaviorRetrievalService {
     }
 
     private List<TeachingBehavior> candidates(String studentId, String courseId, String domain) {
+        // AI_PENDING: AI suggestions saved before AI approved its own choices.
         List<TeachingBehavior> result = new ArrayList<>(repository.findByScopeAndStudentIdAndCourseIdAndStatusIn(
-                SCOPE_STUDENT, studentId, courseId, List.of(STATUS_APPROVED)));
+                SCOPE_STUDENT, studentId, courseId, List.of(STATUS_APPROVED, STATUS_AI_PENDING)));
         result.addAll(repository.findTop500ByScopeAndCourseIdAndStatus(SCOPE_COURSE, courseId, STATUS_APPROVED));
         String safeDomain = trimToNull(domain) == null ? null : domain.trim().toUpperCase(Locale.ROOT);
         if (safeDomain != null && LlmIntentClassifierService.DOMAINS.contains(safeDomain)) {
@@ -269,8 +270,10 @@ public class TeachingBehaviorRetrievalService {
 
     static boolean isActive(TeachingBehavior behavior) {
         if (behavior == null) return false;
-        // Only teacher-approved strategies enter Active Teaching Context / tutor chat.
-        return STATUS_APPROVED.equals(behavior.getStatus());
+        // Approved strategies, plus the AI's own suggestions for one student (it
+        // applies those itself now; older ones may still be AI_PENDING).
+        return STATUS_APPROVED.equals(behavior.getStatus())
+                || (STATUS_AI_PENDING.equals(behavior.getStatus()) && SCOPE_STUDENT.equals(behavior.getScope()));
     }
 
     static boolean matchesLevel(TeachingBehavior behavior, String level) {

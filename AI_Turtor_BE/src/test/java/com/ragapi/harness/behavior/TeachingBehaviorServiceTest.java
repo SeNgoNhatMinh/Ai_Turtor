@@ -69,18 +69,24 @@ class TeachingBehaviorServiceTest {
     }
 
     @Test
-    void pendingReviewSupersedesOlderAiStrategiesAndCreatesOnePerRecommendation() {
+    void reviewReplacesOlderAiStrategiesKeepsTeacherOnesAndAppliesNewOnesAtOnce() {
         TeachingBehavior older = pending("old", "Cách cũ");
+        TeachingBehavior teacherOwn = pending("mine", "Cách của giảng viên");
+        teacherOwn.setStatus(STATUS_APPROVED);
+        teacherOwn.setCreatedBy("teacher-1");
         when(repository.findByScopeAndStudentIdAndCourseIdAndStatusIn(
-                SCOPE_STUDENT, "student-1", "PRO192", List.of(STATUS_AI_PENDING))).thenReturn(List.of(older));
+                SCOPE_STUDENT, "student-1", "PRO192", List.of(STATUS_AI_PENDING, STATUS_APPROVED)))
+                .thenReturn(List.of(older, teacherOwn));
 
         List<TeachingBehavior> created = service.createPendingFromReview(review());
 
         assertThat(older.getStatus()).isEqualTo(STATUS_RETIRED);
+        assertThat(teacherOwn.getStatus()).isEqualTo(STATUS_APPROVED);
         assertThat(created).extracting(TeachingBehavior::getInstruction)
                 .containsExactly("Dùng ví dụ con vật", "Thêm câu kiểm tra ngắn");
         assertThat(created).allSatisfy(behavior -> {
-            assertThat(behavior.getStatus()).isEqualTo(STATUS_AI_PENDING);
+            // The AI applies its own choice; no teacher approval step.
+            assertThat(behavior.getStatus()).isEqualTo(STATUS_APPROVED);
             assertThat(behavior.getScope()).isEqualTo(SCOPE_STUDENT);
             assertThat(behavior.getSupportLevels()).containsExactly("HIGH_SUPPORT");
             assertThat(behavior.getTargetSignals()).contains("đa hình");
