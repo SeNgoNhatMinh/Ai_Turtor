@@ -81,6 +81,10 @@ class TeachingStrategyEvidenceRow {
     );
   }
 
+  /// Web `isProvenBest`: "hợp nhất" also needs a passing record; older
+  /// backends marked the only strategy with checks as best even at 0%.
+  bool get provenBest => best && checks > 0 && (successPercent ?? 0) >= 50;
+
   /// Cùng cách ghi với web: đã có kết quả, đã dùng nhưng chờ kiểm tra, hoặc chưa dùng.
   String get valueLabel {
     if (checks > 0) return '$correct/$checks đúng';
@@ -90,9 +94,15 @@ class TeachingStrategyEvidenceRow {
 }
 
 class TeachingStrategySummary {
-  const TeachingStrategySummary({this.strategies = const []});
+  const TeachingStrategySummary({
+    this.strategies = const [],
+    this.totalChecks = 0,
+  });
 
   final List<TeachingStrategyEvidenceRow> strategies;
+
+  /// Số câu "Kiểm tra hiểu" đã chấm trong môn (web `totalChecks`).
+  final int totalChecks;
 
   /// Đã áp dụng ít nhất một cách nhưng chưa có câu "Kiểm tra hiểu" nào được trả lời.
   bool get awaitingCheck =>
@@ -103,6 +113,7 @@ class TeachingStrategySummary {
     final raw = json?['strategies'];
     if (raw is! List) return const TeachingStrategySummary();
     return TeachingStrategySummary(
+      totalChecks: (json?['totalChecks'] as num?)?.toInt() ?? 0,
       strategies: raw
           .whereType<Map>()
           .map(

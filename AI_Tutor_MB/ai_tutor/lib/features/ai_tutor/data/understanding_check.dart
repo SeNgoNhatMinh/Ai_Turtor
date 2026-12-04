@@ -189,7 +189,11 @@ final _questionPrefix = RegExp(
   caseSensitive: false,
   multiLine: true,
 );
-final _quizItemQ = RegExp(r'^\s*\*{0,2}Q\d+\.?\*{0,2}(?:\s+|\s*$)', caseSensitive: false, multiLine: true);
+final _quizItemQ = RegExp(
+  r'^\s*\*{0,2}Q\d+\.?\*{0,2}(?:\s+|\s*$)',
+  caseSensitive: false,
+  multiLine: true,
+);
 final _quizItemCau = RegExp(
   r'^\s*(?:câu(?:\s+hỏi)?\s+)?\d+\s*[:.：]',
   caseSensitive: false,
@@ -253,6 +257,7 @@ String normalizeQuizNewlines(String markdown) {
       .replaceAll(r'\n', '\n')
       .replaceAll(r'\t', '\t');
 }
+
 final _headingBreak = RegExp(r'(?:^|\n)#{1,6}\s+\S');
 
 int javaStringHash(String value) {
@@ -687,6 +692,69 @@ String buildIncorrectAnswersRemediationPrompt(
 /// Label shown for the hidden grading turn (web `FINISHED_WORK_REVIEW_LABEL`).
 const finishedWorkReviewLabel = 'Ôn tập lại';
 
+/// Web `isFinishedWorkReviewQuestion`.
+bool isFinishedWorkReviewQuestion(String text) {
+  return RegExp(
+    r'^(?:Code Mentor[^:]{0,30}:\s*)?Học sinh đã nộp cả bài tập có hướng dẫn và quiz\.',
+    caseSensitive: false,
+  ).hasMatch(text.trim());
+}
+
+/// A student turn the app sent for them (quiz remediation or the finished
+/// work review). Web shows it as a card, not as a chat bubble.
+class LearningEventCardData {
+  const LearningEventCardData({
+    required this.title,
+    this.question = '',
+    this.status = '',
+  });
+
+  final String title;
+  final String question;
+  final String status;
+}
+
+final _remediationPromptPrefix = RegExp(
+  r'^Ôn lại sau câu (?:trả lời chưa đúng|kiểm tra chưa có đáp án)\.',
+  caseSensitive: false,
+);
+final _remediationQuestion = RegExp(
+  r'^(?:Câu vừa làm|Câu hỏi trọng tâm|Câu 1):\s*(.+)$',
+  caseSensitive: false,
+  multiLine: true,
+);
+final _remediationDisplay = RegExp(
+  r'^(?:Giải thích lại:\s*(.+)|Giảng lại \d+ câu chưa đúng trong quiz)$',
+  caseSensitive: false,
+  dotAll: true,
+);
+
+/// Port of web `getLearningEventCard`. Matches both the stored hidden prompt
+/// (history) and the short label shown right after sending.
+LearningEventCardData? learningEventCardFor(String userText) {
+  final text = userText.trim();
+  if (text.isEmpty) return null;
+  if (text == finishedWorkReviewLabel || isFinishedWorkReviewQuestion(text)) {
+    return const LearningEventCardData(title: finishedWorkReviewLabel);
+  }
+  if (_remediationPromptPrefix.hasMatch(text)) {
+    return LearningEventCardData(
+      title: 'Ôn lại câu vừa sai',
+      question: _remediationQuestion.firstMatch(text)?[1]?.trim() ?? '',
+      status: 'Lượt ôn tập',
+    );
+  }
+  final display = _remediationDisplay.firstMatch(text);
+  if (display != null) {
+    return LearningEventCardData(
+      title: 'Ôn lại câu vừa sai',
+      question: display[1]?.trim() ?? '',
+      status: 'Lượt ôn tập',
+    );
+  }
+  return null;
+}
+
 /// Port of web `buildFinishedWorkReviewPrompt`: one hidden turn sent only after
 /// BOTH the guided practice and the quiz are finished. It grades the filled
 /// blanks and wrong quiz answers against the concept the student asked about.
@@ -713,11 +781,12 @@ String buildFinishedWorkReviewPrompt({
       if (attempt.quiz.question.trim().isNotEmpty &&
           attempt.selected.key.trim().isNotEmpty)
         () {
-          final correctKey = (attempt.grade.correctKey.isNotEmpty
-                  ? attempt.grade.correctKey
-                  : attempt.quiz.correctKey)
-              .trim()
-              .toUpperCase();
+          final correctKey =
+              (attempt.grade.correctKey.isNotEmpty
+                      ? attempt.grade.correctKey
+                      : attempt.quiz.correctKey)
+                  .trim()
+                  .toUpperCase();
           final correctText = attempt.grade.correctOptionText.isNotEmpty
               ? attempt.grade.correctOptionText
               : attempt.quiz.optionFor(correctKey)?.text ?? '';

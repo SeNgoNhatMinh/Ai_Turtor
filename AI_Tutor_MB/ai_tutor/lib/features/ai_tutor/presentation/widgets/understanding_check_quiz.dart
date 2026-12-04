@@ -6,25 +6,118 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
-import '../../../../shared/widgets/ai_markdown_body.dart';
+import '../../../../core/theme/app_typography.dart';
+import '../../../../shared/widgets/markdown_code_block.dart';
 import '../../data/understanding_check.dart';
 
-String formatUnderstandingQuestionMarkdown(String value) {
-  final question = value.trim();
-  if (question.isEmpty) return question;
+/// One piece of quiz text: prose, or a fenced code block.
+class QuizTextSegment {
+  const QuizTextSegment.prose(this.text) : isCode = false, language = '';
+  const QuizTextSegment.code(this.text, {this.language = ''}) : isCode = true;
 
-  // Quiz payloads parsed from an AI response may have had all whitespace
-  // collapsed, leaving fenced code inline with the prose. Put the fences back
-  // on their own lines so the shared Markdown renderer can format the code.
-  return question.replaceAllMapped(
-    RegExp(r'(```|~~~)([a-zA-Z0-9_+#.-]*)\s+([\s\S]*?)\s*\1'),
-    (match) {
-      final fence = match[1]!;
-      final language = match[2] ?? '';
-      final code = (match[3] ?? '').trim();
-      return '\n\n$fence$language\n$code\n$fence\n\n';
-    },
-  );
+  final String text;
+  final bool isCode;
+  final String language;
+}
+
+final _quizFence = RegExp(
+  r'(```|~~~)([a-zA-Z0-9_+#.-]*)[ \t]*\n?([\s\S]*?)\s*\1',
+);
+
+/// Splits quiz question/option text the way the web shows it: plain text, so
+/// code such as `<html>`, `*p`, `__init__` or `List<T>` keeps every
+/// character. Only fenced code becomes a code block. Quiz text parsed from an
+/// answer has its whitespace collapsed, so a fence may sit inline with prose.
+List<QuizTextSegment> splitQuizTextSegments(String value) {
+  final text = value.trim();
+  if (text.isEmpty) return const [];
+  final segments = <QuizTextSegment>[];
+  var cursor = 0;
+  for (final match in _quizFence.allMatches(text)) {
+    var language = match[2] ?? '';
+    var code = match[3] ?? '';
+    // A collapsed fence "```def f(): ..." has no language: the first word is
+    // code. A language tag is followed by a space or a line break.
+    final fenceEnd = match.start + match[1]!.length + language.length;
+    if (language.isNotEmpty &&
+        (fenceEnd >= text.length || !RegExp(r'\s').hasMatch(text[fenceEnd]))) {
+      code = '$language$code';
+      language = '';
+    }
+    code = code.trim();
+    final prose = text.substring(cursor, match.start).trim();
+    if (prose.isNotEmpty) segments.add(QuizTextSegment.prose(prose));
+    if (code.isNotEmpty) {
+      segments.add(QuizTextSegment.code(code, language: language));
+    }
+    cursor = match.end;
+  }
+  final tail = text.substring(cursor).trim();
+  if (tail.isNotEmpty) segments.add(QuizTextSegment.prose(tail));
+  return segments;
+}
+
+/// Quiz text without Markdown parsing: prose as plain text (inline `code` in
+/// monospace) and fenced code as [MarkdownCodeBlock].
+class QuizText extends StatelessWidget {
+  const QuizText(this.text, {super.key, this.style});
+
+  final String text;
+  final TextStyle? style;
+
+  static final _inlineCode = RegExp(r'`([^`\n]+)`');
+
+  InlineSpan _prose(String value, TextStyle? base) {
+    final spans = <InlineSpan>[];
+    var cursor = 0;
+    for (final match in _inlineCode.allMatches(value)) {
+      if (match.start > cursor) {
+        spans.add(TextSpan(text: value.substring(cursor, match.start)));
+      }
+      spans.add(
+        TextSpan(
+          text: match[1],
+          style: codeStyle().copyWith(
+            fontSize: (base?.fontSize ?? 14) * 0.95,
+            height: base?.height,
+            color: const Color(0xFFB54708),
+            backgroundColor: const Color(0xFFF7F7F5),
+          ),
+        ),
+      );
+      cursor = match.end;
+    }
+    if (cursor < value.length) {
+      spans.add(TextSpan(text: value.substring(cursor)));
+    }
+    return TextSpan(style: base, children: spans);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final segments = splitQuizTextSegments(text);
+    if (segments.isEmpty) return const SizedBox.shrink();
+    if (segments.length == 1 && !segments.first.isCode) {
+      return Text.rich(_prose(segments.first.text, style));
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var index = 0; index < segments.length; index++) ...[
+          if (index > 0) const Gap(Insets.xs),
+          if (segments[index].isCode)
+            MarkdownCodeBlock(
+              code: segments[index].text,
+              language: segments[index].language.isEmpty
+                  ? null
+                  : segments[index].language,
+            )
+          else
+            Text.rich(_prose(segments[index].text, style)),
+        ],
+      ],
+    );
+  }
 }
 
 class UnderstandingCheckQuiz extends StatefulWidget {
@@ -189,8 +282,15 @@ class _UnderstandingCheckQuizState extends State<UnderstandingCheckQuiz> {
               ],
             ),
             const Gap(Insets.sm),
-            AiMarkdownBody(
-              data: formatUnderstandingQuestionMarkdown(quiz.question),
+            // Web `.understanding-check__question`: plain text sized like the
+            // options, not the answer's Markdown prose style.
+            QuizText(
+              quiz.question,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w600,
+                height: 1.5,
+              ),
             ),
             const Gap(Insets.sm),
             for (final option in quiz.options)
@@ -342,11 +442,11 @@ class _OptionButton extends StatelessWidget {
                   ),
                   const Gap(Insets.sm),
                   Expanded(
-                    child: Text(
+                    child: QuizText(
                       option.text,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: AppColors.textPrimary,
-                        height: 1.35,
+                        height: 1.45,
                       ),
                     ),
                   ),

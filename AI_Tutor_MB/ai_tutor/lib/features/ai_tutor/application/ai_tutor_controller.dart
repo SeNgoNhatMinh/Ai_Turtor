@@ -378,6 +378,39 @@ final chatPendingProvider = StateProvider.autoDispose.family<bool, String>(
 final chatRevealMessageIdProvider = StateProvider.autoDispose
     .family<String?, String>((ref, _) => null);
 
+/// Returns [current] with each assistant message's teaching strategy taken
+/// from the saved message of the same id; [current] itself when none changed.
+List<AiMessage> adoptTeachingStrategies({
+  required List<AiMessage> current,
+  required List<AiMessage> fetched,
+}) {
+  final strategies = {
+    for (final m in fetched)
+      if (!m.isUser && m.teachingStrategy != null) m.id: m.teachingStrategy!,
+  };
+  if (strategies.isEmpty) return current;
+  var changed = false;
+  final next = [
+    for (final m in current)
+      if (!m.isUser && m.teachingStrategy == null && strategies[m.id] != null)
+        () {
+          changed = true;
+          return m.copyWith(teachingStrategy: strategies[m.id]);
+        }()
+      else
+        m,
+  ];
+  return changed ? next : current;
+}
+
+/// True when [messages] ends with an assistant reply that follows the last
+/// user message, i.e. the server already saved the newest answer.
+bool historyEndsWithAssistantReply(List<AiMessage> messages) {
+  final lastUser = messages.lastIndexWhere((m) => m.isUser);
+  final lastAssistant = messages.lastIndexWhere((m) => !m.isUser);
+  return lastUser >= 0 && lastAssistant > lastUser;
+}
+
 List<AiMessage> preserveUnderstandingCheckState({
   required List<AiMessage> previous,
   required List<AiMessage> fetched,
@@ -866,7 +899,13 @@ class ChatController
           );
           mergedMessages = _mergePinnedState(messages, pinned);
         } catch (_) {}
-        if (mergedMessages.length >= previous.length + 2) {
+        // Only adopt server history once it holds this exchange: its last
+        // message is the reply to the last user message. When the reply is
+        // not saved yet, the last assistant message is an older one (often
+        // the course welcome), and merging would move the new answer above
+        // the question so the question looks sent twice.
+        if (mergedMessages.length >= previous.length + 2 &&
+            historyEndsWithAssistantReply(mergedMessages)) {
           final latestAi = (state.valueOrNull ?? const <AiMessage>[]).lastWhere(
             (m) => !m.isUser,
             orElse: () => aiMessage,
@@ -887,6 +926,20 @@ class ChatController
               answer: answer,
               fallbackAi: latestAi,
               suggestions: suggestions,
+            ),
+          );
+        } else {
+          _adoptServerTeachingStrategies(mergedMessages);
+        }
+        // n8n's reply does not carry the teaching strategy; only the saved
+        // message does (web shows it from history). If the server had not
+        // saved it yet, read the history once more.
+        if (_missingTeachingStrategy(aiMessage.id)) {
+          unawaited(
+            _refetchTeachingStrategy(
+              conversationId: effectiveConversationId,
+              userId: userId,
+              messageId: aiMessage.id,
             ),
           );
         }
@@ -1326,6 +1379,43 @@ class ChatController
       rethrow;
     } finally {
       ref.read(chatPendingProvider(conversationId).notifier).state = false;
+    }
+  }
+
+  /// Copies the teaching strategy of each saved assistant message onto the
+  /// shown message with the same id (web reads it from history).
+  void _adoptServerTeachingStrategies(List<AiMessage> fetched) {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    final next = adoptTeachingStrategies(current: current, fetched: fetched);
+    if (!identical(next, current)) state = AsyncData(next);
+  }
+
+  bool _missingTeachingStrategy(String messageId) {
+    final shown = (state.valueOrNull ?? const <AiMessage>[])
+        .where((m) => m.id == messageId)
+        .firstOrNull;
+    return shown != null &&
+        !shown.isUser &&
+        shown.teachingStrategy == null &&
+        !messageId.startsWith('ai-') &&
+        !messageId.startsWith('err-');
+  }
+
+  Future<void> _refetchTeachingStrategy({
+    required String conversationId,
+    required String userId,
+    required String messageId,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    if (!_missingTeachingStrategy(messageId)) return;
+    try {
+      final fetched = await ref
+          .read(aiTutorRepositoryProvider)
+          .fetchMessages(conversationId: conversationId, userId: userId);
+      _adoptServerTeachingStrategies(fetched);
+    } catch (_) {
+      // The chip is optional; the answer stays as shown.
     }
   }
 

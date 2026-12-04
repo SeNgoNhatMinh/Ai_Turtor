@@ -53,6 +53,7 @@ import '../data/understanding_check.dart';
 import 'widgets/ai_chat_widgets.dart';
 import 'widgets/curriculum_study_suggestions.dart';
 import 'widgets/guided_practice_card.dart';
+import 'widgets/learning_event_card.dart';
 import 'widgets/lesson_deep_dive_cta.dart';
 import 'widgets/student_own_llm_dialog.dart';
 import 'widgets/tts_widgets.dart';
@@ -1355,20 +1356,6 @@ class ChatScreen extends HookConsumerWidget {
     final learningGuide = guideCourseId.isEmpty
         ? null
         : ref.watch(courseLearningGuideProvider(guideCourseId));
-    final courseCurriculumSuggestions = learningGuide?.valueOrNull == null
-        ? const <StudyPathSuggestion>[]
-        : parseCurriculumStudySuggestions(
-            learningGuide!.valueOrNull!.welcomeMarkdown,
-          );
-    final courseGuideSuggestions = courseCurriculumSuggestions
-        .map(
-          (item) =>
-              ImproveSuggestionItem.fromLabel(item.suggestionText).copyWith(
-                interactionType: 'CURRICULUM_STARTER',
-                chapterTitle: item.chapterTitle,
-              ),
-        )
-        .toList();
     final ttsScope = ttsScopeForChat(
       userId: ref.watch(authControllerProvider).valueOrNull?.userId,
       courseId: activeCourse?.id,
@@ -2304,592 +2291,606 @@ class ChatScreen extends HookConsumerWidget {
               },
             ),
           Expanded(
-            child: Builder(
-              builder: (context) {
-                final loadedItems = messages.valueOrNull;
-                if (messages.hasError && loadedItems == null) {
-                  return ErrorState(
-                    message: describeError(messages.error!),
-                    onRetry: () =>
-                        ref.invalidate(chatControllerProvider(conversationId)),
+            child: _ScrollToLatestOverlay(
+              controller: scrollController,
+              child: Builder(
+                builder: (context) {
+                  final loadedItems = messages.valueOrNull;
+                  if (messages.hasError && loadedItems == null) {
+                    return ErrorState(
+                      message: describeError(messages.error!),
+                      onRetry: () => ref.invalidate(
+                        chatControllerProvider(conversationId),
+                      ),
+                    );
+                  }
+                  if (loadedItems == null && !isPending) {
+                    return const LoadingSkeleton(itemCount: 4);
+                  }
+                  final items = visibleChatMessagesAfterCourseOpening(
+                    loadedItems ?? const <AiMessage>[],
                   );
-                }
-                if (loadedItems == null && !isPending) {
-                  return const LoadingSkeleton(itemCount: 4);
-                }
-                final items = visibleChatMessagesAfterCourseOpening(
-                  loadedItems ?? const <AiMessage>[],
-                );
-                var latestSuggestionMessageIndex = -1;
-                if (!isPending) {
-                  for (var i = items.length - 1; i >= 0; i--) {
-                    final candidate = items[i];
-                    if (candidate.isUser ||
-                        candidate.id.startsWith('err-') ||
-                        candidate.escalated ||
-                        (candidate.questionEscalationId ?? '').isNotEmpty ||
-                        !hasMeaningfulAiChatContent(candidate.content)) {
-                      continue;
-                    }
-                    final candidateQuestion =
-                        ChatController.precedingUserQuestion(items, i);
-                    if (!isWelcomeTutorTurn(
-                      candidate,
-                      precedingUserQuestion: candidateQuestion,
-                    )) {
-                      latestSuggestionMessageIndex = i;
-                      break;
+                  var latestSuggestionMessageIndex = -1;
+                  if (!isPending) {
+                    for (var i = items.length - 1; i >= 0; i--) {
+                      final candidate = items[i];
+                      if (candidate.isUser ||
+                          candidate.id.startsWith('err-') ||
+                          candidate.escalated ||
+                          (candidate.questionEscalationId ?? '').isNotEmpty ||
+                          !hasMeaningfulAiChatContent(candidate.content)) {
+                        continue;
+                      }
+                      final candidateQuestion =
+                          ChatController.precedingUserQuestion(items, i);
+                      if (!isWelcomeTutorTurn(
+                        candidate,
+                        precedingUserQuestion: candidateQuestion,
+                      )) {
+                        latestSuggestionMessageIndex = i;
+                        break;
+                      }
                     }
                   }
-                }
-                const listHeaderCount = 1;
-                return ListView.builder(
-                  controller: scrollController,
-                  padding: const EdgeInsets.fromLTRB(
-                    Insets.screenH,
-                    Insets.sm,
-                    Insets.screenH,
-                    Insets.lg,
-                  ),
-                  itemCount:
-                      items.length + (isPending ? 1 : 0) + listHeaderCount,
-                  itemBuilder: (context, index) {
-                    if (index == 0) {
-                      if (items.isEmpty && !isPending) {
-                        final guide = learningGuide?.valueOrNull;
-                        if (guide != null &&
-                            guide.welcomeMarkdown.trim().isNotEmpty) {
-                          return _CourseCurriculumOpening(
-                            guide: guide,
+                  const listHeaderCount = 1;
+                  return ListView.builder(
+                    controller: scrollController,
+                    padding: const EdgeInsets.fromLTRB(
+                      Insets.screenH,
+                      Insets.sm,
+                      Insets.screenH,
+                      Insets.lg,
+                    ),
+                    itemCount:
+                        items.length + (isPending ? 1 : 0) + listHeaderCount,
+                    itemBuilder: (context, index) {
+                      if (index == 0) {
+                        if (items.isEmpty && !isPending) {
+                          final guide = learningGuide?.valueOrNull;
+                          if (guide != null &&
+                              guide.welcomeMarkdown.trim().isNotEmpty) {
+                            return _CourseCurriculumOpening(
+                              guide: guide,
+                              enabled: !isPending && !composerLocked,
+                              onSuggestionSelected: (item) =>
+                                  startCurriculumLesson(
+                                    label: item.suggestionText,
+                                    chapterTitle: item.chapterTitle,
+                                  ),
+                            );
+                          }
+                          if (learningGuide?.isLoading == true) {
+                            return const LoadingSkeleton(itemCount: 3);
+                          }
+                          if (!courseHasHistory) {
+                            return const AiChatOpeningPlaceholder();
+                          }
+                          return AiChatPromptStarters(
                             enabled: !isPending && !composerLocked,
-                            onSuggestionSelected: (item) =>
-                                startCurriculumLesson(
-                                  label: item.suggestionText,
-                                  chapterTitle: item.chapterTitle,
-                                ),
+                            onSelect: (prompt) {
+                              final bar = chatInputKey.currentState;
+                              if (bar == null) return;
+                              bar.setDraft(prompt);
+                              bar.sendDraft();
+                            },
                           );
                         }
-                        if (learningGuide?.isLoading == true) {
-                          return const LoadingSkeleton(itemCount: 3);
-                        }
-                        if (!courseHasHistory) {
-                          return const AiChatOpeningPlaceholder();
-                        }
-                        return AiChatPromptStarters(
-                          enabled: !isPending && !composerLocked,
-                          onSelect: (prompt) {
-                            final bar = chatInputKey.currentState;
-                            if (bar == null) return;
-                            bar.setDraft(prompt);
-                            bar.sendDraft();
-                          },
+                        return AiChatDateSeparator(label: l10n.chatToday);
+                      }
+
+                      final msgIndex = index - listHeaderCount;
+                      if (isPending && msgIndex == items.length) {
+                        return const AiMessageRow(
+                          isUser: false,
+                          child: AiChatLoadingSteps(),
                         );
                       }
-                      return AiChatDateSeparator(label: l10n.chatToday);
-                    }
 
-                    final msgIndex = index - listHeaderCount;
-                    if (isPending && msgIndex == items.length) {
-                      return const AiMessageRow(
-                        isUser: false,
-                        child: AiChatLoadingSteps(),
+                      final message = items[msgIndex];
+                      final hasUsableAssistantContent =
+                          message.isUser ||
+                          hasMeaningfulAiChatContent(message.content);
+                      final isRetryableError =
+                          !message.isUser &&
+                          (message.id.startsWith('err-') ||
+                              !hasUsableAssistantContent);
+                      final visibleMessageContent = hasUsableAssistantContent
+                          ? message.content
+                          : 'AI Tutor chưa trả về nội dung đầy đủ. Vui lòng thử lại.';
+                      final userQuestion = message.isUser
+                          ? null
+                          : ChatController.precedingUserQuestion(
+                              items,
+                              msgIndex,
+                            );
+                      final existingMentorRequest = userQuestion == null
+                          ? null
+                          : findMentorRequest(userQuestion);
+                      final effectiveEscalationId =
+                          (message.questionEscalationId != null &&
+                              message.questionEscalationId!.isNotEmpty)
+                          ? message.questionEscalationId
+                          : existingMentorRequest?.id;
+                      final messageKey = messageKeys.putIfAbsent(
+                        message.id,
+                        GlobalKey.new,
                       );
-                    }
-
-                    final message = items[msgIndex];
-                    final hasUsableAssistantContent =
-                        message.isUser ||
-                        hasMeaningfulAiChatContent(message.content);
-                    final isRetryableError =
-                        !message.isUser &&
-                        (message.id.startsWith('err-') ||
-                            !hasUsableAssistantContent);
-                    final visibleMessageContent = hasUsableAssistantContent
-                        ? message.content
-                        : 'AI Tutor chưa trả về nội dung đầy đủ. Vui lòng thử lại.';
-                    final userQuestion = message.isUser
-                        ? null
-                        : ChatController.precedingUserQuestion(items, msgIndex);
-                    final existingMentorRequest = userQuestion == null
-                        ? null
-                        : findMentorRequest(userQuestion);
-                    final effectiveEscalationId =
-                        (message.questionEscalationId != null &&
-                            message.questionEscalationId!.isNotEmpty)
-                        ? message.questionEscalationId
-                        : existingMentorRequest?.id;
-                    final messageKey = messageKeys.putIfAbsent(
-                      message.id,
-                      GlobalKey.new,
-                    );
-                    final extracted = message.isUser
-                        ? const UnderstandingCheckExtract(before: '', after: '')
-                        : resolveUnderstandingCheck(
-                            markdown: message.content,
-                            structured: message.understandingCheck,
-                            attempts: message.understandingCheckAttempts.map(
-                              (attempt) => {
-                                'quizIndex': attempt.quizIndex,
-                                'check': attempt.check,
-                              },
+                      // Web `getLearningEventCard`: an app-sent remediation or
+                      // review turn shows as a card, not as the hidden prompt.
+                      final learningEvent = message.isUser
+                          ? learningEventCardFor(message.content)
+                          : null;
+                      if (learningEvent != null) {
+                        return KeyedSubtree(
+                          key: messageKey,
+                          child: Padding(
+                            padding: const EdgeInsets.only(
+                              left: 48,
+                              bottom: Insets.sm,
                             ),
-                          );
-                    final quiz = extracted.quiz;
-                    final localQuizProgress =
-                        understandingProgress[message.id] ??
-                        const <int, UnderstandingRemediationAttempt>{};
-                    // Web `quizFinished`: every quiz item has a chosen answer.
-                    final answeredQuizIndexes = <int>{
-                      ...localQuizProgress.keys,
-                      for (final saved in message.understandingCheckAttempts)
-                        if ((saved.selectedKey ?? '').trim().isNotEmpty &&
-                            saved.quizIndex >= 0)
-                          saved.quizIndex,
-                      if ((message.understandingSelectedKey ?? '')
-                          .trim()
-                          .isNotEmpty)
-                        0,
-                    };
-                    final quizFinished =
-                        quiz != null &&
-                        answeredQuizIndexes.length >= extracted.quizzes.length;
-                    // Web `deferGrade`: with a guided exercise, right/wrong
-                    // stays hidden until that exercise is saved.
-                    final hasGuidedPractice =
-                        !message.isUser &&
-                        extractGuidedPractice(message.content) != null;
-                    final revealQuizGrade =
-                        quizFinished &&
-                        (!hasGuidedPractice ||
-                            (practiceDrafts[message.id]?.saved ?? false));
-                    final isWelcomeTurn = isWelcomeTutorTurn(
-                      message,
-                      precedingUserQuestion: userQuestion,
-                    );
-                    final curriculumSuggestions =
-                        curriculumStudySuggestionsForMessage(
-                          markdown: visibleMessageContent,
-                          isUser: message.isUser,
-                          hasInteractiveQuiz: quiz != null,
-                        );
-                    final curriculumDisplayContent =
-                        curriculumSuggestions.isEmpty
-                        ? visibleMessageContent
-                        : stripCurriculumStudySuggestionSection(
-                            visibleMessageContent,
-                          );
-                    final pathSuggestions =
-                        message.isUser || isRetryableError || isWelcomeTurn
-                        ? const <ImproveSuggestionItem>[]
-                        : expandImproveSuggestions(
-                            chatImproveSuggestionsForMessage(
-                              answer: message.content,
-                              apiSuggestions: message.improveSuggestions,
-                              apiSuggestionsProvided:
-                                  message.hasNextImproveSuggestionsPayload,
-                            ),
-                            answer: message.content,
-                          );
-                    final nextLessonTips =
-                        message.isUser || isRetryableError || isWelcomeTurn
-                        ? const <String>[]
-                        : nextLessonTipsForAnswer(message.content);
-                    final showStudySuggestions =
-                        msgIndex == latestSuggestionMessageIndex &&
-                        revealingMessageId != message.id;
-                    final currentLearnedSuggestion =
-                        userQuestion == null || userQuestion.trim().isEmpty
-                        ? null
-                        : ImproveSuggestionItem.fromLabel(userQuestion);
-                    final studySuggestions = <ImproveSuggestionItem>[
-                      if (currentLearnedSuggestion != null &&
-                          consumedKeys.contains(currentLearnedSuggestion.key))
-                        currentLearnedSuggestion,
-                      ...curriculumSuggestions.map(
-                        (item) =>
-                            ImproveSuggestionItem.fromLabel(
-                              item.suggestionText,
-                            ).copyWith(
-                              interactionType: 'CURRICULUM_STARTER',
-                              chapterTitle: item.chapterTitle,
-                            ),
-                      ),
-                      ...pathSuggestions,
-                      ...nextLessonTips.map(ImproveSuggestionItem.fromLabel),
-                      ...courseGuideSuggestions,
-                    ];
-                    return KeyedSubtree(
-                      key: messageKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          AiMessageRow(
-                            isUser: message.isUser,
-                            child: _ChatBubbleRevealBoundary(
-                              conversationId: conversationId,
-                              messageId: message.id,
-                              enabled: !message.isUser,
-                              builder: (revealMarkdown, onRevealComplete) => ChatBubble(
-                                isUser: message.isUser,
-                                onDownloadSource: downloadSource,
-                                codeSnippet: message.codeSnippet,
-                                revealMarkdown: revealMarkdown,
-                                onRevealComplete: onRevealComplete,
-                                guidedPracticeBuilder: message.isUser
-                                    ? null
-                                    : (practice) => GuidedPracticeCard(
-                                        practice: practice,
-                                        draftKey: message.id,
-                                        enabled: !isPending && !composerLocked,
-                                        waitsForQuiz: quiz != null,
-                                        quizFinished: quizFinished,
-                                        // Saving never sends a message by
-                                        // itself; with a finished quiz it
-                                        // starts the one combined review.
-                                        onSaved: (_) {
-                                          if (quiz == null || !quizFinished) {
-                                            return;
-                                          }
-                                          final draft = ref.read(
-                                            guidedPracticeDraftsProvider,
-                                          )[message.id];
-                                          if (draft == null || draft.reviewed) {
-                                            return;
-                                          }
-                                          sendFinishedWorkReview(
-                                            message,
-                                            extracted.quizzes,
-                                            draft,
-                                            originalQuestion:
-                                                userQuestion ?? '',
-                                          );
-                                        },
-                                      ),
-                                content: quiz == null
-                                    ? curriculumDisplayContent
-                                    : extracted.before,
-                                afterContent: quiz == null
-                                    ? null
-                                    : extracted.after,
-                                betweenContent: quiz == null
-                                    ? null
-                                    : Column(
-                                        children: [
-                                          for (
-                                            var quizIndex = 0;
-                                            quizIndex <
-                                                extracted.quizzes.length;
-                                            quizIndex++
-                                          )
-                                            UnderstandingCheckQuiz(
-                                              key: ValueKey(
-                                                '${message.id}-$quizIndex',
-                                              ),
-                                              enabled: !composerLocked,
-                                              quiz:
-                                                  extracted.quizzes[quizIndex],
-                                              lockedKey:
-                                                  message
-                                                      .understandingCheckAttempts
-                                                      .where(
-                                                        (attempt) =>
-                                                            attempt.quizIndex ==
-                                                            quizIndex,
-                                                      )
-                                                      .firstOrNull
-                                                      ?.selectedKey ??
-                                                  (quizIndex == 0
-                                                      ? message.understandingSelectedKey ??
-                                                            ''
-                                                      : ''),
-                                              localLockedKey:
-                                                  localQuizProgress[quizIndex]
-                                                      ?.selected
-                                                      .key ??
-                                                  '',
-                                              restoredGrade:
-                                                  localQuizProgress[quizIndex]
-                                                      ?.grade,
-                                              revealGrade: revealQuizGrade,
-                                              onLockAnswer: (key, attempt) =>
-                                                  handleUnderstandingCheckAnswer(
-                                                    message: message,
-                                                    selectedKey: key,
-                                                    attempt: attempt,
-                                                    quizIndex: quizIndex,
-                                                    quizzes: extracted.quizzes,
-                                                    originalQuestion:
-                                                        userQuestion ?? '',
-                                                  ),
-                                            ),
-                                        ],
-                                      ),
-                                mode: message.mode,
-                                groundingType: hasUsableAssistantContent
-                                    ? message.groundingType
-                                    : null,
-                                confidence: hasUsableAssistantContent
-                                    ? message.confidence
-                                    : null,
-                                sources: hasUsableAssistantContent
-                                    ? message.sources
-                                    : const [],
-                                sourceEvidence: hasUsableAssistantContent
-                                    ? message.sourceEvidence
-                                    : const [],
-                                visualEvidence: hasUsableAssistantContent
-                                    ? message.visualEvidence
-                                    : const [],
-                                showSourceReferences: false,
-                                escalated:
-                                    message.escalated ||
-                                    effectiveEscalationId != null,
-                                pinned: message.pinned,
-                                pinnedLabel: l10n.pinnedLabel,
-                                answerAction:
-                                    !message.isUser &&
-                                        !isRetryableError &&
-                                        ttsEnabled &&
-                                        message.content.trim().isNotEmpty
-                                    ? TtsAnswerControls(
-                                        conversationId: conversationId,
-                                        messageKey: message.id,
-                                        messageId: message.id,
-                                        courseId: ttsScope.courseId,
-                                        classId: ttsScope.classId,
-                                        text: ttsSpeakableText(
-                                          quiz == null
-                                              ? message.content
-                                              : extracted.before,
-                                          hasEvidenceMetadata:
-                                              message
-                                                  .sourceEvidence
-                                                  .isNotEmpty ||
-                                              message.sources.isNotEmpty,
-                                        ),
-                                        voiceId: resolvedTtsVoiceId,
-                                        voices: ttsVoices,
-                                        voicesLoading: ttsVoicesAsync.isLoading,
-                                        voicesError: ttsVoicesError,
-                                        onVoiceChange: (voiceId) {
-                                          ref
-                                              .read(
-                                                ttsSelectedVoiceProvider(
-                                                  ttsScope,
-                                                ).notifier,
-                                              )
-                                              .select(voiceId);
-                                        },
-                                      )
-                                    : null,
-                                onStudyTipTap: message.isUser || composerLocked
-                                    ? null
-                                    : (tip) => handleStudyTipTap(
-                                        tip,
-                                        currentQuestion: userQuestion ?? '',
-                                        sourceEvidence: message.sourceEvidence,
-                                      ),
-                              ),
-                            ),
+                            child: LearningEventCard(data: learningEvent),
                           ),
-                          if (!message.isUser &&
-                              !isWelcomeTurn &&
-                              !isRetryableError)
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                left: 48,
-                                bottom: Insets.sm,
+                        );
+                      }
+                      final extracted = message.isUser
+                          ? const UnderstandingCheckExtract(
+                              before: '',
+                              after: '',
+                            )
+                          : resolveUnderstandingCheck(
+                              markdown: message.content,
+                              structured: message.understandingCheck,
+                              attempts: message.understandingCheckAttempts.map(
+                                (attempt) => {
+                                  'quizIndex': attempt.quizIndex,
+                                  'check': attempt.check,
+                                },
                               ),
-                              child: TeachingStrategyChip(
-                                strategy:
-                                    message.teachingStrategy ??
-                                    TeachingStrategyInfo.pending,
-                                studentId: ref.read(currentUserIdProvider),
-                                courseId: activeCourse?.code.trim() ?? '',
+                            );
+                      final quiz = extracted.quiz;
+                      final localQuizProgress =
+                          understandingProgress[message.id] ??
+                          const <int, UnderstandingRemediationAttempt>{};
+                      // Web `quizFinished`: every quiz item has a chosen answer.
+                      final answeredQuizIndexes = <int>{
+                        ...localQuizProgress.keys,
+                        for (final saved in message.understandingCheckAttempts)
+                          if ((saved.selectedKey ?? '').trim().isNotEmpty &&
+                              saved.quizIndex >= 0)
+                            saved.quizIndex,
+                        if ((message.understandingSelectedKey ?? '')
+                            .trim()
+                            .isNotEmpty)
+                          0,
+                      };
+                      final quizFinished =
+                          quiz != null &&
+                          answeredQuizIndexes.length >=
+                              extracted.quizzes.length;
+                      // Web `deferGrade`: with a guided exercise, right/wrong
+                      // stays hidden until that exercise is saved.
+                      final hasGuidedPractice =
+                          !message.isUser &&
+                          extractGuidedPractice(message.content) != null;
+                      final revealQuizGrade =
+                          quizFinished &&
+                          (!hasGuidedPractice ||
+                              (practiceDrafts[message.id]?.saved ?? false));
+                      final isWelcomeTurn = isWelcomeTutorTurn(
+                        message,
+                        precedingUserQuestion: userQuestion,
+                      );
+                      final curriculumSuggestions =
+                          curriculumStudySuggestionsForMessage(
+                            markdown: visibleMessageContent,
+                            isUser: message.isUser,
+                            hasInteractiveQuiz: quiz != null,
+                          );
+                      final curriculumDisplayContent =
+                          curriculumSuggestions.isEmpty
+                          ? visibleMessageContent
+                          : stripCurriculumStudySuggestionSection(
+                              visibleMessageContent,
+                            );
+                      final pathSuggestions =
+                          message.isUser || isRetryableError || isWelcomeTurn
+                          ? const <ImproveSuggestionItem>[]
+                          : expandImproveSuggestions(
+                              chatImproveSuggestionsForMessage(
+                                answer: message.content,
+                                apiSuggestions: message.improveSuggestions,
+                                apiSuggestionsProvided:
+                                    message.hasNextImproveSuggestionsPayload,
                               ),
-                            ),
-                          if (curriculumSuggestions.isNotEmpty && isWelcomeTurn)
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                left: 48,
-                                bottom: Insets.sm,
+                              answer: message.content,
+                            );
+                      final nextLessonTips =
+                          message.isUser || isRetryableError || isWelcomeTurn
+                          ? const <String>[]
+                          : nextLessonTipsForAnswer(message.content);
+                      final showStudySuggestions =
+                          msgIndex == latestSuggestionMessageIndex &&
+                          revealingMessageId != message.id;
+                      final currentLearnedSuggestion =
+                          userQuestion == null || userQuestion.trim().isEmpty
+                          ? null
+                          : ImproveSuggestionItem.fromLabel(userQuestion);
+                      final studySuggestions = <ImproveSuggestionItem>[
+                        if (currentLearnedSuggestion != null &&
+                            consumedKeys.contains(currentLearnedSuggestion.key))
+                          currentLearnedSuggestion,
+                        ...curriculumSuggestions.map(
+                          (item) =>
+                              ImproveSuggestionItem.fromLabel(
+                                item.suggestionText,
+                              ).copyWith(
+                                interactionType: 'CURRICULUM_STARTER',
+                                chapterTitle: item.chapterTitle,
                               ),
-                              child: CurriculumStudySuggestions(
-                                suggestions: curriculumSuggestions,
-                                learnedKeys: consumedKeys,
-                                enabled: !isPending && !composerLocked,
-                                onSelected: (item) => startCurriculumLesson(
-                                  label: item.suggestionText,
-                                  chapterTitle: item.chapterTitle,
-                                ),
-                              ),
-                            ),
-                          // After the latest answer the same "Gợi ý học tập"
-                          // chapter list comes back, so the student can pick
-                          // the next lesson (studied ones show "Đã học").
-                          if (showStudySuggestions &&
-                              !isWelcomeTurn &&
-                              !message.isUser &&
-                              !isRetryableError &&
-                              courseCurriculumSuggestions.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                left: 48,
-                                bottom: Insets.sm,
-                              ),
-                              child: CurriculumStudySuggestions(
-                                suggestions: courseCurriculumSuggestions,
-                                learnedKeys: consumedKeys,
-                                enabled: !isPending && !composerLocked,
-                                onSelected: (item) => startCurriculumLesson(
-                                  label: item.suggestionText,
-                                  chapterTitle: item.chapterTitle,
-                                ),
-                              ),
-                            ),
-                          if (message.isUser)
-                            AiUserMessageActions(
-                              canResend: !isPending && !composerLocked,
-                              onCopy: () =>
-                                  _copyAiAnswer(context, message.content),
-                              onEdit: () {
-                                chatInputKey.currentState?.setDraft(
-                                  message.content,
-                                );
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'Tin nhắn cũ vẫn được giữ trong lịch sử. Chỉnh sửa rồi gửi lại.',
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          if (isRetryableError && userQuestion != null)
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                left: 44,
-                                bottom: Insets.sm,
-                              ),
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: FptButton(
-                                  label: 'Thử lại',
-                                  icon: LucideIcons.refreshCw,
-                                  size: FptButtonSize.sm,
-                                  variant: FptButtonVariant.tonal,
-                                  onPressed: isPending || composerLocked
+                        ),
+                        ...pathSuggestions,
+                        ...nextLessonTips.map(ImproveSuggestionItem.fromLabel),
+                      ];
+                      return KeyedSubtree(
+                        key: messageKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            AiMessageRow(
+                              isUser: message.isUser,
+                              child: _ChatBubbleRevealBoundary(
+                                conversationId: conversationId,
+                                messageId: message.id,
+                                enabled: !message.isUser,
+                                builder: (revealMarkdown, onRevealComplete) => ChatBubble(
+                                  isUser: message.isUser,
+                                  onDownloadSource: downloadSource,
+                                  codeSnippet: message.codeSnippet,
+                                  revealMarkdown: revealMarkdown,
+                                  onRevealComplete: onRevealComplete,
+                                  guidedPracticeBuilder: message.isUser
                                       ? null
-                                      : () {
-                                          final bar = chatInputKey.currentState;
-                                          if (bar == null) return;
-                                          bar.setDraft(userQuestion);
-                                          bar.sendDraft();
-                                        },
-                                ),
-                              ),
-                            ),
-                          if (!isRetryableError &&
-                              !message.isUser &&
-                              !isWelcomeTurn &&
-                              userQuestion != null)
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                left: 44,
-                                bottom: Insets.sm,
-                              ),
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: FptButton(
-                                  label: effectiveEscalationId == null
-                                      ? 'Gửi mentor xem xét'
-                                      : 'Mở hỗ trợ mentor',
-                                  icon: LucideIcons.lifeBuoy,
-                                  size: FptButtonSize.sm,
-                                  variant: FptButtonVariant.tonal,
-                                  loading:
-                                      effectiveEscalationId == null &&
-                                      mentorRequestingMessageId.value ==
-                                          message.id,
-                                  onPressed:
-                                      !canUseMentorReviewAction(
-                                        composerLocked: composerLocked,
-                                        requestInFlight:
-                                            mentorRequestingMessageId.value !=
-                                            null,
-                                        hasExistingRequest:
-                                            effectiveEscalationId != null,
-                                      )
-                                      ? null
-                                      : () {
-                                          if (effectiveEscalationId != null) {
-                                            context.push(
-                                              AppRoutes.studentSupport(
-                                                ticketId: effectiveEscalationId,
-                                              ),
+                                      : (practice) => GuidedPracticeCard(
+                                          practice: practice,
+                                          draftKey: message.id,
+                                          enabled:
+                                              !isPending && !composerLocked,
+                                          waitsForQuiz: quiz != null,
+                                          quizFinished: quizFinished,
+                                          // Saving never sends a message by
+                                          // itself; with a finished quiz it
+                                          // starts the one combined review.
+                                          onSaved: (_) {
+                                            if (quiz == null || !quizFinished) {
+                                              return;
+                                            }
+                                            final draft = ref.read(
+                                              guidedPracticeDraftsProvider,
+                                            )[message.id];
+                                            if (draft == null ||
+                                                draft.reviewed) {
+                                              return;
+                                            }
+                                            sendFinishedWorkReview(
+                                              message,
+                                              extracted.quizzes,
+                                              draft,
+                                              originalQuestion:
+                                                  userQuestion ?? '',
                                             );
-                                            return;
-                                          }
-                                          showMentorReviewConfirmation(
-                                            message,
-                                            userQuestion,
-                                          );
-                                        },
+                                          },
+                                        ),
+                                  content: quiz == null
+                                      ? curriculumDisplayContent
+                                      : extracted.before,
+                                  afterContent: quiz == null
+                                      ? null
+                                      : extracted.after,
+                                  betweenContent: quiz == null
+                                      ? null
+                                      : Column(
+                                          children: [
+                                            for (
+                                              var quizIndex = 0;
+                                              quizIndex <
+                                                  extracted.quizzes.length;
+                                              quizIndex++
+                                            )
+                                              UnderstandingCheckQuiz(
+                                                key: ValueKey(
+                                                  '${message.id}-$quizIndex',
+                                                ),
+                                                enabled: !composerLocked,
+                                                quiz: extracted
+                                                    .quizzes[quizIndex],
+                                                lockedKey:
+                                                    message
+                                                        .understandingCheckAttempts
+                                                        .where(
+                                                          (attempt) =>
+                                                              attempt
+                                                                  .quizIndex ==
+                                                              quizIndex,
+                                                        )
+                                                        .firstOrNull
+                                                        ?.selectedKey ??
+                                                    (quizIndex == 0
+                                                        ? message.understandingSelectedKey ??
+                                                              ''
+                                                        : ''),
+                                                localLockedKey:
+                                                    localQuizProgress[quizIndex]
+                                                        ?.selected
+                                                        .key ??
+                                                    '',
+                                                restoredGrade:
+                                                    localQuizProgress[quizIndex]
+                                                        ?.grade,
+                                                revealGrade: revealQuizGrade,
+                                                onLockAnswer: (key, attempt) =>
+                                                    handleUnderstandingCheckAnswer(
+                                                      message: message,
+                                                      selectedKey: key,
+                                                      attempt: attempt,
+                                                      quizIndex: quizIndex,
+                                                      quizzes:
+                                                          extracted.quizzes,
+                                                      originalQuestion:
+                                                          userQuestion ?? '',
+                                                    ),
+                                              ),
+                                          ],
+                                        ),
+                                  mode: message.mode,
+                                  groundingType: hasUsableAssistantContent
+                                      ? message.groundingType
+                                      : null,
+                                  confidence: hasUsableAssistantContent
+                                      ? message.confidence
+                                      : null,
+                                  sources: hasUsableAssistantContent
+                                      ? message.sources
+                                      : const [],
+                                  sourceEvidence: hasUsableAssistantContent
+                                      ? message.sourceEvidence
+                                      : const [],
+                                  visualEvidence: hasUsableAssistantContent
+                                      ? message.visualEvidence
+                                      : const [],
+                                  showSourceReferences: false,
+                                  escalated:
+                                      message.escalated ||
+                                      effectiveEscalationId != null,
+                                  pinned: message.pinned,
+                                  pinnedLabel: l10n.pinnedLabel,
+                                  answerAction:
+                                      !message.isUser &&
+                                          !isRetryableError &&
+                                          ttsEnabled &&
+                                          message.content.trim().isNotEmpty
+                                      ? TtsAnswerControls(
+                                          conversationId: conversationId,
+                                          messageKey: message.id,
+                                          messageId: message.id,
+                                          courseId: ttsScope.courseId,
+                                          classId: ttsScope.classId,
+                                          text: ttsSpeakableText(
+                                            quiz == null
+                                                ? message.content
+                                                : extracted.before,
+                                            hasEvidenceMetadata:
+                                                message
+                                                    .sourceEvidence
+                                                    .isNotEmpty ||
+                                                message.sources.isNotEmpty,
+                                          ),
+                                          voiceId: resolvedTtsVoiceId,
+                                          voices: ttsVoices,
+                                          voicesLoading:
+                                              ttsVoicesAsync.isLoading,
+                                          voicesError: ttsVoicesError,
+                                          onVoiceChange: (voiceId) {
+                                            ref
+                                                .read(
+                                                  ttsSelectedVoiceProvider(
+                                                    ttsScope,
+                                                  ).notifier,
+                                                )
+                                                .select(voiceId);
+                                          },
+                                        )
+                                      : null,
+                                  onStudyTipTap:
+                                      message.isUser || composerLocked
+                                      ? null
+                                      : (tip) => handleStudyTipTap(
+                                          tip,
+                                          currentQuestion: userQuestion ?? '',
+                                          sourceEvidence:
+                                              message.sourceEvidence,
+                                        ),
                                 ),
                               ),
                             ),
-                          if (!message.isUser &&
-                              !isRetryableError &&
-                              !isWelcomeTurn)
-                            _ChatReviewBoundary(
-                              conversationId: conversationId,
-                              messageId: message.id,
-                              builder: (reviewed) => AiChatReviewBar(
-                                ratingPrompt: l10n.reviewHelpfulPrompt,
-                                reviewSubmitted: reviewed,
-                                reviewSubmittedLabel:
-                                    l10n.reviewAlreadySubmitted,
-                                isPinned: message.pinned,
-                                canPin: _isPersistedMessageId(message.id),
+                            if (!message.isUser &&
+                                !isWelcomeTurn &&
+                                !isRetryableError)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  left: 48,
+                                  bottom: Insets.sm,
+                                ),
+                                child: TeachingStrategyChip(
+                                  strategy:
+                                      message.teachingStrategy ??
+                                      TeachingStrategyInfo.pending,
+                                  studentId: ref.read(currentUserIdProvider),
+                                  courseId: activeCourse?.code.trim() ?? '',
+                                ),
+                              ),
+                            if (curriculumSuggestions.isNotEmpty &&
+                                isWelcomeTurn)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  left: 48,
+                                  bottom: Insets.sm,
+                                ),
+                                child: CurriculumStudySuggestions(
+                                  suggestions: curriculumSuggestions,
+                                  learnedKeys: consumedKeys,
+                                  enabled: !isPending && !composerLocked,
+                                  onSelected: (item) => startCurriculumLesson(
+                                    label: item.suggestionText,
+                                    chapterTitle: item.chapterTitle,
+                                  ),
+                                ),
+                              ),
+                            if (message.isUser)
+                              AiUserMessageActions(
+                                canResend: !isPending && !composerLocked,
                                 onCopy: () =>
                                     _copyAiAnswer(context, message.content),
-                                onPin: () => handlePinToggle(message),
-                                onRatingSelected: reviewed
-                                    ? null
-                                    : (rating) {
-                                        final question =
-                                            ChatController.precedingUserQuestion(
-                                              items,
-                                              msgIndex,
-                                            );
-                                        if (question == null) return;
-                                        handleReviewRating(
-                                          message,
-                                          question,
-                                          rating,
-                                        );
-                                      },
+                                onEdit: () {
+                                  chatInputKey.currentState?.setDraft(
+                                    message.content,
+                                  );
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Tin nhắn cũ vẫn được giữ trong lịch sử. Chỉnh sửa rồi gửi lại.',
+                                      ),
+                                    ),
+                                  );
+                                },
                               ),
-                            ),
-                          if (!isRetryableError &&
-                              !message.isUser &&
-                              showStudySuggestions &&
-                              (userQuestion ?? '').trim().isNotEmpty &&
-                              studySuggestions.isEmpty)
-                            LessonDeepDiveCta(
-                              question: userQuestion!,
-                              answer: message.content,
-                              enabled: !isPending && !composerLocked,
-                              onStudy: (prompt) {
-                                unawaited(handleDeepDiveStudy(prompt));
-                              },
-                            ),
-                        ],
-                      ),
-                    );
-                  },
-                );
-              },
+                            if (isRetryableError && userQuestion != null)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  left: 44,
+                                  bottom: Insets.sm,
+                                ),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: FptButton(
+                                    label: 'Thử lại',
+                                    icon: LucideIcons.refreshCw,
+                                    size: FptButtonSize.sm,
+                                    variant: FptButtonVariant.tonal,
+                                    onPressed: isPending || composerLocked
+                                        ? null
+                                        : () {
+                                            final bar =
+                                                chatInputKey.currentState;
+                                            if (bar == null) return;
+                                            bar.setDraft(userQuestion);
+                                            bar.sendDraft();
+                                          },
+                                  ),
+                                ),
+                              ),
+                            if (!isRetryableError &&
+                                !message.isUser &&
+                                !isWelcomeTurn &&
+                                userQuestion != null)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  left: 44,
+                                  bottom: Insets.sm,
+                                ),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: FptButton(
+                                    label: effectiveEscalationId == null
+                                        ? 'Gửi mentor xem xét'
+                                        : 'Mở hỗ trợ mentor',
+                                    icon: LucideIcons.lifeBuoy,
+                                    size: FptButtonSize.sm,
+                                    variant: FptButtonVariant.tonal,
+                                    loading:
+                                        effectiveEscalationId == null &&
+                                        mentorRequestingMessageId.value ==
+                                            message.id,
+                                    onPressed:
+                                        !canUseMentorReviewAction(
+                                          composerLocked: composerLocked,
+                                          requestInFlight:
+                                              mentorRequestingMessageId.value !=
+                                              null,
+                                          hasExistingRequest:
+                                              effectiveEscalationId != null,
+                                        )
+                                        ? null
+                                        : () {
+                                            if (effectiveEscalationId != null) {
+                                              context.push(
+                                                AppRoutes.studentSupport(
+                                                  ticketId:
+                                                      effectiveEscalationId,
+                                                ),
+                                              );
+                                              return;
+                                            }
+                                            showMentorReviewConfirmation(
+                                              message,
+                                              userQuestion,
+                                            );
+                                          },
+                                  ),
+                                ),
+                              ),
+                            if (!message.isUser &&
+                                !isRetryableError &&
+                                !isWelcomeTurn)
+                              _ChatReviewBoundary(
+                                conversationId: conversationId,
+                                messageId: message.id,
+                                builder: (reviewed) => AiChatReviewBar(
+                                  ratingPrompt: l10n.reviewHelpfulPrompt,
+                                  reviewSubmitted: reviewed,
+                                  reviewSubmittedLabel:
+                                      l10n.reviewAlreadySubmitted,
+                                  isPinned: message.pinned,
+                                  canPin: _isPersistedMessageId(message.id),
+                                  onCopy: () =>
+                                      _copyAiAnswer(context, message.content),
+                                  onPin: () => handlePinToggle(message),
+                                  onRatingSelected: reviewed
+                                      ? null
+                                      : (rating) {
+                                          final question =
+                                              ChatController.precedingUserQuestion(
+                                                items,
+                                                msgIndex,
+                                              );
+                                          if (question == null) return;
+                                          handleReviewRating(
+                                            message,
+                                            question,
+                                            rating,
+                                          );
+                                        },
+                                ),
+                              ),
+                            if (!isRetryableError &&
+                                !message.isUser &&
+                                showStudySuggestions &&
+                                (userQuestion ?? '').trim().isNotEmpty &&
+                                studySuggestions.isEmpty)
+                              LessonDeepDiveCta(
+                                question: userQuestion!,
+                                answer: message.content,
+                                enabled: !isPending && !composerLocked,
+                                onStudy: (prompt) {
+                                  unawaited(handleDeepDiveStudy(prompt));
+                                },
+                              ),
+                          ],
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
             ),
           ),
           SafeArea(
@@ -2897,6 +2898,119 @@ class ChatScreen extends HookConsumerWidget {
             child: _ChatInputBar(
               key: chatInputKey,
               conversationId: conversationId,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Web `ScrollToBottomButton`: a "jump to latest" button once the student
+/// scrolls more than [_showAfter] away from the newest message.
+class _ScrollToLatestOverlay extends StatefulWidget {
+  const _ScrollToLatestOverlay({required this.controller, required this.child});
+
+  final ScrollController controller;
+  final Widget child;
+
+  @override
+  State<_ScrollToLatestOverlay> createState() => _ScrollToLatestOverlayState();
+}
+
+class _ScrollToLatestOverlayState extends State<_ScrollToLatestOverlay> {
+  static const _showAfter = 240.0;
+  var _visible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_update);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ScrollToLatestOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_update);
+      widget.controller.addListener(_update);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_update);
+    super.dispose();
+  }
+
+  void _update() {
+    final controller = widget.controller;
+    if (!controller.hasClients) return;
+    final position = controller.position;
+    final visible = position.maxScrollExtent - position.pixels > _showAfter;
+    if (visible != _visible) setState(() => _visible = visible);
+  }
+
+  void _scrollToLatest() {
+    final controller = widget.controller;
+    if (!controller.hasClients) return;
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final target = controller.position.maxScrollExtent;
+    if (reduceMotion) {
+      controller.jumpTo(target);
+    } else {
+      controller.animateTo(
+        target,
+        duration: Motion.base,
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (_) {
+        _update();
+        return false;
+      },
+      child: Stack(
+        children: [
+          Positioned.fill(child: widget.child),
+          Positioned(
+            right: Insets.md,
+            bottom: Insets.md,
+            child: IgnorePointer(
+              ignoring: !_visible,
+              child: AnimatedOpacity(
+                opacity: _visible ? 1 : 0,
+                duration: Motion.fast,
+                child: Semantics(
+                  button: true,
+                  label: 'Cuộn xuống tin nhắn mới nhất',
+                  excludeSemantics: true,
+                  child: Material(
+                    color: AppColors.card,
+                    shape: const CircleBorder(
+                      side: BorderSide(color: AppColors.borderHairline),
+                    ),
+                    elevation: 2,
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: _visible ? _scrollToLatest : null,
+                      child: const SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Icon(
+                          LucideIcons.arrowDown,
+                          size: 20,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ],

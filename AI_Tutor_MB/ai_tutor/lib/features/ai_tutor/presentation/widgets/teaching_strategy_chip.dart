@@ -139,6 +139,14 @@ Future<void> showTeachingStrategySheet(
   );
 }
 
+// Web `TeachingStrategyBadge.css`: amber while the strategy is still being
+// applied, blue/green once it is proven for this student.
+const _exploringBg = Color(0xFFFFFAF1);
+const _exploringBorder = Color(0xFFF3D6A8);
+const _exploringIcon = Color(0xFF9A5A04);
+const _exploringText = Color(0xFF7C4A03);
+const _provenBorder = Color(0xFFDBE7F7);
+
 class _TeachingStrategySheet extends ConsumerWidget {
   const _TeachingStrategySheet({required this.strategy, required this.scope});
 
@@ -149,6 +157,7 @@ class _TeachingStrategySheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
     final summary = ref.watch(teachingStrategySummaryProvider(scope));
+    final totalChecks = summary.valueOrNull?.totalChecks ?? 0;
 
     return SafeArea(
       child: Padding(
@@ -168,37 +177,45 @@ class _TeachingStrategySheet extends ConsumerWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              if (strategy.reason.isNotEmpty) ...[
-                const Gap(Insets.sm),
-                Text(
-                  strategy.reason,
-                  style: textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ],
-              const Gap(Insets.sm),
-              Text(
-                'AI lần lượt áp dụng nhiều cách giảng khác nhau và đo xem sau '
-                'mỗi cách bạn trả lời câu “Kiểm tra hiểu” đúng bao nhiêu, rồi '
-                'ưu tiên cách giúp bạn hiểu bài nhất.',
-                style: textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
-                  height: 1.4,
-                ),
-              ),
               const Gap(Insets.md),
+              _CurrentStrategyCard(strategy: strategy),
+              const Gap(Insets.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'KẾT QUẢ TỪNG CÁCH GIẢNG',
+                      style: textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.4,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  if (totalChecks > 0)
+                    Text(
+                      '$totalChecks lần kiểm tra',
+                      style: textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                ],
+              ),
+              const Gap(Insets.sm),
               summary.when(
-                loading: () => const Padding(
-                  padding: EdgeInsets.symmetric(vertical: Insets.lg),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
+                loading: () => _Note('Đang tải…'),
                 error: (_, __) => _Note('Chưa tải được số liệu.'),
                 data: (data) => TeachingStrategyEvidenceList(
                   summary: data,
                   currentCode: strategy.code,
                 ),
+              ),
+              const Divider(height: Insets.lg),
+              _Note(
+                'AI thử lần lượt nhiều cách giảng, xem sau mỗi cách bạn trả '
+                'lời câu “Kiểm tra hiểu” đúng bao nhiêu, rồi ưu tiên cách '
+                'giúp bạn hiểu bài nhất.',
               ),
             ],
           ),
@@ -208,7 +225,98 @@ class _TeachingStrategySheet extends ConsumerWidget {
   }
 }
 
-/// Danh sách kết quả từng cách giảng (dùng chung cách ghi với web).
+/// Web `.tsb-current`: the strategy used for this answer and why.
+class _CurrentStrategyCard extends StatelessWidget {
+  const _CurrentStrategyCard({required this.strategy});
+
+  final TeachingStrategyInfo strategy;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final exploring = strategy.exploring;
+    final tone = exploring ? _exploringIcon : AppColors.success;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(Insets.md),
+      decoration: BoxDecoration(
+        color: exploring ? _exploringBg : AppColors.successBg,
+        borderRadius: BorderRadius.circular(Radii.md),
+        border: Border.all(color: exploring ? _exploringBorder : _provenBorder),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: tone.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(Radii.sm),
+            ),
+            child: Icon(
+              exploring ? LucideIcons.flaskConical : LucideIcons.target,
+              size: 16,
+              color: tone,
+            ),
+          ),
+          const Gap(Insets.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: Insets.sm,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      strategy.name,
+                      style: textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: Insets.sm,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tone.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(Radii.full),
+                      ),
+                      child: Text(
+                        exploring ? 'Đang áp dụng' : 'Hợp với bạn',
+                        style: textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: exploring ? _exploringText : AppColors.success,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (strategy.reason.isNotEmpty) ...[
+                  const Gap(4),
+                  Text(
+                    strategy.reason,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Danh sách kết quả từng cách giảng (web `TeachingStrategyEvidence`).
 class TeachingStrategyEvidenceList extends StatelessWidget {
   const TeachingStrategyEvidenceList({
     super.key,
@@ -242,51 +350,133 @@ class TeachingStrategyEvidenceList extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: Insets.md),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
                       child: Wrap(
                         spacing: 6,
+                        runSpacing: 4,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
                             row.name,
                             style: textTheme.labelLarge?.copyWith(
                               fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
                             ),
                           ),
-                          if (row.best)
-                            const _Tag('Hợp với bạn nhất', AppColors.successBg)
-                          else if (row.code == currentCode)
+                          if (row.provenBest)
+                            const _Tag('Hợp nhất', AppColors.successBg),
+                          if (row.code == currentCode)
                             const _Tag('Câu này', AppColors.infoBg),
                         ],
                       ),
                     ),
                     const Gap(Insets.sm),
-                    Text(
-                      row.valueLabel,
-                      style: textTheme.labelMedium?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
+                    _EvidenceValue(row: row),
                   ],
                 ),
                 const Gap(6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(Radii.full),
-                  child: LinearProgressIndicator(
-                    value: (row.successPercent ?? 0) / 100,
-                    minHeight: 5,
-                    backgroundColor: AppColors.raised,
-                    color: row.best ? AppColors.success : AppColors.info,
-                  ),
-                ),
+                _EvidenceBar(row: row),
               ],
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Web `EvidenceValue`: result when checked, otherwise where it stands.
+class _EvidenceValue extends StatelessWidget {
+  const _EvidenceValue({required this.row});
+
+  final TeachingStrategyEvidenceRow row;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final String title;
+    final String? detail;
+    final Color color;
+    if (row.checks > 0) {
+      title = '${row.successPercent ?? 0}%';
+      detail = '${row.correct}/${row.checks} câu đúng';
+      color = AppColors.textPrimary;
+    } else if (row.uses > 0) {
+      title = 'Chờ kiểm tra';
+      detail = 'đã dùng ${row.uses} lần';
+      color = _exploringText;
+    } else {
+      title = 'Chưa dùng';
+      detail = null;
+      color = AppColors.textSecondary;
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Text(
+          title,
+          style: textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
+        ),
+        if (detail != null)
+          Text(
+            detail,
+            style: textTheme.labelSmall?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Web `.tsb-evidence__bar`: filled by success rate once checked, striped
+/// amber while the strategy waits for its first check.
+class _EvidenceBar extends StatelessWidget {
+  const _EvidenceBar({required this.row});
+
+  final TeachingStrategyEvidenceRow row;
+
+  @override
+  Widget build(BuildContext context) {
+    const height = 6.0;
+    if (row.checks == 0 && row.uses > 0) {
+      return Container(
+        height: height,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(Radii.full),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: const Alignment(-0.97, 1),
+            tileMode: TileMode.repeated,
+            colors: [
+              _exploringBorder.withValues(alpha: 0.55),
+              _exploringBorder.withValues(alpha: 0.55),
+              _exploringBg,
+              _exploringBg,
+            ],
+            stops: const [0, 0.5, 0.5, 1],
+          ),
+        ),
+      );
+    }
+    final percent = row.checks > 0
+        ? ((row.successPercent ?? 0).clamp(2, 100)) / 100
+        : 0.0;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(Radii.full),
+      child: LinearProgressIndicator(
+        value: percent.toDouble(),
+        minHeight: height,
+        backgroundColor: AppColors.raised,
+        color: row.provenBest ? AppColors.success : AppColors.info,
+      ),
     );
   }
 }

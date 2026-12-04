@@ -155,6 +155,7 @@ class AiMessage {
     List<UnderstandingCheckAttemptRecord>? understandingCheckAttempts,
     String? codeSnippet,
     bool? proactive,
+    TeachingStrategyInfo? teachingStrategy,
   }) {
     return AiMessage(
       id: id,
@@ -183,7 +184,7 @@ class AiMessage {
           understandingCheckAttempts ?? this.understandingCheckAttempts,
       codeSnippet: codeSnippet ?? this.codeSnippet,
       proactive: proactive ?? this.proactive,
-      teachingStrategy: teachingStrategy,
+      teachingStrategy: teachingStrategy ?? this.teachingStrategy,
     );
   }
 

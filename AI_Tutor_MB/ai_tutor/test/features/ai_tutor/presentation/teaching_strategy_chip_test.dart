@@ -72,4 +72,44 @@ void main() {
     expect(find.text('đang áp dụng'), findsOneWidget);
     expect(find.textContaining('thử'), findsNothing);
   });
+
+  testWidgets('evidence list follows the web layout', (tester) async {
+    final summary = TeachingStrategySummary.fromJson({
+      'totalChecks': 3,
+      'strategies': [
+        {
+          'code': 'VISUAL',
+          'name': 'Ví dụ trực quan',
+          'uses': 3,
+          'checks': 3,
+          'correct': 0,
+          'successPercent': 0,
+          'best': true,
+        },
+        {'code': 'CODE', 'name': 'Phân tích code', 'uses': 1},
+        {'code': 'COMPARE', 'name': 'So sánh khái niệm'},
+      ],
+    });
+    expect(summary.totalChecks, 3);
+    expect(summary.strategies.first.provenBest, isFalse);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TeachingStrategyEvidenceList(
+            summary: summary,
+            currentCode: 'CODE',
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('0%'), findsOneWidget);
+    expect(find.text('0/3 câu đúng'), findsOneWidget);
+    expect(find.text('Chờ kiểm tra'), findsOneWidget);
+    expect(find.text('đã dùng 1 lần'), findsOneWidget);
+    expect(find.text('Chưa dùng'), findsOneWidget);
+    expect(find.text('Câu này'), findsOneWidget);
+    expect(find.text('Hợp nhất'), findsNothing);
+  });
 }
