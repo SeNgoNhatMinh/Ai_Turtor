@@ -841,10 +841,6 @@
   max-width: 100%;
 }
 
-.teacher-transcript-thread .understanding-check {
-  background: #fff;
-}
-
 .teacher-transcript__study-path {
   display: grid;
   gap: 10px;
@@ -1164,10 +1160,6 @@ body.theme-dark .teacher-transcript-drawer {
 
 body.theme-dark .teacher-transcript-drawer .ant-drawer-body {
   background: #090d14;
-}
-
-body.theme-dark .teacher-transcript-thread .understanding-check {
-  background: #111827;
 }
 
 body.theme-dark .teacher-transcript__empty,

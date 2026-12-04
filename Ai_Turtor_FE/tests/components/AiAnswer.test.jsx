@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import AiAnswer from '../../src/components/AiAnswer';
 
@@ -83,7 +83,8 @@ describe('AiAnswer', () => {
     render(<AiAnswer markdown={markdown} onLockAnswer={onLockAnswer} />);
 
     const secondQuiz = screen.getAllByLabelText('Kiểm tra hiểu')[1];
-    fireEvent.click(secondQuiz.querySelectorAll('button')[1]);
+    fireEvent.click(secondQuiz.querySelectorAll('[role="radio"]')[1]);
+    fireEvent.click(within(secondQuiz).getByRole('button', { name: 'Nộp đáp án' }));
 
     expect(onLockAnswer).toHaveBeenCalledTimes(1);
     expect(onLockAnswer.mock.calls[0][1]).toMatchObject({ quizIndex: 1 });

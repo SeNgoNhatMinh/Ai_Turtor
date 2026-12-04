@@ -1,127 +1,207 @@
+/* Same card, heading, hint and pill button as GuidedPracticeFill.css, so the two
+   exercises in an answer read as one family. */
 .understanding-check {
-  margin: 0.85rem 0 0.35rem;
-  padding: 0.85rem 0.95rem 0.9rem;
-  border: 1px solid var(--color-card-border);
-  /* The one accent in an answer: the check is where the student acts. */
-  border-left: 3px solid var(--color-action-primary);
+  margin: 14px 0;
+  padding: 14px;
+  border: 1px solid #e7e5e4;
   border-radius: 14px;
-  background: var(--color-card-bg);
+  background: #fffdfb;
 }
 
-.understanding-check__header {
+.understanding-check__heading {
   display: flex;
-  align-items: flex-start;
-  gap: 0.55rem;
-  color: #334155;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.understanding-check__header strong {
-  display: block;
-  font-size: 0.92rem;
+.understanding-check__heading .ai-answer-heading {
+  margin: 0;
 }
 
-.understanding-check__header span {
-  display: block;
-  margin-top: 0.1rem;
-  color: #64748b;
-  font-size: 0.75rem;
-}
-
-.understanding-check__header .understanding-check__status {
-  margin-left: auto;
+.understanding-check__progress {
   flex-shrink: 0;
-  padding: 0.15rem 0.55rem;
-  border-radius: 999px;
-  font-size: 0.72rem;
+  color: #78716c;
+  font-size: 12px;
   font-weight: 600;
-  background: var(--color-surface-subtle);
-  color: #475569;
+  font-variant-numeric: tabular-nums;
 }
-.understanding-check__header .understanding-check__status.is-correct { background: #dcfce7; color: #15803d; }
-.understanding-check__header .understanding-check__status.is-wrong { background: #fee2e2; color: #b91c1c; }
-.understanding-check__header .understanding-check__status.is-skipped { background: #fef3c7; color: #92400e; }
+
+.understanding-check__status {
+  flex-shrink: 0;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #f5f5f4;
+  color: #57534e;
+  font-size: 12px;
+  font-weight: 600;
+}
+.understanding-check__status.is-correct { background: #dcfce7; color: #15803d; }
+.understanding-check__status.is-wrong { background: #fee2e2; color: #b91c1c; }
+.understanding-check__status.is-skipped { background: #fef3c7; color: #92400e; }
+
+.understanding-check__hint {
+  margin: 8px 0 0;
+  color: #57534e;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* The exercise itself, in the same white inset box as the code to fill in. */
+.understanding-check__body {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border: 1px solid #e7e5e4;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #1c1917;
+}
 
 .understanding-check__question {
-  margin: 0.7rem 0 0.65rem;
-  color: #0f172a;
-  font-size: 0.95rem;
+  margin: 0 0 10px;
+  color: #1c1917;
+  font-size: 14px;
+  font-weight: 600;
   line-height: 1.55;
 }
 
 .understanding-check__options {
   display: grid;
-  gap: 0.45rem;
+  gap: 6px;
 }
 
 .understanding-check__option {
   display: flex;
   align-items: flex-start;
-  gap: 0.65rem;
+  gap: 10px;
   width: 100%;
-  padding: 0.55rem 0.7rem;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  background: #fff;
-  color: #0f172a;
+  padding: 7px 10px;
+  border: 1px solid #e7e5e4;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1c1917;
+  font: inherit;
+  font-size: 13.5px;
   text-align: left;
   cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
 }
 
+/* The answer letter reads like a blank in the guided exercise. */
 .understanding-check__option span {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 1.55rem;
-  height: 1.55rem;
-  border-radius: 999px;
-  background: #fff7ed;
-  color: #9a3412;
-  font-size: 0.78rem;
+  min-width: 26px;
+  height: 24px;
+  border: 1px solid #d6d3d1;
+  border-bottom: 2px solid #a8a29e;
+  border-radius: 6px;
+  background: #fffbeb;
+  color: #44403c;
+  font-family: var(--font-mono);
+  font-size: 12px;
   font-weight: 700;
 }
 
 .understanding-check__option em {
   font-style: normal;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
-.understanding-check__option:hover,
+@media (hover: hover) and (pointer: fine) {
+  .understanding-check__option:hover:not(:disabled) {
+    border-color: #fdba74;
+    background: #fff7ed;
+  }
+}
+
+.understanding-check__option:focus-visible {
+  outline: 2px solid #f37021;
+  outline-offset: 1px;
+}
+
 .understanding-check__option.is-selected {
-  border-color: #fdba74;
+  border-color: #f37021;
   background: #fff7ed;
+}
+
+.understanding-check__option.is-selected span {
+  border-color: #f37021;
+  background: #f37021;
+  color: #ffffff;
 }
 
 .understanding-check__option:disabled {
   cursor: default;
 }
 
-.understanding-check__option.is-correct {
-  border-color: #86efac;
-  background: #f0fdf4;
-}
-
-.understanding-check__option.is-wrong {
-  border-color: #fca5a5;
-  background: #fef2f2;
-}
-
+.understanding-check__option.is-correct,
 .understanding-check__option.is-correct:hover {
-  border-color: #86efac;
-  background: #f0fdf4;
+  border-color: #16a34a;
+  background: #dcfce7;
+  color: #166534;
 }
 
+.understanding-check__option.is-correct span {
+  border-color: #16a34a;
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.understanding-check__option.is-wrong,
 .understanding-check__option.is-wrong:hover {
-  border-color: #fca5a5;
-  background: #fef2f2;
+  border-color: #dc2626;
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.understanding-check__option.is-wrong span {
+  border-color: #dc2626;
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.understanding-check__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.understanding-check__submit {
+  min-height: 34px;
+  padding: 4px 14px;
+  border: 1px solid #d6d3d1;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #1c1917;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.understanding-check__submit:hover:not(:disabled),
+.understanding-check__submit:focus-visible:not(:disabled) {
+  border-color: #f37021;
+  background: #fff7ed;
+}
+
+.understanding-check__submit:disabled {
+  cursor: default;
+  opacity: 0.55;
 }
 
 .understanding-check__result {
-  margin-top: 0.7rem;
-  padding: 0.65rem 0.75rem;
-  border-radius: 12px;
-  background: #fff;
-  border: 1px solid #e2e8f0;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid #e7e5e4;
+  border-radius: 10px;
+  background: #ffffff;
 }
 
 .understanding-check__result.is-correct {
@@ -136,13 +216,15 @@
 
 .understanding-check__result strong {
   display: block;
-  font-size: 0.88rem;
+  color: #1c1917;
+  font-size: 13.5px;
 }
 
-.understanding-check__result p {
-  margin: 0.3rem 0 0;
-  color: #334155;
-  font-size: 0.86rem;
+.understanding-check__result p,
+.understanding-check__result > span {
+  margin: 4px 0 0;
+  color: #57534e;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -180,40 +262,52 @@
   font-size: 0.92rem;
 }
 
+/* Dark mode mirrors GuidedPracticeFill: dark card, light inset exercise box. */
 :is(.app-container.dark, body.theme-dark) .understanding-check {
-  border-color: var(--color-card-border);
-  border-left-color: #f37021;
-  background: var(--color-surface-subtle);
+  border-color: #44403c;
+  background: #1c1917;
 }
 
-:is(.app-container.dark, body.theme-dark) .understanding-check__header,
-:is(.app-container.dark, body.theme-dark) .understanding-check__question,
-:is(.app-container.dark, body.theme-dark) .understanding-check__option,
-:is(.app-container.dark, body.theme-dark) .understanding-check__result strong {
-  color: #ececec;
+:is(.app-container.dark, body.theme-dark) .understanding-check__hint,
+:is(.app-container.dark, body.theme-dark) .understanding-check__progress {
+  color: #d6d3d1;
 }
 
-:is(.app-container.dark, body.theme-dark) .understanding-check__header span,
-:is(.app-container.dark, body.theme-dark) .understanding-check__result p {
-  color: #a1a1aa;
+:is(.app-container.dark, body.theme-dark) .understanding-check__status {
+  background: #292524;
+  color: #e7e5e4;
 }
 
-:is(.app-container.dark, body.theme-dark) .understanding-check__option,
+:is(.app-container.dark, body.theme-dark) .understanding-check__submit {
+  border-color: #57534e;
+  background: #292524;
+  color: #fafaf9;
+}
+
 :is(.app-container.dark, body.theme-dark) .understanding-check__result {
-  border-color: #2a2a2a;
-  background: #171717;
+  border-color: #44403c;
+  background: #292524;
 }
 
-:is(.app-container.dark, body.theme-dark) .understanding-check__option span {
-  background: #1e1b4b;
-  color: #c7d2fe;
+:is(.app-container.dark, body.theme-dark) .understanding-check__result strong {
+  color: #fafaf9;
 }
 
-:is(.app-container.dark, body.theme-dark) .understanding-check__option:hover,
-:is(.app-container.dark, body.theme-dark) .understanding-check__option.is-selected {
-  border-color: #4338ca;
-  background: #1e1b4b;
+:is(.app-container.dark, body.theme-dark) .understanding-check__result p,
+:is(.app-container.dark, body.theme-dark) .understanding-check__result > span {
+  color: #d6d3d1;
 }
+
+:is(.app-container.dark, body.theme-dark) .understanding-check__result.is-correct {
+  border-color: rgba(74, 222, 128, 0.45);
+  background: rgba(74, 222, 128, 0.12);
+}
+
+:is(.app-container.dark, body.theme-dark) .understanding-check__result.is-wrong {
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(248, 113, 113, 0.12);
+}
+
 /* Dark mode: tinted status surfaces (from the dark-mode audit). */
 body.theme-dark .understanding-check__ask {
   background: rgba(147, 197, 253, 0.14);
