@@ -8,6 +8,7 @@ import com.ragapi.repository.CourseEnrollmentRepository;
 import com.ragapi.repository.CourseRepository;
 import com.ragapi.harness.curriculum.CourseCurriculumOverviewService;
 import com.ragapi.service.course.CourseDeletionService;
+import com.ragapi.service.notification.RealtimeEventService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.AllArgsConstructor;
@@ -43,6 +44,7 @@ public class CourseController {
     private final CourseEnrollmentRepository enrollmentRepository;
     private final CourseDeletionService courseDeletionService;
     private final CourseCurriculumOverviewService curriculumOverviewService;
+    private final RealtimeEventService realtimeEvents;
 
     @PostMapping({"/academic/courses", "/admin/courses"})
     @Operation(summary = "Create or update a course")
@@ -51,7 +53,8 @@ public class CourseController {
             return ResponseEntity.badRequest().body(Map.of("error", "courseId is required"));
         }
 
-        Course course = courseRepository.findByCourseId(request.getCourseId().trim())
+        var existing = courseRepository.findByCourseId(request.getCourseId().trim());
+        Course course = existing
                 .orElseGet(() -> Course.builder()
                         .id(UUID.randomUUID().toString())
                         .createdAt(LocalDateTime.now())
@@ -77,6 +80,8 @@ public class CourseController {
         if (syllabusChanged && description != null && curriculumOverviewService != null) {
             curriculumOverviewService.refreshLearningGuide(saved);
         }
+        publishAcademicEvent(existing.isPresent() ? "COURSE_UPDATED" : "COURSE_CREATED",
+                "COURSE", saved.getCourseId(), saved.getStatus(), saved.getCourseId(), null);
         return ResponseEntity.ok(saved);
     }
 
@@ -131,7 +136,9 @@ public class CourseController {
         }
         if (cascade) {
             try {
-                return ResponseEntity.ok(courseDeletionService.deleteCourseCascade(course));
+                Object result = courseDeletionService.deleteCourseCascade(course);
+                publishCourseDeleted(courseId);
+                return ResponseEntity.ok(result);
             } catch (IOException e) {
                 Map<String, Object> response = new LinkedHashMap<>();
                 response.put("code", "COURSE_CASCADE_DELETE_FAILED");
@@ -141,6 +148,7 @@ public class CourseController {
             }
         }
         courseRepository.delete(course);
+        publishCourseDeleted(courseId);
         return ResponseEntity.ok(Map.of("status", "DELETED", "courseId", courseId));
     }
     @GetMapping({"/academic/mentors/{teacherId}/courses", "/mentors/{teacherId}/courses"})
@@ -183,6 +191,10 @@ public class CourseController {
                 enrollment.setUpdatedAt(now);
             }
             enrollmentRepository.saveAll(enrollments);
+            publishAcademicEvent("CLASS_SECTION_UPDATED", "CLASS_SECTION",
+                    courseId + "/" + classId, "COMPLETED", courseId, classId);
+            publishAcademicEvent("ENROLLMENT_UPDATED", "ENROLLMENT",
+                    courseId + "/" + classId, "COMPLETED", courseId, classId);
 
             Map<String, Object> response = new LinkedHashMap<>();
             response.put("status", "COMPLETED");
@@ -226,6 +238,9 @@ public class CourseController {
                 enrollment.setUpdatedAt(now);
             }
             enrollmentRepository.saveAll(enrollments);
+            publishAcademicEvent("COURSE_UPDATED", "COURSE", courseId, "COMPLETED", courseId, null);
+            publishAcademicEvent("CLASS_SECTION_UPDATED", "CLASS_SECTION", courseId, "COMPLETED", courseId, null);
+            publishAcademicEvent("ENROLLMENT_UPDATED", "ENROLLMENT", courseId, "COMPLETED", courseId, null);
 
             Map<String, Object> response = new LinkedHashMap<>();
             response.put("status", "COMPLETED");
@@ -255,5 +270,22 @@ public class CourseController {
 
     private boolean isBlank(String value) {
         return value == null || value.isBlank();
+    }
+
+    /** Deleting a course also removes its class sections and enrollments. */
+    private void publishCourseDeleted(String courseId) {
+        publishAcademicEvent("COURSE_DELETED", "COURSE", courseId, "DELETED", courseId, null);
+        publishAcademicEvent("CLASS_SECTION_DELETED", "CLASS_SECTION", courseId, "DELETED", courseId, null);
+        publishAcademicEvent("ENROLLMENT_DELETED", "ENROLLMENT", courseId, "DELETED", courseId, null);
+    }
+
+    /** Lets every open admin academic screen refresh without a reload. */
+    private void publishAcademicEvent(String eventType, String entityType, String entityId,
+                                      String status, String courseId, String classId) {
+        if (realtimeEvents == null) return;
+        Map<String, Object> data = new LinkedHashMap<>();
+        if (courseId != null) data.put("courseId", courseId);
+        if (classId != null) data.put("classId", classId);
+        realtimeEvents.publishToRoles(List.of("ADMIN"), eventType, entityType, entityId, status, data);
     }
 }

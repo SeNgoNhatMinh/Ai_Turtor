@@ -72,8 +72,13 @@ public class ClassSectionController {
             return ResponseEntity.badRequest().body(Map.of("error", validationError));
         }
 
-        ClassSection section = upsertClassSection(request);
-        return ResponseEntity.ok(classSectionRepository.save(section));
+        boolean exists = classSectionRepository
+                .findByCourseIdAndClassId(request.getCourseId().trim(), request.getClassId().trim())
+                .isPresent();
+        ClassSection saved = classSectionRepository.save(upsertClassSection(request));
+        publishClassSectionEvent(exists ? "CLASS_SECTION_UPDATED" : "CLASS_SECTION_CREATED", saved.getCourseId(),
+                saved.getClassId(), saved.getStatus());
+        return ResponseEntity.ok(saved);
     }
 
     @PostMapping("/admin/courses/{courseId}/class-sections")
@@ -144,6 +149,7 @@ public class ClassSectionController {
             ));
         }
         classSectionRepository.delete(section);
+        publishClassSectionEvent("CLASS_SECTION_DELETED", courseId, classId, "DELETED");
         return ResponseEntity.ok(Map.of("status", "DELETED", "courseId", courseId, "classId", classId));
     }
     @GetMapping({"/academic/mentors/{teacherId}/class-sections", "/mentors/{teacherId}/class-sections", "/teachers/{teacherId}/classes"})
@@ -493,6 +499,20 @@ public class ClassSectionController {
         CourseEnrollment saved = courseEnrollmentRepository.save(enrollment);
         publishEnrollmentEvent(existing.isPresent() ? "ENROLLMENT_UPDATED" : "ENROLLMENT_CREATED", saved);
         return saved;
+    }
+
+    private void publishClassSectionEvent(String eventType, String courseId, String classId, String status) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        putIfPresent(data, "courseId", courseId);
+        putIfPresent(data, "classId", classId);
+        realtimeEvents.publishToRoles(
+                List.of("ADMIN"),
+                eventType,
+                "CLASS_SECTION",
+                courseId + "/" + classId,
+                status,
+                data
+        );
     }
 
     private void publishEnrollmentEvent(String eventType, CourseEnrollment enrollment) {

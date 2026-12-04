@@ -164,13 +164,20 @@ export function useAcademicRecords({
     loadStudentEnrollments();
   }, [loadClassSections, loadCourses, loadStudentEnrollments, selectedCourseId]);
 
+  // Every academic screen keeps its own class-section query per course (the
+  // enrollment form and lookup included), so refresh the changed course's
+  // sections wherever they are shown, not only the course picked here.
+  const refreshClassSectionsFor = useCallback((courseId) => queryClient.invalidateQueries({
+    queryKey: courseId
+      ? queryKeys.adminClassSections(courseId)
+      : ['admin', 'academic', 'class-sections'],
+  }), [queryClient]);
+
   useRealtimeEvent(REALTIME_EVENT_TYPES.academicEntity, (event) => {
     const type = event.type || '';
     if (type.startsWith('COURSE_')) loadCourses();
-    else if (type.startsWith('CLASS_SECTION_')) {
-      const eventCourseId = event.data?.courseId;
-      if (eventCourseId && selectedCourseId) loadClassSections(selectedCourseId);
-    } else if (type.startsWith('ENROLLMENT_')) loadStudentEnrollments();
+    else if (type.startsWith('CLASS_SECTION_')) refreshClassSectionsFor(event.data?.courseId);
+    else if (type.startsWith('ENROLLMENT_')) loadStudentEnrollments();
   });
 
   useRealtimeReconnect(invalidateAll);
