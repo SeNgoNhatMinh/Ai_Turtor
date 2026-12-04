@@ -124,8 +124,9 @@ function isGenericSessionTopic(text) {
 }
 
 function recordTime(record) {
-  const value = record?.updatedAt || record?.completedAt || record?.startedAt
-    || record?.createdAt || record?.sharedWithTeacherAt;
+  // The last real message first: updatedAt moves whenever a summary run touches the session.
+  const value = record?.lastMessageAt || record?.completedAt || record?.startedAt
+    || record?.createdAt || record?.sharedWithTeacherAt || record?.updatedAt;
   if (!value) return 0;
   const date = Array.isArray(value)
     ? new Date(value[0], (value[1] || 1) - 1, value[2] || 1, value[3] || 0, value[4] || 0)
@@ -143,6 +144,7 @@ export function sessionStatusLabel(status) {
   if (key === 'ACTIVE') return 'Đang học';
   if (key === 'COMPLETED') return 'Đã tổng kết';
   if (key === 'ABANDONED') return 'Dừng giữa chừng';
+  if (key === 'CONVERSATION') return 'Hội thoại';
   return 'Buổi học';
 }
 
@@ -164,7 +166,7 @@ export function sessionHeadline(session, fallbackTopics = []) {
   if (suggested && !isGenericSessionTopic(suggested)) return suggested;
   const fallback = fallbackTopics.find((item) => isShortStudyTopic(item));
   if (fallback) return fallback;
-  const when = formatTutorWhen(session?.updatedAt || session?.startedAt || session?.createdAt);
+  const when = formatTutorWhen(session?.lastMessageAt || session?.startedAt || session?.createdAt);
   return when ? `Học tự do · ${when}` : 'Học tự do';
 }
 

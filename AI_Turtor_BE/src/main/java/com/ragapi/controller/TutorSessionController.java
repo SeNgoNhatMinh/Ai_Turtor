@@ -188,7 +188,7 @@ public class TutorSessionController {
     ) {
         try {
             requireSameRequesterOrAdmin(teacherId, authentication);
-            TutorSession session = sessionService.getSession(sessionId);
+            TutorSession session = sessionService.getListedChat(sessionId);
             accessGuard.allowTeacherForStudentTranscript(
                     requesterId(authentication), requesterRole(authentication),
                     session.getStudentId(), session.getCourseId(), session.getClassId());

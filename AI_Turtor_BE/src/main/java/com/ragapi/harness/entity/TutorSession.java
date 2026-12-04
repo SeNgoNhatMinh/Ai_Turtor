@@ -32,6 +32,11 @@ public class TutorSession {
     private String studentEmail;
     @Transient
     private Integer studentTurnCount;
+    /** First and last real chat message across the conversations (computed for teacher lists). */
+    @Transient
+    private LocalDateTime firstMessageAt;
+    @Transient
+    private LocalDateTime lastMessageAt;
     private String courseId;
     private String classId;
     private String topic;

@@ -47,6 +47,11 @@ public class TutorSessionSummary {
     @Builder.Default
     private List<String> conversationIds = new ArrayList<>();
     private Integer studentTurnCount;
+    /** First and last real chat message across the conversations (computed for teacher lists). */
+    @Transient
+    private LocalDateTime firstMessageAt;
+    @Transient
+    private LocalDateTime lastMessageAt;
     private String generationMethod;
     private LocalDateTime createdAt;
     private LocalDateTime sharedWithTeacherAt;

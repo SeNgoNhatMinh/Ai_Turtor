@@ -40,6 +40,16 @@ public interface AiMessageRepository extends MongoRepository<AiMessage, String> 
     })
     List<ConversationMessageCount> countPerConversationByRole(Collection<String> conversationIds, String role);
 
+    /** Student turns (STUDENT or legacy USER), message count and first/last time per conversation. */
+    @Aggregation(pipeline = {
+            "{ '$match': { 'conversationId': { '$in': ?0 } } }",
+            "{ '$group': { '_id': '$conversationId', "
+                    + "'studentTurns': { '$sum': { '$cond': [ { '$in': [ '$role', [ 'STUDENT', 'USER' ] ] }, 1, 0 ] } }, "
+                    + "'messages': { '$sum': 1 }, "
+                    + "'firstAt': { '$min': '$createdAt' }, 'lastAt': { '$max': '$createdAt' } } }"
+    })
+    List<ConversationActivity> activityPerConversation(Collection<String> conversationIds);
+
     List<AiMessage> findByConversationIdInAndRoleIn(List<String> conversationIds, List<String> roles);
 
     @Query(value = "{ 'conversationId': { '$in': ?0 } }", sort = "{ 'createdAt': 1, 'role': -1 }")

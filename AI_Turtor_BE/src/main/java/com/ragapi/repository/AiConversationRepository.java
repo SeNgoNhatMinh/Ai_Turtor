@@ -20,5 +20,7 @@ public interface AiConversationRepository extends MongoRepository<AiConversation
 
     Optional<AiConversation> findByIdAndUserId(String id, String userId);
 
+    List<AiConversation> findByCourseId(String courseId);
+
     void deleteByIdAndUserId(String id, String userId);
 }

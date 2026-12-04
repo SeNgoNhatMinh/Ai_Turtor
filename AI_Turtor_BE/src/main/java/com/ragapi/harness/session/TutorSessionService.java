@@ -39,6 +39,7 @@ public class TutorSessionService {
     private final TutorSessionSummaryRepository summaryRepository;
     private final StudentCourseMemoryRepository memoryRepository;
     private final AiMessageRepository messageRepository;
+    private final com.ragapi.repository.AiConversationRepository conversationRepository;
     private final AiConversationService conversationService;
     private final ChapterOutlineService chapterOutlineService;
     private final CourseCurriculumOverviewService curriculumOverviewService;
@@ -167,28 +168,164 @@ public class TutorSessionService {
         return summary;
     }
 
+    /**
+     * Summaries the teacher can open, backed by real messages: a summary whose conversations
+     * hold no student turn is not listed, and turns/times come from the messages themselves.
+     */
     public List<TutorSessionSummary> listTeacherSummaries(String courseId, String classId) {
         String safeCourseId = requireText(courseId, "courseId");
         String safeClassId = requireText(classId, "classId");
         List<TutorSessionSummary> summaries = summaryRepository.findByCourseIdAndClassIdOrderByCreatedAtDesc(
                 safeCourseId, safeClassId);
         Map<String, CourseEnrollment> roster = classRosterService.indexClassStudents(safeCourseId, safeClassId);
-        summaries.forEach(summary -> attachStudentIdentity(summary, roster));
-        return summaries;
+        Map<String, com.ragapi.repository.ConversationActivity> activity = activityOf(
+                summaries.stream().map(TutorSessionSummary::getConversationIds).toList());
+        List<TutorSessionSummary> real = new ArrayList<>();
+        for (TutorSessionSummary summary : summaries) {
+            ChatActivity chat = ChatActivity.of(summary.getConversationIds(), activity);
+            if (chat.studentTurns() == 0) continue;
+            attachStudentIdentity(summary, roster);
+            summary.setStudentTurnCount(chat.studentTurns());
+            summary.setFirstMessageAt(chat.firstAt());
+            summary.setLastMessageAt(chat.lastAt());
+            real.add(summary);
+        }
+        real.sort(java.util.Comparator.comparing(TutorSessionSummary::getLastMessageAt,
+                java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder())));
+        return real;
     }
 
+    /**
+     * Study sessions the teacher can open, as they are in the chat history: sessions with no
+     * student turn (empty or deleted conversations) are dropped, sessions over the same
+     * conversations are listed once, and turns/times come from the real messages — never from
+     * updatedAt, which a later summary run moves to "now".
+     */
     public List<TutorSession> listTeacherSessions(String courseId, String classId) {
         String safeCourseId = requireText(courseId, "courseId");
         String safeClassId = requireText(classId, "classId");
         List<TutorSession> sessions = sessionRepository.findByCourseIdAndClassIdOrderByUpdatedAtDesc(
                 safeCourseId, safeClassId);
         Map<String, CourseEnrollment> roster = classRosterService.indexClassStudents(safeCourseId, safeClassId);
-        Map<String, Long> studentTurns = studentTurnsPerConversation(sessions);
-        sessions.forEach(session -> {
+        Map<String, com.ragapi.repository.ConversationActivity> activity = activityOf(
+                sessions.stream().map(TutorSession::getConversationIds).toList());
+        Map<String, TutorSession> byChat = new java.util.LinkedHashMap<>();
+        for (TutorSession session : sessions) {
+            ChatActivity chat = ChatActivity.of(session.getConversationIds(), activity);
+            if (chat.studentTurns() == 0) continue;
             attachStudentIdentity(session, roster);
-            session.setStudentTurnCount(countStudentTurns(session, studentTurns));
-        });
-        return sessions;
+            session.setStudentTurnCount(chat.studentTurns());
+            session.setFirstMessageAt(chat.firstAt());
+            session.setLastMessageAt(chat.lastAt());
+            String key = session.getStudentId() + "|" + String.join(",", chat.conversationIds());
+            TutorSession kept = byChat.get(key);
+            if (kept == null || isNewer(session, kept)) {
+                byChat.put(key, session);
+            }
+        }
+        List<TutorSession> real = new ArrayList<>(byChat.values());
+        real.addAll(conversationsOutsideSessions(safeCourseId, safeClassId, roster, real));
+        real.sort(java.util.Comparator.comparing(TutorSession::getLastMessageAt,
+                java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder())));
+        return real;
+    }
+
+    /** Prefix of a listed chat that is a plain conversation, not a recorded study session. */
+    public static final String CONVERSATION_PREFIX = "conv:";
+    public static final String STATUS_CONVERSATION = "CONVERSATION";
+
+    /**
+     * The student's real conversations in this class that no listed session covers. Most chats
+     * never get a study session, so without these the teacher missed most of the history.
+     */
+    private List<TutorSession> conversationsOutsideSessions(
+            String courseId, String classId, Map<String, CourseEnrollment> roster, List<TutorSession> listed) {
+        if (conversationRepository == null) return List.of();
+        java.util.Set<String> covered = new java.util.HashSet<>();
+        listed.forEach(session -> covered.addAll(session.getConversationIds()));
+        List<com.ragapi.entity.AiConversation> conversations = conversationRepository.findByCourseId(courseId).stream()
+                .filter(conversation -> conversation.getId() != null && !covered.contains(conversation.getId()))
+                .filter(conversation -> inClass(conversation, classId, roster))
+                .toList();
+        Map<String, com.ragapi.repository.ConversationActivity> activity = activityOf(
+                conversations.stream().map(conversation -> List.of(conversation.getId())).toList());
+        List<TutorSession> extra = new ArrayList<>();
+        for (com.ragapi.entity.AiConversation conversation : conversations) {
+            ChatActivity chat = ChatActivity.of(List.of(conversation.getId()), activity);
+            if (chat.studentTurns() == 0) continue;
+            TutorSession session = conversationSession(conversation, classId);
+            attachStudentIdentity(session, roster);
+            session.setStudentTurnCount(chat.studentTurns());
+            session.setFirstMessageAt(chat.firstAt());
+            session.setLastMessageAt(chat.lastAt());
+            extra.add(session);
+        }
+        return extra;
+    }
+
+    private static boolean inClass(com.ragapi.entity.AiConversation conversation, String classId,
+                                   Map<String, CourseEnrollment> roster) {
+        String own = conversation.getClassId();
+        if (own != null && !own.isBlank()) return own.trim().equalsIgnoreCase(classId);
+        return conversation.getUserId() != null && roster.containsKey(conversation.getUserId());
+    }
+
+    /** A read-only session view of one conversation; never saved. */
+    private static TutorSession conversationSession(com.ragapi.entity.AiConversation conversation, String classId) {
+        TutorSession session = new TutorSession();
+        session.setId(CONVERSATION_PREFIX + conversation.getId());
+        session.setStudentId(conversation.getUserId());
+        session.setCourseId(conversation.getCourseId());
+        session.setClassId(conversation.getClassId() == null || conversation.getClassId().isBlank()
+                ? classId : conversation.getClassId());
+        session.setTopic(conversation.getTitle());
+        session.setStatus(STATUS_CONVERSATION);
+        session.setConversationIds(new ArrayList<>(List.of(conversation.getId())));
+        session.setStartedAt(conversation.getCreatedAt());
+        session.setUpdatedAt(conversation.getLastMessageAt() != null
+                ? conversation.getLastMessageAt() : conversation.getUpdatedAt());
+        return session;
+    }
+
+    private static boolean isNewer(TutorSession candidate, TutorSession kept) {
+        LocalDateTime a = candidate.getUpdatedAt();
+        LocalDateTime b = kept.getUpdatedAt();
+        return a != null && (b == null || a.isAfter(b));
+    }
+
+    private Map<String, com.ragapi.repository.ConversationActivity> activityOf(List<List<String>> idLists) {
+        java.util.Set<String> ids = idLists.stream()
+                .filter(Objects::nonNull)
+                .flatMap(List::stream)
+                .filter(id -> id != null && !id.isBlank())
+                .collect(java.util.stream.Collectors.toSet());
+        if (ids.isEmpty()) return Map.of();
+        Map<String, com.ragapi.repository.ConversationActivity> byId = new java.util.HashMap<>();
+        for (var row : messageRepository.activityPerConversation(ids)) {
+            if (row != null && row.getConversationId() != null) byId.put(row.getConversationId(), row);
+        }
+        return byId;
+    }
+
+    /** Real activity of the conversations behind one session or summary. */
+    private record ChatActivity(List<String> conversationIds, int studentTurns,
+                                LocalDateTime firstAt, LocalDateTime lastAt) {
+        static ChatActivity of(List<String> ids,
+                               Map<String, com.ragapi.repository.ConversationActivity> activity) {
+            List<String> live = new ArrayList<>();
+            long turns = 0;
+            LocalDateTime first = null;
+            LocalDateTime last = null;
+            for (String id : ids == null ? List.<String>of() : ids.stream().distinct().sorted().toList()) {
+                var row = id == null ? null : activity.get(id);
+                if (row == null || row.getMessages() == 0) continue;
+                live.add(id);
+                turns += row.getStudentTurns();
+                if (row.getFirstAt() != null && (first == null || row.getFirstAt().isBefore(first))) first = row.getFirstAt();
+                if (row.getLastAt() != null && (last == null || row.getLastAt().isAfter(last))) last = row.getLastAt();
+            }
+            return new ChatActivity(live, (int) turns, first, last);
+        }
     }
 
     public List<TutorSession> listStudentSessions(String studentId, String courseId) {
@@ -198,6 +335,11 @@ public class TutorSessionService {
 
     public TutorSession getSession(String sessionId) {
         return requireSession(sessionId);
+    }
+
+    /** A chat from the teacher list: a study session or a "conv:" conversation. Read-only. */
+    public TutorSession getListedChat(String sessionId) {
+        return requireListedChat(sessionId);
     }
 
     /**
@@ -302,7 +444,7 @@ public class TutorSessionService {
     }
 
     public List<AiMessage> getSessionTranscript(String sessionId) {
-        TutorSession session = requireSession(sessionId);
+        TutorSession session = requireListedChat(sessionId);
         return transcriptForConversations(session.getConversationIds());
     }
 
@@ -565,6 +707,17 @@ public class TutorSessionService {
                 .orElseThrow(() -> new IllegalArgumentException("Tutor session not found"));
     }
 
+    /** Read-only lookup for the teacher view: also resolves a listed "conv:" conversation. */
+    private TutorSession requireListedChat(String id) {
+        String safeId = requireText(id, "sessionId");
+        if (safeId.startsWith(CONVERSATION_PREFIX) && conversationRepository != null) {
+            return conversationRepository.findById(safeId.substring(CONVERSATION_PREFIX.length()))
+                    .map(conversation -> conversationSession(conversation, conversation.getClassId()))
+                    .orElseThrow(() -> new IllegalArgumentException("Tutor session not found"));
+        }
+        return requireSession(safeId);
+    }
+
     private List<String> firstNonEmpty(List<String> first, List<String> second, int size) {
         List<String> selected = first != null && !first.isEmpty() ? first : second;
         return limit(selected, size);
@@ -595,38 +748,6 @@ public class TutorSessionService {
         CourseEnrollment identity = classRosterService.resolveStudent(
                 session.getStudentId(), session.getCourseId(), session.getClassId(), roster);
         classRosterService.copyIdentity(identity, session);
-    }
-
-    /** Student messages for every conversation of these sessions, counted in a single aggregation. */
-    private Map<String, Long> studentTurnsPerConversation(List<TutorSession> sessions) {
-        java.util.Set<String> conversationIds = sessions.stream()
-                .filter(Objects::nonNull)
-                .map(TutorSession::getConversationIds)
-                .filter(Objects::nonNull)
-                .flatMap(List::stream)
-                .filter(id -> id != null && !id.isBlank())
-                .collect(java.util.stream.Collectors.toSet());
-        if (conversationIds.isEmpty()) {
-            return Map.of();
-        }
-        Map<String, Long> counts = new java.util.HashMap<>();
-        for (var row : messageRepository.countPerConversationByRole(conversationIds, "STUDENT")) {
-            if (row != null && row.getConversationId() != null) {
-                counts.put(row.getConversationId(), row.getCount());
-            }
-        }
-        return counts;
-    }
-
-    private static int countStudentTurns(TutorSession session, Map<String, Long> studentTurns) {
-        if (session == null || session.getConversationIds() == null) {
-            return 0;
-        }
-        return (int) session.getConversationIds().stream()
-                .filter(Objects::nonNull)
-                .distinct()
-                .mapToLong(id -> studentTurns.getOrDefault(id, 0L))
-                .sum();
     }
 
     private List<AiMessage> transcriptForConversations(List<String> conversationIds) {

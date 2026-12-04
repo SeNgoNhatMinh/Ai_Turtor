@@ -32,10 +32,17 @@ const EMPTY_LIST = [];
 // First page of the recent-chat drawer. "Hiển thị thêm" reveals the next page.
 const RECENT_CHAT_LIMIT = 5;
 
+/** When the chat really happened: its last message, not updatedAt (moved by summary runs). */
+function chatWhen(item) {
+  return item?.lastMessageAt || item?.createdAt || item?.sharedWithTeacherAt || item?.startedAt || item?.updatedAt;
+}
+
 function chatTimestamp(item) {
-  return new Date(
-    item?.updatedAt || item?.createdAt || item?.sharedWithTeacherAt || item?.startedAt || 0,
-  ).getTime();
+  const value = chatWhen(item);
+  const date = Array.isArray(value)
+    ? new Date(value[0], (value[1] || 1) - 1, value[2] || 1, value[3] || 0, value[4] || 0, value[5] || 0)
+    : new Date(value || 0);
+  return Number.isNaN(date.getTime()) ? 0 : date.getTime();
 }
 
 /** Sessions + teacher summaries, newest first — the "đoạn chat" list on the student card. */
@@ -310,7 +317,8 @@ export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId
   };
 
   const renderStudentRow = (student) => {
-    const chatCount = Math.min(collectRecentChats(student).length, RECENT_CHAT_LIMIT);
+    // The real total; the drawer then shows the newest few and "Hiển thị thêm".
+    const chatCount = collectRecentChats(student).length;
     const status = studentTileStatus(student);
     const name = studentDisplayName(student);
     return (
@@ -348,7 +356,7 @@ export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId
             onClick={() => openStudent(student, "chats")}
             aria-label={chatCount === 0
               ? `${name} chưa có đoạn chat`
-              : `Xem ${chatCount} đoạn chat gần nhất của ${name}`}
+              : `Xem ${chatCount} đoạn chat của ${name}`}
           >
             <MessageSquareText size={12} aria-hidden="true" />
             {chatCount === 0 ? "Chưa có chat" : `${chatCount} đoạn chat`}
@@ -598,9 +606,7 @@ export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId
                           {" · "}
                           {item.studentTurnCount || 0} lượt
                           {item._chatKind === "summary" ? ` · ${supportLevelLabel(item.supportLevel)}` : ""}
-                          {formatTutorWhen(item.updatedAt || item.createdAt || item.sharedWithTeacherAt || item.startedAt)
-                            ? ` · ${formatTutorWhen(item.updatedAt || item.createdAt || item.sharedWithTeacherAt || item.startedAt)}`
-                            : ""}
+                          {formatTutorWhen(chatWhen(item)) ? ` · ${formatTutorWhen(chatWhen(item))}` : ""}
                         </span>
                       </div>
                       {item._chatKind === "summary" && item.summaryText ? <p>{item.summaryText}</p> : null}
