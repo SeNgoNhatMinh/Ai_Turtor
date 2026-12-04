@@ -20,8 +20,12 @@ public class AiWorkerExecutorConfig {
     public ThreadPoolTaskExecutor aiWorkerExecutor(
             org.springframework.core.env.Environment environment
     ) {
-        int coreSize = environment.getProperty("ai.worker.pool.core-size", Integer.class, 3);
-        int maxSize = environment.getProperty("ai.worker.pool.max-size", Integer.class, 6);
+        // A ThreadPoolExecutor only grows past its core size once the queue is FULL, so a small
+        // core with a roomy queue ran just core-size workers: with 3, a second student's lesson
+        // waited behind the first one's. Each chat turn needs up to 3 workers (W1, then W2 || W3),
+        // so 6 covers ~3 students at once; kept small for a laptop host. Idle threads time out.
+        int coreSize = environment.getProperty("ai.worker.pool.core-size", Integer.class, 6);
+        int maxSize = environment.getProperty("ai.worker.pool.max-size", Integer.class, 8);
         int queueCapacity = environment.getProperty("ai.worker.pool.queue-capacity", Integer.class, 24);
 
         if (coreSize < 1 || maxSize < coreSize || queueCapacity < 1) {
@@ -33,6 +37,8 @@ public class AiWorkerExecutorConfig {
         executor.setCorePoolSize(coreSize);
         executor.setMaxPoolSize(maxSize);
         executor.setQueueCapacity(queueCapacity);
+        executor.setAllowCoreThreadTimeOut(true);
+        executor.setKeepAliveSeconds(60);
         executor.setThreadNamePrefix("ai-worker-");
         executor.setWaitForTasksToCompleteOnShutdown(true);
         executor.setAwaitTerminationSeconds(10);

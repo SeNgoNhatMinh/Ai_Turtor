@@ -16,7 +16,9 @@ public class RagRetrievalExecutorConfiguration {
 
     @Bean(name = "ragRetrievalExecutor")
     public Executor ragRetrievalExecutor(
-            @Value("${rag.retrieval.parallel.core-pool-size:3}") int corePoolSize,
+            // Core, not max, is what runs before the queue fills: keep it large enough that
+            // several students' vector and keyword searches run side by side.
+            @Value("${rag.retrieval.parallel.core-pool-size:4}") int corePoolSize,
             @Value("${rag.retrieval.parallel.max-pool-size:6}") int maxPoolSize,
             @Value("${rag.retrieval.parallel.queue-capacity:64}") int queueCapacity
     ) {
@@ -24,6 +26,8 @@ public class RagRetrievalExecutorConfiguration {
         executor.setCorePoolSize(Math.max(1, corePoolSize));
         executor.setMaxPoolSize(Math.max(Math.max(1, corePoolSize), maxPoolSize));
         executor.setQueueCapacity(Math.max(1, queueCapacity));
+        executor.setAllowCoreThreadTimeOut(true);
+        executor.setKeepAliveSeconds(60);
         executor.setThreadNamePrefix("rag-retrieval-");
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
         executor.setTaskDecorator(mdcTaskDecorator());
