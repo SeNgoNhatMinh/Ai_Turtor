@@ -59,7 +59,7 @@ public class CourseAnswerGenerationStageService {
                 prepared.courseId(),
                 request.classId(),
                 hasText(request.baselineDraftAnswer()),
-                request.pedagogicalContext(),
+                withStrategyInstruction(request),
                 request.learnerMemoryContext(),
                 request.teachingMode(),
                 prepared.understandingRemediation(),
@@ -250,7 +250,8 @@ public class CourseAnswerGenerationStageService {
                     .build();
             if (!prepared.skipAnswerCache()) {
                 answerCacheService.storeRagAnswerAsync(
-                        prepared.courseId(), request.classId(), prepared.question(), generated);
+                        prepared.courseId(), request.classId(), prepared.question(), generated,
+                        request.teachingStrategyCode());
             }
             return generated;
         } catch (ChatGenerationGate.GenerationCancelledException cancelled) {
@@ -688,4 +689,14 @@ public class CourseAnswerGenerationStageService {
         ).replace("NUMBERED_BOLD_TITLES", NumberedTitlePrompt.RULE);
     }
 
+
+    /** A shared answer's strategy instruction leads the pedagogical context, like a personal one does. */
+    static String withStrategyInstruction(CourseAnswerRequest request) {
+        String instruction = request.teachingStrategyInstruction();
+        String pedagogical = request.pedagogicalContext();
+        if (instruction == null || instruction.isBlank()) {
+            return pedagogical;
+        }
+        return pedagogical == null || pedagogical.isBlank() ? instruction : instruction + "\n" + pedagogical;
+    }
 }

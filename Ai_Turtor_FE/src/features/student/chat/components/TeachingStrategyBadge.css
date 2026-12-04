@@ -33,6 +33,26 @@
   background: #fff3df;
 }
 
+/* No strategy on this answer yet: quieter, dashed outline. */
+.tsb-chip.is-pending {
+  border-style: dashed;
+  border-color: #cbd5e1;
+  background: #f8fafc;
+  color: #475569;
+}
+
+.tsb-chip.is-pending:hover,
+.tsb-chip.is-pending:focus-visible {
+  border-color: #94a3b8;
+  background: #f1f5f9;
+}
+
+.tsb-current.is-pending {
+  border-style: dashed;
+  border-color: #cbd5e1;
+  background: #f8fafc;
+}
+
 .tsb-chip__state {
   padding: 1px 7px;
   border-radius: 999px;
@@ -277,6 +297,14 @@
   border-color: #92400e;
   background: rgba(146, 64, 14, 0.16);
   color: #fcd34d;
+}
+
+:is(.app-container.dark, body.theme-dark) .tsb-chip.is-pending,
+:is(.app-container.dark, body.theme-dark) .tsb-current.is-pending {
+  border-style: dashed;
+  border-color: #475569;
+  background: transparent;
+  color: #94a3b8;
 }
 
 :is(.app-container.dark, body.theme-dark) .tsb-current {

@@ -7,9 +7,21 @@ class TeachingStrategyInfo {
     this.exploring = false,
   });
 
+  /// Chip cho câu trả lời chưa áp dụng cách giảng nào.
+  static const pending = TeachingStrategyInfo(
+    code: '',
+    name: 'Chưa áp dụng',
+    reason:
+        'Câu này AI chưa áp dụng cách giảng riêng (ví dụ lời chào, lộ trình '
+        'học, câu hỏi cần giảng viên, hoặc AI chưa đủ dữ liệu để chọn). Trả lời '
+        'câu “Kiểm tra hiểu” để AI chọn cách giảng hợp với bạn.',
+  );
+
   final String code;
   final String name;
   final String reason;
+
+  bool get isPending => code.isEmpty;
 
   /// `true` khi AI còn đang áp dụng để lấy thêm kết quả kiểm tra;
   /// `false` khi cách này đã được chứng minh hợp với sinh viên.

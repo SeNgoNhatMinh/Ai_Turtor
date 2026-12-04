@@ -121,8 +121,17 @@ public class CanonicalTutorAnswerCacheService {
     }
 
     public Optional<CourseRagAnswer> lookupExactRagAnswer(String courseId, String classId, String question) {
+        return lookupExactRagAnswer(courseId, classId, question, null);
+    }
+
+    /**
+     * Exact lookup for one teaching-strategy variant. A blank strategy reads the strategy-neutral
+     * entries, so answers cached before strategies existed keep working.
+     */
+    public Optional<CourseRagAnswer> lookupExactRagAnswer(
+            String courseId, String classId, String question, String teachingStrategy) {
         long lookupStartedNanos = System.nanoTime();
-        String key = buildKey(courseId, classId, "RAG", question, null);
+        String key = ragKey(courseId, classId, question, teachingStrategy);
         Optional<CourseRagAnswer> redisAnswer = sharedRedisCache.get(
                 EXACT_RAG_CACHE, key, CourseRagAnswer.class);
         if (redisAnswer.isPresent()) {
@@ -172,10 +181,15 @@ public class CanonicalTutorAnswerCacheService {
     }
 
     public void storeRagAnswer(String courseId, String classId, String question, CourseRagAnswer answer) {
+        storeRagAnswer(courseId, classId, question, answer, null);
+    }
+
+    public void storeRagAnswer(
+            String courseId, String classId, String question, CourseRagAnswer answer, String teachingStrategy) {
         if (!shouldStoreRagAnswer(answer)) {
             return;
         }
-        String key = buildKey(courseId, classId, "RAG", question, null);
+        String key = ragKey(courseId, classId, question, teachingStrategy);
         rememberExactRagAnswer(
                 key,
                 courseId,
@@ -193,15 +207,21 @@ public class CanonicalTutorAnswerCacheService {
                 answer.getSources(),
                 answer.getSourceEvidence(),
                 answer.getGroundingType(),
-                embedQuestion(question)
+                embedQuestion(question),
+                normalizeStrategy(teachingStrategy)
         );
     }
 
     public void storeRagAnswerAsync(String courseId, String classId, String question, CourseRagAnswer answer) {
+        storeRagAnswerAsync(courseId, classId, question, answer, null);
+    }
+
+    public void storeRagAnswerAsync(
+            String courseId, String classId, String question, CourseRagAnswer answer, String teachingStrategy) {
         if (!shouldStoreRagAnswer(answer)) {
             return;
         }
-        String key = buildKey(courseId, classId, "RAG", question, null);
+        String key = ragKey(courseId, classId, question, teachingStrategy);
         rememberExactRagAnswer(
                 key,
                 courseId,
@@ -210,7 +230,7 @@ public class CanonicalTutorAnswerCacheService {
         );
         CompletableFuture.runAsync(() -> {
             try {
-                storeRagAnswer(courseId, classId, question, answer);
+                storeRagAnswer(courseId, classId, question, answer, teachingStrategy);
             } catch (Exception error) {
                 log.warn("Cannot persist tutor answer cache asynchronously for courseId={}: {}",
                         courseId, error.getMessage());
@@ -233,7 +253,8 @@ public class CanonicalTutorAnswerCacheService {
                 List.of("CODE"),
                 List.of(),
                 "AI_GENERAL_KNOWLEDGE",
-                hasText(code) ? null : embedQuestion(question)
+                hasText(code) ? null : embedQuestion(question),
+                null
         );
     }
 
@@ -243,6 +264,17 @@ public class CanonicalTutorAnswerCacheService {
             String question,
             double currentConfidence,
             List<String> currentSources
+    ) {
+        return lookupSemanticRagAnswer(courseId, classId, question, currentConfidence, currentSources, null);
+    }
+
+    public Optional<CourseRagAnswer> lookupSemanticRagAnswer(
+            String courseId,
+            String classId,
+            String question,
+            double currentConfidence,
+            List<String> currentSources,
+            String teachingStrategy
     ) {
         long lookupStartedNanos = System.nanoTime();
         if (!semanticEnabled || currentConfidence < MIN_STORE_CONFIDENCE) {
@@ -254,6 +286,7 @@ public class CanonicalTutorAnswerCacheService {
         }
         List<CanonicalTutorAnswer> candidates = loadSemanticCandidates(courseId, classId, "RAG");
         Optional<CanonicalTutorAnswer> best = candidates.stream()
+                .filter(entry -> sameStrategy(entry, teachingStrategy))
                 .filter(TutorAnswerCacheSeniorService::isUsableForStudents)
                 .filter(entry -> isAcademicRagCacheCandidate(entry, question, queryEmbedding, currentConfidence, currentSources))
                 .max(Comparator.comparingDouble(entry -> EmbeddingSimilarityUtil.cosineSimilarity(
@@ -285,6 +318,15 @@ public class CanonicalTutorAnswerCacheService {
             String classId,
             String question
     ) {
+        return lookupEarlySemanticRagAnswer(courseId, classId, question, null);
+    }
+
+    public Optional<CourseRagAnswer> lookupEarlySemanticRagAnswer(
+            String courseId,
+            String classId,
+            String question,
+            String teachingStrategy
+    ) {
         long lookupStartedNanos = System.nanoTime();
         if (!semanticEnabled) {
             return Optional.empty();
@@ -294,6 +336,7 @@ public class CanonicalTutorAnswerCacheService {
             return Optional.empty();
         }
         Optional<CanonicalTutorAnswer> best = loadSemanticCandidates(courseId, classId, "RAG").stream()
+                .filter(entry -> sameStrategy(entry, teachingStrategy))
                 .filter(TutorAnswerCacheSeniorService::isUsableForStudents)
                 .filter(entry -> !StudentFacingMessages.isInsufficientMaterialAnswer(entry.getAnswer()))
                 .filter(entry -> isEarlyAcademicRagCacheCandidate(entry, courseId, classId, question, queryEmbedding))
@@ -423,7 +466,8 @@ public class CanonicalTutorAnswerCacheService {
             List<String> sources,
             List<RagSourceEvidence> sourceEvidence,
             String groundingType,
-            List<Float> questionEmbedding
+            List<Float> questionEmbedding,
+            String teachingStrategy
     ) {
         if (!enabled) {
             return;
@@ -445,6 +489,7 @@ public class CanonicalTutorAnswerCacheService {
                 .set("sources", sources == null ? List.of() : sources)
                 .set("sourceEvidence", sourceEvidence == null ? List.of() : sourceEvidence)
                 .set("groundingType", groundingType)
+                .set("teachingStrategy", teachingStrategy)
                 .set("questionEmbedding",
                         questionEmbedding == null || questionEmbedding.isEmpty() ? null : questionEmbedding)
                 .set("expiresAt", now.plusHours(Math.max(1, ttlHours)))
@@ -562,6 +607,23 @@ public class CanonicalTutorAnswerCacheService {
         return !StudentFacingMessages.isUnavailableMessage(answer)
                 && !StudentFacingMessages.isInsufficientMaterialAnswer(answer)
                 && !TextSanitizer.isSystemFailureOrEscalationAnswer(answer);
+    }
+
+    /** The strategy rides in the key's code slot, so a neutral (blank) strategy keeps the old key. */
+    static String ragKey(String courseId, String classId, String question, String teachingStrategy) {
+        String strategy = normalizeStrategy(teachingStrategy);
+        return buildKey(courseId, classId, "RAG", question, strategy == null ? null : "strategy:" + strategy);
+    }
+
+    static String normalizeStrategy(String teachingStrategy) {
+        return teachingStrategy == null || teachingStrategy.isBlank()
+                ? null
+                : teachingStrategy.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private static boolean sameStrategy(CanonicalTutorAnswer entry, String teachingStrategy) {
+        return java.util.Objects.equals(
+                normalizeStrategy(entry.getTeachingStrategy()), normalizeStrategy(teachingStrategy));
     }
 
     static String buildKey(String courseId, String classId, String mode, String question, String codeSnippet) {

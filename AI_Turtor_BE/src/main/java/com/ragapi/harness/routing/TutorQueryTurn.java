@@ -703,15 +703,20 @@ class TutorQueryTurn {
             }
             // One primary explanation strategy, chosen from this student's own
             // understanding-check results (tried first, then the proven one).
-            if (!sharedAnswer && shouldChooseStrategy(state, refuseWorker, learningPathOnly)) {
+            // Shared answers get a strategy too: it shapes the prompt and picks the cache variant,
+            // so classmates on the same strategy still reuse one answer.
+            if (shouldChooseStrategy(state, refuseWorker, learningPathOnly)) {
                 state.strategyChoice = queries.strategyExperiments.choose(state.userId, state.courseId);
-                if (state.strategyChoice != null) {
+                if (state.strategyChoice != null && !sharedAnswer) {
                     String strategyBlock = primaryStrategyBlock(state.strategyChoice);
                     state.pedagogicalContext = state.pedagogicalContext.isBlank()
                             ? strategyBlock
                             : strategyBlock + "\n" + state.pedagogicalContext;
-                    log.info("Teaching strategy for {}/{}: {} ({})", state.userId, state.courseId,
-                            state.strategyChoice.code(), state.strategyChoice.exploring() ? "trying" : "proven");
+                }
+                if (state.strategyChoice != null) {
+                    log.info("Teaching strategy for {}/{}: {} ({}{})", state.userId, state.courseId,
+                            state.strategyChoice.code(), state.strategyChoice.exploring() ? "trying" : "proven",
+                            sharedAnswer ? ", shared answer" : "");
                 }
             }
             if ("LEARNING_PATH".equalsIgnoreCase(teachingMode)) {
@@ -780,8 +785,12 @@ class TutorQueryTurn {
                         state.question, state.courseId, state.intent.getSubIntent(),
                         state.pedagogicalContext, learnerContext, state.recentHistoryContext);
             } else if (sharedAnswer) {
-                state.ragAnswer = queries.courseAnswerService.askWithConfidence(
-                        state.question, state.courseId, state.classId, teachingMode, null);
+                state.ragAnswer = state.strategyChoice == null
+                        ? queries.courseAnswerService.askWithConfidence(
+                                state.question, state.courseId, state.classId, teachingMode, null)
+                        : queries.courseAnswerService.askSharedWithStrategy(
+                                state.question, state.courseId, state.classId, teachingMode,
+                                state.strategyChoice.code(), primaryStrategyBlock(state.strategyChoice));
             } else if (state.provenanceIntent != null) {
                 state.ragAnswer = queries.courseAnswerService.askWithImprovePlanContext(
                         state.question, state.courseId, state.classId, state.pedagogicalContext, learnerContext,
@@ -1002,11 +1011,13 @@ class TutorQueryTurn {
                 + "Do not name the strategy to the student.";
     }
 
-    /** Only an explanation actually written in the chosen strategy is tagged and credited. */
+    /**
+     * Only an explanation actually written in the chosen strategy is tagged and credited. Cache hits
+     * qualify: the answer cache is keyed by strategy, and personalized answers never read it.
+     */
     private static com.ragapi.service.chat.AiConversationService.TeachingStrategyTag strategyTag(TurnState state) {
         if (state.strategyChoice == null
                 || state.ragAnswer == null
-                || state.ragAnswer.getCacheHitMetadata() != null
                 || state.answer == null || state.answer.isBlank()
                 || StudentFacingMessages.isUnavailableMessage(state.answer)) {
             return null;

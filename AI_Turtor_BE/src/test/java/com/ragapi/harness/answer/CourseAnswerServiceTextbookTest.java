@@ -235,9 +235,9 @@ class CourseAnswerServiceTextbookTest {
                 .thenReturn(List.of());
         when(contextBudgetService.applyBudget(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(materialRepository.findAllById(any())).thenReturn(List.of());
-        when(answerCacheService.lookupExactRagAnswer(eq("PRJ301"), isNull(), anyString())).thenReturn(Optional.empty());
-        when(answerCacheService.lookupEarlySemanticRagAnswer(eq("PRJ301"), isNull(), anyString())).thenReturn(Optional.empty());
-        when(answerCacheService.lookupSemanticRagAnswer(eq("PRJ301"), isNull(), anyString(), any(Double.class), any()))
+        when(answerCacheService.lookupExactRagAnswer(eq("PRJ301"), isNull(), anyString(), isNull())).thenReturn(Optional.empty());
+        when(answerCacheService.lookupEarlySemanticRagAnswer(eq("PRJ301"), isNull(), anyString(), isNull())).thenReturn(Optional.empty());
+        when(answerCacheService.lookupSemanticRagAnswer(eq("PRJ301"), isNull(), anyString(), any(Double.class), any(), isNull()))
                 .thenReturn(Optional.empty());
         when(chatService.generate(anyString(), eq("Java EE vs Java SE")))
                 .thenReturn("Theo giao trinh, Java EE xay tren Java SE.");
@@ -352,9 +352,9 @@ class CourseAnswerServiceTextbookTest {
         when(contextBudgetService.applyBudget(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(materialRepository.findAllById(any())).thenReturn(List.of());
         when(courseRepository.findByCourseId("CEA201")).thenReturn(Optional.empty());
-        when(answerCacheService.lookupExactRagAnswer(eq("CEA201"), isNull(), anyString())).thenReturn(Optional.empty());
-        when(answerCacheService.lookupEarlySemanticRagAnswer(eq("CEA201"), isNull(), anyString())).thenReturn(Optional.empty());
-        when(answerCacheService.lookupSemanticRagAnswer(eq("CEA201"), isNull(), anyString(), any(Double.class), any()))
+        when(answerCacheService.lookupExactRagAnswer(eq("CEA201"), isNull(), anyString(), isNull())).thenReturn(Optional.empty());
+        when(answerCacheService.lookupEarlySemanticRagAnswer(eq("CEA201"), isNull(), anyString(), isNull())).thenReturn(Optional.empty());
+        when(answerCacheService.lookupSemanticRagAnswer(eq("CEA201"), isNull(), anyString(), any(Double.class), any(), isNull()))
                 .thenReturn(Optional.empty());
         when(chatService.generate(anyString(), eq("Cache hit và cache miss là gì?")))
                 .thenReturn("Cache hit tìm thấy dữ liệu trong cache; cache miss phải đọc từ bộ nhớ chính.");
@@ -436,9 +436,9 @@ class CourseAnswerServiceTextbookTest {
         material.setContent(vectorChunk.content() + "\n\n" + lexicalChunk.content());
         when(materialRepository.findAllById(any())).thenReturn(List.of(material));
         when(courseRepository.findByCourseId("CEA201")).thenReturn(Optional.empty());
-        when(answerCacheService.lookupExactRagAnswer("CEA201", null, question)).thenReturn(Optional.empty());
-        when(answerCacheService.lookupEarlySemanticRagAnswer("CEA201", null, question)).thenReturn(Optional.empty());
-        when(answerCacheService.lookupSemanticRagAnswer(eq("CEA201"), isNull(), eq(question), any(Double.class), any()))
+        when(answerCacheService.lookupExactRagAnswer("CEA201", null, question, null)).thenReturn(Optional.empty());
+        when(answerCacheService.lookupEarlySemanticRagAnswer("CEA201", null, question, null)).thenReturn(Optional.empty());
+        when(answerCacheService.lookupSemanticRagAnswer(eq("CEA201"), isNull(), eq(question), any(Double.class), any(), isNull()))
                 .thenReturn(Optional.empty());
         when(chatService.generate(anyString(), eq(question)))
                 .thenReturn("Write-through updates cache and main memory on each write.");

@@ -30,6 +30,8 @@ public class CanonicalTutorAnswer {
     private List<String> sources;
     private List<RagSourceEvidence> sourceEvidence;
     private String groundingType;
+    /** Teaching-strategy variant the answer was written for; null = strategy-neutral. */
+    private String teachingStrategy;
     private List<Float> questionEmbedding;
     /**
      * ACTIVE, DISABLED, SENIOR_APPROVED, SENIOR_CORRECTED

@@ -66,6 +66,20 @@ public class CourseAnswerService implements CourseAnswerGateway {
                 .build());
     }
 
+    @Override
+    public CourseRagAnswer askSharedWithStrategy(
+            String question, String courseId, String classId, String teachingMode,
+            String strategyCode, String strategyInstruction) throws IOException {
+        return pipelineService.answer(CourseAnswerRequest.builder()
+                .question(question)
+                .courseId(courseId)
+                .classId(classId)
+                .teachingMode(teachingMode)
+                .teachingStrategyCode(strategyCode)
+                .teachingStrategyInstruction(strategyInstruction)
+                .build());
+    }
+
     public CourseRagAnswer answerTutorInteraction(
             String question,
             String courseId,

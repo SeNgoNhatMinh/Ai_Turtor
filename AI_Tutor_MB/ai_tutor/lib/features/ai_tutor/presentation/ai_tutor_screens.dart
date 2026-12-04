@@ -29,6 +29,7 @@ import '../../../shared/models/improve_suggestion.dart';
 import '../../../shared/models/rag_source_evidence.dart';
 import '../../../shared/models/ai_conversation.dart';
 import '../../../shared/models/course.dart';
+import '../../../shared/models/teaching_strategy.dart';
 import '../../../shared/models/escalation.dart';
 import '../../../shared/widgets/chat_bubble.dart';
 import '../../../shared/widgets/ai_suggestion_json.dart';
@@ -2693,15 +2694,16 @@ class ChatScreen extends HookConsumerWidget {
                           ),
                           if (!message.isUser &&
                               !isWelcomeTurn &&
-                              !isRetryableError &&
-                              message.teachingStrategy != null)
+                              !isRetryableError)
                             Padding(
                               padding: const EdgeInsets.only(
                                 left: 48,
                                 bottom: Insets.sm,
                               ),
                               child: TeachingStrategyChip(
-                                strategy: message.teachingStrategy!,
+                                strategy:
+                                    message.teachingStrategy ??
+                                    TeachingStrategyInfo.pending,
                                 studentId: ref.read(currentUserIdProvider),
                                 courseId: activeCourse?.code.trim() ?? '',
                               ),

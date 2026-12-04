@@ -36,9 +36,14 @@ class TeachingStrategyChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pending = strategy.isPending;
     final applying = strategy.exploring;
-    final tone = applying ? AppColors.warning : AppColors.success;
-    final background = applying ? AppColors.warningBg : AppColors.successBg;
+    final tone = pending
+        ? AppColors.textSecondary
+        : (applying ? AppColors.warning : AppColors.success);
+    final background = pending
+        ? AppColors.borderHairline
+        : (applying ? AppColors.warningBg : AppColors.successBg);
     final textTheme = Theme.of(context).textTheme;
 
     return Align(
@@ -64,7 +69,11 @@ class TeachingStrategyChip extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  applying ? LucideIcons.flaskConical : LucideIcons.target,
+                  pending
+                      ? LucideIcons.circleDashed
+                      : (applying
+                            ? LucideIcons.flaskConical
+                            : LucideIcons.target),
                   size: 13,
                   color: AppColors.textPrimary,
                 ),
@@ -98,7 +107,9 @@ class TeachingStrategyChip extends StatelessWidget {
                     borderRadius: BorderRadius.circular(Radii.full),
                   ),
                   child: Text(
-                    applying ? 'đang áp dụng' : 'hợp với bạn',
+                    pending
+                        ? 'chờ dữ liệu'
+                        : (applying ? 'đang áp dụng' : 'hợp với bạn'),
                     style: textTheme.labelSmall?.copyWith(
                       color: AppColors.textPrimary,
                       fontWeight: FontWeight.w600,

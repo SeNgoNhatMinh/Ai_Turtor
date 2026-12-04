@@ -18,6 +18,18 @@ public interface CourseAnswerGateway {
             String retrievalHint
     ) throws IOException;
 
+    /** Shared answer written in one teaching strategy; the answer cache keeps one entry per strategy. */
+    default CourseRagAnswer askSharedWithStrategy(
+            String question,
+            String courseId,
+            String classId,
+            String teachingMode,
+            String strategyCode,
+            String strategyInstruction
+    ) throws IOException {
+        return askWithConfidence(question, courseId, classId, teachingMode, null);
+    }
+
     CourseRagAnswer answerTutorInteraction(
             String question,
             String courseId,

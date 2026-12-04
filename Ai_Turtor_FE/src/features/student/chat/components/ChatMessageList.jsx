@@ -260,7 +260,7 @@ function StudentLiveAnswer({
       </Suspense>
       </div>
 
-      {done && message.teachingStrategy && !message.canceled && (
+      {done && !message.canceled && (
         <TeachingStrategyBadge
           strategy={message.teachingStrategy}
           studentId={currentUser?.userId || currentUser?.id}

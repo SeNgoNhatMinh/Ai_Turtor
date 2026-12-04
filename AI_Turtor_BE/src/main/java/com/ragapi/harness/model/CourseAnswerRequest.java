@@ -18,6 +18,9 @@ public record CourseAnswerRequest(
         String teachingMode,
         String retrievalHint,
         RagQueryIntent ragQueryIntent,
-        TeachingPlan teachingPlan
+        TeachingPlan teachingPlan,
+        /* Strategy chosen for a shared answer: shapes the prompt and the cache variant, not personalization. */
+        String teachingStrategyCode,
+        String teachingStrategyInstruction
 ) {
 }

@@ -114,11 +114,12 @@ public class CourseAnswerPipelineService {
             return Optional.empty();
         }
         String classId = prepared.request().classId();
+        String strategy = prepared.request().teachingStrategyCode();
         Optional<CourseRagAnswer> cachedAnswer = answerCacheService.lookupExactRagAnswer(
-                prepared.courseId(), classId, prepared.question());
+                prepared.courseId(), classId, prepared.question(), strategy);
         if (cachedAnswer.isEmpty()) {
             cachedAnswer = answerCacheService.lookupEarlySemanticRagAnswer(
-                    prepared.courseId(), classId, prepared.question());
+                    prepared.courseId(), classId, prepared.question(), strategy);
         }
         if (cachedAnswer.isEmpty()) {
             cachedAnswer = answerCacheService.lookupSemanticRagAnswer(
@@ -126,7 +127,8 @@ public class CourseAnswerPipelineService {
                     classId,
                     prepared.question(),
                     prepared.confidence(),
-                    prepared.sourceLabels()
+                    prepared.sourceLabels(),
+                    strategy
             );
         }
         if (cachedAnswer.isEmpty()) {
@@ -157,7 +159,7 @@ public class CourseAnswerPipelineService {
                 .cacheHitMetadata(hit.getCacheHitMetadata())
                 .build();
         answerCacheService.storeRagAnswerAsync(
-                prepared.courseId(), classId, prepared.question(), enrichedHit);
+                prepared.courseId(), classId, prepared.question(), enrichedHit, strategy);
         return Optional.of(cacheHitAuditService.completeHit(enrichedHit, prepared.backendStartedNanos()));
     }
 

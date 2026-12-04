@@ -640,4 +640,27 @@ class CourseAnswerGenerationStageServiceTest {
         verify(generationService, times(2)).generateWorkerUtilityAnswer(contains("Worker 2"));
         verify(generationService, times(1)).generateWorkerUtilityAnswer(contains("Worker 3"));
     }
+
+    @org.junit.jupiter.api.Test
+    void sharedStrategyInstructionLeadsThePedagogicalContext() {
+        CourseAnswerRequest shared = CourseAnswerRequest.builder()
+                .question("JVM là gì?").courseId("CEA201")
+                .teachingStrategyCode("STEP_BY_STEP")
+                .teachingStrategyInstruction("PRIMARY STRATEGY: step by step")
+                .build();
+        assertEquals("PRIMARY STRATEGY: step by step",
+                CourseAnswerGenerationStageService.withStrategyInstruction(shared));
+
+        CourseAnswerRequest both = CourseAnswerRequest.builder()
+                .question("JVM là gì?").courseId("CEA201")
+                .pedagogicalContext("- keep it short")
+                .teachingStrategyInstruction("PRIMARY STRATEGY: step by step")
+                .build();
+        assertEquals("PRIMARY STRATEGY: step by step\n- keep it short",
+                CourseAnswerGenerationStageService.withStrategyInstruction(both));
+
+        CourseAnswerRequest none = CourseAnswerRequest.builder()
+                .question("JVM là gì?").courseId("CEA201").pedagogicalContext("- keep it short").build();
+        assertEquals("- keep it short", CourseAnswerGenerationStageService.withStrategyInstruction(none));
+    }
 }

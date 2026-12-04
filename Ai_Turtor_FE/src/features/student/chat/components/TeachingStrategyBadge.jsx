@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Popover } from 'antd';
 import { useQuery } from '@tanstack/react-query';
-import { FlaskConical, Target } from 'lucide-react';
+import { CircleDashed, FlaskConical, Target } from 'lucide-react';
 import { tutorSessionApi } from '../../../../services/tutorSessionApi';
 import './TeachingStrategyBadge.css';
 
@@ -70,10 +70,32 @@ export function TeachingStrategyEvidence({ summary, currentCode = '', showStuden
   );
 }
 
+const PENDING_REASON = 'Câu này AI chưa áp dụng cách giảng riêng (ví dụ lời chào, lộ trình học, '
+  + 'câu hỏi cần giảng viên, hoặc AI chưa đủ dữ liệu để chọn). Trả lời câu “Kiểm tra hiểu” để AI chọn cách giảng hợp với bạn.';
+
+/** What the chip shows: the applied strategy, or a "not applied yet" state. */
+function chipState(strategy) {
+  if (!strategy?.code) {
+    return {
+      tone: 'is-pending', Icon: CircleDashed, name: 'Chưa áp dụng',
+      state: 'chờ dữ liệu', title: 'Chưa áp dụng', reason: PENDING_REASON, code: '',
+    };
+  }
+  return {
+    tone: strategy.exploring ? 'is-exploring' : 'is-proven',
+    Icon: strategy.exploring ? FlaskConical : Target,
+    name: strategy.name || strategy.code,
+    state: strategy.exploring ? 'đang thử' : 'hợp với bạn',
+    title: strategy.exploring ? 'Đang thử' : 'Hợp với bạn',
+    reason: strategy.reason || '',
+    code: strategy.code,
+  };
+}
+
 /**
- * Chip under an AI answer naming the teaching strategy used for it, with
- * the reason (being applied to gather evidence, or proven for this student). Opening it
- * shows the student's own evidence for every strategy.
+ * Chip under every AI answer: the teaching strategy used for it and why (being tried to
+ * gather evidence, or proven for this student), or "not applied yet" when the answer had
+ * none. Opening it shows the student's own evidence for every strategy.
  */
 export default function TeachingStrategyBadge({ strategy, studentId, courseId }) {
   const [open, setOpen] = useState(false);
@@ -83,19 +105,19 @@ export default function TeachingStrategyBadge({ strategy, studentId, courseId })
     enabled: Boolean(open && studentId && courseId),
     staleTime: 15_000,
   });
-  if (!strategy?.code) return null;
-  const Icon = strategy.exploring ? FlaskConical : Target;
+  const chip = chipState(strategy);
+  const { Icon } = chip;
   const totalChecks = Number(summaryQuery.data?.totalChecks) || 0;
   const content = (
     <div className="tsb-popover">
-      <section className={`tsb-current${strategy.exploring ? ' is-exploring' : ' is-proven'}`}>
+      <section className={`tsb-current ${chip.tone}`}>
         <span className="tsb-current__icon"><Icon size={16} aria-hidden="true" /></span>
         <div>
           <div className="tsb-current__title">
-            <strong>{strategy.name}</strong>
-            <span className="tsb-current__state">{strategy.exploring ? 'Đang thử' : 'Hợp với bạn'}</span>
+            <strong>{chip.name}</strong>
+            <span className="tsb-current__state">{chip.title}</span>
           </div>
-          {strategy.reason && <p>{strategy.reason}</p>}
+          {chip.reason && <p>{chip.reason}</p>}
         </div>
       </section>
 
@@ -109,7 +131,7 @@ export default function TeachingStrategyBadge({ strategy, studentId, courseId })
       ) : summaryQuery.isError ? (
         <p className="tsb-empty">Chưa tải được số liệu.</p>
       ) : (
-        <TeachingStrategyEvidence summary={summaryQuery.data} currentCode={strategy.code} showStudentHint />
+        <TeachingStrategyEvidence summary={summaryQuery.data} currentCode={chip.code} showStudentHint />
       )}
 
       <p className="tsb-popover__how">
@@ -130,12 +152,12 @@ export default function TeachingStrategyBadge({ strategy, studentId, courseId })
     >
       <button
         type="button"
-        className={`tsb-chip${strategy.exploring ? ' is-exploring' : ' is-proven'}`}
-        aria-label={`Cách giảng: ${strategy.name}. ${strategy.reason}`}
+        className={`tsb-chip ${chip.tone}`}
+        aria-label={`Cách giảng: ${chip.name}. ${chip.reason}`.trim()}
       >
         <Icon size={13} aria-hidden="true" />
-        <span>Cách giảng: <strong>{strategy.name}</strong></span>
-        <span className="tsb-chip__state">{strategy.exploring ? 'đang thử' : 'hợp với bạn'}</span>
+        <span>Cách giảng: <strong>{chip.name}</strong></span>
+        <span className="tsb-chip__state">{chip.state}</span>
       </button>
     </Popover>
   );

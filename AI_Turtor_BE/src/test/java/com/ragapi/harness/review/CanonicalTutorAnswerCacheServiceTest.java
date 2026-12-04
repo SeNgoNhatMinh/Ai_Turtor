@@ -19,4 +19,21 @@ class CanonicalTutorAnswerCacheServiceTest {
         String second = CanonicalTutorAnswerCacheService.buildKey("PRO192", null, "RAG", "JVM là gì?", null);
         org.junit.jupiter.api.Assertions.assertNotEquals(first, second);
     }
+
+    @Test
+    void neutralStrategyKeepsTheOldRagKey() {
+        String old = CanonicalTutorAnswerCacheService.buildKey("CEA201", null, "RAG", "JVM là gì?", null);
+        assertEquals(old, CanonicalTutorAnswerCacheService.ragKey("CEA201", null, "JVM là gì?", null));
+        assertEquals(old, CanonicalTutorAnswerCacheService.ragKey("CEA201", null, "JVM là gì?", " "));
+    }
+
+    @Test
+    void eachTeachingStrategyGetsItsOwnRagKey() {
+        String neutral = CanonicalTutorAnswerCacheService.ragKey("CEA201", null, "JVM là gì?", null);
+        String stepByStep = CanonicalTutorAnswerCacheService.ragKey("CEA201", null, "JVM là gì?", "STEP_BY_STEP");
+        String visual = CanonicalTutorAnswerCacheService.ragKey("CEA201", null, "JVM là gì?", "VISUAL_EXAMPLES");
+        org.junit.jupiter.api.Assertions.assertNotEquals(neutral, stepByStep);
+        org.junit.jupiter.api.Assertions.assertNotEquals(stepByStep, visual);
+        assertEquals(stepByStep, CanonicalTutorAnswerCacheService.ragKey("CEA201", null, "jvm la gi", "step_by_step"));
+    }
 }
