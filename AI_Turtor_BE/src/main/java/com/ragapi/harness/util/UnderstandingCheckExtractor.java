@@ -43,12 +43,13 @@ public final class UnderstandingCheckExtractor {
     private static final Pattern QUIZ_ITEM_START = Pattern.compile(
             "(?im)^\\s*\\*{0,2}Q\\d+\\.?\\*{0,2}(?=\\s|$)");
 
+    /**
+     * The first quiz item. Parsed through {@link #extractAll(String)} so a Q1/Q2/Q3
+     * block never folds Q2 and Q3 (with their answers) into Q1's explanation.
+     */
     public static UnderstandingCheckPayload extract(String answer) {
-        String body = findBody(answer);
-        if (body == null || body.isBlank()) {
-            return null;
-        }
-        return parseBody(body);
+        List<UnderstandingCheckPayload> all = extractAll(answer);
+        return all.isEmpty() ? null : all.get(0);
     }
 
     /**

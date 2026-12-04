@@ -999,6 +999,9 @@ class TutorQueryTurn {
                 && !refuseWorker
                 && !learningPathOnly
                 && !state.guidedLesson
+                // A finished-work review grades the student's work; a strategy block made the
+                // model teach a fresh lesson instead of grading.
+                && !CourseAnswerRequestPolicyService.isFinishedWorkReview(state.question)
                 && state.userId != null && !state.userId.isBlank()
                 && state.courseId != null && !state.courseId.isBlank();
     }

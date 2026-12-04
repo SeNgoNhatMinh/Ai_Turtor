@@ -209,7 +209,6 @@ Giải thích: JSP được biên dịch thành servlet và chạy trên server.
     expect(screen.getByText(/Sinh viên chưa trả lời/)).toBeVisible();
     const correctOption = screen.getByRole('radio', { name: /Máy chủ/ });
     fireEvent.click(correctOption);
-    fireEvent.click(screen.getByRole('button', { name: 'Nộp đáp án' }));
     expect(screen.getByText('Đúng rồi.')).toBeVisible();
     expect(screen.getByText(/JSP được biên dịch thành servlet/)).toBeVisible();
     expect(correctOption).toBeDisabled();

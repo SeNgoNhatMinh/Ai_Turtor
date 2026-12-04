@@ -274,9 +274,10 @@ class ConversationUnderstanding {
     }
 
     AiMessageInfo toMessageInfo(AiMessage message) {
-        UnderstandingCheckPayload storedCheck = message.getUnderstandingCheck() == null
-                ? UnderstandingCheckExtractor.extract(message.getContent())
-                : message.getUnderstandingCheck();
+        // Re-parse from the content: payloads saved before the extractor split Q1/Q2/Q3
+        // carried Q2 and Q3 (with their answers) inside Q1's explanation.
+        UnderstandingCheckPayload parsedCheck = UnderstandingCheckExtractor.extract(message.getContent());
+        UnderstandingCheckPayload storedCheck = parsedCheck != null ? parsedCheck : message.getUnderstandingCheck();
         boolean revealUnderstandingResult = message.getUnderstandingSelectedKey() != null
                 && !message.getUnderstandingSelectedKey().isBlank();
         return AiMessageInfo.builder()

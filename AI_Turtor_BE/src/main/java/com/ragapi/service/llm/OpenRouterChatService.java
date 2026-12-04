@@ -58,7 +58,7 @@ public class OpenRouterChatService {
         this.answerStreams = answerStreams;
     }
 
-    @Value("${llm.answer-streaming.enabled:true}")
+    @Value("${llm.answer-streaming.enabled:false}")
     private boolean answerStreamingEnabled;
 
     @Value("${llm.cooldown-seconds:60}")

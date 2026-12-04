@@ -7,7 +7,6 @@ import { supportChatApi } from '../services/supportChatApi';
 import { n8nService } from '../services/n8nService';
 import { createHarnessTraceId } from '../features/ai-harness/trace';
 import { readStudentOwnLlm } from '../features/student/chat/studentOwnLlm';
-import { followAnswerStream } from '../features/student/chat/answerStream';
 import { streamDraftMarkdown } from '../features/student/chat/markdownReveal';
 import {
   buildAiServiceErrorMessage,
@@ -217,28 +216,8 @@ export function useStudentChatController({
       // persisted server-side and loads with its own conversation.
     };
 
-    // Live draft: the backend streams the answer as the model writes it, keyed by
-    // the trace id n8n forwards. The n8n reply below stays the answer of record
-    // and replaces the draft when it lands.
-    const draftController = new AbortController();
-    const stopDraft = () => draftController.abort();
-    requestController.signal.addEventListener('abort', stopDraft, { once: true });
-    let draftText = '';
-    if (dailyQuota.remaining > 0) {
-      followAnswerStream({
-        traceId: generationTraceId,
-        signal: draftController.signal,
-        onText: (nextText, { retrying = false } = {}) => {
-          if (canceledAiRequestIdsRef.current.has(requestId)) return;
-          draftText = nextText;
-          applyToTargetTurn((current) => (
-            current.pending
-              ? { ...current, streamingAnswer: nextText, streamRetrying: retrying }
-              : current
-          ), { onlyExisting: true });
-        },
-      });
-    }
+    // No live draft: the backend composes the whole answer first, then the
+    // chat reveals it gradually (revealAnswer) once it lands.
 
     try {
       if (dailyQuota.remaining <= 0) {
@@ -497,7 +476,7 @@ export function useStudentChatController({
         streamingAnswer: '',
         streamRetrying: false,
         // Already read live while it was written: show the final text as is.
-        revealAnswer: !isAiServiceError && !draftText.trim(),
+        revealAnswer: !isAiServiceError,
       };
 
       applyToTargetTurn(() => finalTurn);
@@ -597,7 +576,6 @@ export function useStudentChatController({
         }
       }
     } finally {
-      stopDraft();
       completeActiveChatGeneration(requestId);
       if (activeGenerationTraceIdRef.current === generationTraceId) {
         activeGenerationTraceIdRef.current = '';

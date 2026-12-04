@@ -60,7 +60,6 @@ function AnswerWithQuizzes({
   reviewer,
   understandingSelectedKey,
   attemptId,
-  deferGrade = false,
   headingStart = 1,
   courseMaterialHeadingAddon,
 }) {
@@ -75,15 +74,6 @@ function AnswerWithQuizzes({
     if (Array.isArray(extracted.quizzes) && extracted.quizzes.length) return extracted.quizzes;
     return extracted.quiz ? [extracted.quiz] : [];
   }, [structuredQuiz, extracted.quizzes, extracted.quiz]);
-  const answeredIndexes = new Set(
-    (Array.isArray(understandingAttempts) ? understandingAttempts : [])
-      .map((attempt) => Number(attempt?.quizIndex ?? -1))
-      .filter((index) => index >= 0),
-  );
-  if (understandingSelectedKey && !answeredIndexes.has(0)) answeredIndexes.add(0);
-  const revealGrade = !deferGrade && (
-    reviewer || quizzes.every((_, index) => answeredIndexes.has(index))
-  );
 
   if (!quizzes.length) {
     return (
@@ -122,7 +112,6 @@ function AnswerWithQuizzes({
             reviewer={reviewer}
             lockedKey={savedAttempt?.selectedKey || (index === 0 ? understandingSelectedKey : '')}
             attemptId={attemptId ? `${attemptId}:${index + 1}` : `inline-quiz-${index + 1}`}
-            revealGrade={revealGrade}
             onLockAnswer={onLockAnswer
               ? (key, attempt) => onLockAnswer(key, { ...attempt, quizIndex: index })
               : undefined}
@@ -267,7 +256,6 @@ function AiAnswer({
     understandingSelectedKey,
     attemptId,
     courseMaterialHeadingAddon,
-    deferGrade: Boolean(practice) && !practiceSaved && !reviewer,
   };
 
   if (!practice) {

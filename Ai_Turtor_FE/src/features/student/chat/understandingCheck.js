@@ -459,7 +459,7 @@ export function buildFinishedWorkReviewPrompt({ draftText = '', incorrectAnswers
     'Nếu tất cả đều đúng, chỉ xác nhận ngắn, không giảng lại.',
     'Nếu đoạn tài liệu không có một phương thức, vẫn chấm chỗ điền theo yêu cầu của bài và nói một câu là đoạn trích chưa nêu phương thức đó.',
     'Không từ chối cả bài. Không chép lại cả bài code. Không nhắc lại đề quiz hay các lựa chọn.',
-    'Không mở chủ đề mới, không tạo quiz hay bài tập mới.',
+    'Bắt đầu bằng phần chấm từng chỗ điền. Không mở chủ đề mới; bài tập và quiz vòng sau do hệ thống thêm theo định dạng.',
   ].filter(Boolean).join('\n\n');
 }
 

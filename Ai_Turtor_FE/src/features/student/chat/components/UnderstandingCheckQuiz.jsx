@@ -26,7 +26,7 @@ function writeStoredKey(attemptId, reviewer, key) {
   }
 }
 
-function hintText({ reviewer, locked, fromStudent, selectedKey, revealReady }) {
+function hintText({ reviewer, locked, fromStudent, selectedKey }) {
   if (reviewer) {
     if (fromStudent) {
       return `Sinh viên đã chọn ${selectedKey}. Kết quả được giữ để bạn gửi chỉ dẫn cho AI Tutor lần sau.`;
@@ -34,15 +34,12 @@ function hintText({ reviewer, locked, fromStudent, selectedKey, revealReady }) {
     if (locked) {
       return 'Bạn đã thử câu này. Sinh viên chưa nộp đáp án trên hệ thống.';
     }
-    return 'Sinh viên chưa trả lời. Chọn một đáp án rồi bấm Nộp đáp án để tự thử; không ghi đè bài làm của sinh viên.';
-  }
-  if (locked && !revealReady) {
-    return 'Đã nộp đáp án. Đúng/sai hiện khi bạn làm xong cả quiz và bài tập có hướng dẫn.';
+    return 'Sinh viên chưa trả lời. Bấm một đáp án để tự thử; không ghi đè bài làm của sinh viên.';
   }
   if (locked) {
-    return 'Đã nộp đáp án. AI Tutor giảng lại concept và chỗ sai ở tin nhắn tiếp theo.';
+    return 'Đã chọn đáp án. AI Tutor giảng lại concept và chỗ sai ở tin nhắn tiếp theo.';
   }
-  return 'Chọn một đáp án rồi bấm Nộp đáp án. Sau khi nộp không đổi được.';
+  return 'Bấm vào một đáp án để xem ngay đúng hay sai. Chọn rồi không đổi được.';
 }
 
 function UnderstandingCheckQuiz({
@@ -50,7 +47,6 @@ function UnderstandingCheckQuiz({
   reviewer = false,
   lockedKey = '',
   attemptId = '',
-  revealGrade = true,
   onLockAnswer,
 }) {
   const studentKey = String(lockedKey || '').trim().toUpperCase();
@@ -59,7 +55,6 @@ function UnderstandingCheckQuiz({
     scope: selectionScope,
     key: readStoredKey(attemptId, reviewer),
   }));
-  const [pendingKey, setPendingKey] = useState('');
   const [checkingMissingKey, setCheckingMissingKey] = useState(false);
   const [gradeResult, setGradeResult] = useState(null);
   const selectedKey = studentKey || (
@@ -74,7 +69,6 @@ function UnderstandingCheckQuiz({
 
   const locked = Boolean(selectedKey);
   const fromStudent = Boolean(studentKey);
-  const chosenKey = locked ? selectedKey : pendingKey;
   const selected = quiz.options.find((item) => item.key === selectedKey);
   const correctKey = String(gradeResult?.correctKey || quiz.correctKey || '').toUpperCase();
   const explanation = gradeResult?.explanation || quiz.explanation || '';
@@ -101,14 +95,13 @@ function UnderstandingCheckQuiz({
     }
   };
 
-  const progress = locked ? 'Đã nộp' : `${pendingKey ? 1 : 0}/1 câu`;
+  const progress = locked ? 'Đã trả lời' : '0/1 câu';
   const studentStatus = fromStudent
     ? (hasKey ? (isCorrect ? 'Sinh viên: Đúng' : 'Sinh viên: Sai') : 'Sinh viên đã trả lời')
     : 'Sinh viên: Bỏ qua';
   const studentStatusClass = fromStudent
     ? (hasKey ? (isCorrect ? 'is-correct' : 'is-wrong') : 'is-answered')
     : 'is-skipped';
-  const canSubmit = !locked && Boolean(pendingKey) && !(reviewer && fromStudent);
 
   return (
     <section
@@ -122,14 +115,14 @@ function UnderstandingCheckQuiz({
           : <span className="understanding-check__progress">{progress}</span>}
       </div>
       <p className="understanding-check__hint">
-        {hintText({ reviewer, locked, fromStudent, selectedKey, revealReady: revealGrade })}
+        {hintText({ reviewer, locked, fromStudent, selectedKey })}
       </p>
       <div className="understanding-check__body">
         <p className="understanding-check__question">{quiz.question}</p>
         <div className="understanding-check__options" role="radiogroup" aria-label={quiz.question}>
           {quiz.options.map((option) => {
-            const isChosen = chosenKey === option.key;
-            const showGrade = locked && hasKey && revealGrade;
+            const isChosen = selectedKey === option.key;
+            const showGrade = locked && hasKey;
             const isRightChoice = option.key === correctKey;
             const className = [
               'understanding-check__option',
@@ -145,7 +138,7 @@ function UnderstandingCheckQuiz({
                 key={option.key}
                 className={className}
                 disabled={locked}
-                onClick={() => setPendingKey(option.key)}
+                onClick={() => lockAnswer(option.key)}
               >
                 <span>{option.key}</span>
                 <em>{option.text}</em>
@@ -154,25 +147,7 @@ function UnderstandingCheckQuiz({
           })}
         </div>
       </div>
-      {!locked && !(reviewer && fromStudent) && (
-        <div className="understanding-check__actions">
-          <button
-            type="button"
-            className="understanding-check__submit"
-            disabled={!canSubmit}
-            onClick={() => lockAnswer(pendingKey)}
-          >
-            Nộp đáp án
-          </button>
-        </div>
-      )}
-      {selected && !revealGrade && (
-        <div className="understanding-check__result">
-          <strong>Đã lưu lựa chọn {selected.key}.</strong>
-          <p>Đúng/sai hiện khi bạn làm xong cả quiz và bài tập có hướng dẫn.</p>
-        </div>
-      )}
-      {selected && revealGrade && (
+      {selected && (
         <div className={`understanding-check__result ${hasKey ? (isCorrect ? 'is-correct' : 'is-wrong') : ''}`}>
           {hasKey ? (
             <>

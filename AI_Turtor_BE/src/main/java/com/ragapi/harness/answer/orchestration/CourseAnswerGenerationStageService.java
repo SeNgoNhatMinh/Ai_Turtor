@@ -110,7 +110,7 @@ public class CourseAnswerGenerationStageService {
             // judging it like a lesson forced a retry that fell through to the weakest model.
             boolean reviewingWork = CourseAnswerRequestPolicyService.isFinishedWorkReview(prepared.question());
             boolean recoveryNeeded = reviewingWork
-                    ? StudentAnswerCompletenessGuard.isClearlyIncomplete(answer)
+                    ? StudentAnswerCompletenessGuard.isClearlyIncomplete(answer) || !hasReviewGrading(answer)
                     : StudentAnswerCompletenessGuard.isClearlyIncomplete(answer)
                     || isIncompleteLesson(request, answer)
                     || initialInsufficientMaterialAnswer
@@ -120,6 +120,7 @@ public class CourseAnswerGenerationStageService {
             boolean substantialContext = prepared.context() != null && prepared.context().length() >= 1500;
             boolean shouldUseQualityFallback = qualityFallbackEnabled
                     || prepared.understandingRemediation()
+                    || reviewingWork
                     || contextContainsRequestedMethod(prepared.question(), prepared.context())
                     || droppedWorkedExample
                     || missingTeachableBody
@@ -140,10 +141,15 @@ public class CourseAnswerGenerationStageService {
                     retried = StudentAnswerCompletenessGuard.removeAbbreviatedExampleOutputs(retried);
                 }
                 if (reviewingWork) {
-                    // Keep the first review unless the retry is a usable, longer one.
-                    if (hasText(retried) && !StudentAnswerCompletenessGuard.isClearlyIncomplete(retried)
-                            && retried.length() > firstAnswer.length()) {
+                    // A retry that actually grades beats an ungraded first answer; otherwise keep
+                    // the first review unless the retry is a usable, longer one.
+                    boolean retriedUsable = hasText(retried) && !StudentAnswerCompletenessGuard.isClearlyIncomplete(retried);
+                    if (retriedUsable && (hasReviewGrading(retried) && !hasReviewGrading(firstAnswer)
+                            || retried.length() > firstAnswer.length())) {
                         answer = retried;
+                    }
+                    if (!hasReviewGrading(answer)) {
+                        log.warn("Work review still has no per-blank grading after the retry");
                     }
                 } else if (isDeliverableLesson(retried)) {
                     answer = retried;
@@ -698,5 +704,21 @@ public class CourseAnswerGenerationStageService {
             return pedagogical;
         }
         return pedagogical == null || pedagogical.isBlank() ? instruction : instruction + "\n" + pedagogical;
+    }
+
+    /** The required "## 1. Chỗ điền" grading heading. */
+    private static final java.util.regex.Pattern REVIEW_GRADE_HEADING = java.util.regex.Pattern.compile(
+            "(?imu)^#{1,6}\\s*(?:\\d+\\.\\s*)?chỗ điền");
+    /** A per-blank verdict; "đáp án đúng" / "câu trả lời đúng" from a quiz does not count. */
+    private static final java.util.regex.Pattern REVIEW_VERDICT = java.util.regex.Pattern.compile(
+            "(?iu)(?<![\\p{L}])(?:chưa đúng|chưa điền|(?<!án )(?<!lời )đúng)(?![\\p{L}])");
+
+    /** A finished-work review must grade the blanks before anything else. */
+    static boolean hasReviewGrading(String answer) {
+        if (answer == null) return false;
+        if (REVIEW_GRADE_HEADING.matcher(answer).find()) return true;
+        int quiz = answer.toLowerCase(java.util.Locale.ROOT).indexOf("kiểm tra hiểu");
+        String body = quiz > 0 ? answer.substring(0, quiz) : answer;
+        return REVIEW_VERDICT.matcher(body).find();
     }
 }
