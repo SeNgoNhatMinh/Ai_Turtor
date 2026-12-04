@@ -90,7 +90,7 @@
     height: 26px;
     border-radius: 9px;
     background: linear-gradient(135deg, #f4f4f4, #ffffff);
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--color-card-border);
   }
 
   .student-chat-history-pane:not(.is-open) .session-item.ant-list-item-selected::before {
@@ -314,7 +314,7 @@
     inset: auto;
     flex: 0 0 auto;
     padding: 0 max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
-    background: #fff;
+    background: var(--color-card-bg);
   }
 
   .chat-gpt-input-wrapper textarea {

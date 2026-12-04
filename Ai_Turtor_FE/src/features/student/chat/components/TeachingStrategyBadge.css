@@ -36,21 +36,21 @@
 /* No strategy on this answer yet: quieter, dashed outline. */
 .tsb-chip.is-pending {
   border-style: dashed;
-  border-color: #cbd5e1;
-  background: #f8fafc;
-  color: #475569;
+  border-color: var(--color-card-hover-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
 }
 
 .tsb-chip.is-pending:hover,
 .tsb-chip.is-pending:focus-visible {
   border-color: #94a3b8;
-  background: #f1f5f9;
+  background: var(--color-card-hover-bg);
 }
 
 .tsb-current.is-pending {
   border-style: dashed;
-  border-color: #cbd5e1;
-  background: #f8fafc;
+  border-color: var(--color-card-hover-border);
+  background: var(--color-surface-subtle);
 }
 
 .tsb-chip__state {
@@ -132,7 +132,7 @@
 
 .tsb-current p {
   margin: 3px 0 0;
-  color: #475569;
+  color: var(--color-text-secondary);
   font-size: 0.78rem;
   line-height: 1.45;
 }
@@ -150,7 +150,7 @@
 }
 
 .tsb-section-head__meta {
-  color: #94a3b8;
+  color: var(--color-text-muted);
   font-weight: 650;
   letter-spacing: 0;
   text-transform: none;
@@ -160,7 +160,7 @@
 .tsb-empty,
 .tsb-hint {
   margin: 0;
-  color: #64748b;
+  color: var(--color-text-muted);
   font-size: 0.76rem;
   line-height: 1.45;
 }
@@ -202,13 +202,13 @@
 }
 
 .tsb-evidence__name {
-  color: #1e293b;
+  color: var(--color-text);
   font-size: 0.84rem;
   font-weight: 650;
 }
 
 .tsb-evidence__row.is-unused .tsb-evidence__name {
-  color: #94a3b8;
+  color: var(--color-text-muted);
 }
 
 .tsb-tag {
@@ -239,13 +239,13 @@
 }
 
 .tsb-evidence__value strong {
-  color: #0f172a;
+  color: var(--color-text);
   font-size: 0.84rem;
   font-weight: 750;
 }
 
 .tsb-evidence__value small {
-  color: #94a3b8;
+  color: var(--color-text-muted);
   font-size: 0.68rem;
 }
 
@@ -255,7 +255,7 @@
 }
 
 .tsb-evidence__value.is-unused strong {
-  color: #94a3b8;
+  color: var(--color-text-muted);
   font-size: 0.74rem;
   font-weight: 650;
 }

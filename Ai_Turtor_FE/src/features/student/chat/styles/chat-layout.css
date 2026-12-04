@@ -1,7 +1,7 @@
 /* ChatGPT-like Light Theme for ChatWorkspace */
 .chat-workspace-dark {
-  background-color: #ffffff;
-  color: #0d0d0d;
+  background-color: var(--color-card-bg);
+  color: var(--color-text);
   height: 100%;
   min-width: 0;
   max-width: 100%;
@@ -21,7 +21,7 @@
   align-items: center;
   min-height: 50px;
   padding: 7px 14px;
-  background-color: #ffffff;
+  background-color: var(--color-card-bg);
   border-bottom: 1px solid rgba(0, 0, 0, 0.06);
   z-index: 10;
   min-width: 0;
@@ -39,12 +39,12 @@
   height: 34px;
   padding: 0;
   border-radius: 8px;
-  color: #565869;
+  color: var(--color-text-secondary);
 }
 
 .chat-header-settings-button.ant-btn:hover {
-  background: #f4f4f4 !important;
-  color: #202123 !important;
+  background: var(--color-card-hover-bg) !important;
+  color: var(--color-text) !important;
 }
 
 .chat-session-settings {
@@ -53,7 +53,7 @@
 }
 
 .chat-session-settings__label {
-  color: #4b5563;
+  color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 750;
 }
@@ -83,26 +83,26 @@
 }
 
 .chat-workspace-header .ant-typography {
-  color: #0d0d0d !important;
+  color: var(--color-text) !important;
 }
 
 .chat-workspace-header .ant-select-selector,
 .chat-session-settings .ant-select-selector {
-  background-color: #f4f4f4 !important;
-  border: 1px solid #ececec !important;
-  color: #0d0d0d !important;
+  background-color: var(--color-card-hover-bg) !important;
+  border: 1px solid var(--color-card-border) !important;
+  color: var(--color-text) !important;
 }
 
 .chat-workspace-header .ant-select-selection-item,
 .chat-workspace-header .ant-select-selection-placeholder,
 .chat-session-settings .ant-select-selection-item,
 .chat-session-settings .ant-select-selection-placeholder {
-  color: #0d0d0d !important;
+  color: var(--color-text) !important;
 }
 
 .chat-workspace-header .ant-select-arrow,
 .chat-session-settings .ant-select-arrow {
-  color: #0d0d0d !important;
+  color: var(--color-text) !important;
 }
 
 .chat-class-readonly-pill {
@@ -112,15 +112,15 @@
   min-height: 32px;
   max-width: 190px;
   padding: 0 10px;
-  border: 1px solid #ececec;
+  border: 1px solid var(--color-card-border);
   border-radius: 10px;
-  background: #f4f4f4;
-  color: #0d0d0d;
+  background: var(--color-card-hover-bg);
+  color: var(--color-text);
   white-space: nowrap;
 }
 
 .chat-class-readonly-pill span {
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 11px;
   font-weight: 800;
 }
@@ -128,7 +128,7 @@
 .chat-class-readonly-pill strong {
   min-width: 0;
   overflow: hidden;
-  color: #111827;
+  color: var(--color-text);
   font-size: 13px;
   font-weight: 850;
   text-overflow: ellipsis;
@@ -167,12 +167,12 @@
   height: 34px;
   padding: 0;
   border-radius: 8px;
-  color: #565869;
+  color: var(--color-text-secondary);
 }
 
 .chat-header-history-button.ant-btn:hover {
-  background: #f4f4f4 !important;
-  color: #202123 !important;
+  background: var(--color-card-hover-bg) !important;
+  color: var(--color-text) !important;
 }
 
 .chat-turn-counter {
@@ -180,10 +180,10 @@
   align-items: center;
   height: 22px;
   padding: 0 8px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-card-border);
   border-radius: 999px;
-  background: #f7f7f7;
-  color: #4b5563;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
   font-size: 11px;
   font-weight: 850;
   white-space: nowrap;
@@ -196,7 +196,7 @@
 }
 
 .chat-turn-counter--full {
-  border-color: #d1d5db;
+  border-color: var(--color-card-hover-border);
   background: #eeeeee;
   color: #374151;
 }
@@ -210,7 +210,7 @@
 }
 
 .chat-turn-helper--full {
-  color: #4b5563;
+  color: var(--color-text-secondary);
 }
 
 .chat-turn-limit-banner {
@@ -219,9 +219,9 @@
   justify-content: space-between;
   gap: 12px;
   padding: 9px 24px;
-  border-bottom: 1px solid #e5e7eb;
-  background: #f7f7f7;
-  color: #202123;
+  border-bottom: 1px solid var(--color-card-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
   z-index: 9;
 }
 
@@ -238,7 +238,7 @@
 }
 
 .chat-turn-limit-banner span {
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 12px;
   line-height: 1.35;
 }
@@ -254,8 +254,8 @@
   min-height: 28px;
   border: 0;
   border-radius: 999px;
-  background: #ffffff;
-  color: #202123;
+  background: var(--color-card-bg);
+  color: var(--color-text);
   cursor: pointer;
   font-size: 12px;
   font-weight: 800;
@@ -274,7 +274,7 @@
   place-items: center;
   width: 28px;
   padding: 0;
-  color: #6b7280 !important;
+  color: var(--color-text-muted) !important;
 }
 
 .chat-session-complete-card {
@@ -313,8 +313,8 @@
   gap: 12px;
   padding: 10px 24px;
   border-bottom: 1px solid rgba(15, 23, 42, 0.08);
-  background: #f7f7f7;
-  color: #111827;
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
   z-index: 9;
 }
 
@@ -331,7 +331,7 @@
 }
 
 .chat-course-switch-banner span {
-  color: #4b5563;
+  color: var(--color-text-secondary);
   font-size: 12px;
   line-height: 1.35;
 }
@@ -347,8 +347,8 @@
   min-height: 30px;
   border: 0;
   border-radius: 999px;
-  background: #ffffff;
-  color: #202123;
+  background: var(--color-card-bg);
+  color: var(--color-text);
   cursor: pointer;
   font-size: 12px;
   font-weight: 800;
@@ -386,7 +386,7 @@
 }
 
 .chat-context-blocker span {
-  color: #4b5563;
+  color: var(--color-text-secondary);
   font-size: 12px;
   line-height: 1.4;
 }
@@ -414,7 +414,7 @@
 }
 
 .chat-pinned-topbar-label .anticon {
-  color: #f37021;
+  color: var(--color-fpt-orange);
   font-size: 13px;
 }
 
@@ -425,7 +425,7 @@
   padding: 0 7px;
   border-radius: 999px;
   background: var(--color-surface-subtle);
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-style: normal;
   font-size: 11px;
 }
@@ -445,7 +445,7 @@
   max-width: 230px;
   height: 30px;
   padding: 0 8px 0 11px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-card-border);
   border-radius: 999px;
   background: var(--color-surface-subtle);
   color: var(--color-text-main);
@@ -457,7 +457,7 @@
 
 .chat-pinned-topbar-item:hover {
   background: var(--color-surface-subtle);
-  border-color: #d1d5db;
+  border-color: var(--color-card-hover-border);
 }
 
 .chat-pinned-topbar-item--disabled {
@@ -467,7 +467,7 @@
 
 .chat-pinned-topbar-item--disabled:hover {
   background: var(--color-surface-subtle);
-  border-color: #e5e7eb;
+  border-color: var(--color-card-border);
 }
 
 .chat-pinned-topbar-item span {
@@ -483,7 +483,7 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 10px;
   flex: 0 0 auto;
 }

@@ -162,12 +162,12 @@
 
 .chat-course-select-popup {
   background: var(--color-card-bg) !important;
-  border: 1px solid #ececec !important;
+  border: 1px solid var(--color-card-border) !important;
   border-radius: 10px !important;
 }
 
 .chat-course-select-popup .ant-select-item {
-  color: #0d0d0d !important;
+  color: var(--color-text) !important;
 }
 
 .chat-course-select-popup .ant-select-item-option-active,

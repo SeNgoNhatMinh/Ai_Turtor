@@ -3,7 +3,7 @@
 .understanding-check {
   margin: 14px 0;
   padding: 14px;
-  border: 1px solid #e7e5e4;
+  border: 1px solid var(--color-card-border);
   border-radius: 14px;
   background: #fffdfb;
 }
@@ -21,7 +21,7 @@
 
 .understanding-check__progress {
   flex-shrink: 0;
-  color: #78716c;
+  color: var(--color-text-muted);
   font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -31,8 +31,8 @@
   flex-shrink: 0;
   padding: 2px 9px;
   border-radius: 999px;
-  background: #f5f5f4;
-  color: #57534e;
+  background: var(--color-card-hover-bg);
+  color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 600;
 }
@@ -42,7 +42,7 @@
 
 .understanding-check__hint {
   margin: 8px 0 0;
-  color: #57534e;
+  color: var(--color-text-secondary);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -51,15 +51,15 @@
 .understanding-check__body {
   margin: 10px 0 0;
   padding: 12px 14px;
-  border: 1px solid #e7e5e4;
+  border: 1px solid var(--color-card-border);
   border-radius: 10px;
-  background: #ffffff;
-  color: #1c1917;
+  background: var(--color-card-bg);
+  color: var(--color-text);
 }
 
 .understanding-check__question {
   margin: 0 0 10px;
-  color: #1c1917;
+  color: var(--color-text);
   font-size: 14px;
   font-weight: 600;
   line-height: 1.55;
@@ -76,10 +76,10 @@
   gap: 10px;
   width: 100%;
   padding: 7px 10px;
-  border: 1px solid #e7e5e4;
+  border: 1px solid var(--color-card-border);
   border-radius: 8px;
-  background: #ffffff;
-  color: #1c1917;
+  background: var(--color-card-bg);
+  color: var(--color-text);
   font: inherit;
   font-size: 13.5px;
   text-align: left;
@@ -118,18 +118,18 @@
 }
 
 .understanding-check__option:focus-visible {
-  outline: 2px solid #f37021;
+  outline: 2px solid var(--color-fpt-orange);
   outline-offset: 1px;
 }
 
 .understanding-check__option.is-selected {
-  border-color: #f37021;
+  border-color: var(--color-fpt-orange);
   background: #fff7ed;
 }
 
 .understanding-check__option.is-selected span {
-  border-color: #f37021;
-  background: #f37021;
+  border-color: var(--color-fpt-orange);
+  background: var(--color-fpt-orange);
   color: #ffffff;
 }
 
@@ -176,8 +176,8 @@
   padding: 4px 14px;
   border: 1px solid #d6d3d1;
   border-radius: 999px;
-  background: #ffffff;
-  color: #1c1917;
+  background: var(--color-card-bg);
+  color: var(--color-text);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -187,7 +187,7 @@
 
 .understanding-check__submit:hover:not(:disabled),
 .understanding-check__submit:focus-visible:not(:disabled) {
-  border-color: #f37021;
+  border-color: var(--color-fpt-orange);
   background: #fff7ed;
 }
 
@@ -199,9 +199,9 @@
 .understanding-check__result {
   margin-top: 10px;
   padding: 10px 12px;
-  border: 1px solid #e7e5e4;
+  border: 1px solid var(--color-card-border);
   border-radius: 10px;
-  background: #ffffff;
+  background: var(--color-card-bg);
 }
 
 .understanding-check__result.is-correct {
@@ -216,14 +216,14 @@
 
 .understanding-check__result strong {
   display: block;
-  color: #1c1917;
+  color: var(--color-text);
   font-size: 13.5px;
 }
 
 .understanding-check__result p,
 .understanding-check__result > span {
   margin: 4px 0 0;
-  color: #57534e;
+  color: var(--color-text-secondary);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -306,6 +306,20 @@
 :is(.app-container.dark, body.theme-dark) .understanding-check__result.is-wrong {
   border-color: rgba(248, 113, 113, 0.45);
   background: rgba(248, 113, 113, 0.12);
+}
+
+:is(.app-container.dark, body.theme-dark) .understanding-check__option.is-correct,
+:is(.app-container.dark, body.theme-dark) .understanding-check__option.is-correct:hover {
+  border-color: rgba(74, 222, 128, 0.55);
+  background: rgba(74, 222, 128, 0.14);
+  color: #bbf7d0;
+}
+
+:is(.app-container.dark, body.theme-dark) .understanding-check__option.is-wrong,
+:is(.app-container.dark, body.theme-dark) .understanding-check__option.is-wrong:hover {
+  border-color: rgba(248, 113, 113, 0.55);
+  background: rgba(248, 113, 113, 0.14);
+  color: #fecaca;
 }
 
 /* Dark mode: tinted status surfaces (from the dark-mode audit). */

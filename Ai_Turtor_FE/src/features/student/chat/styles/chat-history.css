@@ -7,14 +7,14 @@
   padding: 0;
   border: 1px solid transparent;
   border-radius: 12px;
-  background: #ffffff;
-  color: #9ca3af;
+  background: var(--color-card-bg);
+  color: var(--color-text-muted);
   overflow: hidden;
 }
 
 .conversation-search .ant-input {
   background: transparent;
-  color: #1f2937;
+  color: var(--color-text);
   height: 38px;
   line-height: 38px;
   padding: 0 34px 0 33px !important;
@@ -23,7 +23,7 @@
 }
 
 .conversation-search .ant-input::placeholder {
-  color: #9ca3af;
+  color: var(--color-text-muted);
 }
 
 .conversation-search .ant-input-affix-wrapper {
@@ -44,7 +44,7 @@
   left: 11px;
   top: 50%;
   transform: translateY(-50%);
-  color: #9ca3af;
+  color: var(--color-text-muted);
   width: 15px;
   height: 15px;
   flex: 0 0 15px;
@@ -65,7 +65,7 @@
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: #9ca3af;
+  color: var(--color-text-muted);
   cursor: pointer;
   opacity: 0;
   visibility: hidden;
@@ -110,8 +110,8 @@
   flex: 0 0 auto;
   gap: 8px;
   padding: 12px;
-  border-top: 1px solid #ececec;
-  background: #fafafa;
+  border-top: 1px solid var(--color-card-border);
+  background: var(--color-surface-subtle);
 }
 
 .chat-history-settings .chat-header-course-select.ant-select,
@@ -123,10 +123,10 @@
 .chat-support-level {
   min-height: 34px;
   padding: 8px 10px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-card-border);
   border-radius: 6px;
-  background: #ffffff;
-  color: #1f2937;
+  background: var(--color-card-bg);
+  color: var(--color-text);
   font-size: 12px;
   font-weight: 750;
 }
@@ -136,8 +136,8 @@
   gap: 6px;
   padding: 8px;
   border-radius: 6px;
-  background: #f1f5f9;
-  color: #334155;
+  background: var(--color-card-hover-bg);
+  color: var(--color-text-body);
   font-size: 12px;
 }
 
@@ -149,10 +149,10 @@
 .chat-history-settings__switch button {
   min-height: 28px;
   padding: 0 9px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-card-hover-border);
   border-radius: 6px;
-  background: #ffffff;
-  color: #1f2937;
+  background: var(--color-card-bg);
+  color: var(--color-text);
   cursor: pointer;
   font-size: 12px;
   font-weight: 700;
@@ -183,7 +183,7 @@
   height: 32px;
   padding: 0;
   border-radius: 8px;
-  color: #565869;
+  color: var(--color-text-secondary);
 }
 
 .chat-history-icon-button.ant-btn:hover {
@@ -192,7 +192,7 @@
 }
 
 .chat-history-title {
-  color: #111827;
+  color: var(--color-text);
   font-size: 13px;
   font-weight: 750;
   line-height: 1.2;
@@ -258,18 +258,18 @@
   width: calc(100% - 16px);
   min-height: 34px;
   margin: 6px 8px 12px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-card-border);
   border-radius: 999px;
-  background: #ffffff;
-  color: #565869;
+  background: var(--color-card-bg);
+  color: var(--color-text-secondary);
   cursor: pointer;
   font-size: 12px;
   font-weight: 800;
 }
 
 .conversation-load-more:hover {
-  background: #f4f4f4;
-  color: #202123;
+  background: var(--color-card-hover-bg);
+  color: var(--color-text);
 }
 
 .conversation-empty-state {
@@ -338,7 +338,7 @@
   display: block;
   min-width: 0;
   overflow: hidden;
-  color: #202123;
+  color: var(--color-text);
   font-size: 13px;
   font-weight: 650;
   line-height: 1.35;
@@ -379,7 +379,7 @@
 }
 
 .session-item.ant-list-item-selected .session-title-marquee {
-  color: #111827;
+  color: var(--color-text);
 }
 
 .session-item-meta {
@@ -391,7 +391,7 @@
 }
 
 .session-item-time.ant-typography {
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 11px;
 }
 
@@ -402,7 +402,7 @@
   white-space: nowrap;
   border-radius: 0;
   background: transparent;
-  color: #71717a;
+  color: var(--color-text-muted);
   padding: 0;
   font-size: 10px;
   font-weight: 550;
@@ -411,18 +411,18 @@
 .session-item-meta .session-question-count {
   max-width: 50px;
   background: transparent;
-  color: #71717a;
+  color: var(--color-text-muted);
 }
 
 .session-item-meta .session-full-badge {
   background: transparent;
-  color: #71717a;
+  color: var(--color-text-muted);
 }
 
 .session-item-meta span + span::before {
   content: "\2022";
   margin-right: 5px;
-  color: #a1a1aa;
+  color: var(--color-text-muted);
 }
 
 .conversation-list .entity-action-button.ant-btn {
@@ -431,7 +431,7 @@
   justify-content: center;
   width: 30px;
   height: 30px;
-  color: #6b7280;
+  color: var(--color-text-muted);
   opacity: 0;
   transition: opacity 0.18s ease, background-color 0.18s ease, color 0.18s ease;
 }
@@ -444,6 +444,6 @@
 
 .conversation-list .entity-action-button.ant-btn:hover {
   background: rgba(0, 0, 0, 0.06) !important;
-  color: #111827 !important;
+  color: var(--color-text) !important;
 }
 

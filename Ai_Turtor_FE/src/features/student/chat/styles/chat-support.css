@@ -228,9 +228,9 @@ body.theme-dark .inline-mentor-card {
 .answer-improve-suggestions {
   margin-top: 14px;
   padding: 12px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-card-border);
   border-radius: 8px;
-  background: #fafafa;
+  background: var(--color-surface-subtle);
 }
 
 .answer-improve-suggestions__header {
@@ -240,12 +240,12 @@ body.theme-dark .inline-mentor-card {
 }
 
 .answer-improve-suggestions__header strong {
-  color: #1f2937;
+  color: var(--color-text);
   font-size: 13px;
 }
 
 .answer-improve-suggestions__header span {
-  color: #4b5563;
+  color: var(--color-text-secondary);
   font-size: 12px;
 }
 
@@ -261,12 +261,12 @@ body.theme-dark .inline-mentor-card {
   gap: 12px;
   padding: 8px 9px;
   border-radius: 6px;
-  background: #ffffff;
+  background: var(--color-card-bg);
 }
 
 .answer-improve-suggestion > span {
   min-width: 0;
-  color: #1f2937;
+  color: var(--color-text);
   font-size: 13px;
   line-height: 1.45;
 }
@@ -309,7 +309,7 @@ body.theme-dark .inline-mentor-card {
   border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
-  color: #374151;
+  color: var(--color-text-body);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
@@ -335,10 +335,10 @@ body.theme-dark .inline-mentor-card {
   max-width: 220px;
   min-height: 28px;
   padding: 3px 8px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-card-hover-border);
   border-radius: 6px;
-  background: #ffffff;
-  color: #6b7280;
+  background: var(--color-card-bg);
+  color: var(--color-text-muted);
 }
 
 .answer-improve-suggestions__search input {
@@ -347,13 +347,13 @@ body.theme-dark .inline-mentor-card {
   border: 0;
   outline: none;
   background: transparent;
-  color: #1f2937;
+  color: var(--color-text);
   font: inherit;
   font-size: 12px;
 }
 
 .answer-improve-suggestions__search input::placeholder {
-  color: #9ca3af;
+  color: var(--color-text-muted);
 }
 
 .answer-improve-suggestions__footer {
@@ -370,10 +370,10 @@ body.theme-dark .inline-mentor-card {
   gap: 4px;
   min-height: 28px;
   padding: 4px 9px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-card-hover-border);
   border-radius: 6px;
-  background: #ffffff;
-  color: #374151;
+  background: var(--color-card-bg);
+  color: var(--color-text-body);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
@@ -384,21 +384,21 @@ body.theme-dark .inline-mentor-card {
 .answer-improve-suggestions__collapse:hover,
 .answer-improve-suggestions__collapse:focus-visible {
   border-color: #9ca3af;
-  background: #f3f4f6;
+  background: var(--color-card-hover-bg);
 }
 
 .answer-improve-suggestions__empty {
   margin: 0;
   padding: 8px 2px;
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 12px;
 }
 
 .answer-improve-suggestion__actions button:hover,
 .answer-improve-suggestion__actions button:focus-visible {
-  border-color: #d1d5db;
-  background: #f3f4f6;
-  color: #111827;
+  border-color: var(--color-card-hover-border);
+  background: var(--color-card-hover-bg);
+  color: var(--color-text);
   outline: none;
 }
 
