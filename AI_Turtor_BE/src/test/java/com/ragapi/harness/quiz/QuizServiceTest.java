@@ -6,7 +6,6 @@ import com.ragapi.service.llm.OpenRouterChatService;
 import com.ragapi.harness.gateway.CourseKnowledgeSearchGateway;
 import com.ragapi.harness.model.RetrievedCourseChunk;
 import com.ragapi.harness.retrieval.CourseMaterialTextSearchService;
-import com.ragapi.harness.retrieval.CourseSearchResultRankingService;
 import com.ragapi.dto.GenerateQuizRequest;
 import com.ragapi.dto.SubmitQuizRequest;
 import com.ragapi.harness.entity.QuizSession;
@@ -44,7 +43,6 @@ class QuizServiceTest {
     @Mock QuizSessionRepository sessionRepository;
     @Mock CourseKnowledgeSearchGateway vectorService;
     @Mock CourseMaterialTextSearchService fallbackSearchService;
-    @Mock CourseSearchResultRankingService rerankService;
     @Mock OpenRouterChatService chatService;
     @Mock StudentCourseMemoryService memoryService;
     @Mock LearningEvidenceService learningEvidenceService;
@@ -54,7 +52,7 @@ class QuizServiceTest {
     @BeforeEach
     void setUp() {
         service = new QuizService(sessionRepository, vectorService,
-                fallbackSearchService, rerankService, chatService, memoryService, learningEvidenceService);
+                fallbackSearchService, chatService, memoryService, learningEvidenceService);
     }
 
     @Test
@@ -64,7 +62,6 @@ class QuizServiceTest {
         ));
         when(vectorService.searchTextbookKeywordWithScores(eq("JDBC"), eq("PRJ301"), isNull(), anyInt()))
                 .thenReturn(List.of(chunk(JDBC_PASSAGE, "jdbc-material")));
-        when(rerankService.rerank(anyString(), any())).thenAnswer(invocation -> invocation.getArgument(1));
         when(chatService.generateUtility(anyString())).thenReturn("""
                 {"questions":[
                   {"type":"MULTIPLE_CHOICE","questionText":"JDBC dùng để làm gì?","options":["Kết nối ứng dụng Java với cơ sở dữ liệu","Vẽ giao diện","Biên dịch mã","Gửi email"],"correctAnswer":"A","explanation":"JDBC mở kết nối tới cơ sở dữ liệu.","evidenceQuote":"JDBC is a standard API for connecting Java applications to a relational database","sourcePassage":"P1"},

@@ -25,7 +25,6 @@ import com.ragapi.harness.retrieval.ApprovedKnowledgeSearchService;
 import com.ragapi.harness.gateway.CourseKnowledgeSearchGateway;
 import com.ragapi.infrastructure.llm.OpenRouterCourseAnswerModelAdapter;
 import com.ragapi.harness.retrieval.CourseMaterialTextSearchService;
-import com.ragapi.harness.retrieval.CourseSearchResultRankingService;
 import com.ragapi.harness.retrieval.CourseSectionExpansionService;
 import com.ragapi.harness.retrieval.CourseContextRetrievalService;
 import com.ragapi.harness.retrieval.CourseRetrievalCandidateService;
@@ -66,7 +65,6 @@ class CourseAnswerServiceTextbookTest {
 
     @Mock CourseKnowledgeSearchGateway vectorService;
     @Mock CourseMaterialTextSearchService fallbackSearchService;
-    @Mock CourseSearchResultRankingService rerankService;
     @Mock OpenRouterChatService chatService;
     @Mock CourseMaterialStoreGateway materialRepository;
     @Mock CourseRepository courseRepository;

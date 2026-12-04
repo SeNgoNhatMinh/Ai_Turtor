@@ -12,7 +12,6 @@ import com.ragapi.service.llm.OpenRouterChatService;
 import com.ragapi.harness.model.RetrievedCourseChunk;
 import com.ragapi.harness.gateway.CourseKnowledgeSearchGateway;
 import com.ragapi.harness.retrieval.CourseMaterialTextSearchService;
-import com.ragapi.harness.retrieval.CourseSearchResultRankingService;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ragapi.dto.GenerateQuizRequest;
@@ -52,7 +51,6 @@ public class QuizService {
     private final QuizSessionRepository quizSessionRepository;
     private final CourseKnowledgeSearchGateway vectorService;
     private final CourseMaterialTextSearchService fallbackSearchService;
-    private final CourseSearchResultRankingService rerankService;
     private final OpenRouterChatService chatService;
     private final StudentCourseMemoryService memoryService;
     private final LearningEvidenceService learningEvidenceService;
@@ -60,7 +58,7 @@ public class QuizService {
 
 
     private QuizQuestionAuthor questions() {
-        return new QuizQuestionAuthor(vectorService, fallbackSearchService, rerankService, objectMapper);
+        return new QuizQuestionAuthor(vectorService, fallbackSearchService, objectMapper);
     }
 
     public QuizSession generateQuiz(String studentId, String courseId, GenerateQuizRequest request) throws IOException {

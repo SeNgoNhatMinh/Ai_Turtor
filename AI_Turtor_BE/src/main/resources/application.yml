@@ -332,12 +332,3 @@ rag:
     max-context-chars: ${RAG_GENERATION_MAX_CONTEXT_CHARS:8000}
     ollama-max-context-chars: ${RAG_GENERATION_OLLAMA_MAX_CONTEXT_CHARS:6000}
     quality-fallback-enabled: ${RAG_GENERATION_QUALITY_FALLBACK_ENABLED:false}
-  rerank:
-    enabled: ${RAG_RERANK_ENABLED:false}
-    api-key: ${OPENROUTER_RERANK_API_KEY:${OPENROUTER_API_KEY:missing-openrouter-api-key}}
-    base-url: https://openrouter.ai/api/v1
-    model: nvidia/llama-nemotron-rerank-vl-1b-v2:free
-    top-k-before: 20
-    top-k-after: 5
-    timeout-seconds: 10
-    max-document-chars: 2000

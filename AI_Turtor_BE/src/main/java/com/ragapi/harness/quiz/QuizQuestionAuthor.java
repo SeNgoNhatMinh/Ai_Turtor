@@ -8,7 +8,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ragapi.harness.gateway.CourseKnowledgeSearchGateway;
 import com.ragapi.harness.model.RetrievedCourseChunk;
 import com.ragapi.harness.retrieval.CourseMaterialTextSearchService;
-import com.ragapi.harness.retrieval.CourseSearchResultRankingService;
 import com.ragapi.harness.util.QuizJsonParser;
 import com.ragapi.harness.util.QuizMaterialGrounding;
 import com.ragapi.harness.util.QuizMaterialGrounding.QuizPassage;
@@ -31,7 +30,6 @@ class QuizQuestionAuthor {
 
     private final CourseKnowledgeSearchGateway vectorService;
     private final CourseMaterialTextSearchService fallbackSearchService;
-    private final CourseSearchResultRankingService rerankService;
     private final ObjectMapper objectMapper;
 
     List<QuizPassage> retrieveQuizPassages(String query, String courseId, String classId) {
@@ -48,8 +46,7 @@ class QuizQuestionAuthor {
         if (onTopic.isEmpty()) {
             return List.of();
         }
-        List<RetrievedCourseChunk> ranked = rerankService.rerank(query, onTopic);
-        return QuizMaterialGrounding.toPassages(query, ranked.stream()
+        return QuizMaterialGrounding.toPassages(query, onTopic.stream()
                 .map(chunk -> new QuizMaterialGrounding.SourceChunk(
                         chunk.content(),
                         chunk.materialId(),
