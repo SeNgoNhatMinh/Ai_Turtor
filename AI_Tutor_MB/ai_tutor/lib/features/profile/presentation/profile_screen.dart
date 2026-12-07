@@ -92,18 +92,8 @@ class ProfileScreen extends ConsumerWidget {
                   icon: LucideIcons.bell,
                   title: l10n.notificationsTitle,
                   subtitle: 'Xem các thông báo mới của bạn',
-                  onTap: () => context.push(AppRoutes.notifications),
-                ),
-                _ProfileRow(
-                  icon: LucideIcons.circleHelp,
-                  title: l10n.profileHelpFeedback,
-                  subtitle: 'Gửi góp ý hoặc báo lỗi',
                   showDivider: false,
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(l10n.profileHelpComingSoon)),
-                    );
-                  },
+                  onTap: () => context.push(AppRoutes.notifications),
                 ),
                 const Gap(Insets.lg),
                 const _SectionLabel('Phiên đăng nhập'),
@@ -118,7 +108,6 @@ class ProfileScreen extends ConsumerWidget {
                   },
                 ),
                 const Gap(Insets.xxl),
-                const _AppFooter(),
               ],
             ),
           );
@@ -399,24 +388,6 @@ class _ProfileRow extends StatelessWidget {
             indent: 32 + Insets.md,
             color: AppColors.borderHairline,
           ),
-      ],
-    );
-  }
-}
-
-class _AppFooter extends StatelessWidget {
-  const _AppFooter();
-
-  @override
-  Widget build(BuildContext context) {
-    final style = Theme.of(
-      context,
-    ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary);
-    return Column(
-      children: [
-        Text('AI Tutor', style: style?.copyWith(fontWeight: FontWeight.w600)),
-        const Gap(2),
-        Text('FPT Education', style: style),
       ],
     );
   }
