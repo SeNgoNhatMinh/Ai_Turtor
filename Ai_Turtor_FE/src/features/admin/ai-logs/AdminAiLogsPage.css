@@ -94,6 +94,19 @@
   max-width: 260px;
 }
 
+/* Keep the "updated by" id inside its 180px column instead of running
+   under the fixed actions column. */
+.admin-provider-updated-cell {
+  width: 100%;
+  min-width: 0;
+}
+
+.admin-provider-updated-by {
+  display: block;
+  max-width: 156px;
+  font-size: 0.78rem;
+}
+
 .admin-provider-row--deleted > td {
   background: color-mix(in srgb, var(--color-card-bg) 86%, #94a3b8 14%) !important;
 }

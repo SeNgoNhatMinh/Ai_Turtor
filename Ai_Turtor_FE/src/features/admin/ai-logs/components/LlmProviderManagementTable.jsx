@@ -16,6 +16,7 @@ import SearchableTable from '../../../../components/common/SearchableTable';
 import { Edit3, Power, PowerOff, RefreshCw, RotateCcw, Trash2 } from 'lucide-react';
 import EntityActionMenu from '../../../../components/common/EntityActionMenu';
 import { confirmAction, confirmDanger } from '../../../../components/common/confirmDialog';
+import { formatProviderUpdatedBy } from './providerDisplay';
 
 const { Paragraph, Text } = Typography;
 
@@ -138,10 +139,14 @@ export default function LlmProviderManagementTable({
       key: 'updated',
       width: 180,
       render: (_, provider) => provider.updatedAt ? (
-        <Space direction="vertical" size={2}>
+        <Space direction="vertical" size={2} className="admin-provider-updated-cell">
           <Text>{new Date(provider.updatedAt).toLocaleString('vi-VN')}</Text>
-          <Text type="secondary" ellipsis={{ tooltip: provider.updatedBy }}>
-            {provider.updatedBy || 'Admin'}
+          <Text
+            type="secondary"
+            className="admin-provider-updated-by"
+            ellipsis={{ tooltip: provider.updatedBy || undefined }}
+          >
+            {formatProviderUpdatedBy(provider.updatedBy)}
           </Text>
         </Space>
       ) : <Text type="secondary">Chưa có override</Text>,
