@@ -230,8 +230,8 @@ class _UnderstandingCheckQuizState extends State<UnderstandingCheckQuiz> {
         : locked && !reveal
         ? 'Đã lưu lựa chọn. Đúng/sai hiện khi bạn làm xong cả quiz và bài tập có hướng dẫn.'
         : locked
-        ? 'Đã khóa đáp án. Đúng/sai hiện trên câu này. AI Tutor giảng lại concept và chỗ sai ở tin nhắn tiếp theo.'
-        : 'Chọn một lần. Đúng/sai hiện khi bạn làm xong cả phần, và không đổi được sau khi chọn.';
+        ? 'Đã khóa đáp án. Đúng là màu xanh, sai là màu đỏ.'
+        : 'Chọn một lần. Đúng/sai hiện ngay và không đổi được sau khi chọn.';
 
     return Semantics(
       label: 'Kiểm tra hiểu',

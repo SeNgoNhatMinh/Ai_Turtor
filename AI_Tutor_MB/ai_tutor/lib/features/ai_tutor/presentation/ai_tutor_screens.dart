@@ -411,21 +411,20 @@ class ConversationHistoryDrawer extends HookConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _NewConversationButton(
+                    _DrawerActionButton(
                       label: l10n.newConversation,
+                      icon: LucideIcons.plus,
                       onTap: createNew,
                     ),
                     const Gap(Insets.sm),
-                    TextButton.icon(
-                      onPressed: () {
+                    _DrawerActionButton(
+                      label: l10n.tabHome,
+                      icon: LucideIcons.home,
+                      outlined: true,
+                      onTap: () {
                         Navigator.of(context).pop();
                         context.go(AppRoutes.studentHome);
                       },
-                      icon: const Icon(LucideIcons.home, size: 18),
-                      label: Text(l10n.tabHome),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.textSecondary,
-                      ),
                     ),
                   ],
                 ),
@@ -452,36 +451,7 @@ void _copyAiAnswer(BuildContext context, String content) {
   ).showSnackBar(SnackBar(content: Text(l10n.copiedSnack)));
 }
 
-Color _courseChipColor(String? courseId) {
-  if (courseId == null) return AppColors.raised;
-  final id = courseId.toUpperCase();
-  if (id.startsWith('DBI') || id.startsWith('SWD') || id.startsWith('PRO')) {
-    return AppColors.infoBg;
-  }
-  if (id.startsWith('PRF') || id.startsWith('PRN') || id.startsWith('CSD')) {
-    return AppColors.primaryWash;
-  }
-  if (id.startsWith('SWE') || id.startsWith('SWT') || id.startsWith('SWR')) {
-    return AppColors.successBg;
-  }
-  return AppColors.raised;
-}
-
-Color _courseChipTextColor(String? courseId) {
-  if (courseId == null) return AppColors.textTertiary;
-  final id = courseId.toUpperCase();
-  if (id.startsWith('DBI') || id.startsWith('SWD') || id.startsWith('PRO')) {
-    return AppColors.peacockBlue;
-  }
-  if (id.startsWith('PRF') || id.startsWith('PRN') || id.startsWith('CSD')) {
-    return AppColors.primaryDark;
-  }
-  if (id.startsWith('SWE') || id.startsWith('SWT') || id.startsWith('SWR')) {
-    return AppColors.success;
-  }
-  return AppColors.textSecondary;
-}
-
+/// Ô tìm tin nhắn — cùng kiểu ô tìm môn ở Trang chủ (viền xanh, nền trắng).
 class _SearchBar extends StatelessWidget {
   const _SearchBar({required this.onChanged});
 
@@ -489,37 +459,40 @@ class _SearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final textTheme = Theme.of(context).textTheme;
+    OutlineInputBorder border(Color color, {double width = 1}) {
+      return OutlineInputBorder(
+        borderRadius: BorderRadius.circular(Radii.lg),
+        borderSide: BorderSide(color: color, width: width),
+      );
+    }
+
+    return SizedBox(
       height: 48,
-      decoration: BoxDecoration(
-        color: AppColors.raised,
-        borderRadius: BorderRadius.circular(Radii.md),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: Insets.md),
-      child: Row(
-        children: [
-          const Icon(
+      child: TextField(
+        onChanged: onChanged,
+        textInputAction: TextInputAction.search,
+        style: textTheme.bodyMedium?.copyWith(color: AppColors.textPrimary),
+        decoration: InputDecoration(
+          hintText: 'Tìm tin nhắn trong lịch sử',
+          hintStyle: textTheme.bodyMedium?.copyWith(
+            color: AppColors.textSecondary,
+          ),
+          prefixIcon: const Icon(
             LucideIcons.search,
-            size: 18,
-            color: AppColors.textTertiary,
+            size: 20,
+            color: AppColors.textSecondary,
           ),
-          const Gap(Insets.sm),
-          Expanded(
-            child: TextField(
-              onChanged: onChanged,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: AppColors.textPrimary),
-              decoration: InputDecoration(
-                hintText: 'Tìm tin nhắn trong lịch sử',
-                hintStyle: Theme.of(context).textTheme.bodyMedium,
-                border: InputBorder.none,
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
+          filled: true,
+          fillColor: AppColors.card,
+          border: border(AppColors.loginFieldBorder),
+          enabledBorder: border(AppColors.loginFieldBorder),
+          focusedBorder: border(AppColors.loginAccent, width: 1.6),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: Insets.md,
+            vertical: Insets.md,
           ),
-        ],
+        ),
       ),
     );
   }
@@ -752,6 +725,7 @@ class _DrawerPinnedSection extends HookWidget {
                                 ?.copyWith(color: AppColors.textTertiary),
                           ),
                           trailing: IconButton(
+                            tooltip: AppLocalizations.of(context)!.unpinMessage,
                             visualDensity: VisualDensity.compact,
                             icon: const Icon(
                               LucideIcons.pinOff,
@@ -941,21 +915,6 @@ class _ConversationItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initials = (item.courseId ?? '??')
-        .toString()
-        .replaceAll(RegExp(r'\d'), '')
-        .substring(
-          0,
-          (item.courseId ?? '??')
-              .toString()
-              .replaceAll(RegExp(r'\d'), '')
-              .length
-              .clamp(0, 3),
-        )
-        .toUpperCase();
-    final chipBg = _courseChipColor(item.courseId?.toString());
-    final chipText = _courseChipTextColor(item.courseId?.toString());
-
     return Material(
       color: isActive ? AppColors.primaryWash : Colors.transparent,
       child: InkWell(
@@ -968,24 +927,6 @@ class _ConversationItem extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: chipBg,
-                  borderRadius: BorderRadius.circular(Radii.sm + 2),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  initials.isEmpty ? '??' : initials,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 11,
-                    color: chipText,
-                  ),
-                ),
-              ),
-              const Gap(Insets.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1039,45 +980,57 @@ class _ConversationItem extends StatelessWidget {
   }
 }
 
-class _NewConversationButton extends StatelessWidget {
-  const _NewConversationButton({required this.label, required this.onTap});
+/// Nút cuối danh sách hội thoại. [outlined] = nút phụ (viền xanh, nền trắng),
+/// mặc định là nút chính nền xanh FPT.
+class _DrawerActionButton extends StatelessWidget {
+  const _DrawerActionButton({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+    this.outlined = false,
+  });
 
   final String label;
+  final IconData icon;
   final VoidCallback onTap;
+  final bool outlined;
 
   @override
   Widget build(BuildContext context) {
+    final foreground = outlined ? AppColors.loginAccent : Colors.white;
+    final radius = BorderRadius.circular(Radii.lg);
     return Material(
       color: Colors.transparent,
       child: Ink(
         height: 54,
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-            colors: [Color(0xFFF8862F), Color(0xFFE8620F)],
-          ),
-          borderRadius: BorderRadius.circular(Radii.lg),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x44F37021),
-              blurRadius: 28,
-              offset: Offset(0, 12),
-            ),
-          ],
+          color: outlined ? AppColors.card : AppColors.loginAccent,
+          borderRadius: radius,
+          border: outlined
+              ? Border.all(color: AppColors.loginFieldBorder)
+              : null,
+          boxShadow: outlined
+              ? null
+              : [
+                  BoxShadow(
+                    color: AppColors.loginAccent.withValues(alpha: 0.28),
+                    blurRadius: 24,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
         ),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(Radii.lg),
+          borderRadius: radius,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(LucideIcons.plus, color: Colors.white, size: 18),
+              Icon(icon, color: foreground, size: 18),
               const Gap(Insets.sm),
               Text(
                 label,
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: Colors.white,
+                  color: foreground,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -1378,7 +1331,6 @@ class ChatScreen extends HookConsumerWidget {
     final consumedKeys = ref.watch(
       consumedSuggestionKeysProvider(conversationId),
     );
-    final practiceDrafts = ref.watch(guidedPracticeDraftsProvider);
     final turnNotice = ref.watch(chatTurnLimitNoticeProvider);
     final serverMaxTurnsReached = ref.watch(
       conversationServerMaxTurnsReachedProvider(conversationId),
@@ -2467,15 +2419,10 @@ class ChatScreen extends HookConsumerWidget {
                           quiz != null &&
                           answeredQuizIndexes.length >=
                               extracted.quizzes.length;
-                      // Web `deferGrade`: with a guided exercise, right/wrong
-                      // stays hidden until that exercise is saved.
-                      final hasGuidedPractice =
-                          !message.isUser &&
-                          extractGuidedPractice(message.content) != null;
-                      final revealQuizGrade =
-                          quizFinished &&
-                          (!hasGuidedPractice ||
-                              (practiceDrafts[message.id]?.saved ?? false));
+                      // Đúng/sai hiện ngay khi chọn đáp án từng câu, không
+                      // chờ làm xong cả quiz hay bài tập có hướng dẫn. Đáp án
+                      // đã chọn được lưu trên server nên quay lại vẫn còn màu.
+                      const revealQuizGrade = true;
                       final isWelcomeTurn = isWelcomeTutorTurn(
                         message,
                         precedingUserQuestion: userQuestion,
@@ -2664,8 +2611,11 @@ class ChatScreen extends HookConsumerWidget {
                                   pinned: message.pinned,
                                   pinnedLabel: l10n.pinnedLabel,
                                   answerAction:
+                                      // Lời chào mở đầu môn không có nút đọc;
+                                      // chỉ câu trả lời của AI mới có.
                                       !message.isUser &&
                                           !isRetryableError &&
+                                          !isWelcomeTurn &&
                                           ttsEnabled &&
                                           message.content.trim().isNotEmpty
                                       ? TtsAnswerControls(

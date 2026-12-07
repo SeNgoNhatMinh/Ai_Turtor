@@ -36,8 +36,8 @@ ThemeData _buildTheme({
   final isDark = brightness == Brightness.dark;
   final scheme = isDark
       ? ColorScheme.dark(
-          primary: AppColors.primary,
-          onPrimary: AppColors.onOrange,
+          primary: AppColorsDark.primary,
+          onPrimary: AppColorsDark.onPrimary,
           secondary: AppColors.primaryTint,
           surface: card,
           error: AppColors.error,
@@ -98,11 +98,16 @@ ThemeData _buildTheme({
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(20),
-        borderSide: const BorderSide(color: AppColors.borderHairline),
+        borderSide: BorderSide(
+          color: isDark ? AppColors.borderHairline : AppColors.loginFieldBorder,
+        ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(20),
-        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+        borderSide: BorderSide(
+          color: isDark ? scheme.primary : AppColors.loginAccent,
+          width: 1.6,
+        ),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(20),
@@ -116,21 +121,25 @@ ThemeData _buildTheme({
       hintStyle: textTheme.bodyMedium?.copyWith(color: fpt.textTertiary),
       errorStyle: textTheme.bodySmall?.copyWith(color: AppColors.error),
     ),
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: isDark ? scheme.primary : AppColors.loginAccent,
+      selectionHandleColor: isDark ? scheme.primary : AppColors.loginAccent,
+    ),
     dividerTheme: DividerThemeData(color: fpt.borderHairline, thickness: 1),
     bottomNavigationBarTheme: BottomNavigationBarThemeData(
       backgroundColor: card,
-      selectedItemColor: AppColors.primary,
+      selectedItemColor: scheme.primary,
       unselectedItemColor: fpt.textTertiary,
       type: BottomNavigationBarType.fixed,
       elevation: 0,
     ),
-    progressIndicatorTheme: const ProgressIndicatorThemeData(
-      color: AppColors.primary,
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: scheme.primary,
     ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
-            ? AppColors.primary
+            ? scheme.primary
             : fpt.textTertiary,
       ),
     ),

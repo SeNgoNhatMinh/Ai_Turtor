@@ -78,6 +78,7 @@ class StudentMaterialsScreen extends HookConsumerWidget {
           appBar: FptAppBar(
             title: 'Tài liệu học tập',
             leading: IconButton(
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
               icon: const Icon(LucideIcons.arrowLeft),
               onPressed: () =>
                   context.canPop() ? context.pop() : context.go(AppRoutes.studentHome),

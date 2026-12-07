@@ -2,41 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/admin/presentation/admin_academic_screen.dart';
-import '../../features/admin/presentation/admin_course_materials_screen.dart';
-import '../../features/admin/presentation/admin_dashboard_screen.dart';
-import '../../features/admin/presentation/admin_import_screen.dart';
-import '../../features/admin/presentation/admin_mentor_escalations_screen.dart';
-import '../../features/admin/presentation/admin_mentors_screen.dart';
-import '../../features/admin/presentation/admin_users_screen.dart';
 import '../../features/ai_tutor/presentation/ai_tutor_screens.dart';
 import '../../features/auth/application/auth_controller.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
-import '../../features/classes/presentation/teacher_classes_screens.dart';
-import '../../features/courses/presentation/teacher_materials_screen.dart';
-import '../../features/dashboard/presentation/teacher_dashboard_screen.dart';
 import '../../features/escalation/presentation/escalation_offer_screen.dart';
 import '../../features/escalation/presentation/escalation_screens.dart';
 import '../../features/home/presentation/student_home_screen.dart';
 import '../../features/learning/presentation/learning_progress_screen.dart';
 import '../../features/materials/presentation/student_materials_screen.dart';
-import '../../features/inbox/presentation/escalation_answer_screen.dart';
-import '../../features/inbox/presentation/teacher_inbox_screen.dart';
 import '../../features/memory/presentation/improve_plan_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/profile/presentation/change_password_screen.dart';
 import '../../features/profile/presentation/edit_profile_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
-import '../../features/senior/presentation/senior_queue_screens.dart';
 import '../../features/quiz/presentation/student_quiz_screens.dart';
-import '../../shared/models/senior_queue.dart';
-import '../../shared/models/teacher_inbox.dart';
-import '../utils/status_style.dart';
-import 'admin_shell.dart';
 import 'routes.dart';
 import 'student_shell.dart';
-import 'teacher_shell.dart';
 
 class _RouterRefresh extends ChangeNotifier {
   _RouterRefresh(this._ref) {
@@ -81,44 +63,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return isAuthRoute ? null : AppRoutes.login;
       }
 
-      final isAdmin = isAdminRole(session.role);
-      final isTeacher = isTeacherRole(session.role);
-
-      if (location == AppRoutes.login || location == AppRoutes.register) {
-        if (isAdmin) return AppRoutes.adminHome;
-        return isTeacher ? AppRoutes.teacherHome : AppRoutes.studentHome;
-      }
-
-      if (location == AppRoutes.splash) {
-        if (isAdmin) return AppRoutes.adminHome;
-        return isTeacher ? AppRoutes.teacherHome : AppRoutes.studentHome;
-      }
-
-      // Block admin from student/teacher shells
-      if (isAdmin &&
-          (location.startsWith('/s/') || location.startsWith('/t/'))) {
-        return AppRoutes.adminHome;
-      }
-      // Block non-admin from admin shell
-      if (!isAdmin && location.startsWith('/a/')) {
-        return isTeacher ? AppRoutes.teacherHome : AppRoutes.studentHome;
-      }
-
-      if (isTeacher && !isAdmin && location.startsWith('/s/')) {
-        return AppRoutes.teacherHome;
-      }
-      if (!isTeacher && location.startsWith('/t/')) {
+      // Mobile chỉ dành cho sinh viên (AuthController chặn giảng viên,
+      // mentor và admin khi đăng nhập).
+      if (location == AppRoutes.login ||
+          location == AppRoutes.register ||
+          location == AppRoutes.splash) {
         return AppRoutes.studentHome;
-      }
-
-      if (!isTeacher && location.startsWith(AppRoutes.studentCourses)) {
-        return AppRoutes.studentHome;
-      }
-
-      if ((location.startsWith('/t/review') ||
-              location.startsWith('/t/candidates')) &&
-          !isSeniorRole(session.role)) {
-        return isTeacher ? AppRoutes.teacherHome : AppRoutes.studentHome;
       }
 
       return null;
@@ -214,120 +164,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: '/s/quiz/:courseId',
             builder: (_, state) => StudentQuizScreen(
               initialCourseId: state.pathParameters['courseId'],
-            ),
-          ),
-        ],
-      ),
-      ShellRoute(
-        builder: (_, __, child) => TeacherShell(child: child),
-        routes: [
-          GoRoute(
-            path: AppRoutes.teacherHome,
-            builder: (_, __) => const TeacherDashboardScreen(),
-          ),
-          GoRoute(
-            path: AppRoutes.teacherClasses,
-            builder: (_, __) => const TeacherClassesScreen(),
-          ),
-          GoRoute(
-            path: '/t/classes/:courseId/:classId/students',
-            builder: (_, state) => TeacherRosterScreen(
-              courseId: state.pathParameters['courseId']!,
-              classId: state.pathParameters['classId']!,
-            ),
-          ),
-          GoRoute(
-            path: '/t/classes/:courseId/:classId/materials',
-            builder: (_, state) => TeacherMaterialsScreen(
-              courseId: state.pathParameters['courseId']!,
-              classId: state.pathParameters['classId']!,
-            ),
-          ),
-          GoRoute(
-            path: AppRoutes.teacherInbox,
-            builder: (_, __) => const TeacherInboxScreen(),
-          ),
-          GoRoute(
-            path: '/t/inbox/escalations/:escalationId/answer',
-            builder: (_, state) => EscalationAnswerScreen(
-              escalationId: state.pathParameters['escalationId']!,
-              item: state.extra as TeacherEscalationItem?,
-            ),
-          ),
-          GoRoute(
-            path: AppRoutes.seniorReviewQueue,
-            builder: (_, __) => const SeniorReviewQueueScreen(),
-          ),
-          GoRoute(
-            path: AppRoutes.knowledgeCandidates,
-            builder: (_, __) => const KnowledgeCandidatesScreen(),
-          ),
-          GoRoute(
-            path: '/t/candidates/:candidateId',
-            builder: (_, state) => KnowledgeCandidateDetailScreen(
-              candidateId: state.pathParameters['candidateId']!,
-              candidate: state.extra as KnowledgeCandidateItem?,
-            ),
-          ),
-          GoRoute(
-            path: AppRoutes.teacherProfile,
-            builder: (_, __) => const ProfileScreen(),
-          ),
-        ],
-      ),
-      // ── Admin shell ───────────────────────────────────────────
-      ShellRoute(
-        builder: (_, __, child) => AdminShell(child: child),
-        routes: [
-          GoRoute(
-            path: AppRoutes.adminHome,
-            builder: (_, __) => const AdminDashboardScreen(),
-          ),
-          GoRoute(
-            path: AppRoutes.adminUsers,
-            builder: (_, __) => const AdminUsersScreen(),
-          ),
-          GoRoute(
-            path: AppRoutes.adminAcademic,
-            builder: (_, __) => const AdminAcademicScreen(),
-          ),
-          GoRoute(
-            path: '/a/academic/courses/:courseId/materials',
-            builder: (_, state) => AdminCourseMaterialsScreen(
-              courseId: state.pathParameters['courseId']!,
-              courseLabel: state.uri.queryParameters['label'],
-            ),
-          ),
-          GoRoute(
-            path: AppRoutes.adminImport,
-            builder: (_, __) => const AdminImportScreen(),
-          ),
-          GoRoute(
-            path: AppRoutes.adminMentors,
-            builder: (_, __) => const AdminMentorsScreen(),
-          ),
-          GoRoute(
-            path: AppRoutes.adminMentorEscalations,
-            builder: (_, __) => const AdminMentorEscalationsScreen(),
-          ),
-          GoRoute(
-            path: AppRoutes.adminProfile,
-            builder: (_, __) => const ProfileScreen(),
-          ),
-          // Admin can also access senior features
-          GoRoute(
-            path: '/a/review/senior-pending',
-            builder: (_, __) => const SeniorReviewQueueScreen(),
-          ),
-          GoRoute(
-            path: '/a/candidates',
-            builder: (_, __) => const KnowledgeCandidatesScreen(),
-          ),
-          GoRoute(
-            path: '/a/candidates/:candidateId',
-            builder: (_, state) => KnowledgeCandidateDetailScreen(
-              candidateId: state.pathParameters['candidateId']!,
-              candidate: state.extra as KnowledgeCandidateItem?,
             ),
           ),
         ],

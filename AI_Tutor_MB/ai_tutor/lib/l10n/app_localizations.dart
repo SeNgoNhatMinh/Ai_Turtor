@@ -94,41 +94,11 @@ abstract class AppLocalizations {
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[Locale('vi')];
 
-  /// No description provided for @appTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'AI Tutor FPT'**
-  String get appTitle;
-
-  /// No description provided for @brandName.
-  ///
-  /// In vi, this message translates to:
-  /// **'FPT University'**
-  String get brandName;
-
   /// No description provided for @tabHome.
   ///
   /// In vi, this message translates to:
   /// **'Trang chủ'**
   String get tabHome;
-
-  /// No description provided for @tabCourses.
-  ///
-  /// In vi, this message translates to:
-  /// **'Môn học'**
-  String get tabCourses;
-
-  /// No description provided for @tabAiTutor.
-  ///
-  /// In vi, this message translates to:
-  /// **'AI Tutor'**
-  String get tabAiTutor;
-
-  /// No description provided for @tabAssignments.
-  ///
-  /// In vi, this message translates to:
-  /// **'Bài tập'**
-  String get tabAssignments;
 
   /// No description provided for @tabProfile.
   ///
@@ -136,41 +106,11 @@ abstract class AppLocalizations {
   /// **'Hồ sơ'**
   String get tabProfile;
 
-  /// No description provided for @tabDashboard.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tổng quan'**
-  String get tabDashboard;
-
-  /// No description provided for @tabClasses.
-  ///
-  /// In vi, this message translates to:
-  /// **'Lớp học'**
-  String get tabClasses;
-
-  /// No description provided for @tabInbox.
-  ///
-  /// In vi, this message translates to:
-  /// **'Hộp thư'**
-  String get tabInbox;
-
   /// No description provided for @loginTitle.
   ///
   /// In vi, this message translates to:
   /// **'Đăng nhập'**
   String get loginTitle;
-
-  /// No description provided for @loginWelcomeBack.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chào mừng trở lại'**
-  String get loginWelcomeBack;
-
-  /// No description provided for @loginSubtitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đăng nhập bằng email sinh viên FPT.'**
-  String get loginSubtitle;
 
   /// No description provided for @registerTitle.
   ///
@@ -189,30 +129,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Email sinh viên'**
   String get studentEmailLabel;
-
-  /// No description provided for @rememberMe.
-  ///
-  /// In vi, this message translates to:
-  /// **'Ghi nhớ'**
-  String get rememberMe;
-
-  /// No description provided for @forgotPassword.
-  ///
-  /// In vi, this message translates to:
-  /// **'Quên mật khẩu?'**
-  String get forgotPassword;
-
-  /// No description provided for @orDivider.
-  ///
-  /// In vi, this message translates to:
-  /// **'hoặc'**
-  String get orDivider;
-
-  /// No description provided for @continueWithGoogle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tiếp tục với Google'**
-  String get continueWithGoogle;
 
   /// No description provided for @googleSignInComingSoon.
   ///
@@ -304,12 +220,6 @@ abstract class AppLocalizations {
   /// **'Mất kết nối mạng'**
   String get offlineMessage;
 
-  /// No description provided for @emailLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'Email'**
-  String get emailLabel;
-
   /// No description provided for @emailHint.
   ///
   /// In vi, this message translates to:
@@ -321,12 +231,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Mật khẩu'**
   String get passwordLabel;
-
-  /// No description provided for @passwordHint.
-  ///
-  /// In vi, this message translates to:
-  /// **'Nhập mật khẩu'**
-  String get passwordHint;
 
   /// No description provided for @fullNameLabel.
   ///
@@ -340,23 +244,11 @@ abstract class AppLocalizations {
   /// **'Số điện thoại'**
   String get phoneLabel;
 
-  /// No description provided for @loginButton.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đăng nhập'**
-  String get loginButton;
-
   /// No description provided for @registerButton.
   ///
   /// In vi, this message translates to:
   /// **'Tạo tài khoản'**
   String get registerButton;
-
-  /// No description provided for @noAccount.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chưa có tài khoản?'**
-  String get noAccount;
 
   /// No description provided for @hasAccount.
   ///
@@ -370,131 +262,11 @@ abstract class AppLocalizations {
   /// **'Chào, {name} 👋'**
   String greeting(String name);
 
-  /// No description provided for @askAiTutor.
-  ///
-  /// In vi, this message translates to:
-  /// **'Hỏi AI Tutor'**
-  String get askAiTutor;
-
-  /// No description provided for @askAiTutorSub.
-  ///
-  /// In vi, this message translates to:
-  /// **'Giải đáp theo tài liệu môn học của bạn'**
-  String get askAiTutorSub;
-
-  /// No description provided for @myCourses.
-  ///
-  /// In vi, this message translates to:
-  /// **'Môn học của bạn'**
-  String get myCourses;
-
-  /// No description provided for @viewAllCourses.
-  ///
-  /// In vi, this message translates to:
-  /// **'Xem tất cả'**
-  String get viewAllCourses;
-
-  /// No description provided for @homeGreetingMorning.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chào buổi sáng,'**
-  String get homeGreetingMorning;
-
-  /// No description provided for @homeGreetingAfternoon.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chào buổi chiều,'**
-  String get homeGreetingAfternoon;
-
-  /// No description provided for @homeGreetingEvening.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chào buổi tối,'**
-  String get homeGreetingEvening;
-
-  /// No description provided for @homeHeroTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Hôm nay học gì nào?'**
-  String get homeHeroTitle;
-
-  /// No description provided for @homeHeroSubtitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chọn môn và tiếp tục học cùng AI Tutor.'**
-  String get homeHeroSubtitle;
-
-  /// No description provided for @homeAskQuestion.
-  ///
-  /// In vi, this message translates to:
-  /// **'+ Đặt câu hỏi'**
-  String get homeAskQuestion;
-
-  /// No description provided for @questionsAskedStat.
-  ///
-  /// In vi, this message translates to:
-  /// **'Câu đã hỏi'**
-  String get questionsAskedStat;
-
-  /// No description provided for @enrolledCoursesStat.
-  ///
-  /// In vi, this message translates to:
-  /// **'Môn đang học'**
-  String get enrolledCoursesStat;
-
   /// No description provided for @tabAskCoc.
   ///
   /// In vi, this message translates to:
   /// **'Hỏi AI Tutor'**
   String get tabAskCoc;
-
-  /// No description provided for @classroomSubtitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Học kỳ {semester} · {count} môn'**
-  String classroomSubtitle(String semester, int count);
-
-  /// No description provided for @classroomFilterActive.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đang học'**
-  String get classroomFilterActive;
-
-  /// No description provided for @classroomFilterCompleted.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đã xong'**
-  String get classroomFilterCompleted;
-
-  /// No description provided for @classroomMaterialsCount.
-  ///
-  /// In vi, this message translates to:
-  /// **'{count} tài liệu'**
-  String classroomMaterialsCount(int count);
-
-  /// No description provided for @classroomAssignmentsCount.
-  ///
-  /// In vi, this message translates to:
-  /// **'{count} bài tập'**
-  String classroomAssignmentsCount(int count);
-
-  /// No description provided for @classroomQuestionsCount.
-  ///
-  /// In vi, this message translates to:
-  /// **'{count} câu đã hỏi'**
-  String classroomQuestionsCount(int count);
-
-  /// No description provided for @aiTutorName.
-  ///
-  /// In vi, this message translates to:
-  /// **'AI Tutor'**
-  String get aiTutorName;
-
-  /// No description provided for @aiLanguageHintTooltip.
-  ///
-  /// In vi, this message translates to:
-  /// **'Gợi ý ngôn ngữ'**
-  String get aiLanguageHintTooltip;
 
   /// No description provided for @aiLanguageHintTitle.
   ///
@@ -514,29 +286,11 @@ abstract class AppLocalizations {
   /// **'Đã hiểu'**
   String get aiLanguageHintGotIt;
 
-  /// No description provided for @aiTutorStatus.
-  ///
-  /// In vi, this message translates to:
-  /// **'RAG Tutor · {course}'**
-  String aiTutorStatus(String course);
-
   /// No description provided for @chatToday.
   ///
   /// In vi, this message translates to:
   /// **'Hôm nay'**
   String get chatToday;
-
-  /// No description provided for @chatInputHint.
-  ///
-  /// In vi, this message translates to:
-  /// **'Nhắn cho AI Tutor...'**
-  String get chatInputHint;
-
-  /// No description provided for @confidenceLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'Độ tin cậy {percent}%'**
-  String confidenceLabel(int percent);
 
   /// No description provided for @reviewHelpfulPrompt.
   ///
@@ -556,24 +310,6 @@ abstract class AppLocalizations {
   /// **'Tin đã ghim'**
   String get pinnedMessagesTitle;
 
-  /// No description provided for @pinnedMessagesEmpty.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chưa có câu trả lời nào được ghim'**
-  String get pinnedMessagesEmpty;
-
-  /// No description provided for @pinnedMessagesEmptyHint.
-  ///
-  /// In vi, this message translates to:
-  /// **'Ghim câu trả lời AI quan trọng để xem lại nhanh trong cuộc trò chuyện này.'**
-  String get pinnedMessagesEmptyHint;
-
-  /// No description provided for @pinnedCountBanner.
-  ///
-  /// In vi, this message translates to:
-  /// **'{count} câu trả lời đã ghim'**
-  String pinnedCountBanner(int count);
-
   /// No description provided for @messagePinnedSnack.
   ///
   /// In vi, this message translates to:
@@ -592,12 +328,6 @@ abstract class AppLocalizations {
   /// **'Xem tin đã ghim'**
   String get viewPinnedMessages;
 
-  /// No description provided for @viewInConversation.
-  ///
-  /// In vi, this message translates to:
-  /// **'Xem trong cuộc trò chuyện'**
-  String get viewInConversation;
-
   /// No description provided for @unpinMessage.
   ///
   /// In vi, this message translates to:
@@ -609,18 +339,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Đã sao chép'**
   String get copiedSnack;
-
-  /// No description provided for @todoSection.
-  ///
-  /// In vi, this message translates to:
-  /// **'Cần làm'**
-  String get todoSection;
-
-  /// No description provided for @weakTopicsSection.
-  ///
-  /// In vi, this message translates to:
-  /// **'Điểm yếu của bạn'**
-  String get weakTopicsSection;
 
   /// No description provided for @viewImprovePlan.
   ///
@@ -646,35 +364,11 @@ abstract class AppLocalizations {
   /// **'Làm mới'**
   String get refresh;
 
-  /// No description provided for @materialsTab.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tài liệu'**
-  String get materialsTab;
-
-  /// No description provided for @assignmentsTab.
-  ///
-  /// In vi, this message translates to:
-  /// **'Bài tập'**
-  String get assignmentsTab;
-
-  /// No description provided for @memoryTab.
-  ///
-  /// In vi, this message translates to:
-  /// **'Trí nhớ học tập'**
-  String get memoryTab;
-
   /// No description provided for @askAboutCourse.
   ///
   /// In vi, this message translates to:
   /// **'Hỏi AI Tutor về môn này'**
   String get askAboutCourse;
-
-  /// No description provided for @emptyMaterialsTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Giảng viên chưa tải tài liệu'**
-  String get emptyMaterialsTitle;
 
   /// No description provided for @newConversation.
   ///
@@ -700,35 +394,17 @@ abstract class AppLocalizations {
   /// **'Chọn môn học'**
   String get selectCourse;
 
-  /// No description provided for @selectCourseHint.
-  ///
-  /// In vi, this message translates to:
-  /// **'AI Tutor trả lời theo tài liệu môn đã chọn'**
-  String get selectCourseHint;
-
   /// No description provided for @sendMessage.
   ///
   /// In vi, this message translates to:
   /// **'Gửi'**
   String get sendMessage;
 
-  /// No description provided for @messageHint.
-  ///
-  /// In vi, this message translates to:
-  /// **'Nhập câu hỏi...'**
-  String get messageHint;
-
   /// No description provided for @stopGenerating.
   ///
   /// In vi, this message translates to:
   /// **'Dừng'**
   String get stopGenerating;
-
-  /// No description provided for @aiThinking.
-  ///
-  /// In vi, this message translates to:
-  /// **'AI Tutor đang soạn bài giảng...'**
-  String get aiThinking;
 
   /// No description provided for @codeMentor.
   ///
@@ -754,12 +430,6 @@ abstract class AppLocalizations {
   /// **'Hỏi Code Mentor'**
   String get askCodeMentor;
 
-  /// No description provided for @languageLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'Ngôn ngữ'**
-  String get languageLabel;
-
   /// No description provided for @codeLabel.
   ///
   /// In vi, this message translates to:
@@ -772,83 +442,17 @@ abstract class AppLocalizations {
   /// **'Câu hỏi'**
   String get questionLabel;
 
-  /// No description provided for @emptyAssignmentsTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Không có bài tập'**
-  String get emptyAssignmentsTitle;
-
-  /// No description provided for @emptyAssignmentsMessage.
-  ///
-  /// In vi, this message translates to:
-  /// **'Các bài tập mới sẽ hiện ở đây.'**
-  String get emptyAssignmentsMessage;
-
-  /// No description provided for @submitAssignment.
-  ///
-  /// In vi, this message translates to:
-  /// **'Nộp bài'**
-  String get submitAssignment;
-
-  /// No description provided for @downloadAssignment.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tải đề bài'**
-  String get downloadAssignment;
-
-  /// No description provided for @submissionNote.
-  ///
-  /// In vi, this message translates to:
-  /// **'Ghi chú (tuỳ chọn)'**
-  String get submissionNote;
-
-  /// No description provided for @pickFile.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chọn file'**
-  String get pickFile;
-
   /// No description provided for @logout.
   ///
   /// In vi, this message translates to:
   /// **'Đăng xuất'**
   String get logout;
 
-  /// No description provided for @profileSettings.
-  ///
-  /// In vi, this message translates to:
-  /// **'Cài đặt'**
-  String get profileSettings;
-
   /// No description provided for @safetyBadge.
   ///
   /// In vi, this message translates to:
   /// **'Đã giới hạn để bảo vệ mục tiêu học tập'**
   String get safetyBadge;
-
-  /// No description provided for @reviewHelpful.
-  ///
-  /// In vi, this message translates to:
-  /// **'Hữu ích'**
-  String get reviewHelpful;
-
-  /// No description provided for @reviewWrong.
-  ///
-  /// In vi, this message translates to:
-  /// **'Sai'**
-  String get reviewWrong;
-
-  /// No description provided for @reviewReport.
-  ///
-  /// In vi, this message translates to:
-  /// **'Báo lỗi'**
-  String get reviewReport;
-
-  /// No description provided for @reviewSuggest.
-  ///
-  /// In vi, this message translates to:
-  /// **'Góp ý'**
-  String get reviewSuggest;
 
   /// No description provided for @reviewSubmittedSnack.
   ///
@@ -934,12 +538,6 @@ abstract class AppLocalizations {
   /// **'Xóa'**
   String get deleteConversation;
 
-  /// No description provided for @requestMentorSupport.
-  ///
-  /// In vi, this message translates to:
-  /// **'Nhận hỗ trợ từ giảng viên/mentor'**
-  String get requestMentorSupport;
-
   /// No description provided for @escalationOfferTitle.
   ///
   /// In vi, this message translates to:
@@ -1024,12 +622,6 @@ abstract class AppLocalizations {
   /// **'Phản hồi AI (tham khảo)'**
   String get liveChatAiPreviewLabel;
 
-  /// No description provided for @liveChatOnline.
-  ///
-  /// In vi, this message translates to:
-  /// **'Trực tuyến'**
-  String get liveChatOnline;
-
   /// No description provided for @chatRoomClosed.
   ///
   /// In vi, this message translates to:
@@ -1084,455 +676,11 @@ abstract class AppLocalizations {
   /// **'Các yêu cầu escalate sẽ hiện ở đây.'**
   String get emptyEscalationHistoryMessage;
 
-  /// No description provided for @viewEscalationHistory.
-  ///
-  /// In vi, this message translates to:
-  /// **'Lịch sử hỗ trợ escalate'**
-  String get viewEscalationHistory;
-
-  /// No description provided for @teacherGreeting.
-  ///
-  /// In vi, this message translates to:
-  /// **'Xin chào, {name}'**
-  String teacherGreeting(String name);
-
-  /// No description provided for @statClasses.
-  ///
-  /// In vi, this message translates to:
-  /// **'Lớp đang dạy'**
-  String get statClasses;
-
-  /// No description provided for @statEscalations.
-  ///
-  /// In vi, this message translates to:
-  /// **'Escalation chờ'**
-  String get statEscalations;
-
-  /// No description provided for @statGrading.
-  ///
-  /// In vi, this message translates to:
-  /// **'Bài cần chấm'**
-  String get statGrading;
-
-  /// No description provided for @statReviews.
-  ///
-  /// In vi, this message translates to:
-  /// **'Review chờ'**
-  String get statReviews;
-
-  /// No description provided for @weakTopicsAllClasses.
-  ///
-  /// In vi, this message translates to:
-  /// **'Điểm yếu toàn lớp'**
-  String get weakTopicsAllClasses;
-
-  /// No description provided for @emptyWeakTopicsChart.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chưa có dữ liệu điểm yếu.'**
-  String get emptyWeakTopicsChart;
-
-  /// No description provided for @todayTasks.
-  ///
-  /// In vi, this message translates to:
-  /// **'Cần xử lý hôm nay'**
-  String get todayTasks;
-
-  /// No description provided for @emptyTodayTasksTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Không có việc gấp'**
-  String get emptyTodayTasksTitle;
-
-  /// No description provided for @emptyTodayTasksMessage.
-  ///
-  /// In vi, this message translates to:
-  /// **'Bạn đã xử lý xong các hạng mục ưu tiên.'**
-  String get emptyTodayTasksMessage;
-
-  /// No description provided for @emptyClassesTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chưa có lớp học'**
-  String get emptyClassesTitle;
-
-  /// No description provided for @emptyClassesMessage.
-  ///
-  /// In vi, this message translates to:
-  /// **'Liên hệ quản trị để được gán lớp.'**
-  String get emptyClassesMessage;
-
-  /// No description provided for @studentCount.
-  ///
-  /// In vi, this message translates to:
-  /// **'{count} sinh viên'**
-  String studentCount(int count);
-
-  /// No description provided for @viewRoster.
-  ///
-  /// In vi, this message translates to:
-  /// **'Xem danh sách'**
-  String get viewRoster;
-
-  /// No description provided for @rosterTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Danh sách lớp'**
-  String get rosterTitle;
-
-  /// No description provided for @emptyRosterTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Lớp chưa có sinh viên'**
-  String get emptyRosterTitle;
-
-  /// No description provided for @emptyRosterMessage.
-  ///
-  /// In vi, this message translates to:
-  /// **'Sinh viên sẽ hiện khi được thêm vào lớp.'**
-  String get emptyRosterMessage;
-
-  /// No description provided for @inboxLiveChat.
-  ///
-  /// In vi, this message translates to:
-  /// **'Live chat'**
-  String get inboxLiveChat;
-
-  /// No description provided for @inboxEscalations.
-  ///
-  /// In vi, this message translates to:
-  /// **'Escalation'**
-  String get inboxEscalations;
-
-  /// No description provided for @inboxReviews.
-  ///
-  /// In vi, this message translates to:
-  /// **'Review mentor'**
-  String get inboxReviews;
-
-  /// No description provided for @emptyLiveChatTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Không có chat đang mở'**
-  String get emptyLiveChatTitle;
-
-  /// No description provided for @emptyLiveChatMessage.
-  ///
-  /// In vi, this message translates to:
-  /// **'Cuộc trò chuyện trực tiếp sẽ hiện ở đây.'**
-  String get emptyLiveChatMessage;
-
-  /// No description provided for @openLiveChat.
-  ///
-  /// In vi, this message translates to:
-  /// **'Mở trò chuyện'**
-  String get openLiveChat;
-
-  /// No description provided for @emptyEscalationInboxTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Không có escalation chờ'**
-  String get emptyEscalationInboxTitle;
-
-  /// No description provided for @emptyEscalationInboxMessage.
-  ///
-  /// In vi, this message translates to:
-  /// **'Các câu hỏi cần trả lời sẽ hiện ở đây.'**
-  String get emptyEscalationInboxMessage;
-
-  /// No description provided for @aiResponseLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'Câu trả lời AI'**
-  String get aiResponseLabel;
-
-  /// No description provided for @answerEscalation.
-  ///
-  /// In vi, this message translates to:
-  /// **'Trả lời escalation'**
-  String get answerEscalation;
-
-  /// No description provided for @emptyReviewQueueTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Không có review chờ'**
-  String get emptyReviewQueueTitle;
-
-  /// No description provided for @emptyReviewQueueMessage.
-  ///
-  /// In vi, this message translates to:
-  /// **'Các câu trả lời AI bị dispute sẽ hiện ở đây.'**
-  String get emptyReviewQueueMessage;
-
-  /// No description provided for @reviewQueueHint.
-  ///
-  /// In vi, this message translates to:
-  /// **'Giải thích lại cho sinh viên qua live chat — review không tự train AI.'**
-  String get reviewQueueHint;
-
-  /// No description provided for @studentFallback.
-  ///
-  /// In vi, this message translates to:
-  /// **'Sinh viên'**
-  String get studentFallback;
-
-  /// No description provided for @answerEscalationTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Trả lời escalation'**
-  String get answerEscalationTitle;
-
-  /// No description provided for @escalationNotFound.
-  ///
-  /// In vi, this message translates to:
-  /// **'Không tìm thấy escalation. Quay lại hộp thư và thử lại.'**
-  String get escalationNotFound;
-
-  /// No description provided for @yourAnswerLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'Câu trả lời của bạn'**
-  String get yourAnswerLabel;
-
-  /// No description provided for @yourAnswerHint.
-  ///
-  /// In vi, this message translates to:
-  /// **'Viết hướng dẫn rõ ràng cho sinh viên...'**
-  String get yourAnswerHint;
-
-  /// No description provided for @answerRequired.
-  ///
-  /// In vi, this message translates to:
-  /// **'Vui lòng nhập câu trả lời.'**
-  String get answerRequired;
-
-  /// No description provided for @proposeKnowledgeToggle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đề xuất làm tri thức cho AI?'**
-  String get proposeKnowledgeToggle;
-
-  /// No description provided for @proposeKnowledgeHint.
-  ///
-  /// In vi, this message translates to:
-  /// **'Bật sẽ tạo candidate chờ Senior duyệt — không tự vào AI ngay.'**
-  String get proposeKnowledgeHint;
-
-  /// No description provided for @candidateTypeLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'Loại tri thức'**
-  String get candidateTypeLabel;
-
-  /// No description provided for @candidateAcademic.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tri thức học thuật'**
-  String get candidateAcademic;
-
-  /// No description provided for @candidateMaterial.
-  ///
-  /// In vi, this message translates to:
-  /// **'Sửa tài liệu'**
-  String get candidateMaterial;
-
-  /// No description provided for @candidateFaq.
-  ///
-  /// In vi, this message translates to:
-  /// **'Làm rõ FAQ'**
-  String get candidateFaq;
-
-  /// No description provided for @submitAnswer.
-  ///
-  /// In vi, this message translates to:
-  /// **'Gửi câu trả lời'**
-  String get submitAnswer;
-
-  /// No description provided for @answerSubmitted.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đã gửi câu trả lời.'**
-  String get answerSubmitted;
-
-  /// No description provided for @teacherAssignmentsTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Quản lý bài tập'**
-  String get teacherAssignmentsTitle;
-
-  /// No description provided for @manageAssignments.
-  ///
-  /// In vi, this message translates to:
-  /// **'Quản lý'**
-  String get manageAssignments;
-
-  /// No description provided for @classAssignmentsTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Bài tập lớp'**
-  String get classAssignmentsTitle;
-
-  /// No description provided for @createAssignment.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tạo bài tập'**
-  String get createAssignment;
-
-  /// No description provided for @emptyTeacherAssignmentsTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chưa có bài tập'**
-  String get emptyTeacherAssignmentsTitle;
-
-  /// No description provided for @emptyTeacherAssignmentsMessage.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tạo bài tập mới cho lớp này.'**
-  String get emptyTeacherAssignmentsMessage;
-
-  /// No description provided for @pendingGradeCount.
-  ///
-  /// In vi, this message translates to:
-  /// **'{count} bài chờ chấm'**
-  String pendingGradeCount(int count);
-
-  /// No description provided for @viewSubmissions.
-  ///
-  /// In vi, this message translates to:
-  /// **'Xem bài nộp'**
-  String get viewSubmissions;
-
-  /// No description provided for @assignmentTitleLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tiêu đề bài tập'**
-  String get assignmentTitleLabel;
-
-  /// No description provided for @assignmentDescLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'Mô tả (tuỳ chọn)'**
-  String get assignmentDescLabel;
-
-  /// No description provided for @pickDueDate.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chọn hạn nộp'**
-  String get pickDueDate;
-
-  /// No description provided for @createAssignmentValidation.
-  ///
-  /// In vi, this message translates to:
-  /// **'Nhập tiêu đề và chọn file đề bài.'**
-  String get createAssignmentValidation;
-
-  /// No description provided for @submissionsTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Bài nộp'**
-  String get submissionsTitle;
-
-  /// No description provided for @emptySubmissionsTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chưa có bài nộp'**
-  String get emptySubmissionsTitle;
-
-  /// No description provided for @emptySubmissionsMessage.
-  ///
-  /// In vi, this message translates to:
-  /// **'Sinh viên chưa nộp bài nào.'**
-  String get emptySubmissionsMessage;
-
-  /// No description provided for @gradeSubmissionTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chấm bài'**
-  String get gradeSubmissionTitle;
-
-  /// No description provided for @submissionNotFound.
-  ///
-  /// In vi, this message translates to:
-  /// **'Không tìm thấy bài nộp.'**
-  String get submissionNotFound;
-
-  /// No description provided for @downloadSubmission.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tải bài nộp'**
-  String get downloadSubmission;
-
-  /// No description provided for @scoreLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'Điểm'**
-  String get scoreLabel;
-
-  /// No description provided for @scoreRequired.
-  ///
-  /// In vi, this message translates to:
-  /// **'Nhập điểm hợp lệ.'**
-  String get scoreRequired;
-
-  /// No description provided for @weakTopicHint.
-  ///
-  /// In vi, this message translates to:
-  /// **'Nhập chủ đề yếu'**
-  String get weakTopicHint;
-
-  /// No description provided for @addWeakTopic.
-  ///
-  /// In vi, this message translates to:
-  /// **'Thêm'**
-  String get addWeakTopic;
-
-  /// No description provided for @submitGrade.
-  ///
-  /// In vi, this message translates to:
-  /// **'Lưu điểm'**
-  String get submitGrade;
-
-  /// No description provided for @gradeSubmitted.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đã lưu điểm.'**
-  String get gradeSubmitted;
-
-  /// No description provided for @editAssignment.
-  ///
-  /// In vi, this message translates to:
-  /// **'Sửa bài tập'**
-  String get editAssignment;
-
-  /// No description provided for @deleteAssignment.
-  ///
-  /// In vi, this message translates to:
-  /// **'Xoá bài tập'**
-  String get deleteAssignment;
-
-  /// No description provided for @deleteAssignmentConfirm.
-  ///
-  /// In vi, this message translates to:
-  /// **'Xoá bài tập \"{title}\"? Chỉ xoá được khi chưa có bài nộp.'**
-  String deleteAssignmentConfirm(String title);
-
-  /// No description provided for @classSubmissionsSummary.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tổng hợp bài nộp cả lớp'**
-  String get classSubmissionsSummary;
-
   /// No description provided for @notificationsTitle.
   ///
   /// In vi, this message translates to:
   /// **'Thông báo'**
   String get notificationsTitle;
-
-  /// No description provided for @notificationsSubtitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tổng hợp từ chat, bài tập và hàng đợi'**
-  String get notificationsSubtitle;
 
   /// No description provided for @emptyNotificationsTitle.
   ///
@@ -1545,216 +693,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Mọi thứ đã được cập nhật.'**
   String get emptyNotificationsMessage;
-
-  /// No description provided for @appearanceTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Giao diện'**
-  String get appearanceTitle;
-
-  /// No description provided for @themeLight.
-  ///
-  /// In vi, this message translates to:
-  /// **'Sáng'**
-  String get themeLight;
-
-  /// No description provided for @themeDark.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tối'**
-  String get themeDark;
-
-  /// No description provided for @themeSystem.
-  ///
-  /// In vi, this message translates to:
-  /// **'Theo hệ thống'**
-  String get themeSystem;
-
-  /// No description provided for @seniorSectionTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Senior / Admin'**
-  String get seniorSectionTitle;
-
-  /// No description provided for @seniorReviewQueueTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Review chờ Senior'**
-  String get seniorReviewQueueTitle;
-
-  /// No description provided for @emptySeniorReviewsTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Không có review chờ'**
-  String get emptySeniorReviewsTitle;
-
-  /// No description provided for @emptySeniorReviewsMessage.
-  ///
-  /// In vi, this message translates to:
-  /// **'Các dispute cần Senior sẽ hiện ở đây.'**
-  String get emptySeniorReviewsMessage;
-
-  /// No description provided for @resolveReview.
-  ///
-  /// In vi, this message translates to:
-  /// **'Xử lý review'**
-  String get resolveReview;
-
-  /// No description provided for @resolveReviewTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Phân giải review'**
-  String get resolveReviewTitle;
-
-  /// No description provided for @decisionApproveFeedback.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chấp nhận phản hồi'**
-  String get decisionApproveFeedback;
-
-  /// No description provided for @decisionRejectFeedback.
-  ///
-  /// In vi, this message translates to:
-  /// **'Từ chối phản hồi'**
-  String get decisionRejectFeedback;
-
-  /// No description provided for @decisionCreateCandidate.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tạo knowledge candidate'**
-  String get decisionCreateCandidate;
-
-  /// No description provided for @reviewNotesLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'Ghi chú review'**
-  String get reviewNotesLabel;
-
-  /// No description provided for @correctedAnswerLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'Câu trả lời đã sửa'**
-  String get correctedAnswerLabel;
-
-  /// No description provided for @createCandidateFromReview.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tạo candidate từ câu trả lời sửa'**
-  String get createCandidateFromReview;
-
-  /// No description provided for @submitResolution.
-  ///
-  /// In vi, this message translates to:
-  /// **'Gửi quyết định'**
-  String get submitResolution;
-
-  /// No description provided for @knowledgeCandidatesTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tri thức chờ duyệt'**
-  String get knowledgeCandidatesTitle;
-
-  /// No description provided for @emptyCandidatesTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Không có candidate chờ'**
-  String get emptyCandidatesTitle;
-
-  /// No description provided for @emptyCandidatesMessage.
-  ///
-  /// In vi, this message translates to:
-  /// **'Candidate mới sẽ hiện khi mentor/GV đề xuất.'**
-  String get emptyCandidatesMessage;
-
-  /// No description provided for @candidateDetailTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chi tiết candidate'**
-  String get candidateDetailTitle;
-
-  /// No description provided for @candidateNotFound.
-  ///
-  /// In vi, this message translates to:
-  /// **'Không tìm thấy candidate.'**
-  String get candidateNotFound;
-
-  /// No description provided for @aiLearningGateNotice.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đây là cổng duy nhất AI được học — mọi candidate cần Senior duyệt trước khi vào RAG.'**
-  String get aiLearningGateNotice;
-
-  /// No description provided for @proposedAnswerLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'Câu trả lời đề xuất'**
-  String get proposedAnswerLabel;
-
-  /// No description provided for @contentOverrideLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'Nội dung index (tuỳ chọn)'**
-  String get contentOverrideLabel;
-
-  /// No description provided for @rejectionReasonLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'Lý do từ chối'**
-  String get rejectionReasonLabel;
-
-  /// No description provided for @rejectionReasonRequired.
-  ///
-  /// In vi, this message translates to:
-  /// **'Nhập lý do từ chối.'**
-  String get rejectionReasonRequired;
-
-  /// No description provided for @approveIndexRag.
-  ///
-  /// In vi, this message translates to:
-  /// **'Duyệt — Index vào RAG'**
-  String get approveIndexRag;
-
-  /// No description provided for @rejectCandidate.
-  ///
-  /// In vi, this message translates to:
-  /// **'Từ chối candidate'**
-  String get rejectCandidate;
-
-  /// No description provided for @candidateApproved.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đã duyệt và index vào AI.'**
-  String get candidateApproved;
-
-  /// No description provided for @candidateRejected.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đã từ chối candidate.'**
-  String get candidateRejected;
-
-  /// No description provided for @cannotApproveOwnCandidate.
-  ///
-  /// In vi, this message translates to:
-  /// **'Bạn không thể duyệt candidate do chính mình tạo.'**
-  String get cannotApproveOwnCandidate;
-
-  /// No description provided for @pendingItemsCount.
-  ///
-  /// In vi, this message translates to:
-  /// **'{count} mục đang chờ'**
-  String pendingItemsCount(int count);
-
-  /// No description provided for @noPendingItems.
-  ///
-  /// In vi, this message translates to:
-  /// **'Không có mục chờ'**
-  String get noPendingItems;
-
-  /// No description provided for @cancelAction.
-  ///
-  /// In vi, this message translates to:
-  /// **'Huỷ'**
-  String get cancelAction;
 
   /// No description provided for @editProfileTitle.
   ///
@@ -1797,372 +735,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Thành phố'**
   String get cityLabel;
-
-  /// No description provided for @teacherMaterialsTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Quản lý tài liệu'**
-  String get teacherMaterialsTitle;
-
-  /// No description provided for @uploadMaterial.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tải tài liệu lên'**
-  String get uploadMaterial;
-
-  /// No description provided for @materialTitleLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tiêu đề tài liệu'**
-  String get materialTitleLabel;
-
-  /// No description provided for @uploadMaterialValidation.
-  ///
-  /// In vi, this message translates to:
-  /// **'Vui lòng nhập tiêu đề và chọn file'**
-  String get uploadMaterialValidation;
-
-  /// No description provided for @emptyTeacherMaterialsTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chưa có tài liệu'**
-  String get emptyTeacherMaterialsTitle;
-
-  /// No description provided for @emptyTeacherMaterialsMessage.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chưa có tài liệu cho lớp này. Chỉ admin tải file lên; bạn có thể import từ URL nếu cần.'**
-  String get emptyTeacherMaterialsMessage;
-
-  /// No description provided for @viewPdf.
-  ///
-  /// In vi, this message translates to:
-  /// **'Xem PDF'**
-  String get viewPdf;
-
-  /// No description provided for @reindexMaterial.
-  ///
-  /// In vi, this message translates to:
-  /// **'Lập chỉ mục lại'**
-  String get reindexMaterial;
-
-  /// No description provided for @deleteMaterial.
-  ///
-  /// In vi, this message translates to:
-  /// **'Xoá tài liệu'**
-  String get deleteMaterial;
-
-  /// No description provided for @deleteMaterialConfirm.
-  ///
-  /// In vi, this message translates to:
-  /// **'Xoá \"{title}\"? Hành động này không thể hoàn tác.'**
-  String deleteMaterialConfirm(String title);
-
-  /// No description provided for @materialDeleted.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đã xoá tài liệu'**
-  String get materialDeleted;
-
-  /// No description provided for @materialReindexed.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đã lập chỉ mục lại tài liệu'**
-  String get materialReindexed;
-
-  /// No description provided for @materialUploaded.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đã tải tài liệu lên'**
-  String get materialUploaded;
-
-  /// No description provided for @importFromUrl.
-  ///
-  /// In vi, this message translates to:
-  /// **'Import từ URL'**
-  String get importFromUrl;
-
-  /// No description provided for @importUrlHint.
-  ///
-  /// In vi, this message translates to:
-  /// **'Nhập URL trang tài liệu HTML (vd. javadoc, docs online) để xem trước mục lục rồi chọn phần cần import.'**
-  String get importUrlHint;
-
-  /// No description provided for @importUrlLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'URL tài liệu HTML'**
-  String get importUrlLabel;
-
-  /// No description provided for @importUrlRequired.
-  ///
-  /// In vi, this message translates to:
-  /// **'Vui lòng nhập URL'**
-  String get importUrlRequired;
-
-  /// No description provided for @previewToc.
-  ///
-  /// In vi, this message translates to:
-  /// **'Xem mục lục'**
-  String get previewToc;
-
-  /// No description provided for @importUrlNoToc.
-  ///
-  /// In vi, this message translates to:
-  /// **'Không tìm thấy mục lục trên trang này. Bạn có thể import trực tiếp trang này, tuỳ chọn theo dõi các liên kết \"Next\" để lấy thêm trang.'**
-  String get importUrlNoToc;
-
-  /// No description provided for @importUrlFollowNext.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tự động lấy các trang \"Next\" tiếp theo'**
-  String get importUrlFollowNext;
-
-  /// No description provided for @importUrlSelectPages.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chọn trang cần import ({count} trang)'**
-  String importUrlSelectPages(int count);
-
-  /// No description provided for @importUrlSelectAll.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chọn tất cả'**
-  String get importUrlSelectAll;
-
-  /// No description provided for @importUrlDeselectAll.
-  ///
-  /// In vi, this message translates to:
-  /// **'Bỏ chọn tất cả'**
-  String get importUrlDeselectAll;
-
-  /// No description provided for @editMaterialTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Sửa thông tin'**
-  String get editMaterialTitle;
-
-  /// No description provided for @materialCategoryLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'Danh mục (tuỳ chọn)'**
-  String get materialCategoryLabel;
-
-  /// No description provided for @courseDetailSubtitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'{courseName} · {percent}% hoàn thành'**
-  String courseDetailSubtitle(String courseName, int percent);
-
-  /// No description provided for @courseInfoTab.
-  ///
-  /// In vi, this message translates to:
-  /// **'Thông tin'**
-  String get courseInfoTab;
-
-  /// No description provided for @courseProgressLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tiến độ môn học: {percent}%'**
-  String courseProgressLabel(int percent);
-
-  /// No description provided for @materialsCount.
-  ///
-  /// In vi, this message translates to:
-  /// **'{count} tài liệu'**
-  String materialsCount(int count);
-
-  /// No description provided for @materialsRagCount.
-  ///
-  /// In vi, this message translates to:
-  /// **'✓ {count} đã vào RAG'**
-  String materialsRagCount(int count);
-
-  /// No description provided for @materialIndexing.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đang index...'**
-  String get materialIndexing;
-
-  /// No description provided for @materialReady.
-  ///
-  /// In vi, this message translates to:
-  /// **'Sẵn sàng'**
-  String get materialReady;
-
-  /// No description provided for @materialPagesUnit.
-  ///
-  /// In vi, this message translates to:
-  /// **'trang'**
-  String get materialPagesUnit;
-
-  /// No description provided for @materialSlidesUnit.
-  ///
-  /// In vi, this message translates to:
-  /// **'slide'**
-  String get materialSlidesUnit;
-
-  /// No description provided for @materialNotFound.
-  ///
-  /// In vi, this message translates to:
-  /// **'Không tìm thấy tài liệu'**
-  String get materialNotFound;
-
-  /// No description provided for @materialDefaultCategory.
-  ///
-  /// In vi, this message translates to:
-  /// **'TÀI LIỆU'**
-  String get materialDefaultCategory;
-
-  /// No description provided for @materialReaderHint.
-  ///
-  /// In vi, this message translates to:
-  /// **'Nội dung bài đọc được lấy từ tài liệu môn học. Bạn có thể mở file PDF để đọc đầy đủ hoặc hỏi AI Tutor về phần đang học.'**
-  String get materialReaderHint;
-
-  /// No description provided for @openMaterialPdf.
-  ///
-  /// In vi, this message translates to:
-  /// **'Mở file PDF'**
-  String get openMaterialPdf;
-
-  /// No description provided for @materialHighlightHint.
-  ///
-  /// In vi, this message translates to:
-  /// **'Highlight để hỏi AI Tutor về đoạn vừa đọc.'**
-  String get materialHighlightHint;
-
-  /// No description provided for @materialAskHint.
-  ///
-  /// In vi, this message translates to:
-  /// **'Hỏi AI Tutor về trang {page}...'**
-  String materialAskHint(int page);
-
-  /// No description provided for @assignmentFilterPending.
-  ///
-  /// In vi, this message translates to:
-  /// **'Cần nộp • {count}'**
-  String assignmentFilterPending(int count);
-
-  /// No description provided for @assignmentFilterSubmitted.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đã nộp'**
-  String get assignmentFilterSubmitted;
-
-  /// No description provided for @assignmentFilterReviewed.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đã chấm'**
-  String get assignmentFilterReviewed;
-
-  /// No description provided for @assignmentStatusPending.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chưa nộp'**
-  String get assignmentStatusPending;
-
-  /// No description provided for @assignmentStatusSubmitted.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đã nộp'**
-  String get assignmentStatusSubmitted;
-
-  /// No description provided for @assignmentStatusReviewed.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đã chấm'**
-  String get assignmentStatusReviewed;
-
-  /// No description provided for @viewAssignment.
-  ///
-  /// In vi, this message translates to:
-  /// **'Xem'**
-  String get viewAssignment;
-
-  /// No description provided for @assignmentNotFound.
-  ///
-  /// In vi, this message translates to:
-  /// **'Không tìm thấy bài tập'**
-  String get assignmentNotFound;
-
-  /// No description provided for @assignmentDownloadSuccess.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đã tải đề bài'**
-  String get assignmentDownloadSuccess;
-
-  /// No description provided for @assignmentNoAttachment.
-  ///
-  /// In vi, this message translates to:
-  /// **'Bài tập chưa có file đính kèm'**
-  String get assignmentNoAttachment;
-
-  /// No description provided for @assignmentGradeLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'Điểm bài tập'**
-  String get assignmentGradeLabel;
-
-  /// No description provided for @submitAssignmentTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Nộp bài'**
-  String get submitAssignmentTitle;
-
-  /// No description provided for @submitDeadlineLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'Hạn còn {time}'**
-  String submitDeadlineLabel(String time);
-
-  /// No description provided for @submitFileLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'File nộp'**
-  String get submitFileLabel;
-
-  /// No description provided for @submitPickFile.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chọn file để tải lên'**
-  String get submitPickFile;
-
-  /// No description provided for @submitFileTypes.
-  ///
-  /// In vi, this message translates to:
-  /// **'.java .zip .pdf · tối đa 25 MB'**
-  String get submitFileTypes;
-
-  /// No description provided for @submitNoteLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'Ghi chú cho giảng viên'**
-  String get submitNoteLabel;
-
-  /// No description provided for @submitNoteHint.
-  ///
-  /// In vi, this message translates to:
-  /// **'Em đã hoàn thành 3 lớp con. Phần tính diện tích hình tròn em chưa chắc...'**
-  String get submitNoteHint;
-
-  /// No description provided for @submitConfirm.
-  ///
-  /// In vi, this message translates to:
-  /// **'Xác nhận nộp bài'**
-  String get submitConfirm;
-
-  /// No description provided for @submitResubmitHint.
-  ///
-  /// In vi, this message translates to:
-  /// **'Bạn có thể nộp lại trước khi hết hạn.'**
-  String get submitResubmitHint;
-
-  /// No description provided for @submitAttached.
-  ///
-  /// In vi, this message translates to:
-  /// **'đã đính kèm'**
-  String get submitAttached;
 
   /// No description provided for @improvePlanTitle.
   ///
@@ -2253,24 +825,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Chưa bắt đầu'**
   String get planStepNotStarted;
-
-  /// No description provided for @profileStreakStat.
-  ///
-  /// In vi, this message translates to:
-  /// **'Streak'**
-  String get profileStreakStat;
-
-  /// No description provided for @profileQuestionsStat.
-  ///
-  /// In vi, this message translates to:
-  /// **'Câu hỏi'**
-  String get profileQuestionsStat;
-
-  /// No description provided for @profileCoursesStat.
-  ///
-  /// In vi, this message translates to:
-  /// **'Môn học'**
-  String get profileCoursesStat;
 
   /// No description provided for @profileHelpFeedback.
   ///

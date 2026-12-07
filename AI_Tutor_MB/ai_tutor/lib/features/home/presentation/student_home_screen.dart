@@ -16,10 +16,14 @@ import '../../../shared/models/course.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../courses/application/courses_controller.dart';
-import '../../courses/presentation/widgets/student_course_hub_section.dart';
+import '../../learning/application/learning_progress_controller.dart';
 import '../../notifications/application/notifications_controller.dart';
+import '../../profile/presentation/profile_screen.dart' show profileInitials;
 import '../application/home_controller.dart';
 import 'widgets/plan_a_home_blocks.dart';
+
+/// Số môn hiện sẵn trên Trang chủ trước khi bấm "Xem thêm".
+const _collapsedCourseCount = 6;
 
 class StudentHomeScreen extends HookConsumerWidget {
   const StudentHomeScreen({super.key});
@@ -29,15 +33,27 @@ class StudentHomeScreen extends HookConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final home = ref.watch(homeControllerProvider);
     final notificationCount = ref.watch(notificationCountProvider);
+    final overviewStats = ref.watch(studentOverviewStatsProvider).valueOrNull;
 
     final searchController = useTextEditingController();
     final searchFocusNode = useFocusNode();
     final searchQuery = useState('');
-    final selectedServiceTab = useState(PlugProServiceTab.primary);
+    final showAllCourses = useState(false);
     final scrollController = useScrollController();
-    final courseHubKey = useMemoized(GlobalKey.new);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final motionDuration = reduceMotion ? Duration.zero : Motion.base;
+
+    // Quay lại tab: hiện ngay dữ liệu đã có, rồi làm mới ngầm (không skeleton).
+    useEffect(() {
+      if (ref.read(homeControllerProvider).hasValue) {
+        Future.microtask(() {
+          if (!context.mounted) return;
+          ref.invalidate(homeControllerProvider);
+          ref.invalidate(studentOverviewStatsProvider);
+        });
+      }
+      return null;
+    }, const []);
 
     useListenable(searchController);
     useEffect(() {
@@ -45,17 +61,6 @@ class StudentHomeScreen extends HookConsumerWidget {
       searchController.addListener(listener);
       return () => searchController.removeListener(listener);
     }, [searchController]);
-
-    void scrollToCourseHub() {
-      final ctx = courseHubKey.currentContext;
-      if (ctx == null) return;
-      Scrollable.ensureVisible(
-        ctx,
-        duration: Motion.base,
-        curve: Curves.easeOutCubic,
-        alignment: 0.05,
-      );
-    }
 
     List<Course> filterCourses(List<Course> courses) {
       final q = searchQuery.value.trim().toLowerCase();
@@ -93,31 +98,24 @@ class StudentHomeScreen extends HookConsumerWidget {
             ? selectedCourse
             : (enrolledCourses.isEmpty ? null : enrolledCourses.first);
         final session = ref.read(authControllerProvider).valueOrNull;
-        final greetName = _studentGivenName(session?.fullName);
-        final heroTitle = activeCourse == null
-            ? l10n.homeHeroSubtitle
-            : (activeCourse.name.isNotEmpty
-                  ? activeCourse.name
-                  : activeCourse.code);
-        final activeClassName = activeCourse?.className?.trim();
-        final heroSubtitle = activeCourse == null
-            ? 'Chọn một môn học để bắt đầu'
-            : [
-                activeCourse.code,
-                if (activeClassName != null && activeClassName.isNotEmpty)
-                  activeClassName,
-              ].join(' · ');
-
-        void continueWithTutor() {
-          if (activeCourse != null) {
-            ref.read(selectedCourseProvider.notifier).state = activeCourse;
-          }
-          context.go(AppRoutes.studentTutor);
-        }
-
+        // Môn đang học / vừa mở lên đầu; mặc định chỉ hiện 6 môn.
+        final orderedCourses = [
+          if (activeCourse != null && filteredCourses.contains(activeCourse))
+            activeCourse,
+          ...filteredCourses.where((course) => course != activeCourse),
+        ];
+        final isSearching = searchQuery.value.trim().isNotEmpty;
+        final canCollapse =
+            !isSearching && orderedCourses.length > _collapsedCourseCount;
+        final visibleCourses = canCollapse && !showAllCourses.value
+            ? orderedCourses.take(_collapsedCourseCount).toList()
+            : orderedCourses;
         return RefreshIndicator(
           color: AppColors.fptOrange,
-          onRefresh: () => ref.refresh(homeControllerProvider.future),
+          onRefresh: () {
+            ref.invalidate(studentOverviewStatsProvider);
+            return ref.refresh(homeControllerProvider.future);
+          },
           child: CustomScrollView(
             controller: scrollController,
             physics: const AlwaysScrollableScrollPhysics(
@@ -129,15 +127,22 @@ class StudentHomeScreen extends HookConsumerWidget {
                     Column(
                           children: [
                             PlanAHomeHero(
-                              studentName: greetName,
-                              title: heroTitle,
-                              subtitle: heroSubtitle,
-                              ctaLabel: 'Tiếp tục với AI Tutor',
-                              onCta: continueWithTutor,
-                              action: _HeroBell(
-                                count: notificationCount,
-                                onTap: () =>
-                                    context.push(AppRoutes.notifications),
+                              action: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _HeroBell(
+                                    count: notificationCount,
+                                    onTap: () =>
+                                        context.push(AppRoutes.notifications),
+                                  ),
+                                  const Gap(Insets.sm),
+                                  _HeroAccountAvatar(
+                                    fullName: session?.fullName ?? '',
+                                    avatarUrl: session?.avatarUrl,
+                                    onTap: () =>
+                                        context.go(AppRoutes.studentProfile),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
@@ -150,41 +155,7 @@ class StudentHomeScreen extends HookConsumerWidget {
                           curve: Curves.easeOutCubic,
                         ),
               ),
-              const SliverToBoxAdapter(child: Gap(Insets.xl)),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: Insets.screenH,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Môn học của bạn',
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.w700,
-                              ),
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: searchFocusNode.requestFocus,
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.fptBlue,
-                          minimumSize: const Size(48, 48),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: Insets.sm,
-                          ),
-                        ),
-                        label: const Text('Tìm môn'),
-                        icon: const Icon(LucideIcons.search, size: 16),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SliverToBoxAdapter(child: Gap(Insets.sm)),
+              const SliverToBoxAdapter(child: Gap(Insets.md)),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
@@ -194,6 +165,41 @@ class StudentHomeScreen extends HookConsumerWidget {
                     hint: 'Tìm theo tên môn, mã môn hoặc lớp',
                     controller: searchController,
                     focusNode: searchFocusNode,
+                  ),
+                ),
+              ),
+              const SliverToBoxAdapter(child: Gap(Insets.lg)),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Insets.screenH,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            'Môn học của tôi',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  color: AppColors.textPrimary,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                          ),
+                        ),
+                      ),
+                      const Gap(Insets.sm),
+                      Text(
+                        '${enrolledCourses.length} môn đang tham gia',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppColors.loginAccent,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -215,91 +221,81 @@ class StudentHomeScreen extends HookConsumerWidget {
                   ),
                 )
               else
-                SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: 98,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: Insets.screenH,
-                      ),
-                      itemCount: filteredCourses.length,
-                      separatorBuilder: (_, __) => const Gap(Insets.md),
-                      itemBuilder: (context, index) {
-                        final course = filteredCourses[index];
-                        return PlanACourseCard(
-                              course: course,
-                              index: index,
-                              selected: course == activeCourse,
-                              onTap: () => onCourseCardTap(course),
-                            )
-                            .animate(
-                              delay: reduceMotion
-                                  ? Duration.zero
-                                  : (40 * index).clamp(0, 200).ms,
-                            )
-                            .fadeIn(duration: motionDuration)
-                            .slideX(
-                              begin: 0.06,
-                              end: 0,
-                              curve: Curves.easeOutCubic,
-                            );
-                      },
-                    ),
-                  ),
-                ),
-              const SliverToBoxAdapter(child: Gap(Insets.xl)),
-              SliverToBoxAdapter(
-                child:
-                    PlanAQuickActions(
-                      actions: [
-                        PlanAQuickAction(
-                          title: 'Tiến độ học tập',
-                          subtitle: 'Xem quá trình và chủ đề cần cải thiện',
-                          icon: LucideIcons.trendingUp,
-                          color: AppColors.leafGreen,
-                          onTap: () => context.push(AppRoutes.studentProgress),
-                        ),
-                        PlanAQuickAction(
-                          title: 'Không gian môn học',
-                          subtitle: 'Mở công cụ học tập theo từng môn',
-                          icon: LucideIcons.layoutGrid,
-                          color: AppColors.info,
-                          onTap: scrollToCourseHub,
-                        ),
-                      ],
-                    ).animate().fadeIn(
-                      duration: motionDuration,
-                      delay: reduceMotion ? Duration.zero : 20.ms,
-                    ),
-              ),
-              const SliverToBoxAdapter(child: Gap(Insets.xl)),
-              SliverToBoxAdapter(
-                child: Padding(
+                SliverPadding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: Insets.screenH,
                   ),
-                  child: Text(
-                    'Không gian môn học',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
+                  // Hàng 2 môn; mỗi hàng cao theo tên môn dài nhất để tên
+                  // xuống dòng đầy đủ, hai thẻ trong hàng luôn bằng nhau.
+                  sliver: SliverList.separated(
+                    itemCount: (visibleCourses.length + 1) ~/ 2,
+                    separatorBuilder: (_, __) => const Gap(Insets.md),
+                    itemBuilder: (context, row) {
+                      Widget cell(int index) {
+                        if (index >= visibleCourses.length) {
+                          return const SizedBox.shrink();
+                        }
+                        final course = visibleCourses[index];
+                        return PlanACourseCard(
+                          course: course,
+                          index: index,
+                          selected: course == activeCourse,
+                          streakDays: overviewStats?.streakForCourse(course.id),
+                          onTap: () => onCourseCardTap(course),
+                        );
+                      }
+
+                      return IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(child: cell(row * 2)),
+                                const Gap(Insets.md),
+                                Expanded(child: cell(row * 2 + 1)),
+                              ],
+                            ),
+                          )
+                          .animate(
+                            delay: reduceMotion
+                                ? Duration.zero
+                                : (60 * row).clamp(0, 200).ms,
+                          )
+                          .fadeIn(duration: motionDuration)
+                          .slideY(
+                            begin: 0.06,
+                            end: 0,
+                            curve: Curves.easeOutCubic,
+                          );
+                    },
+                  ),
+                ),
+              if (canCollapse)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: Insets.sm),
+                    child: Center(
+                      child: TextButton.icon(
+                        onPressed: () =>
+                            showAllCourses.value = !showAllCourses.value,
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.textPrimary,
+                          minimumSize: const Size(48, 48),
+                        ),
+                        iconAlignment: IconAlignment.end,
+                        icon: Icon(
+                          showAllCourses.value
+                              ? LucideIcons.chevronUp
+                              : LucideIcons.chevronDown,
+                          size: 18,
+                        ),
+                        label: Text(
+                          showAllCourses.value ? 'Thu gọn' : 'Xem thêm',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SliverToBoxAdapter(child: Gap(Insets.md)),
-              SliverToBoxAdapter(
-                child: KeyedSubtree(
-                  key: courseHubKey,
-                  child: StudentCourseHubSection(
-                    courses: filteredCourses,
-                    serviceTab: selectedServiceTab.value,
-                    onServiceTabChanged: (PlugProServiceTab tab) =>
-                        selectedServiceTab.value = tab,
-                  ),
-                ),
-              ),
               const SliverToBoxAdapter(child: Gap(Insets.xxxl)),
             ],
           ),
@@ -327,7 +323,6 @@ class _HeroBell extends StatelessWidget {
         backgroundColor: AppColors.card,
         highlightColor: Colors.black12,
         elevation: 0,
-        side: const BorderSide(color: AppColors.borderHairline),
       ),
       icon: Stack(
         clipBehavior: Clip.none,
@@ -343,16 +338,15 @@ class _HeroBell extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: AppColors.card,
-                  border: Border.all(color: AppColors.accentDark),
+                  color: AppColors.accentDark,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   count > 99 ? '99+' : '$count',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: AppColors.textPrimary,
+                    color: Colors.white,
                     fontWeight: FontWeight.w700,
-                    fontSize: 10,
+                    fontSize: 11,
                     height: 1,
                   ),
                 ),
@@ -364,9 +358,60 @@ class _HeroBell extends StatelessWidget {
   }
 }
 
-String _studentGivenName(String? fullName) {
-  final parts = (fullName ?? '').trim().split(RegExp(r'\s+'));
-  parts.removeWhere((part) => part.isEmpty);
-  if (parts.isEmpty) return 'bạn';
-  return parts.last;
+/// Avatar tài khoản đang đăng nhập (chữ viết tắt hoặc ảnh), chạm để mở Hồ sơ.
+class _HeroAccountAvatar extends StatelessWidget {
+  const _HeroAccountAvatar({
+    required this.fullName,
+    required this.avatarUrl,
+    required this.onTap,
+  });
+
+  final String fullName;
+  final String? avatarUrl;
+  final VoidCallback onTap;
+
+  static const _size = 48.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = (avatarUrl ?? '').trim();
+    final initials = Text(
+      profileInitials(fullName),
+      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+        color: Colors.white,
+        fontWeight: FontWeight.w800,
+      ),
+    );
+    final label = fullName.trim().isEmpty
+        ? 'Tài khoản'
+        : 'Tài khoản: ${fullName.trim()}';
+
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: Material(
+          color: AppColors.loginAccent,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              width: _size,
+              height: _size,
+              child: url.isEmpty
+                  ? Center(child: initials)
+                  : Image.network(
+                      url,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Center(child: initials),
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

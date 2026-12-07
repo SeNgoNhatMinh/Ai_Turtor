@@ -15,7 +15,6 @@ export 'fpt_app_bar.dart';
 export 'fpt_button.dart';
 export 'fpt_card.dart';
 export 'fpt_text_field.dart' show FptBottomNav, FptBottomNavItem, FptTextField;
-export 'knowledge_candidate_card.dart';
 export 'loading_skeleton.dart';
 export 'mentor_card.dart';
 export 'notification_bell.dart';

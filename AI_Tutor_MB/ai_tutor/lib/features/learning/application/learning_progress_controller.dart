@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/models/improve_plan.dart';
 import '../../../shared/models/student_dashboard.dart';
+import '../../../shared/models/student_overview_stats.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../home/data/home_repository.dart';
 import '../../memory/application/course_memory_provider.dart';
@@ -45,6 +46,22 @@ final learningProgressProvider = FutureProvider.autoDispose
         memory: results[1] as StudentMemory,
         plan: results[2] as ImprovePlan?,
       );
+    });
+
+/// Số liệu tổng quan toàn bộ môn (giống web), không phụ thuộc môn đang chọn.
+final studentOverviewStatsProvider =
+    FutureProvider.autoDispose<StudentOverviewStats>((ref) async {
+      final session = ref.watch(authControllerProvider).valueOrNull;
+      if (session == null) {
+        throw StateError('Not authenticated');
+      }
+      return ref
+          .read(homeRepositoryProvider)
+          .fetchOverviewStats(
+            studentId: session.userId,
+            requesterId: session.userId,
+            requesterRole: session.role,
+          );
     });
 
 List<String> parseTopicList(String raw) {

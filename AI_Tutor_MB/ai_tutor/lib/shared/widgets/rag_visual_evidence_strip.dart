@@ -129,7 +129,7 @@ class RagVisualEvidenceStrip extends ConsumerWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              fontSize: 10,
+                              fontSize: 11,
                             ),
                       ),
                     ],

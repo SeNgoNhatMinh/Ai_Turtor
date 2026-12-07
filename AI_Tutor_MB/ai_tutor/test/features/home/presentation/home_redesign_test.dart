@@ -71,7 +71,6 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    var heroTaps = 0;
 
     PlanAQuickAction action(String title, IconData icon, Color color) {
       return PlanAQuickAction(
@@ -90,11 +89,6 @@ void main() {
             child: Column(
               children: [
                 PlanAHomeHero(
-                  studentName: 'Nguyễn Minh Anh',
-                  title: 'Phát triển ứng dụng di động đa nền tảng',
-                  subtitle: 'MOB104 · SE1843',
-                  ctaLabel: 'Tiếp tục với AI Tutor',
-                  onCta: () => heroTaps++,
                   action: const SizedBox(width: 48, height: 48),
                 ),
                 PlanAQuickActions(
@@ -120,12 +114,9 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('AI Tutor'), findsOneWidget);
-    expect(find.text('Môn đang học'), findsOneWidget);
     expect(find.text('Quiz'), findsNothing);
     expect(find.text('Tài liệu'), findsNothing);
     expect(find.text('Hỗ trợ'), findsNothing);
-    await tester.tap(find.text('Tiếp tục với AI Tutor'));
-    expect(heroTaps, 1);
   });
 
   testWidgets('plan A remains usable at 200 percent text scaling', (
@@ -149,11 +140,6 @@ void main() {
             child: Column(
               children: [
                 PlanAHomeHero(
-                  studentName: 'Nguyễn Minh Anh',
-                  title: 'Phát triển ứng dụng di động đa nền tảng',
-                  subtitle: 'MOB104 · SE1843',
-                  ctaLabel: 'Tiếp tục với AI Tutor',
-                  onCta: () {},
                   action: const SizedBox(width: 48, height: 48),
                 ),
                 PlanAQuickActions(
@@ -182,7 +168,7 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Tiếp tục với AI Tutor'), findsOneWidget);
+    expect(find.text('AI Tutor'), findsOneWidget);
     expect(find.text('Không gian môn học'), findsOneWidget);
   });
 }

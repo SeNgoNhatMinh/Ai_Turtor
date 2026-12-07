@@ -125,7 +125,7 @@ class _FptTextFieldState extends State<FptTextField> {
               errorText: widget.errorText,
               prefixIcon: widget.prefixIcon,
               suffixIcon: widget.suffixIcon,
-              fillColor: _focused ? AppColors.card : AppColors.raised,
+              fillColor: AppColors.card,
               hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: AppColors.textTertiary,
                 fontWeight: FontWeight.w400,
@@ -291,7 +291,7 @@ class _NavItem extends StatelessWidget {
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
                                 color: AppColors.onOrange,
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w700,
                               ),
                         ),

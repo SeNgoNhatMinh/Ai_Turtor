@@ -104,16 +104,30 @@ class PlugProIconButton extends StatelessWidget {
   const PlugProIconButton({
     super.key,
     required this.icon,
+    required this.tooltip,
     this.onTap,
     this.badge = false,
   });
 
   final IconData icon;
+
+  /// Nhãn cho trình đọc màn hình và tooltip khi nhấn giữ.
+  final String tooltip;
   final VoidCallback? onTap;
   final bool badge;
 
   @override
   Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        child: _buildButton(),
+      ),
+    );
+  }
+
+  Widget _buildButton() {
     return Material(
       color: AppColors.card,
       shape: RoundedRectangleBorder(
@@ -211,6 +225,7 @@ class PlugProSearchBar extends StatelessWidget {
             const Gap(Insets.sm),
             PlugProIconButton(
               icon: LucideIcons.slidersHorizontal,
+              tooltip: 'Bộ lọc',
               onTap: onFilterTap,
             ),
           ],
@@ -407,7 +422,7 @@ class PlugProHeroCard extends StatelessWidget {
                       ),
                       const Gap(Insets.lg),
                       Material(
-                        color: AppColors.accent,
+                        color: AppColors.accentStrong,
                         borderRadius: BorderRadius.circular(Radii.full),
                         child: InkWell(
                           onTap: onCta,
@@ -604,6 +619,7 @@ class PlugProSectionHeader extends StatelessWidget {
           else if (onMoreTap != null)
             PlugProIconButton(
               icon: LucideIcons.moreHorizontal,
+              tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
               onTap: onMoreTap,
             ),
         ],

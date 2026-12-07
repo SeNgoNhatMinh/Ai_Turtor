@@ -17,14 +17,28 @@ abstract final class AppColors {
   /// Navy header login (khớp mockup ~#001C44).
   static const loginNavy = Color(0xFF001C44);
 
+  // Login — nền xanh dương nhạt, chữ/ô nhập/nút xanh FPT đậm (cùng tông).
+  static const loginBgTop = Color(0xFFD6E7F8);
+  static const loginBgBottom = Color(0xFFEEF5FC);
+
+  /// Tiêu đề, nhãn, viền focus, nút — 5.9:1 với trắng.
+  static const loginAccent = fptBlue;
+  static const loginAccentPressed = Color(0xFF00548F);
+  static const loginFieldBorder = Color(0xFF5B97D1);
+
   // Accent (FPT orange — CTA)
   static const accent = fptOrange;
   static const accentPressed = Color(0xFFE05F12);
   static const accentDark = Color(0xFFCC5410);
   static const accentWash = Color(0xFFFFF1E8);
 
+  /// Cam đậm cho nền nút có chữ trắng và chữ cam trên nền sáng — đạt 4.5:1
+  /// (cam thương hiệu #F37021 với chữ trắng chỉ 2.9:1).
+  static const accentStrong = Color(0xFFC2410C);
+  static const accentStrongPressed = Color(0xFF9A3412);
+
   // Secondary aliases (giữ tên cũ cho tương thích)
-  static const leafGreen = Color(0xFF22C55E);
+  static const leafGreen = Color(0xFF15803D); // 5.0:1 trên trắng
   static const peacockBlue = primaryTint;
 
   // Surfaces
@@ -48,8 +62,8 @@ abstract final class AppColors {
 
   // Text
   static const textPrimary = Color(0xFF0F172A);
-  static const textSecondary = Color(0xFF64748B);
-  static const textTertiary = Color(0xFF94A3B8);
+  static const textSecondary = Color(0xFF475569); // 7.6:1 trên trắng
+  static const textTertiary = Color(0xFF64748B); // 4.8:1 trên trắng (cũ #94A3B8 = 2.6:1)
   static const textDisabled = Color(0xFFCBD5E1);
   static const onOrange = Color(0xFFFFFFFF);
 
@@ -68,14 +82,18 @@ abstract final class AppColors {
   static const studyTipLink = Color(0xFFB94F12);
 
   // Semantic
-  static const success = fptGreen;
+  static const success = Color(0xFF15803D); // 5.0:1 trên trắng (fptGreen = 3.1:1)
   static const successBg = Color(0xFFDCFCE7);
-  static const warning = Color(0xFFEAB308);
+  static const warning = Color(0xFFA16207); // 4.9:1 trên trắng (cũ #EAB308 = 1.9:1)
   static const warningBg = Color(0xFFFEF9C3);
   static const error = Color(0xFFDC2626);
   static const errorBg = Color(0xFFFEE2E2);
   static const info = Color(0xFF2563EB);
   static const infoBg = Color(0xFFDBEAFE);
+
+  /// Thẻ thống kê tím (môn đã hoạt động) — 5.7:1 trên trắng.
+  static const purple = Color(0xFF7C3AED);
+  static const purpleBg = Color(0xFFEDE9FE);
 
   // Neutral
   static const warm100 = Color(0xFFF1F5F9);
@@ -89,7 +107,7 @@ abstract final class AppColors {
   // Splash / auth illustration
   static const splashSky = Color(0xFF60A5FA);
   static const splashGold = accent;
-  static const splashHillGreen = leafGreen;
+  static const splashHillGreen = Color(0xFF22C55E); // trang trí, giữ màu cũ
   static const splashWaveLight = Color(0xFF3B82F6);
   static const splashWaveDark = primaryTint;
   static const splashNavy = primary;

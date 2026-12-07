@@ -10,6 +10,11 @@ abstract final class AppColorsDark {
   static const sunken = Color(0xFF151210);
   static const inverse = Color(0xFFFBF8F5);
 
+  /// Primary sáng cho nền tối — navy #0D1B3D trên canvas tối chỉ 1.06:1,
+  /// màu này đạt 10:1.
+  static const primary = Color(0xFF93C5FD);
+  static const onPrimary = Color(0xFF0D1B3D);
+
   static const borderHairline = Color(0xFF3D3630);
   static const borderStrong = Color(0xFF524A42);
 

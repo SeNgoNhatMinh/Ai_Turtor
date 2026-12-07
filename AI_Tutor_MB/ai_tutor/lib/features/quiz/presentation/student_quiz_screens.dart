@@ -7,7 +7,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/network/exceptions.dart';
-import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/vietnamese_text_input.dart';
@@ -111,7 +110,6 @@ class _StudentQuizBody extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tabIndex = useState(0);
-    final restoredQuizId = useRef<String?>(null);
     final history = ref.watch(studentQuizHistoryProvider(course.id));
     final memory = ref.watch(courseMemoryProvider(course.id));
     final learningGuide = ref.watch(courseLearningGuideProvider(course.id));
@@ -126,33 +124,21 @@ class _StudentQuizBody extends HookConsumerWidget {
       curriculumTopics: learningGuide.valueOrNull?.topicTitles ?? const [],
     );
 
-    final quizToRestore = latestInProgressQuiz(sessions);
-    useEffect(() {
-      if (quizToRestore == null || restoredQuizId.value == quizToRestore.id) {
-        return null;
-      }
-      restoredQuizId.value = quizToRestore.id;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!context.mounted) return;
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => TakeQuizScreen.fromSession(session: quizToRestore),
-          ),
-        );
-      });
-      return null;
-    }, [quizToRestore?.id]);
+    // Giống web: không tự mở quiz dở, chỉ hiện thông báo "Tiếp tục làm".
 
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: FptAppBar(
         title: 'Quiz luyện tập',
-        leading: IconButton(
-          icon: const Icon(LucideIcons.arrowLeft),
-          onPressed: () => context.canPop()
-              ? context.pop()
-              : context.go(AppRoutes.studentHome),
-        ),
+        // Là tab chính thì không có nút back; mở từ màn khác thì có.
+        automaticallyImplyLeading: false,
+        leading: context.canPop()
+            ? IconButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                icon: const Icon(LucideIcons.arrowLeft),
+                onPressed: () => context.pop(),
+              )
+            : null,
       ),
       body: Column(
         children: [
@@ -267,7 +253,7 @@ class _CoursePicker extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius: BorderRadius.circular(Radii.lg),
-        border: Border.all(color: AppColors.borderHairline),
+        border: Border.all(color: AppColors.loginFieldBorder),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<Course>(
@@ -326,7 +312,7 @@ class _HubTab extends StatelessWidget {
             label,
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? AppColors.primary : AppColors.textSecondary,
+              color: selected ? AppColors.textPrimary : AppColors.textSecondary,
             ),
           ),
         ),
@@ -398,7 +384,7 @@ class _QuizStatCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: AppColors.primary),
+          Icon(icon, size: 18, color: AppColors.textPrimary),
           const Gap(Insets.sm),
           Expanded(
             child: Column(
@@ -427,7 +413,7 @@ class _QuizStatCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: AppColors.textTertiary,
-                    fontSize: 10,
+                    fontSize: 11,
                   ),
                 ),
               ],
@@ -479,13 +465,79 @@ class _ContinueQuizAlert extends StatelessWidget {
   }
 }
 
-class _GenerateQuizTab extends StatelessWidget {
+/// Ghép chủ đề giống web: gợi ý + trọng tâm tự nhập.
+String buildQuizTopic(String? suggested, String custom) {
+  final suggestion = (suggested ?? '').trim();
+  final own = custom.trim();
+  if (suggestion.isEmpty) return own;
+  if (own.isEmpty || own.toLowerCase() == suggestion.toLowerCase()) {
+    return suggestion;
+  }
+  return '$suggestion. Trọng tâm: $own';
+}
+
+const _minQuizQuestions = 3;
+const _maxQuizQuestions = 10;
+
+/// Tab "Tạo quiz" — form 3 bước như trang Quiz trên web.
+class _GenerateQuizTab extends HookConsumerWidget {
   const _GenerateQuizTab({required this.courseId, required this.suggestions});
+
   final String courseId;
   final List<String> suggestions;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final suggested = useState<String?>(null);
+    final topicController = useTextEditingController();
+    final topicText = useListenable(topicController).text;
+    final questionCount = useState(5);
+    final textTheme = Theme.of(context).textTheme;
+
+    // Chủ đề được chuyển từ màn khác (vd. gợi ý trong chat) → điền sẵn.
+    useEffect(() {
+      final handoff = ref.read(quizTopicHandoffProvider);
+      if (handoff == null || handoff.trim().isEmpty) return null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ref.read(quizTopicHandoffProvider.notifier).state = null;
+        topicController.text = handoff.trim();
+      });
+      return null;
+    }, const []);
+
+    final topic = buildQuizTopic(suggested.value, topicText);
+    final canGenerate = topic.isNotEmpty;
+
+    Future<void> generate() async {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => TakeQuizScreen(
+            courseId: courseId,
+            topic: topic,
+            questionCount: questionCount.value,
+          ),
+        ),
+      );
+    }
+
+    Widget stepLabel(String title, String hint) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const Gap(2),
+        Text(
+          hint,
+          style: textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+        ),
+      ],
+    );
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         Insets.screenH,
@@ -494,22 +546,333 @@ class _GenerateQuizTab extends StatelessWidget {
         Insets.xxxl,
       ),
       children: [
-        Text(
-          'Luyện tập bằng quiz theo tài liệu môn học',
-          style: Theme.of(
-            context,
-          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+        PlugProCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  'Tạo quiz tự ôn',
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              const Gap(Insets.md),
+              Container(
+                padding: const EdgeInsets.all(Insets.md),
+                decoration: BoxDecoration(
+                  color: AppColors.infoBg,
+                  borderRadius: BorderRadius.circular(Radii.md),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      LucideIcons.info,
+                      size: 18,
+                      color: AppColors.info,
+                    ),
+                    const Gap(Insets.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Dựa trên tài liệu môn học',
+                            style: textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const Gap(2),
+                          Text(
+                            'AI Tutor chỉ tạo quiz khi có tài liệu đã lập chỉ '
+                            'mục phù hợp với chủ đề được chọn.',
+                            style: textTheme.bodySmall?.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Gap(Insets.lg),
+              stepLabel(
+                '1. Chọn chủ đề gợi ý',
+                'Chọn nhanh một chủ đề được đề xuất, hoặc tự nhập ở bước 2.',
+              ),
+              const Gap(Insets.sm),
+              if (suggestions.isEmpty)
+                Text(
+                  'Chưa có chủ đề gợi ý cho môn này.',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                )
+              else
+                Wrap(
+                  spacing: Insets.xs,
+                  runSpacing: Insets.xs,
+                  children: [
+                    for (final item in suggestions.take(8))
+                      ChoiceChip(
+                        label: Text(item),
+                        selected: suggested.value == item,
+                        onSelected: (on) =>
+                            suggested.value = on ? item : null,
+                        selectedColor: AppColors.loginBgTop,
+                        labelStyle: textTheme.bodySmall?.copyWith(
+                          color: suggested.value == item
+                              ? AppColors.loginAccent
+                              : AppColors.textPrimary,
+                          fontWeight: suggested.value == item
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
+                  ],
+                ),
+              const Gap(Insets.lg),
+              stepLabel(
+                '2. Nhập hoặc làm rõ chủ đề',
+                'Bổ sung phạm vi hoặc từ khoá để câu hỏi bám sát nội dung '
+                    'bạn muốn ôn.',
+              ),
+              const Gap(Insets.sm),
+              TextField(
+                controller: topicController,
+                maxLength: 240,
+                keyboardType: TextInputType.text,
+                autocorrect: VietnameseTextInput.autocorrect,
+                enableSuggestions: VietnameseTextInput.enableSuggestions,
+                enableIMEPersonalizedLearning:
+                    VietnameseTextInput.enableIMEPersonalizedLearning,
+                textCapitalization: VietnameseTextInput.textCapitalization,
+                smartDashesType: VietnameseTextInput.smartDashesType,
+                smartQuotesType: VietnameseTextInput.smartQuotesType,
+                cursorColor: AppColors.loginAccent,
+                decoration: InputDecoration(
+                  hintText: 'Ví dụ: constructor Java, cấu hình servlet...',
+                  counterText: '',
+                  filled: true,
+                  fillColor: AppColors.card,
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(Radii.lg),
+                    borderSide: const BorderSide(
+                      color: AppColors.loginFieldBorder,
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(Radii.lg),
+                    borderSide: const BorderSide(
+                      color: AppColors.loginAccent,
+                      width: 1.6,
+                    ),
+                  ),
+                  suffixIcon: topicText.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Xoá chủ đề',
+                          icon: const Icon(LucideIcons.x, size: 18),
+                          onPressed: topicController.clear,
+                        ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(Radii.md),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+              const Gap(Insets.lg),
+              Row(
+                children: [
+                  Expanded(
+                    child: stepLabel(
+                      '3. Chọn số câu hỏi',
+                      'Quiz ngắn phù hợp hơn để ôn tập tập trung.',
+                    ),
+                  ),
+                  _CountStepper(
+                    value: questionCount.value,
+                    onChanged: (v) => questionCount.value = v,
+                  ),
+                ],
+              ),
+              const Gap(Insets.xl),
+              FptButton(
+                label: 'Tạo quiz ${questionCount.value} câu',
+                icon: LucideIcons.circleHelp,
+                variant: FptButtonVariant.brand,
+                expand: true,
+                onPressed: canGenerate ? generate : null,
+              ),
+              if (!canGenerate) ...[
+                const Gap(Insets.sm),
+                Text(
+                  'Hãy chọn chủ đề gợi ý hoặc nhập chủ đề trước.',
+                  textAlign: TextAlign.center,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
-        const Gap(Insets.xs),
-        Text(
-          'Tạo quiz tự ôn, làm quiz giảng viên giao và xem lại kết quả sau khi nộp.',
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+        const Gap(Insets.md),
+        PlugProCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  'Quy trình thực hiện',
+                  style: textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              const Gap(Insets.md),
+              const _GuideStep(
+                number: 1,
+                title: 'Chọn chủ đề',
+                body: 'Dùng chủ đề còn yếu, gợi ý hoặc từ khoá riêng.',
+              ),
+              const _GuideStep(
+                number: 2,
+                title: 'AI tạo câu hỏi',
+                body: 'Đáp án được ẩn trong lúc bạn làm bài.',
+              ),
+              const _GuideStep(
+                number: 3,
+                title: 'Nộp và xem lại',
+                body: 'Kết quả sẽ cập nhật tiến độ học tập sau khi nộp.',
+                last: true,
+              ),
+            ],
+          ),
         ),
-        const Gap(Insets.lg),
-        _GenerateQuizButton(courseId: courseId, suggestions: suggestions),
       ],
+    );
+  }
+}
+
+class _CountStepper extends StatelessWidget {
+  const _CountStepper({required this.value, required this.onChanged});
+
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.raised,
+        borderRadius: BorderRadius.circular(Radii.full),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: 'Giảm số câu',
+            icon: const Icon(LucideIcons.minus, size: 18),
+            onPressed: value > _minQuizQuestions
+                ? () => onChanged(value - 1)
+                : null,
+          ),
+          Semantics(
+            label: '$value câu hỏi',
+            excludeSemantics: true,
+            child: SizedBox(
+              width: 28,
+              child: Text(
+                '$value',
+                textAlign: TextAlign.center,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Tăng số câu',
+            icon: const Icon(LucideIcons.plus, size: 18),
+            onPressed: value < _maxQuizQuestions
+                ? () => onChanged(value + 1)
+                : null,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GuideStep extends StatelessWidget {
+  const _GuideStep({
+    required this.number,
+    required this.title,
+    required this.body,
+    this.last = false,
+  });
+
+  final int number;
+  final String title;
+  final String body;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: EdgeInsets.only(bottom: last ? 0 : Insets.md),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              color: AppColors.loginBgTop,
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              '$number',
+              style: textTheme.labelLarge?.copyWith(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const Gap(Insets.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                Text(
+                  body,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -545,7 +908,7 @@ class _QuizSessionList extends ConsumerWidget {
           return EmptyState(title: emptyTitle, message: emptyMessage);
         }
         return RefreshIndicator(
-          color: AppColors.primary,
+          color: AppColors.loginAccent,
           onRefresh: () =>
               ref.refresh(studentQuizHistoryProvider(courseId).future),
           child: ListView.separated(
@@ -564,174 +927,6 @@ class _QuizSessionList extends ConsumerWidget {
         );
       },
     );
-  }
-}
-
-class _GenerateQuizButton extends HookConsumerWidget {
-  const _GenerateQuizButton({
-    required this.courseId,
-    required this.suggestions,
-  });
-  final String courseId;
-  final List<String> suggestions;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    useEffect(() {
-      final topic = ref.read(quizTopicHandoffProvider);
-      if (topic == null || topic.trim().isEmpty) return null;
-      ref.read(quizTopicHandoffProvider.notifier).state = null;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted) {
-          _showGenerateDialog(context, ref, initialTopic: topic.trim());
-        }
-      });
-      return null;
-    }, const []);
-
-    return Material(
-      color: AppColors.primary,
-      borderRadius: BorderRadius.circular(Radii.lg),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(Radii.lg),
-        onTap: () => _showGenerateDialog(context, ref),
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            vertical: Insets.md,
-            horizontal: Insets.lg,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(LucideIcons.zap, color: Colors.white, size: 20),
-              const Gap(Insets.sm),
-              Text(
-                'Tạo Quiz tự luyện',
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _showGenerateDialog(
-    BuildContext context,
-    WidgetRef ref, {
-    String? initialTopic,
-  }) async {
-    final topicController = TextEditingController(text: initialTopic ?? '');
-    final countController = TextEditingController(text: '5');
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.card,
-        title: const Text('Tạo Quiz tự luyện'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (suggestions.isNotEmpty) ...[
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Gợi ý theo điểm yếu và syllabus',
-                    style: Theme.of(ctx).textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                const Gap(Insets.sm),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Wrap(
-                    spacing: Insets.xs,
-                    runSpacing: Insets.xs,
-                    children: [
-                      for (final topic in suggestions.take(6))
-                        ActionChip(
-                          label: Text(topic),
-                          onPressed: () => topicController.text = topic,
-                        ),
-                    ],
-                  ),
-                ),
-                const Gap(Insets.md),
-              ],
-              TextField(
-                controller: topicController,
-                keyboardType: TextInputType.text,
-                autocorrect: VietnameseTextInput.autocorrect,
-                enableSuggestions: VietnameseTextInput.enableSuggestions,
-                enableIMEPersonalizedLearning:
-                    VietnameseTextInput.enableIMEPersonalizedLearning,
-                textCapitalization: VietnameseTextInput.textCapitalization,
-                smartDashesType: VietnameseTextInput.smartDashesType,
-                smartQuotesType: VietnameseTextInput.smartQuotesType,
-                decoration: InputDecoration(
-                  labelText: 'Chủ đề (tuỳ chọn)',
-                  hintText: 'VD: Arrays, OOP, SQL...',
-                  helperText:
-                      'Để trống sẽ tạo quiz tổng hợp theo tài liệu môn học',
-                  filled: true,
-                  fillColor: AppColors.raised,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(Radii.md),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-              const Gap(Insets.md),
-              TextField(
-                controller: countController,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: 'Số câu hỏi (3-10)',
-                  filled: true,
-                  fillColor: AppColors.raised,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(Radii.md),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Huỷ'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text('Tạo', style: TextStyle(color: AppColors.primary)),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true || !context.mounted) return;
-    final count = int.tryParse(countController.text.trim()) ?? 5;
-
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => TakeQuizScreen(
-          courseId: courseId,
-          topic: topicController.text.trim().isEmpty
-              ? null
-              : topicController.text.trim(),
-          questionCount: count.clamp(3, 10),
-        ),
-      ),
-    );
-    topicController.dispose();
-    countController.dispose();
   }
 }
 
@@ -912,7 +1107,7 @@ class TakeQuizScreen extends HookConsumerWidget {
                 style: TextStyle(
                   color: submitting.value
                       ? AppColors.textDisabled
-                      : AppColors.primary,
+                      : AppColors.loginAccent,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -924,7 +1119,7 @@ class TakeQuizScreen extends HookConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircularProgressIndicator(color: AppColors.primary),
+              CircularProgressIndicator(color: AppColors.loginAccent),
               Gap(Insets.md),
               Text('AI đang tạo quiz...'),
             ],
@@ -1013,7 +1208,7 @@ class TakeQuizScreen extends HookConsumerWidget {
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(
                 'Nộp bài',
-                style: TextStyle(color: AppColors.primary),
+                style: TextStyle(color: AppColors.loginAccent),
               ),
             ),
           ],
@@ -1108,7 +1303,7 @@ class _QuestionCard extends StatelessWidget {
           Text(
             'Câu $index',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: AppColors.primary,
+              color: AppColors.textPrimary,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -1155,10 +1350,10 @@ class _OptionTile extends StatelessWidget {
           vertical: Insets.sm + 2,
         ),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primaryWash : AppColors.raised,
+          color: selected ? AppColors.loginBgTop : AppColors.raised,
           borderRadius: BorderRadius.circular(Radii.md),
           border: Border.all(
-            color: selected ? AppColors.primary : Colors.transparent,
+            color: selected ? AppColors.loginAccent : Colors.transparent,
             width: 1.5,
           ),
         ),
@@ -1170,9 +1365,9 @@ class _OptionTile extends StatelessWidget {
               height: 20,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: selected ? AppColors.primary : Colors.transparent,
+                color: selected ? AppColors.loginAccent : Colors.transparent,
                 border: Border.all(
-                  color: selected ? AppColors.primary : AppColors.borderStrong,
+                  color: selected ? AppColors.loginAccent : AppColors.borderStrong,
                   width: 2,
                 ),
               ),

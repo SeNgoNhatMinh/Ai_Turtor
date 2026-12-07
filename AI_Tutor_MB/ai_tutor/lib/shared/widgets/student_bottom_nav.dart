@@ -140,7 +140,7 @@ class _SideNavItem extends StatelessWidget {
                 color: color,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                 height: 1.0,
-                fontSize: 10,
+                fontSize: 11,
               ),
             ),
           ],
@@ -165,12 +165,11 @@ class _CenterNavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final labelColor = selected ? AppColors.accent : AppColors.navInactive;
-
     return Semantics(
       button: true,
       selected: selected,
       label: item.label,
+      excludeSemantics: true,
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
@@ -199,19 +198,6 @@ class _CenterNavItem extends StatelessWidget {
                       fit: BoxFit.cover,
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                item.label,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: labelColor,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  fontSize: 10,
-                  height: 1.0,
                 ),
               ),
             ],

@@ -14,12 +14,16 @@ class PortalSubpageHeader extends StatelessWidget implements PreferredSizeWidget
     this.leading,
     this.actions,
     this.bottom,
+    this.titleColor,
   });
 
   final String title;
   final Widget? leading;
   final List<Widget>? actions;
   final PreferredSizeWidget? bottom;
+
+  /// Màu tiêu đề; mặc định chữ tối.
+  final Color? titleColor;
 
   static const _toolbarH = 56.0;
 
@@ -55,7 +59,7 @@ class PortalSubpageHeader extends StatelessWidget implements PreferredSizeWidget
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: AppColors.textPrimary,
+                        color: titleColor ?? AppColors.textPrimary,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -90,6 +94,7 @@ class PortalBackButton extends StatelessWidget {
       padding: const EdgeInsets.only(left: Insets.sm),
       child: PlugProIconButton(
         icon: LucideIcons.arrowLeft,
+        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
         onTap: onPressed ?? () => Navigator.maybePop(context),
       ),
     );

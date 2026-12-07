@@ -20,6 +20,7 @@ class NotificationBellAction extends ConsumerWidget {
 
     return PlugProIconButton(
       icon: LucideIcons.bell,
+      tooltip: count > 0 ? 'Thông báo, $count chưa đọc' : 'Thông báo',
       badge: count > 0,
       onTap: () => context.push(AppRoutes.notifications),
     );

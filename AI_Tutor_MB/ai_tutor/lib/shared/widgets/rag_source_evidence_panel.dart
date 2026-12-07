@@ -409,6 +409,7 @@ class _EvidenceImageDialog extends StatelessWidget {
                     ),
                   ),
                   IconButton(
+                    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                     icon: const Icon(LucideIcons.x),
                     onPressed: () => Navigator.of(context).pop(),
                   ),

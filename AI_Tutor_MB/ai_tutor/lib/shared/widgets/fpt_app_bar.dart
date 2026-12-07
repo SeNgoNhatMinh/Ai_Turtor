@@ -12,7 +12,11 @@ class FptAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.leading,
     this.bottom,
     this.automaticallyImplyLeading = true,
+    this.titleColor,
   });
+
+  /// Màu tiêu đề; mặc định chữ tối.
+  final Color? titleColor;
 
   final String title;
   final List<Widget>? actions;
@@ -54,6 +58,7 @@ class FptAppBar extends StatelessWidget implements PreferredSizeWidget {
       leading: resolvedLeading,
       actions: resolvedActions,
       bottom: bottom,
+      titleColor: titleColor,
     );
   }
 }

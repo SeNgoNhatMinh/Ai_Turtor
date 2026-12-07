@@ -6,15 +6,28 @@ import '../data/auth_repository.dart';
 
 class AuthController extends AsyncNotifier<AuthSession?> {
   @override
-  Future<AuthSession?> build() {
-    return ref.read(authRepositoryProvider).readStoredSession();
+  Future<AuthSession?> build() async {
+    final repository = ref.read(authRepositoryProvider);
+    final session = await repository.readStoredSession();
+    // Phiên cũ của giảng viên/mentor không được dùng trên mobile.
+    if (session != null && !isMobileAllowedRole(session.role)) {
+      await repository.logout();
+      return null;
+    }
+    return session;
   }
 
   Future<void> login(String email, String password) async {
     state = const AsyncLoading();
-    state = await AsyncValue.guard(
-      () => ref.read(authRepositoryProvider).login(email, password),
-    );
+    state = await AsyncValue.guard(() async {
+      final repository = ref.read(authRepositoryProvider);
+      final session = await repository.login(email, password);
+      if (!isMobileAllowedRole(session.role)) {
+        await repository.logout();
+        throw StateError(mobileRoleNotAllowedMessage);
+      }
+      return session;
+    });
   }
 
   Future<void> register({
@@ -66,23 +79,6 @@ final currentUserIdProvider = Provider<String>((ref) {
     throw StateError('User not authenticated');
   }
   return session.userId;
-});
-
-/// Class sections, dashboards, and inbox APIs store the teacher Mongo user id.
-final currentTeacherIdProvider = Provider<String>((ref) {
-  return ref.watch(currentUserIdProvider);
-});
-
-final isTeacherRoleProvider = Provider<bool>((ref) {
-  final role = ref.watch(authControllerProvider).valueOrNull?.role;
-  if (role == null) return false;
-  return isTeacherRole(role);
-});
-
-final isAdminRoleProvider = Provider<bool>((ref) {
-  final role = ref.watch(authControllerProvider).valueOrNull?.role;
-  if (role == null) return false;
-  return isAdminRole(role);
 });
 
 final currentUserRoleProvider = Provider<String>((ref) {

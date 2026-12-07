@@ -2260,10 +2260,15 @@ class AiChatReviewBar extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(left: 44, bottom: Insets.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      // Sao chép, ghim và đánh giá trên cùng một hàng; màn hẹp thì phần đánh
+      // giá tự xuống dòng.
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: Insets.md,
+        runSpacing: Insets.xs,
         children: [
           Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               if (onCopy != null) ...[
                 _IconBtn(icon: LucideIcons.copy, onTap: onCopy!),
@@ -2275,12 +2280,11 @@ class AiChatReviewBar extends StatelessWidget {
                   onTap: onPin!,
                   color: isPinned ? AppColors.primary : null,
                 ),
-                const Gap(Insets.xs),
               ],
             ],
           ),
-          const Gap(Insets.xs),
           Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 ratingPrompt,

@@ -270,6 +270,7 @@ class LiveChatScreen extends HookConsumerWidget {
                     children: List.generate(5, (i) {
                       final star = i + 1;
                       return IconButton(
+                        tooltip: '$star sao',
                         onPressed: () => setState(() => rating = star),
                         icon: Icon(
                           LucideIcons.star,
@@ -365,6 +366,7 @@ class _LiveChatAppBar extends StatelessWidget implements PreferredSizeWidget {
       elevation: 0,
       scrolledUnderElevation: 0,
       leading: IconButton(
+        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
         icon: const Icon(LucideIcons.arrowLeft, color: AppColors.textSecondary),
         onPressed: onBack,
       ),

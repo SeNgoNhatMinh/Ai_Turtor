@@ -4,7 +4,17 @@ import 'package:flutter/services.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 
-enum FptButtonVariant { primary, secondary, accent, tonal, ghost, destructive }
+enum FptButtonVariant {
+  primary,
+  secondary,
+  accent,
+  tonal,
+  ghost,
+  destructive,
+
+  /// Xanh FPT như nút màn login.
+  brand,
+}
 
 enum FptButtonSize { lg, md, sm }
 
@@ -70,8 +80,8 @@ class _FptButtonState extends State<FptButton> {
         elevated: false,
       ),
       FptButtonVariant.accent => (
-        bg: AppColors.accent,
-        pressedBg: AppColors.accentPressed,
+        bg: AppColors.accentStrong,
+        pressedBg: AppColors.accentStrongPressed,
         fg: AppColors.onOrange,
         border: null,
         elevated: true,
@@ -89,6 +99,13 @@ class _FptButtonState extends State<FptButton> {
         fg: AppColors.primary,
         border: Border.all(color: AppColors.primary),
         elevated: false,
+      ),
+      FptButtonVariant.brand => (
+        bg: AppColors.loginAccent,
+        pressedBg: AppColors.loginAccentPressed,
+        fg: AppColors.onOrange,
+        border: null,
+        elevated: true,
       ),
       FptButtonVariant.destructive => (
         bg: AppColors.error,

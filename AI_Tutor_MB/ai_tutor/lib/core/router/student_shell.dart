@@ -43,10 +43,18 @@ class StudentShell extends StatelessWidget {
                     label: l10n.tabHome,
                     icon: LucideIcons.home,
                   ),
+                  const StudentBottomNavItem(
+                    label: 'Làm quiz',
+                    icon: LucideIcons.clipboardCheck,
+                  ),
                   StudentBottomNavItem(
                     label: l10n.tabAskCoc,
                     icon: LucideIcons.sparkles,
                     isCenter: true,
+                  ),
+                  const StudentBottomNavItem(
+                    label: 'Tiến độ',
+                    icon: LucideIcons.trendingUp,
                   ),
                   StudentBottomNavItem(
                     label: l10n.tabProfile,

@@ -19,13 +19,6 @@ extension SafeGoRouterPop on BuildContext {
       pop();
       return;
     }
-    final normalized = role?.toUpperCase() ?? '';
-    if (normalized == 'TEACHER' ||
-        normalized == 'SENIOR_MENTOR' ||
-        normalized == 'MENTOR') {
-      go(AppRoutes.teacherInbox);
-      return;
-    }
     go(AppRoutes.studentTutor);
   }
 }

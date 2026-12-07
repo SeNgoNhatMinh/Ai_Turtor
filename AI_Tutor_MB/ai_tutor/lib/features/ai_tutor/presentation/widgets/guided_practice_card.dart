@@ -214,8 +214,25 @@ class _GuidedPracticeCardState extends ConsumerState<GuidedPracticeCard> {
   Widget _blankField(int index, bool locked, GuidedPracticeDraft? draft) {
     final controller = _controllers[index];
     final isLast = index == _controllers.length - 1;
-    // Grows with the text, like the web `ch` width.
-    final width = (controller.text.length * 9.0 + 32).clamp(104.0, 240.0);
+    final inputStyle = codeStyle().copyWith(
+      fontSize: 14,
+      color: AppColors.textPrimary,
+    );
+    // Rộng theo nội dung (như web `ch`), tối đa bằng khung bài tập; dài hơn
+    // thì xuống dòng ngay trong ô để luôn thấy hết chữ đã nhập.
+    final maxWidth = (MediaQuery.sizeOf(context).width - 150).clamp(
+      120.0,
+      double.infinity,
+    );
+    final painter = TextPainter(
+      text: TextSpan(text: controller.text, style: inputStyle),
+      maxLines: 1,
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final textWidth = painter.width;
+    painter.dispose();
+    final width = (textWidth + 28).clamp(104.0, maxWidth);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
       child: SizedBox(
@@ -224,6 +241,10 @@ class _GuidedPracticeCardState extends ConsumerState<GuidedPracticeCard> {
           controller: controller,
           focusNode: _focusNodes[index],
           readOnly: locked,
+          // Nhiều dòng nhưng vẫn giữ nút Tiếp/Xong trên bàn phím.
+          keyboardType: TextInputType.text,
+          minLines: 1,
+          maxLines: null,
           onChanged: (_) => setState(() {}),
           textInputAction: isLast ? TextInputAction.done : TextInputAction.next,
           onSubmitted: (_) {
@@ -233,10 +254,7 @@ class _GuidedPracticeCardState extends ConsumerState<GuidedPracticeCard> {
               _save(draft);
             }
           },
-          style: codeStyle().copyWith(
-            fontSize: 14,
-            color: AppColors.textPrimary,
-          ),
+          style: inputStyle,
           decoration: InputDecoration(
             isDense: true,
             hintText: 'điền vào đây',
@@ -400,15 +418,8 @@ class _GuidedPracticeCardState extends ConsumerState<GuidedPracticeCard> {
                 borderRadius: BorderRadius.circular(Radii.md),
                 border: Border.all(color: AppColors.borderHairline),
               ),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minWidth: MediaQuery.sizeOf(context).width * 0.6,
-                  ),
-                  child: exercise,
-                ),
-              ),
+              // Không cuộn ngang: code tự xuống dòng để thấy hết đề bài.
+              child: exercise,
             ),
             const Gap(Insets.md),
             Align(

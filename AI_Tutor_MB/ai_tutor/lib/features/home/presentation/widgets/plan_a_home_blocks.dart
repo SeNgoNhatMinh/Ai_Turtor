@@ -3,72 +3,41 @@ import 'package:flutter/services.dart';
 import 'package:gap/gap.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../../../core/constants/app_assets.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../shared/models/course.dart';
 import '../../../../shared/widgets/fpt_logo.dart';
 
-/// Header và hero học tập — giữ nhận diện FPT nhưng ưu tiên hành động chính.
+/// Header Trang chủ: ảnh Cóc FPT tràn viền làm nền, logo + thông báo +
+/// tài khoản đặt trên vùng trời trắng phía trên ảnh.
 class PlanAHomeHero extends StatelessWidget {
-  const PlanAHomeHero({
-    super.key,
-    required this.studentName,
-    required this.title,
-    required this.subtitle,
-    required this.ctaLabel,
-    required this.onCta,
-    this.action,
-  });
+  const PlanAHomeHero({super.key, this.action});
 
-  final String studentName;
-  final String title;
-  final String subtitle;
-  final String ctaLabel;
-  final VoidCallback onCta;
   final Widget? action;
 
-  static const _courseHeroAsset = 'assets/images/home_course_fptu_mascot.png';
+  static const _bannerAsset = 'assets/images/home_hero_banner.png';
+  static const _bannerAspectRatio = 1609 / 977;
+
+  /// Phần thanh header chồng lên vùng trắng ở mép trên của ảnh.
+  static const _headerOverlap = Insets.lg;
+  static const _headerHeight = 48.0;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final topPad = MediaQuery.paddingOf(context).top + Insets.md;
-    final pageTextScale = MediaQuery.textScalerOf(context).scale(1);
+    final topPad = MediaQuery.paddingOf(context).top + Insets.sm;
     final brand = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const FptLogo(height: 30),
-        const Gap(Insets.sm),
-        Container(width: 1, height: 30, color: AppColors.borderStrong),
+        const FptLogo(height: 30, semanticLabel: 'Biểu trưng FPT'),
         const Gap(Insets.sm),
         Text(
           'AI Tutor',
-          style: textTheme.labelLarge?.copyWith(
-            color: AppColors.primary,
+          style: textTheme.titleMedium?.copyWith(
+            color: AppColors.splashNavy,
             fontWeight: FontWeight.w800,
-          ),
-        ),
-      ],
-    );
-    final greeting = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Xin chào',
-          style: textTheme.labelSmall?.copyWith(
-            color: AppColors.textSecondary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        Text(
-          studentName,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: textTheme.titleSmall?.copyWith(
-            color: AppColors.primary,
-            fontWeight: FontWeight.w700,
+            fontSize: 15,
           ),
         ),
       ],
@@ -76,225 +45,47 @@ class PlanAHomeHero extends StatelessWidget {
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(Insets.screenH, topPad, Insets.screenH, 0),
-        child: Column(
+      child: ColoredBox(
+        color: AppColors.homeBgBottom,
+        child: Stack(
           children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                if (pageTextScale > 1.4) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          brand,
-                          const Spacer(),
-                          if (action != null) action!,
-                        ],
-                      ),
-                      const Gap(Insets.sm),
-                      greeting,
-                    ],
-                  );
-                }
-
-                return Row(
+            Padding(
+              padding: EdgeInsets.only(
+                top: topPad + _headerHeight - _headerOverlap,
+              ),
+              child: AspectRatio(
+                aspectRatio: _bannerAspectRatio,
+                child: Image.asset(
+                  _bannerAsset,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  excludeFromSemantics: true,
+                ),
+              ),
+            ),
+            Positioned(
+              top: topPad,
+              left: Insets.screenH,
+              right: Insets.screenH,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: _headerHeight),
+                child: Row(
                   children: [
-                    brand,
-                    const Gap(Insets.md),
-                    Expanded(child: greeting),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: brand,
+                        ),
+                      ),
+                    ),
+                    const Gap(Insets.sm),
                     if (action != null) action!,
                   ],
-                );
-              },
-            ),
-            const Gap(Insets.md),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final mascotWidth = (constraints.maxWidth * 0.42).clamp(
-                  132.0,
-                  158.0,
-                );
-                final textScale = MediaQuery.textScalerOf(
-                  context,
-                ).scale(1).clamp(1.0, 2.0);
-                final heroHeight = 274 + ((textScale - 1) * 64);
-
-                return Container(
-                  height: heroHeight,
-                  width: double.infinity,
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [AppColors.accentWash, AppColors.infoBg],
-                    ),
-                    borderRadius: BorderRadius.circular(Radii.xl),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.info.withValues(alpha: 0.16),
-                        blurRadius: 20,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
-                  ),
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: Image.asset(
-                          _courseHeroAsset,
-                          fit: BoxFit.cover,
-                          alignment: Alignment.centerRight,
-                          filterQuality: FilterQuality.high,
-                          gaplessPlayback: true,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const SizedBox.shrink(),
-                        ),
-                      ),
-                      Positioned.fill(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.centerLeft,
-                              end: Alignment.centerRight,
-                              colors: [
-                                AppColors.accentWash.withValues(alpha: 0.98),
-                                AppColors.accentWash.withValues(alpha: 0.86),
-                                AppColors.infoBg.withValues(alpha: 0.2),
-                              ],
-                              stops: const [0, 0.48, 1],
-                            ),
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(Insets.lg),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: Insets.sm,
-                                vertical: Insets.xs,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.card.withValues(alpha: 0.94),
-                                borderRadius: BorderRadius.circular(Radii.full),
-                                border: Border.all(
-                                  color: AppColors.borderHairline,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 8,
-                                    height: 8,
-                                    decoration: const BoxDecoration(
-                                      color: AppColors.fptOrange,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const Gap(Insets.sm),
-                                  Flexible(
-                                    child: Text(
-                                      'Môn đang học',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: textTheme.labelMedium?.copyWith(
-                                        color: AppColors.info,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const Gap(Insets.md),
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth:
-                                    constraints.maxWidth - mascotWidth / 2,
-                              ),
-                              child: Text(
-                                title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: textTheme.headlineSmall?.copyWith(
-                                  color: AppColors.primary,
-                                  fontWeight: FontWeight.w800,
-                                  height: 1.14,
-                                  letterSpacing: -0.35,
-                                ),
-                              ),
-                            ),
-                            const Gap(Insets.sm),
-                            Text(
-                              subtitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: textTheme.bodyMedium?.copyWith(
-                                color: AppColors.textSecondary,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const Spacer(),
-                            Semantics(
-                              button: true,
-                              label: ctaLabel,
-                              child: Material(
-                                color: AppColors.info,
-                                borderRadius: BorderRadius.circular(Radii.lg),
-                                clipBehavior: Clip.antiAlias,
-                                child: InkWell(
-                                  onTap: onCta,
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      minHeight: 52,
-                                    ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: Insets.md,
-                                        vertical: Insets.sm,
-                                      ),
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          const Icon(
-                                            LucideIcons.messageCircle,
-                                            size: 20,
-                                            color: Colors.white,
-                                          ),
-                                          const Gap(Insets.sm),
-                                          Flexible(
-                                            child: Text(
-                                              ctaLabel,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: textTheme.labelLarge
-                                                  ?.copyWith(
-                                                    color: Colors.white,
-                                                    fontWeight: FontWeight.w800,
-                                                  ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
+                ),
+              ),
             ),
           ],
         ),
@@ -318,47 +109,50 @@ class PlanASearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    OutlineInputBorder border(Color color, {double width = 1}) {
+      return OutlineInputBorder(
+        borderRadius: BorderRadius.circular(Radii.lg),
+        borderSide: BorderSide(color: color, width: width),
+      );
+    }
+
     return Semantics(
       textField: true,
       label: hint,
-      child: Material(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        child: Container(
-          height: 48,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(Radii.lg),
-            border: Border.all(color: AppColors.borderStrong),
-          ),
-          child: TextField(
-            controller: controller,
-            focusNode: focusNode,
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              hintText: hint,
-              hintStyle: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-              prefixIcon: const Icon(
-                LucideIcons.search,
-                size: 20,
-                color: AppColors.textSecondary,
-              ),
-              suffixIcon: controller.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Xóa tìm kiếm',
-                      onPressed: controller.clear,
-                      icon: const Icon(LucideIcons.x, size: 18),
-                    ),
-              border: InputBorder.none,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: Insets.md,
-                vertical: Insets.md,
-              ),
+      child: SizedBox(
+        height: 48,
+        child: TextField(
+          controller: controller,
+          focusNode: focusNode,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+            prefixIcon: const Icon(
+              LucideIcons.search,
+              size: 20,
+              color: AppColors.textSecondary,
             ),
-            style: Theme.of(context).textTheme.bodyMedium,
+            suffixIcon: controller.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Xóa tìm kiếm',
+                    onPressed: controller.clear,
+                    icon: const Icon(LucideIcons.x, size: 18),
+                  ),
+            filled: true,
+            fillColor: AppColors.card,
+            border: border(AppColors.loginFieldBorder),
+            enabledBorder: border(AppColors.loginFieldBorder),
+            focusedBorder: border(AppColors.loginAccent, width: 1.6),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: Insets.md,
+              vertical: Insets.md,
+            ),
           ),
+          style: Theme.of(context).textTheme.bodyMedium,
         ),
       ),
     );
@@ -477,13 +271,14 @@ class _StatCell extends StatelessWidget {
   }
 }
 
-class PlanACourseCard extends StatelessWidget {
+class PlanACourseCard extends StatefulWidget {
   const PlanACourseCard({
     super.key,
     required this.course,
     required this.index,
     required this.onTap,
     this.selected = false,
+    this.streakDays,
   });
 
   final Course course;
@@ -491,99 +286,88 @@ class PlanACourseCard extends StatelessWidget {
   final VoidCallback onTap;
   final bool selected;
 
-  static const _themes = [
-    _CourseArtTheme(bg: Color(0xFFEBF2FF), art: AppAssets.courseArtCampus),
-    _CourseArtTheme(bg: Color(0xFFE8F6EE), art: AppAssets.courseArtLaptop),
-    _CourseArtTheme(bg: Color(0xFFFFF1E8), art: AppAssets.courseArtBooks),
-    _CourseArtTheme(bg: Color(0xFFF3E8FF), art: AppAssets.courseArtMath),
-  ];
+  /// Chuỗi ngày học của môn; null khi số liệu chưa tải xong.
+  final int? streakDays;
+
+  @override
+  State<PlanACourseCard> createState() => _PlanACourseCardState();
+}
+
+class _PlanACourseCardState extends State<PlanACourseCard> {
+  /// Di chuột vào hoặc focus bằng bàn phím → viền xanh như ô tìm kiếm.
+  bool _hovered = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
+    final course = widget.course;
+    final selected = widget.selected;
+    final streakDays = widget.streakDays;
+    final highlighted = _hovered || _focused;
     final textTheme = Theme.of(context).textTheme;
-    final theme = _themes[index % _themes.length];
     final title = course.name.isNotEmpty ? course.name : course.code;
-    final cardWidth = (MediaQuery.sizeOf(context).width - 78)
-        .clamp(236.0, 268.0)
-        .toDouble();
-    final className = course.className?.trim();
+    final code = course.code.trim().isNotEmpty ? course.code.trim() : title;
+    final name = course.name.trim();
 
     return Semantics(
       button: true,
       selected: selected,
-      label: '${course.code}, $title',
+      label: [
+        '${course.code}, $title',
+        if (streakDays != null) 'chuỗi $streakDays ngày học',
+      ].join(', '),
       hint: 'Mở AI Tutor cho môn học này',
-      child: SizedBox(
-        width: cardWidth,
-        height: 96,
-        child: Material(
-          color: AppColors.card,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Radii.lg),
-            side: BorderSide(
-              color: selected
-                  ? AppColors.fptOrange.withValues(alpha: 0.72)
-                  : AppColors.borderHairline,
-              width: selected ? 1.5 : 1,
-            ),
+      child: Material(
+        color: AppColors.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.lg),
+          side: BorderSide(
+            color: highlighted
+                ? AppColors.loginAccent
+                : AppColors.loginFieldBorder,
+            width: highlighted ? 1.6 : 1,
           ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(Insets.md),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 66,
-                    height: 66,
-                    padding: const EdgeInsets.all(Insets.xs),
-                    decoration: BoxDecoration(
-                      color: theme.bg,
-                      borderRadius: BorderRadius.circular(Radii.md),
-                    ),
-                    child: Image.asset(
-                      theme.art,
-                      fit: BoxFit.contain,
-                      filterQuality: FilterQuality.high,
-                    ),
-                  ),
-                  const Gap(Insets.md),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.titleSmall?.copyWith(
-                            color: AppColors.textPrimary,
-                            fontWeight: FontWeight.w700,
-                            height: 1.22,
-                          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onTap,
+          onHover: (value) => setState(() => _hovered = value),
+          onFocusChange: (value) => setState(() => _focused = value),
+          child: Padding(
+            padding: const EdgeInsets.all(Insets.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        code,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.titleSmall?.copyWith(
+                          color: AppColors.loginNavy,
+                          fontWeight: FontWeight.w800,
                         ),
-                        const Gap(Insets.xs),
-                        Text(
-                          [
-                            course.code,
-                            if (className != null && className.isNotEmpty)
-                              className,
-                          ].join(' · '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.labelSmall?.copyWith(
-                            color: AppColors.textSecondary,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
+                      ),
+                    ),
+                    const Gap(Insets.xs),
+                    ExcludeSemantics(
+                      child: _CourseStreakBadge(days: streakDays),
+                    ),
+                  ],
+                ),
+                if (name.isNotEmpty && name != code) ...[
+                  const Gap(Insets.xs),
+                  Text(
+                    name,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                      height: 1.35,
                     ),
                   ),
                 ],
-              ),
+              ],
             ),
           ),
         ),
@@ -592,11 +376,42 @@ class PlanACourseCard extends StatelessWidget {
   }
 }
 
-class _CourseArtTheme {
-  const _CourseArtTheme({required this.bg, required this.art});
+class _CourseStreakBadge extends StatelessWidget {
+  const _CourseStreakBadge({required this.days});
 
-  final Color bg;
-  final String art;
+  final int? days;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: Insets.sm,
+        vertical: Insets.xs,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.accentWash,
+        borderRadius: BorderRadius.circular(Radii.full),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            LucideIcons.flame,
+            size: 14,
+            color: AppColors.accentStrong,
+          ),
+          const Gap(2),
+          Text(
+            days == null ? '—' : '$days',
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: AppColors.accentStrong,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class PlanAQuickAction {

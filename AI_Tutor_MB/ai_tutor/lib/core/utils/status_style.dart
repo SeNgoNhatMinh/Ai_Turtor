@@ -173,3 +173,11 @@ bool isTeacherRole(String role) =>
 bool isSeniorRole(String role) => {'SENIOR_MENTOR', 'ADMIN'}.contains(role);
 
 bool isAdminRole(String role) => role == 'ADMIN';
+
+/// App mobile chỉ dành cho sinh viên; giảng viên, mentor và admin dùng bản web.
+/// ([isTeacherRole] đã bao gồm ADMIN.)
+bool isMobileAllowedRole(String role) => !isTeacherRole(role);
+
+const mobileRoleNotAllowedMessage =
+    'Ứng dụng mobile chỉ dành cho sinh viên. '
+    'Giảng viên và quản trị viên vui lòng dùng phiên bản web.';

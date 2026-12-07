@@ -2,64 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../../core/constants/app_assets.dart';
 import '../../../core/network/exceptions.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
-import '../../../core/theme/app_typography.dart';
-import '../../../core/theme/theme_mode_controller.dart';
-import '../../../core/utils/status_style.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../escalation/application/escalation_controller.dart';
-import '../../home/application/home_controller.dart';
-import '../../senior/application/senior_controller.dart';
 import '../application/profile_controller.dart';
 
-class _ProfileAvatar extends StatelessWidget {
-  const _ProfileAvatar();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 88,
-      height: 88,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: AppColors.peacockBlue.withValues(alpha: 0.22),
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.peacockBlue.withValues(alpha: 0.12),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-          BoxShadow(
-            color: AppColors.inverse.withValues(alpha: 0.09),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: ClipOval(
-        child: Image.asset(
-          AppAssets.cocFptEducation,
-          fit: BoxFit.cover,
-          filterQuality: FilterQuality.high,
-          errorBuilder: (_, __, ___) =>
-              Image.asset(AppAssets.askCocButton, fit: BoxFit.cover),
-        ),
-      ),
-    );
-  }
-}
-
+/// Màn Hồ sơ — bố cục dạng danh sách cài đặt (thẻ người dùng + các nhóm),
+/// màu nhấn lấy theo màn login (xanh FPT).
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
@@ -68,16 +25,9 @@ class ProfileScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final session = ref.watch(authControllerProvider).valueOrNull;
     final profileAsync = ref.watch(profileControllerProvider);
-    final homeAsync = ref.watch(homeControllerProvider);
-    final isTeacher = session != null && isTeacherRole(session.role);
-    final isSenior = session != null && isSeniorRole(session.role);
-    final chatUnread = !isTeacher
-        ? ref.watch(chatUnreadProvider).valueOrNull ?? 0
-        : 0;
-    final themeMode = ref.watch(themeModeControllerProvider);
-
+    final chatUnread = ref.watch(chatUnreadProvider).valueOrNull ?? 0;
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.card,
       body: profileAsync.when(
         loading: () => const LoadingSkeleton(itemCount: 5),
         error: (error, _) => ErrorState(
@@ -88,192 +38,87 @@ class ProfileScreen extends ConsumerWidget {
           final displayName = profile.fullName.isNotEmpty
               ? profile.fullName
               : (session?.fullName ?? '—');
-          final studentCode = _studentCode(profile.userId, profile.email);
-          final questions = homeAsync.maybeWhen(
-            data: (home) => home.questionsAsked,
-            orElse: () => 0,
-          );
-          final courseCount = homeAsync.maybeWhen(
-            data: (home) => home.courses.isNotEmpty
-                ? home.courses.length
-                : home.dashboard.enrolledCourseCount,
-            orElse: () => 0,
-          );
-          final streak = homeAsync.maybeWhen(
-            data: (home) => home.dashboard.studyStreak,
-            orElse: () => 0,
-          );
+          final email = (profile.email ?? '').trim();
+          final subtitle = email.isNotEmpty
+              ? email
+              : _studentCode(profile.userId, profile.email);
 
           return RefreshIndicator(
-            color: AppColors.primary,
-            onRefresh: () async {
-              await Future.wait([
-                ref.refresh(profileControllerProvider.future),
-                ref.refresh(homeControllerProvider.future),
-              ]);
-            },
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
+            color: AppColors.loginAccent,
+            onRefresh: () => ref.refresh(profileControllerProvider.future),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                Insets.lg,
+                MediaQuery.paddingOf(context).top + Insets.md,
+                Insets.lg,
+                Insets.xxxl,
               ),
-              slivers: [
-                SliverToBoxAdapter(
-                  child: PortalCompactHeader.profile(
-                    title: displayName,
-                    subtitle: studentCode,
-                    profileAvatar: const _ProfileAvatar(),
-                  ),
+              children: [
+                _ProfileHeaderCard(
+                  name: displayName,
+                  subtitle: subtitle,
+                  avatarUrl: profile.avatarUrl,
+                  onTap: () => context.push(AppRoutes.editProfile),
                 ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      Insets.screenH,
-                      Insets.lg,
-                      Insets.screenH,
-                      Insets.xxxl,
-                    ),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _ProfileStatCard(
-                                value: streak,
-                                label: l10n.profileStreakStat,
-                                color: AppColors.accent,
-                              ),
-                            ),
-                            const Gap(Insets.md),
-                            Expanded(
-                              child: _ProfileStatCard(
-                                value: questions,
-                                label: l10n.profileQuestionsStat,
-                                color: AppColors.peacockBlue,
-                              ),
-                            ),
-                            const Gap(Insets.md),
-                            Expanded(
-                              child: _ProfileStatCard(
-                                value: courseCount,
-                                label: l10n.profileCoursesStat,
-                                color: AppColors.leafGreen,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const Gap(Insets.xl),
-                        _ProfileMenuCard(
-                          children: [
-                            _ProfileMenuItem(
-                              icon: Icons.person_outline,
-                              title: l10n.editProfileTitle,
-                              onTap: () => context.push(AppRoutes.editProfile),
-                            ),
-                            _ProfileMenuItem(
-                              icon: Icons.lock_outline,
-                              title: l10n.changePasswordTitle,
-                              onTap: () =>
-                                  context.push(AppRoutes.changePassword),
-                            ),
-                            _ProfileMenuItem(
-                              icon: Icons.notifications_none_outlined,
-                              title: l10n.notificationsTitle,
-                              onTap: () =>
-                                  context.push(AppRoutes.notifications),
-                            ),
-                            if (!isTeacher)
-                              _ProfileMenuItem(
-                                icon: Icons.trending_up_outlined,
-                                title: 'Tiến độ học tập',
-                                onTap: () =>
-                                    context.push(AppRoutes.studentProgress),
-                              ),
-                            if (!isTeacher)
-                              _ProfileMenuItem(
-                                icon: Icons.menu_book_outlined,
-                                title: 'Tài liệu học tập',
-                                onTap: () =>
-                                    context.push(AppRoutes.studentMaterials),
-                              ),
-                            if (!isTeacher)
-                              _ProfileMenuItem(
-                                icon: Icons.quiz_outlined,
-                                title: 'Quiz luyện tập',
-                                onTap: () =>
-                                    context.push(AppRoutes.studentQuiz),
-                              ),
-                            if (!isTeacher)
-                              _ProfileMenuItem(
-                                icon: Icons.chat_bubble_outline,
-                                title: l10n.liveChatTitle,
-                                badgeCount: chatUnread,
-                                onTap: () =>
-                                    context.push(AppRoutes.escalationHistory),
-                              ),
-                            if (!isTeacher)
-                              _ProfileMenuItem(
-                                icon: themeMode == ThemeMode.dark
-                                    ? Icons.dark_mode
-                                    : Icons.light_mode_outlined,
-                                title: l10n.appearanceTitle,
-                                onTap: () {
-                                  ref
-                                      .read(
-                                        themeModeControllerProvider.notifier,
-                                      )
-                                      .setMode(
-                                        themeMode == ThemeMode.dark
-                                            ? ThemeMode.light
-                                            : ThemeMode.dark,
-                                      );
-                                },
-                              ),
-                            if (!isTeacher)
-                              _ProfileMenuItem(
-                                icon: Icons.help_outline,
-                                title: l10n.profileHelpFeedback,
-                                onTap: () {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(l10n.profileHelpComingSoon),
-                                    ),
-                                  );
-                                },
-                              ),
-                            _ProfileMenuItem(
-                              icon: Icons.logout,
-                              title: l10n.logout,
-                              isDestructive: true,
-                              showDivider: false,
-                              onTap: () async {
-                                await ref
-                                    .read(authControllerProvider.notifier)
-                                    .logout();
-                                if (context.mounted) {
-                                  context.go(AppRoutes.login);
-                                }
-                              },
-                            ),
-                          ],
-                        ),
-                        if (isTeacher || isSenior) ...[
-                          const Gap(Insets.xl),
-                          _TeacherExtras(
-                            isSenior: isSenior,
-                            seniorQueue: isSenior
-                                ? ref
-                                      .watch(seniorQueueControllerProvider)
-                                      .maybeWhen(
-                                        data: (d) => d.totalPending,
-                                        orElse: () => 0,
-                                      )
-                                : 0,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
+                const Gap(Insets.xl),
+                const _SectionLabel('Tài khoản'),
+                _ProfileRow(
+                  icon: LucideIcons.user,
+                  title: 'Thông tin cá nhân',
+                  subtitle: 'Tên, ảnh đại diện',
+                  onTap: () => context.push(AppRoutes.editProfile),
                 ),
+                _ProfileRow(
+                  icon: LucideIcons.lock,
+                  title: l10n.changePasswordTitle,
+                  subtitle: 'Cập nhật mật khẩu đăng nhập',
+                  showDivider: false,
+                  onTap: () => context.push(AppRoutes.changePassword),
+                ),
+                const Gap(Insets.lg),
+                const _SectionLabel('Học tập'),
+                _ProfileRow(
+                  icon: LucideIcons.messagesSquare,
+                  title: l10n.liveChatTitle,
+                  subtitle: 'Hỏi đáp trực tiếp với giảng viên',
+                  badgeCount: chatUnread,
+                  showDivider: false,
+                  onTap: () => context.push(AppRoutes.escalationHistory),
+                ),
+                const Gap(Insets.lg),
+                const _SectionLabel('Hoạt động'),
+                _ProfileRow(
+                  icon: LucideIcons.bell,
+                  title: l10n.notificationsTitle,
+                  subtitle: 'Xem các thông báo mới của bạn',
+                  onTap: () => context.push(AppRoutes.notifications),
+                ),
+                _ProfileRow(
+                  icon: LucideIcons.circleHelp,
+                  title: l10n.profileHelpFeedback,
+                  subtitle: 'Gửi góp ý hoặc báo lỗi',
+                  showDivider: false,
+                  onTap: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l10n.profileHelpComingSoon)),
+                    );
+                  },
+                ),
+                const Gap(Insets.lg),
+                const _SectionLabel('Phiên đăng nhập'),
+                _ProfileRow(
+                  icon: LucideIcons.logOut,
+                  title: l10n.logout,
+                  isDestructive: true,
+                  showDivider: false,
+                  onTap: () async {
+                    await ref.read(authControllerProvider.notifier).logout();
+                    if (context.mounted) context.go(AppRoutes.login);
+                  },
+                ),
+                const Gap(Insets.xxl),
+                const _AppFooter(),
               ],
             ),
           );
@@ -287,97 +132,169 @@ class ProfileScreen extends ConsumerWidget {
       final local = email.split('@').first.toUpperCase();
       if (local.length >= 4) return local;
     }
-    if (userId.length >= 6) return userId.substring(0, 8).toUpperCase();
+    if (userId.length >= 8) return userId.substring(0, 8).toUpperCase();
     return userId.toUpperCase();
   }
 }
 
-class _ProfileStatCard extends StatelessWidget {
-  const _ProfileStatCard({
-    required this.value,
-    required this.label,
-    required this.color,
+/// Chữ cái đầu của họ và tên cuối, vd. "Võ Hoàng Đan" → "VĐ".
+String profileInitials(String name) {
+  final parts = name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((p) => p.isNotEmpty && p != '—')
+      .toList();
+  if (parts.isEmpty) return '?';
+  if (parts.length == 1) return parts.first.characters.first.toUpperCase();
+  return (parts.first.characters.first + parts.last.characters.first)
+      .toUpperCase();
+}
+
+class _ProfileHeaderCard extends StatelessWidget {
+  const _ProfileHeaderCard({
+    required this.name,
+    required this.subtitle,
+    required this.avatarUrl,
+    required this.onTap,
   });
 
-  final int value;
-  final String label;
-  final Color color;
+  final String name;
+  final String subtitle;
+  final String? avatarUrl;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: Insets.md,
-        vertical: Insets.lg,
+    final textTheme = Theme.of(context).textTheme;
+    final url = (avatarUrl ?? '').trim();
+    final initials = Text(
+      profileInitials(name),
+      style: textTheme.titleMedium?.copyWith(
+        color: Colors.white,
+        fontWeight: FontWeight.w800,
       ),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        border: Border.all(color: AppColors.borderHairline),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0A211C18),
-            blurRadius: 10,
-            offset: Offset(0, 3),
+    );
+
+    return Material(
+      color: AppColors.card,
+      borderRadius: BorderRadius.circular(Radii.xl),
+      elevation: 0,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(Radii.xl),
+        child: Ink(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(Radii.xl),
+            border: Border.all(color: AppColors.borderHairline),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x140066B3),
+                blurRadius: 18,
+                offset: Offset(0, 6),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: Column(
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              '$value',
-              style: statStyle().copyWith(fontSize: 22, color: color),
-            ),
+          padding: const EdgeInsets.all(Insets.lg),
+          child: Row(
+            children: [
+              ExcludeSemantics(
+                child: Container(
+                  width: 56,
+                  height: 56,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: AppColors.loginAccent,
+                    shape: BoxShape.circle,
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: url.isEmpty
+                      ? initials
+                      : Image.network(
+                          url,
+                          width: 56,
+                          height: 56,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => initials,
+                        ),
+                ),
+              ),
+              const Gap(Insets.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const Gap(2),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const Gap(Insets.xs),
+                    Text(
+                      'Chỉnh sửa hồ sơ',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppColors.loginAccent,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                LucideIcons.chevronRight,
+                size: 20,
+                color: AppColors.textTertiary,
+              ),
+            ],
           ),
-          const Gap(Insets.xs),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: AppColors.textTertiary,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _ProfileMenuCard extends StatelessWidget {
-  const _ProfileMenuCard({required this.children});
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.text);
 
-  final List<Widget> children;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        border: Border.all(color: AppColors.borderHairline),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0A211C18),
-            blurRadius: 10,
-            offset: Offset(0, 3),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Insets.xs),
+      child: Semantics(
+        header: true,
+        child: Text(
+          text.toUpperCase(),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.8,
           ),
-        ],
+        ),
       ),
-      child: Column(children: children),
     );
   }
 }
 
-class _ProfileMenuItem extends StatelessWidget {
-  const _ProfileMenuItem({
+class _ProfileRow extends StatelessWidget {
+  const _ProfileRow({
     required this.icon,
     required this.title,
     required this.onTap,
+    this.subtitle,
     this.badgeCount,
     this.isDestructive = false,
     this.showDivider = true,
@@ -385,6 +302,7 @@ class _ProfileMenuItem extends StatelessWidget {
 
   final IconData icon;
   final String title;
+  final String? subtitle;
   final VoidCallback onTap;
   final int? badgeCount;
   final bool isDestructive;
@@ -392,53 +310,72 @@ class _ProfileMenuItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isDestructive ? AppColors.error : AppColors.splashNavy;
+    final textTheme = Theme.of(context).textTheme;
+    final titleColor = isDestructive ? AppColors.error : AppColors.textPrimary;
+    final iconColor = isDestructive ? AppColors.error : AppColors.textPrimary;
+    final badge = badgeCount ?? 0;
 
     return Column(
       children: [
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(Radii.lg),
-            splashColor: AppColors.primaryWash,
-            highlightColor: AppColors.primaryWash.withValues(alpha: 0.65),
+        InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(Radii.md),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: Insets.lg,
-                vertical: Insets.lg,
-              ),
+              padding: const EdgeInsets.symmetric(vertical: Insets.md),
               child: Row(
                 children: [
-                  Icon(icon, color: color, size: 22),
+                  SizedBox(
+                    width: 32,
+                    child: Icon(icon, size: 22, color: iconColor),
+                  ),
                   const Gap(Insets.md),
                   Expanded(
-                    child: Text(
-                      title,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: color,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: textTheme.bodyLarge?.copyWith(
+                            color: titleColor,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (subtitle != null) ...[
+                          const Gap(2),
+                          Text(
+                            subtitle!,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  if (badgeCount != null && badgeCount! > 0) ...[
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: Insets.sm,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.error,
-                        borderRadius: BorderRadius.circular(Radii.full),
-                      ),
-                      constraints: const BoxConstraints(minWidth: 20),
-                      child: Text(
-                        badgeCount! > 99 ? '99+' : badgeCount.toString(),
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.onOrange,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
+                  if (badge > 0) ...[
+                    Semantics(
+                      label: '$badge mới',
+                      excludeSemantics: true,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Insets.sm,
+                          vertical: 2,
+                        ),
+                        constraints: const BoxConstraints(minWidth: 22),
+                        decoration: BoxDecoration(
+                          color: AppColors.error,
+                          borderRadius: BorderRadius.circular(Radii.full),
+                        ),
+                        child: Text(
+                          badge > 99 ? '99+' : '$badge',
+                          textAlign: TextAlign.center,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: AppColors.onOrange,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ),
@@ -446,9 +383,9 @@ class _ProfileMenuItem extends StatelessWidget {
                   ],
                   if (!isDestructive)
                     const Icon(
-                      Icons.chevron_right,
+                      LucideIcons.chevronRight,
+                      size: 20,
                       color: AppColors.textTertiary,
-                      size: 22,
                     ),
                 ],
               ),
@@ -459,8 +396,7 @@ class _ProfileMenuItem extends StatelessWidget {
           const Divider(
             height: 1,
             thickness: 1,
-            indent: Insets.lg,
-            endIndent: Insets.lg,
+            indent: 32 + Insets.md,
             color: AppColors.borderHairline,
           ),
       ],
@@ -468,45 +404,19 @@ class _ProfileMenuItem extends StatelessWidget {
   }
 }
 
-class _TeacherExtras extends ConsumerWidget {
-  const _TeacherExtras({required this.isSenior, required this.seniorQueue});
-
-  final bool isSenior;
-  final int seniorQueue;
+class _AppFooter extends StatelessWidget {
+  const _AppFooter();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context)!;
-    final themeMode = ref.watch(themeModeControllerProvider);
-
-    return _ProfileMenuCard(
+  Widget build(BuildContext context) {
+    final style = Theme.of(
+      context,
+    ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary);
+    return Column(
       children: [
-        _ProfileMenuItem(
-          icon: Icons.dark_mode_outlined,
-          title: l10n.appearanceTitle,
-          onTap: () {
-            ref
-                .read(themeModeControllerProvider.notifier)
-                .setMode(
-                  themeMode == ThemeMode.dark
-                      ? ThemeMode.light
-                      : ThemeMode.dark,
-                );
-          },
-        ),
-        if (isSenior) ...[
-          _ProfileMenuItem(
-            icon: Icons.shield_outlined,
-            title: l10n.seniorReviewQueueTitle,
-            onTap: () => context.push(AppRoutes.seniorReviewQueue),
-          ),
-          _ProfileMenuItem(
-            icon: Icons.psychology_outlined,
-            title: l10n.knowledgeCandidatesTitle,
-            showDivider: false,
-            onTap: () => context.push(AppRoutes.knowledgeCandidates),
-          ),
-        ],
+        Text('AI Tutor', style: style?.copyWith(fontWeight: FontWeight.w600)),
+        const Gap(2),
+        Text('FPT Education', style: style),
       ],
     );
   }

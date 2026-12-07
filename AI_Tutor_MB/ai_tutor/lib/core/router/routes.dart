@@ -22,11 +22,6 @@ abstract final class AppRoutes {
     return uri.toString();
   }
 
-  static const teacherHome = '/t/home';
-  static const teacherClasses = '/t/classes';
-  static const teacherInbox = '/t/inbox';
-  static const teacherProfile = '/t/profile';
-
   static String studentTutorChat(String conversationId, {String? messageId}) {
     final uri = Uri(
       path: '/s/tutor/$conversationId',
@@ -55,56 +50,23 @@ abstract final class AppRoutes {
     ).toString();
   }
 
-  static String teacherClassRoster(String courseId, String classId) =>
-      '/t/classes/$courseId/$classId/students';
-  static String teacherEscalationAnswer(String escalationId) =>
-      '/t/inbox/escalations/$escalationId/answer';
-
-  static const seniorReviewQueue = '/t/review/senior-pending';
-  static const knowledgeCandidates = '/t/candidates';
-  static String knowledgeCandidateDetail(String candidateId) =>
-      '/t/candidates/$candidateId';
 
   static const studentQuiz = '/s/quiz';
   static String studentQuizForCourse(String courseId) => '/s/quiz/$courseId';
 
   // ── Admin shell routes ──────────────────────────────────────────
-  static const adminHome = '/a/home';
-  static const adminUsers = '/a/users';
-  static const adminAcademic = '/a/academic';
-  static String adminCourseMaterials(String courseId) =>
-      '/a/academic/courses/$courseId/materials';
-  static const adminImport = '/a/import';
-  static const adminProfile = '/a/profile';
-  static const adminMentors = '/a/mentors';
-  static const adminMentorEscalations = '/a/mentor-escalations';
-  static const adminSeniorReviewQueue = '/a/review/senior-pending';
-  static const adminKnowledgeCandidates = '/a/candidates';
-  static String adminKnowledgeCandidateDetail(String candidateId) =>
-      '/a/candidates/$candidateId';
-  static String adminMentorDetail(String mentorId) => '/a/mentors/$mentorId';
 
-  static const adminShellRoutes = [
-    adminHome,
-    adminUsers,
-    adminAcademic,
-    adminImport,
-    adminProfile,
-  ];
 
   static const notifications = '/notifications';
   static const editProfile = '/profile/edit';
   static const changePassword = '/profile/change-password';
 
-  static String teacherClassMaterials(String courseId, String classId) =>
-      '/t/classes/$courseId/$classId/materials';
-
-  static const studentShellRoutes = [studentHome, studentTutor, studentProfile];
-
-  static const teacherShellRoutes = [
-    teacherHome,
-    teacherClasses,
-    teacherInbox,
-    teacherProfile,
+  /// Thứ tự phải khớp các mục của thanh tab sinh viên (StudentShell).
+  static const studentShellRoutes = [
+    studentHome,
+    studentQuiz,
+    studentTutor,
+    studentProgress,
+    studentProfile,
   ];
 }

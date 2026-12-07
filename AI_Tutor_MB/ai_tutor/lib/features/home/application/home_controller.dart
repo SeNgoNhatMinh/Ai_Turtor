@@ -5,6 +5,7 @@ import '../../../shared/models/course.dart';
 import '../../../shared/models/student_dashboard.dart';
 import '../../ai_tutor/data/ai_tutor_repository.dart';
 import '../../auth/application/auth_controller.dart';
+import '../../courses/application/courses_controller.dart';
 import '../../courses/data/courses_repository.dart';
 import '../data/home_repository.dart';
 
@@ -28,6 +29,10 @@ class HomeController extends AutoDisposeAsyncNotifier<HomeData> {
       throw StateError('Not authenticated');
     }
 
+    // Giữ dữ liệu khi rời tab Trang chủ để quay lại không phải chờ tải lại.
+    // Khi đăng xuất, provider tự build lại vì đang watch authController.
+    ref.keepAlive();
+
     final homeRepo = ref.read(homeRepositoryProvider);
     final coursesRepo = ref.read(coursesRepositoryProvider);
     final aiRepo = ref.read(aiTutorRepositoryProvider);
@@ -43,7 +48,17 @@ class HomeController extends AutoDisposeAsyncNotifier<HomeData> {
     ]);
 
     final dashboard = results[0] as StudentDashboard;
-    final courses = results[1] as List<Course>;
+    var courses = results[1] as List<Course>;
+    // Enrollment thường chỉ có mã môn → lấy tên môn từ danh mục.
+    if (courses.any((course) => course.displayName.isEmpty)) {
+      try {
+        final catalog = await coursesRepo.fetchCourseCatalog();
+        courses = withCatalogNames(courses, catalog);
+      } catch (_) {
+        // Tên môn chỉ để hiển thị; vẫn trả danh sách theo mã môn.
+      }
+    }
+    courses = dedupeEnrollments(courses);
     final conversations = results[2] as List<AiConversation>;
 
     return HomeData(

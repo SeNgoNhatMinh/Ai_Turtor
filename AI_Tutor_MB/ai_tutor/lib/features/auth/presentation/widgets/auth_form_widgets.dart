@@ -112,6 +112,44 @@ class GoogleSignInButton extends StatelessWidget {
   }
 }
 
+/// Nút Google tròn (chỉ logo) — [label] dùng làm tooltip và nhãn đọc màn hình.
+class GoogleCircleButton extends StatelessWidget {
+  const GoogleCircleButton({super.key, required this.label, this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  static const _size = 56.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: Material(
+          color: AppColors.card,
+          shape: const CircleBorder(
+            side: BorderSide(color: AppColors.borderHairline),
+          ),
+          elevation: 0,
+          child: InkWell(
+            onTap: onPressed,
+            customBorder: const CircleBorder(),
+            child: const SizedBox(
+              width: _size,
+              height: _size,
+              child: Center(child: _GoogleLogo(size: 24)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _GoogleLogo extends StatelessWidget {
   const _GoogleLogo({required this.size});
 

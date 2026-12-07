@@ -7,10 +7,10 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../../core/constants/app_assets.dart';
 import '../../../core/network/exceptions.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_motion.dart';
+import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/validators.dart';
 import '../../../l10n/app_localizations.dart';
@@ -32,23 +32,7 @@ bool isLoginSubmitCoolingDown({
 class LoginScreen extends HookConsumerWidget {
   const LoginScreen({super.key});
 
-  static Widget _fieldIcon(IconData icon) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 10, right: 6),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: AppColors.primaryWash,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: SizedBox(
-          width: 36,
-          height: 36,
-          child: Icon(icon, size: 18, color: AppColors.fptBlue),
-        ),
-      ),
-    );
-  }
-
+  // Chữ trên màn login để tiếng Anh theo mockup; snackbar và lỗi vẫn theo l10n.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
@@ -61,9 +45,11 @@ class LoginScreen extends HookConsumerWidget {
     final screenH = MediaQuery.sizeOf(context).height;
     final topPad = MediaQuery.paddingOf(context).top;
     final bottomPad = MediaQuery.paddingOf(context).bottom;
-    final headerH = (topPad + Insets.md + LoginSplashHeader.cocSize + Insets.md)
-        .clamp(160.0, screenH * 0.30);
+    final avatarSize = (screenH * 0.2).clamp(140.0, 190.0);
+    // Header cao ~46% màn hình (giống mockup), Cóc nằm giữa phần nền.
+    final headerH = (screenH * 0.46).clamp(topPad + avatarSize + 80, 480.0);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final textTheme = Theme.of(context).textTheme;
 
     ref.listen(authControllerProvider, (prev, next) {
       if (next.hasError) shake.value = true;
@@ -91,71 +77,82 @@ class LoginScreen extends HookConsumerWidget {
           .login(emailController.text.trim(), passwordController.text);
     }
 
-    const cardRadius = 28.0;
+    const sheetRadius = 32.0;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
-        systemNavigationBarColor: AppColors.loginNavy,
-        systemNavigationBarIconBrightness: Brightness.light,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
+        systemNavigationBarColor: AppColors.card,
+        systemNavigationBarIconBrightness: Brightness.dark,
         systemNavigationBarDividerColor: Colors.transparent,
       ),
       child: Scaffold(
-        backgroundColor: AppColors.loginNavy,
+        backgroundColor: AppColors.loginBgBottom,
         resizeToAvoidBottomInset: true,
-        body: Column(
+        body: Stack(
           children: [
-            LoginSplashHeader(height: headerH),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(0, 0, 0, 10 + bottomPad),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: LoginSplashHeader(
+                height: headerH,
+                avatarSize: avatarSize,
+                light: true,
+              ),
+            ),
+            // Khung trắng đè lên đáy header và phủ kín tới cuối màn hình.
+            Positioned.fill(
+              top: headerH - Insets.xxl,
+              child: SizedBox.expand(
                 child: DecoratedBox(
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
                     color: AppColors.card,
-                    borderRadius: BorderRadius.circular(cardRadius),
-                    boxShadow: const [
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(sheetRadius),
+                    ),
+                    boxShadow: [
                       BoxShadow(
-                        color: Color(0x33000000),
-                        blurRadius: 20,
-                        offset: Offset(0, 4),
+                        color: Color(0x1F0066B3),
+                        blurRadius: 24,
+                        offset: Offset(0, -6),
                       ),
                     ],
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(cardRadius),
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(sheetRadius),
+                    ),
                     child: Material(
                       color: AppColors.card,
                       child: SingleChildScrollView(
                         padding: EdgeInsets.fromLTRB(
-                          Insets.screenH,
                           Insets.xl,
-                          Insets.screenH,
-                          Insets.lg + bottomInset,
+                          Insets.sm + 2,
+                          Insets.xl,
+                          Insets.xl + Insets.xl + bottomPad + bottomInset,
                         ),
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(
-                              l10n.loginWelcomeBack,
-                              style: Theme.of(context).textTheme.headlineMedium
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.loginNavy,
-                                    letterSpacing: -0.4,
-                                  ),
+                            const _SheetGrabber(),
+                            const Gap(Insets.md),
+                            Semantics(
+                              header: true,
+                              child: Text(
+                                'Sign in',
+                                textAlign: TextAlign.center,
+                                style: textTheme.headlineMedium?.copyWith(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.loginAccent,
+                                  letterSpacing: -0.3,
+                                ),
+                              ),
                             ),
-                            const Gap(Insets.xs),
-                            Text(
-                              l10n.loginSubtitle,
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(
-                                    color: AppColors.textTertiary,
-                                    height: 1.35,
-                                  ),
-                            ),
-                            const Gap(Insets.xl),
+                            const Gap(Insets.xl + Insets.xs),
                             Animate(
                               effects: shake.value
                                   ? [
@@ -170,29 +167,32 @@ class LoginScreen extends HookConsumerWidget {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    FptTextField(
+                                    _LoginOutlinedField(
                                       controller: emailController,
-                                      hint: l10n.emailHint,
+                                      label: 'Email',
+                                      hint: 'Enter email',
                                       keyboardType: TextInputType.emailAddress,
                                       textInputAction: TextInputAction.next,
                                       autofillHints: const [
                                         AutofillHints.email,
                                         AutofillHints.username,
                                       ],
-                                      prefixIcon: _fieldIcon(LucideIcons.mail),
                                     ),
-                                    const Gap(Insets.md),
-                                    FptTextField(
+                                    const Gap(Insets.xl),
+                                    _LoginOutlinedField(
                                       controller: passwordController,
-                                      hint: l10n.passwordHint,
+                                      label: 'Password',
+                                      hint: 'Enter password',
                                       obscureText: obscure.value,
                                       textInputAction: TextInputAction.done,
                                       autofillHints: const [
                                         AutofillHints.password,
                                       ],
                                       onSubmitted: (_) => submit(),
-                                      prefixIcon: _fieldIcon(LucideIcons.lock),
                                       suffixIcon: IconButton(
+                                        tooltip: obscure.value
+                                            ? 'Show password'
+                                            : 'Hide password',
                                         icon: Icon(
                                           obscure.value
                                               ? LucideIcons.eye
@@ -208,20 +208,16 @@ class LoginScreen extends HookConsumerWidget {
                                       const Gap(Insets.md),
                                       Text(
                                         describeAuthError(auth.error!),
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall
-                                            ?.copyWith(
-                                              color: AppColors.error,
-                                              height: 1.4,
-                                            ),
+                                        style: textTheme.bodySmall?.copyWith(
+                                          color: AppColors.error,
+                                          height: 1.4,
+                                        ),
                                       ),
                                     ],
                                   ],
                                 ),
                               ),
                             ),
-                            const Gap(Insets.sm),
                             Align(
                               alignment: Alignment.centerRight,
                               child: TextButton(
@@ -235,84 +231,41 @@ class LoginScreen extends HookConsumerWidget {
                                   );
                                 },
                                 style: TextButton.styleFrom(
-                                  padding: EdgeInsets.zero,
-                                  minimumSize: Size.zero,
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
+                                  foregroundColor: AppColors.loginAccent,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: Insets.xs,
+                                  ),
                                 ),
                                 child: Text(
-                                  l10n.forgotPassword,
-                                  style: Theme.of(context).textTheme.bodyMedium
-                                      ?.copyWith(
-                                        color: AppColors.fptBlue,
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                  'Forgot password?',
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: AppColors.loginAccent,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                             ),
-                            const Gap(Insets.lg),
-                            FptButton(
-                              label: l10n.loginButton,
-                              onPressed: auth.isLoading ? null : submit,
+                            const Gap(Insets.xs),
+                            _LoginPrimaryButton(
+                              label: 'Sign in',
                               loading: auth.isLoading,
-                              expand: true,
+                              onPressed: auth.isLoading ? null : submit,
                             ),
-                            const Gap(Insets.lg),
-                            AuthOrDivider(label: l10n.orDivider),
-                            const Gap(Insets.lg),
-                            GoogleSignInButton(
-                              label: l10n.continueWithGoogle,
-                              onPressed: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(l10n.googleSignInComingSoon),
-                                  ),
-                                );
-                              },
-                            ),
-                            const Gap(Insets.lg),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(16),
-                              child: AspectRatio(
-                                aspectRatio: 16 / 10,
-                                child: Image.asset(
-                                  AppAssets.loginCampusIllustration,
-                                  fit: BoxFit.cover,
-                                  alignment: Alignment.topCenter,
-                                  filterQuality: FilterQuality.high,
-                                  gaplessPlayback: true,
-                                  errorBuilder: (_, __, ___) =>
-                                      const SizedBox.shrink(),
-                                ),
-                              ),
-                            ),
-                            const Gap(Insets.md),
+                            const Gap(Insets.xl + Insets.sm),
+                            AuthOrDivider(label: 'Sign in with'),
+                            const Gap(Insets.lg + Insets.xs),
                             Center(
-                              child: TextButton(
-                                onPressed: () => context.push('/register'),
-                                child: Text.rich(
-                                  TextSpan(
-                                    text: '${l10n.noAccount} ',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(
-                                          color: AppColors.textSecondary,
-                                        ),
-                                    children: [
-                                      TextSpan(
-                                        text: l10n.registerTitle,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodyMedium
-                                            ?.copyWith(
-                                              color: AppColors.loginNavy,
-                                              fontWeight: FontWeight.w800,
-                                            ),
+                              child: GoogleCircleButton(
+                                label: 'Sign in with Google',
+                                onPressed: () {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        l10n.googleSignInComingSoon,
                                       ),
-                                    ],
-                                  ),
-                                ),
+                                    ),
+                                  );
+                                },
                               ),
                             ),
                           ],
@@ -325,6 +278,160 @@ class LoginScreen extends HookConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Thanh nắm trang trí ở đầu sheet (giống bottom sheet iOS).
+class _SheetGrabber extends StatelessWidget {
+  const _SheetGrabber();
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Center(
+        child: Container(
+          width: 40,
+          height: 5,
+          decoration: BoxDecoration(
+            color: AppColors.sunken,
+            borderRadius: BorderRadius.circular(Radii.full),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ô nhập viền xanh với nhãn nằm trên đường viền (floating label).
+class _LoginOutlinedField extends StatelessWidget {
+  const _LoginOutlinedField({
+    required this.controller,
+    required this.label,
+    required this.hint,
+    this.obscureText = false,
+    this.keyboardType,
+    this.textInputAction,
+    this.autofillHints,
+    this.onSubmitted,
+    this.suffixIcon,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final String hint;
+  final bool obscureText;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final Iterable<String>? autofillHints;
+  final ValueChanged<String>? onSubmitted;
+  final Widget? suffixIcon;
+
+  static OutlineInputBorder _border(Color color, double width) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(Radii.lg),
+        borderSide: BorderSide(color: color, width: width),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return TextField(
+      controller: controller,
+      obscureText: obscureText,
+      keyboardType: keyboardType,
+      textInputAction: textInputAction,
+      autofillHints: autofillHints,
+      onSubmitted: onSubmitted,
+      autocorrect: false,
+      enableSuggestions: false,
+      textCapitalization: TextCapitalization.none,
+      style: textTheme.bodyMedium?.copyWith(
+        color: AppColors.textPrimary,
+        fontWeight: FontWeight.w500,
+      ),
+      cursorColor: AppColors.loginAccent,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        filled: true,
+        fillColor: AppColors.card,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: Insets.lg,
+          vertical: Insets.md + 3,
+        ),
+        labelStyle: textTheme.bodySmall?.copyWith(
+          color: AppColors.loginAccent,
+          fontWeight: FontWeight.w500,
+        ),
+        floatingLabelStyle: textTheme.bodySmall?.copyWith(
+          color: AppColors.loginAccent,
+          fontWeight: FontWeight.w500,
+        ),
+        hintStyle: textTheme.bodyMedium?.copyWith(
+          color: AppColors.textTertiary,
+        ),
+        suffixIcon: suffixIcon,
+        border: _border(AppColors.loginFieldBorder, 1),
+        enabledBorder: _border(AppColors.loginFieldBorder, 1),
+        focusedBorder: _border(AppColors.loginAccent, 1.6),
+      ),
+    );
+  }
+}
+
+/// Nút chính màu xanh, bo tròn lớn, có trạng thái loading.
+class _LoginPrimaryButton extends StatelessWidget {
+  const _LoginPrimaryButton({
+    required this.label,
+    required this.loading,
+    this.onPressed,
+  });
+
+  final String label;
+  final bool loading;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 50,
+      child: FilledButton(
+        onPressed: onPressed,
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.pressed)
+                ? AppColors.loginAccentPressed
+                : AppColors.loginAccent,
+          ),
+          foregroundColor: const WidgetStatePropertyAll(AppColors.onOrange),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(Radii.lg),
+            ),
+          ),
+          elevation: const WidgetStatePropertyAll(0),
+        ),
+        child: loading
+            ? const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.4,
+                  color: AppColors.onOrange,
+                ),
+              )
+            : Text(
+                label,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: AppColors.onOrange,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 15,
+                ),
+              ),
       ),
     );
   }
@@ -493,6 +600,7 @@ class RegisterScreen extends HookConsumerWidget {
                               color: AppColors.textTertiary,
                             ),
                             suffixIcon: IconButton(
+                              tooltip: obscure.value ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
                               icon: Icon(
                                 obscure.value
                                     ? LucideIcons.eye

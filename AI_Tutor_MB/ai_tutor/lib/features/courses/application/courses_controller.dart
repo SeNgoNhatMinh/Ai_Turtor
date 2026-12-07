@@ -28,7 +28,6 @@ class CoursesController extends AutoDisposeAsyncNotifier<List<Course>> {
 String _courseKey(String value) => value.trim().toUpperCase();
 
 /// Fills missing course names ("PRJ301 —") from the course catalog.
-@visibleForTesting
 List<Course> withCatalogNames(List<Course> enrollments, List<Course> catalog) {
   final names = <String, String>{};
   for (final course in catalog) {
@@ -52,7 +51,6 @@ List<Course> withCatalogNames(List<Course> enrollments, List<Course> catalog) {
 
 /// One row per course + class. "SE1832" and "se1832" are the same class;
 /// the copy that carries a course name wins.
-@visibleForTesting
 List<Course> dedupeEnrollments(List<Course> courses) {
   final byKey = <String, int>{};
   final result = <Course>[];

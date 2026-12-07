@@ -7,9 +7,20 @@ import '../../../../core/theme/app_spacing.dart';
 
 /// Header login — chỉ Cóc lớn (không logo FPT).
 class LoginSplashHeader extends StatelessWidget {
-  const LoginSplashHeader({super.key, required this.height});
+  const LoginSplashHeader({
+    super.key,
+    required this.height,
+    this.avatarSize = cocSize,
+    this.light = false,
+  });
 
   final double height;
+
+  /// Đường kính ảnh Cóc; mặc định [cocSize].
+  final double avatarSize;
+
+  /// true: nền xanh dương nhạt (màn login); false: nền navy (màn đăng ký).
+  final bool light;
 
   /// Đường kính Cóc — nổi bật trên nền navy.
   static const cocSize = 128.0;
@@ -17,23 +28,38 @@ class LoginSplashHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: light ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
       child: SizedBox(
         height: height,
         width: double.infinity,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            const ColoredBox(color: AppColors.loginNavy),
-            const CustomPaint(painter: _LoginDotPatternPainter()),
+            if (light)
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [AppColors.loginBgTop, AppColors.loginBgBottom],
+                  ),
+                ),
+              )
+            else
+              const ColoredBox(color: AppColors.loginNavy),
+            CustomPaint(
+              painter: _LoginDotPatternPainter(
+                color: light ? const Color(0x400066B3) : const Color(0x40B8D4F0),
+              ),
+            ),
             SafeArea(
               bottom: false,
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: Insets.sm),
                   child: Container(
-                    width: cocSize,
-                    height: cocSize,
+                    width: avatarSize,
+                    height: avatarSize,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(color: Colors.white, width: 3.5),
@@ -69,12 +95,14 @@ class LoginSplashHeader extends StatelessWidget {
 }
 
 class _LoginDotPatternPainter extends CustomPainter {
-  const _LoginDotPatternPainter();
+  const _LoginDotPatternPainter({required this.color});
+
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0x40B8D4F0)
+      ..color = color
       ..style = PaintingStyle.fill;
 
     void cluster(double ox, double oy, int cols, int rows) {
@@ -95,5 +123,6 @@ class _LoginDotPatternPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _LoginDotPatternPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
