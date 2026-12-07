@@ -11,6 +11,12 @@ import java.util.List;
 public class CourseAnswerRequestPolicyService {
 
     public CourseRagAnswer buildSensitiveInternalAnswer(String question) {
+        // Grading and remediation turns are built by the client from lesson, quiz and template
+        // text ("mã nguồn", "cấu hình", "hệ thống" are ordinary words there in every course),
+        // so keyword matching on them only produces false refusals.
+        if (isFinishedWorkReview(question) || isUnderstandingRemediation(question)) {
+            return null;
+        }
         String normalized = normalizeForMatch(question);
         if (normalized.isBlank()) {
             return null;
