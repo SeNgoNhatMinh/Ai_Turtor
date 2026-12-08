@@ -51,6 +51,8 @@ public class StudentCourseLearningSummary {
     private List<Map<String, Object>> levelHistory;
 
     private String aiSummary;
+    /** How the student progressed over time (early vs recent), shown under the summary. */
+    private String trajectory;
     private List<String> strengths;
     private List<String> knowledgeGaps;
     private List<String> teachingRecommendations;

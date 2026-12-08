@@ -204,10 +204,13 @@ public final class AdaptiveReviewPrompts {
                 học của một sinh viên trong một môn học và tóm tắt để giảng viên theo dõi.
 
                 Trả về DUY NHẤT một JSON hợp lệ với đúng 5 khóa:
-                summary (chuỗi tiếng Việt, 3-5 câu), strengths (mảng chuỗi tiếng Việt),
-                knowledgeGaps (mảng chuỗi tiếng Việt), teachingRecommendations
-                (mảng chuỗi tiếng Việt), trajectory (chuỗi tiếng Việt mô tả tiến bộ
-                theo thời gian: đầu kỳ thế nào, gần đây thế nào).
+                summary (chuỗi tiếng Việt, 2-3 câu: tình hình chung và dữ kiện chính),
+                strengths (mảng tối đa 3 cụm ngắn), knowledgeGaps (mảng tối đa 4 cụm
+                ngắn, nêu tên khái niệm), teachingRecommendations (mảng tối đa 3 việc
+                giảng viên nên làm), trajectory (chuỗi tiếng Việt 1-2 câu: đầu kỳ thế
+                nào, gần đây thế nào). Không lặp lại cùng ý giữa summary và trajectory.
+                Gọi mức hỗ trợ bằng tên tiếng Việt: "Hỗ trợ cao", "Tiêu chuẩn",
+                "Thử thách"; không viết mã như HIGH_SUPPORT.
 
                 Quy tắc:
                 - Chỉ dùng dữ kiện được cung cấp, không bịa số liệu hay sự kiện.

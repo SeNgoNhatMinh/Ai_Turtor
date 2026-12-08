@@ -152,6 +152,39 @@ describe('StudentTeachingRagPanel with the AI review merged in', () => {
     expect(teacherReviewApi.retryAdaptiveLearningReview).toHaveBeenCalledTimes(1);
   });
 
+  it('lays out the course summary as stats, short paragraphs, badges and a readable level history', async () => {
+    teacherReviewApi.getStudentCourseSummary.mockResolvedValue({
+      totalQuestions: 75, quizGiven: 20, quizAnswered: 11, quizCorrect: 2, quizWrong: 9, quizSkipped: 9,
+      quizCorrectPercent: 18,
+      aiSummary: 'Mức hiện tại là HIGH_SUPPORT và sinh viên còn yếu JSP.',
+      trajectory: 'Gần đây sinh viên hỏi nhiều hơn.',
+      strengths: ['Chủ động đặt câu hỏi'],
+      knowledgeGaps: ['JSP directive'],
+      teachingRecommendations: ['Cho bài tập JSP ngắn'],
+      difficultConcepts: [{ concept: 'Cú pháp nào là JSP directive?', wrongCount: 1, skippedCount: 2 }],
+      levelHistory: [
+        { reviewId: 'r1', questionCount: 25, fromLevel: 'STANDARD', toLevel: 'HIGH_SUPPORT', status: 'APPROVED', triggerType: 'CYCLE_10', createdAt: '2026-10-29T06:28:00' },
+        { reviewId: 'r2', questionCount: 30, fromLevel: 'HIGH_SUPPORT', toLevel: 'HIGH_SUPPORT', status: 'PENDING', triggerType: 'EARLY_REPEATED_MISTAKES', createdAt: '2026-10-30T16:20:00' },
+      ],
+      modelGenerated: true,
+    });
+    renderPanel();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'AI tóm tắt toàn bộ lịch sử' }));
+
+    expect(await screen.findByText('Mức hiện tại là Hỗ trợ cao và sinh viên còn yếu JSP.')).toBeInTheDocument();
+    expect(screen.getByText('Gần đây sinh viên hỏi nhiều hơn.')).toBeInTheDocument();
+    expect(screen.getByText('11/20')).toBeInTheDocument();
+    expect(screen.getByText('2 · 18%')).toBeInTheDocument();
+    expect(screen.getByText('Cho bài tập JSP ngắn')).toBeInTheDocument();
+    expect(screen.getByText('Sai 1')).toBeInTheDocument();
+    expect(screen.getByText('Bỏ qua 2')).toBeInTheDocument();
+    const history = screen.getAllByText(/^Sau \d+ câu$/).map((node) => node.textContent);
+    expect(history).toEqual(['Sau 30 câu', 'Sau 25 câu']);
+    expect(screen.getByText(/^Giữ/)).toBeInTheDocument();
+    expect(screen.queryByText(/HIGH_SUPPORT/)).not.toBeInTheDocument();
+  });
+
   it('explains the review cycle when the AI has not assessed the student yet', async () => {
     teacherReviewApi.getAdaptiveLearningReviews.mockResolvedValue([]);
     teacherReviewApi.getAdaptiveStudentRoster.mockResolvedValue([{

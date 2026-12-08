@@ -178,6 +178,7 @@ class AdaptiveClassOverview {
         String prompt = AdaptiveReviewPrompts.courseSummaryPrompt(safeCourseId, history, currentLevel);
 
         String aiSummary;
+        String trajectory = "";
         List<String> strengths = List.of();
         List<String> knowledgeGaps = List.of();
         List<String> recommendations = List.of();
@@ -186,15 +187,17 @@ class AdaptiveClassOverview {
             String raw = chatService.generateUtility(prompt);
             Map<String, Object> parsed = objectMapper.readValue(extractJson(raw), new TypeReference<>() {});
             String summary = string(parsed.get("summary"), "").trim();
-            String trajectory = string(parsed.get("trajectory"), "").trim();
-            aiSummary = trajectory.isBlank() ? summary
-                    : (summary.isBlank() ? trajectory : summary + " " + trajectory);
+            trajectory = string(parsed.get("trajectory"), "").trim();
+            // Summary and trajectory stay separate so the teacher reads two short paragraphs.
+            aiSummary = summary.isBlank() ? trajectory : summary;
+            if (summary.isBlank()) trajectory = "";
             if (aiSummary.isBlank()) throw new IllegalArgumentException("Empty summary");
             strengths = strings(parsed.get("strengths"));
             knowledgeGaps = strings(parsed.get("knowledgeGaps"));
             recommendations = strings(parsed.get("teachingRecommendations"));
         } catch (Exception error) {
             modelGenerated = false;
+            trajectory = "";
             aiSummary = AdaptiveReviewPrompts.fallbackCourseSummary(safeCourseId, history, currentLevel);
             log.warn("Course learning summary fallback for student {} in {}: {}",
                     safeStudentId, safeCourseId, safeMessage(error));
@@ -219,6 +222,7 @@ class AdaptiveClassOverview {
                 .currentSupportLevel(currentLevel)
                 .levelHistory(CourseLearningHistory.levelHistory(reviews))
                 .aiSummary(aiSummary)
+                .trajectory(trajectory.isBlank() ? null : trajectory)
                 .strengths(strengths)
                 .knowledgeGaps(knowledgeGaps)
                 .teachingRecommendations(recommendations)

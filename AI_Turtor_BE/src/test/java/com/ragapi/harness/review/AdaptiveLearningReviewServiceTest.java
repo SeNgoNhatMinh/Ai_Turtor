@@ -427,6 +427,8 @@ class AdaptiveLearningReviewServiceTest {
         assertThat(summary.getQuizCorrectPercent()).isEqualTo(50);
         assertThat(summary.isModelGenerated()).isTrue();
         assertThat(summary.getAiSummary()).contains("đóng gói");
+        assertThat(summary.getAiSummary()).doesNotContain("Đang tiến bộ.");
+        assertThat(summary.getTrajectory()).isEqualTo("Đang tiến bộ.");
     }
 
     @Test

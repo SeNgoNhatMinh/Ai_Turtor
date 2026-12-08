@@ -33,9 +33,13 @@ const STATUS_LABELS = {
   REJECTED: 'Đã từ chối',
 };
 const TRIGGER_HISTORY_LABELS = {
-  EARLY_REPEATED_MISTAKES: ' (đánh giá sớm do sai lặp lại)',
-  EARLY_CONSISTENT_SUCCESS: ' (đánh giá sớm do làm đúng liên tục)',
+  EARLY_REPEATED_MISTAKES: 'Đánh giá sớm do sai lặp lại',
+  EARLY_CONSISTENT_SUCCESS: 'Đánh giá sớm do làm đúng liên tục',
 };
+
+/** AI text sometimes quotes level codes ("HIGH_SUPPORT"); show the teacher-facing names. */
+const readableLevels = (text) => String(text || '')
+  .replace(/\b(HIGH_SUPPORT|STANDARD|CHALLENGE)\b/g, (code) => LEVEL_LABELS[code] || code);
 
 function formatDate(value) {
   if (!value) return '';
@@ -190,39 +194,132 @@ function StudentCourseSummary({ studentId, courseId, classId }) {
         <Alert type="error" showIcon message="Không tạo được tóm tắt"
           description={summaryQuery.error?.message || 'Thử lại sau ít phút.'} />
       )}
-      {data && (
-        <>
-          <p className="adaptive-course-summary__text">{data.aiSummary}</p>
-          {!data.modelGenerated && (
-            <Alert type="warning" showIcon message="Đây là tóm tắt theo số liệu thô vì AI tạm thời không khả dụng." />
-          )}
-          {data.difficultConcepts?.length > 0 && (
-            <div className="adaptive-course-summary__concepts">
-              <h5>Khái niệm hay sai / hay bỏ qua</h5>
-              {data.difficultConcepts.map((concept) => (
-                <p key={concept.concept}>
-                  <strong>{concept.concept}</strong>
-                  {concept.wrongCount > 0 ? ` — sai ${concept.wrongCount} lần` : ''}
-                  {concept.skippedCount > 0 ? ` — bỏ qua ${concept.skippedCount} lần` : ''}
-                </p>
-              ))}
-            </div>
-          )}
-          {data.levelHistory?.length > 0 && (
-            <div className="adaptive-course-summary__history">
-              <h5>Lịch sử đổi mức hỗ trợ</h5>
-              {data.levelHistory.map((entry) => (
-                <p key={entry.reviewId}>
-                  Sau {entry.questionCount ?? 0} câu hỏi: {levelLabel(entry.fromLevel)} → <strong>{levelLabel(entry.toLevel)}</strong>
-                  {TRIGGER_HISTORY_LABELS[entry.triggerType] || ' (đánh giá theo chu kỳ)'}
-                  {entry.createdAt ? ` · ${formatDate(entry.createdAt)}` : ''}
-                </p>
-              ))}
-            </div>
-          )}
-        </>
-      )}
+      {data && <CourseSummaryBody data={data} />}
     </section>
+  );
+}
+
+const PREVIEW_ROWS = 4;
+
+function CourseSummaryBody({ data }) {
+  const [allConcepts, setAllConcepts] = useState(false);
+  const [allHistory, setAllHistory] = useState(false);
+  const answered = Number(data.quizAnswered) || 0;
+  const stats = [
+    { label: 'Câu đã hỏi', value: data.totalQuestions ?? 0 },
+    { label: 'Câu kiểm tra đã làm', value: `${answered}/${data.quizGiven ?? 0}` },
+    { label: 'Đúng', value: answered ? `${data.quizCorrect ?? 0} · ${data.quizCorrectPercent ?? 0}%` : '—', tone: 'correct' },
+    { label: 'Sai', value: data.quizWrong ?? 0, tone: 'wrong' },
+    { label: 'Bỏ qua', value: data.quizSkipped ?? 0, tone: 'skipped' },
+  ];
+  const lists = [
+    { title: 'Điểm mạnh', items: data.strengths },
+    { title: 'Cần củng cố', items: data.knowledgeGaps },
+  ].filter((list) => list.items?.length);
+  const concepts = data.difficultConcepts || [];
+  const history = [...(data.levelHistory || [])]
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  const shownConcepts = allConcepts ? concepts : concepts.slice(0, PREVIEW_ROWS);
+  const shownHistory = allHistory ? history : history.slice(0, PREVIEW_ROWS);
+
+  return (
+    <div className="adaptive-course-summary__body">
+      {!data.modelGenerated && (
+        <Alert type="warning" showIcon message="Đây là tóm tắt theo số liệu thô vì AI tạm thời không khả dụng." />
+      )}
+      <dl className="adaptive-course-summary__stats">
+        {stats.map((stat) => (
+          <div key={stat.label} className={stat.tone ? `is-${stat.tone}` : undefined}>
+            <dt>{stat.label}</dt>
+            <dd>{stat.value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="adaptive-course-summary__narrative">
+        <p>{readableLevels(data.aiSummary)}</p>
+        {data.trajectory ? (
+          <p><span>Tiến triển</span>{readableLevels(data.trajectory)}</p>
+        ) : null}
+      </div>
+
+      {lists.length > 0 && (
+        <div className={`adaptive-review-summary__columns${lists.length === 1 ? ' adaptive-review-summary__columns--single' : ''}`}>
+          {lists.map((list) => (
+            <div key={list.title}>
+              <strong>{list.title}</strong>
+              <ul>{list.items.map((item) => <li key={item}>{readableLevels(item)}</li>)}</ul>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {data.teachingRecommendations?.length > 0 && (
+        <div className="adaptive-course-summary__block">
+          <h5>Gợi ý cho giảng viên</h5>
+          <ul className="adaptive-course-summary__tips">
+            {data.teachingRecommendations.map((item) => <li key={item}>{readableLevels(item)}</li>)}
+          </ul>
+        </div>
+      )}
+
+      {concepts.length > 0 && (
+        <div className="adaptive-course-summary__block">
+          <h5>Câu kiểm tra hay sai / bỏ qua</h5>
+          <ul className="adaptive-course-summary__concepts">
+            {shownConcepts.map((concept) => (
+              <li key={concept.concept}>
+                <span className="adaptive-course-summary__concept-text">{concept.concept}</span>
+                <span className="adaptive-course-summary__badges">
+                  {concept.wrongCount > 0 ? <span className="is-wrong">Sai {concept.wrongCount}</span> : null}
+                  {concept.skippedCount > 0 ? <span className="is-skipped">Bỏ qua {concept.skippedCount}</span> : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {concepts.length > PREVIEW_ROWS && (
+            <Button type="link" size="small" onClick={() => setAllConcepts((value) => !value)}>
+              {allConcepts ? 'Thu gọn' : `Xem tất cả (${concepts.length})`}
+            </Button>
+          )}
+        </div>
+      )}
+
+      {history.length > 0 && (
+        <div className="adaptive-course-summary__block">
+          <h5>Lịch sử mức hỗ trợ <small>mới nhất trước</small></h5>
+          <ol className="adaptive-course-summary__history">
+            {shownHistory.map((entry) => {
+              const changed = entry.toLevel && entry.toLevel !== entry.fromLevel;
+              return (
+                <li key={entry.reviewId}>
+                  <div className="adaptive-course-summary__history-main">
+                    <span className="adaptive-course-summary__history-count">Sau {entry.questionCount ?? 0} câu</span>
+                    {changed ? (
+                      <span>{levelLabel(entry.fromLevel)} → <strong>{levelLabel(entry.toLevel)}</strong></span>
+                    ) : (
+                      <span>Giữ <strong>{levelLabel(entry.fromLevel || entry.toLevel)}</strong></span>
+                    )}
+                    <Tag color={entry.status === 'APPROVED' ? 'green' : entry.status === 'REJECTED' ? 'default' : 'gold'}>
+                      {STATUS_LABELS[entry.status] || entry.status || 'Chờ nhận xét'}
+                    </Tag>
+                  </div>
+                  <small>
+                    {TRIGGER_HISTORY_LABELS[entry.triggerType] || 'Đánh giá theo chu kỳ'}
+                    {entry.createdAt ? ` · ${formatDate(entry.createdAt)}` : ''}
+                  </small>
+                </li>
+              );
+            })}
+          </ol>
+          {history.length > PREVIEW_ROWS && (
+            <Button type="link" size="small" onClick={() => setAllHistory((value) => !value)}>
+              {allHistory ? 'Thu gọn' : `Xem tất cả (${history.length})`}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
