@@ -23,7 +23,6 @@ import {
   uniqueClassScopes,
 } from "./teacherTutoringStudents";
 import TeacherTranscriptThread from "./TeacherTranscriptThread";
-import AdaptiveLearningReviewPanel from "../review/AdaptiveLearningReviewPanel";
 import StudentTeachingRagPanel from "../behaviors/StudentTeachingRagPanel";
 import "./TeacherTutoringPage.css";
 
@@ -636,17 +635,6 @@ export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId
           );
           const supportSections = (
             <>
-              <section className="teacher-detail-section">
-                <h3>Đánh giá tiến bộ của AI</h3>
-                <AdaptiveLearningReviewPanel
-                  embedded
-                  forcedStudentId={selectedStudent.studentId || selectedStudent.id || ""}
-                  courseId={selectedStudent.courseId || activeScope?.courseId || ""}
-                  classId={selectedStudent.classId || activeScope?.classId || ""}
-                  triggerToast={triggerToast}
-                />
-              </section>
-
               <section className="teacher-detail-section">
                 <h3>Cách AI đang hỗ trợ sinh viên</h3>
                 <StudentTeachingRagPanel

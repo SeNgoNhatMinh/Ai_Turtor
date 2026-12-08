@@ -283,7 +283,9 @@ Giải thích: JSP được biên dịch thành servlet và chạy trên server.
     const [supportButton] = await screen.findAllByRole('button', { name: /Xem gợi ý hỗ trợ/ });
     fireEvent.click(supportButton);
 
-    expect(await screen.findByRole('heading', { name: 'Đánh giá tiến bộ của AI' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Cách AI đang hỗ trợ sinh viên' })).toBeVisible();
+    // Only the newer teaching-strategy statistics remain; the older progress review is gone.
+    expect(screen.queryByText('Đánh giá tiến bộ của AI')).not.toBeInTheDocument();
     expect(tutorSessionApi.listDirectives).not.toHaveBeenCalled();
   });
 

@@ -53,6 +53,7 @@ import '../data/understanding_check.dart';
 import 'widgets/ai_chat_widgets.dart';
 import 'widgets/curriculum_study_suggestions.dart';
 import 'widgets/guided_practice_card.dart';
+import 'widgets/inline_mentor_support.dart';
 import 'widgets/learning_event_card.dart';
 import 'widgets/lesson_deep_dive_cta.dart';
 import 'widgets/student_own_llm_dialog.dart';
@@ -1368,6 +1369,13 @@ class ChatScreen extends HookConsumerWidget {
     );
     final mentorRequests = ref.watch(escalationHistoryControllerProvider);
     final mentorRequestingMessageId = useState<String?>(null);
+    // Web `openSupportCards`: which AI answers have their inline
+    // "Hỗ trợ từ giảng viên" card expanded.
+    final openSupportCards = useState<Map<String, bool>>(const {});
+    void setSupportCardOpen(String messageId, bool open) {
+      openSupportCards.value = {...openSupportCards.value, messageId: open};
+    }
+
     final understandingProgress = useRef(
       <String, Map<int, UnderstandingRemediationAttempt>>{},
     ).value;
@@ -1912,9 +1920,13 @@ class ChatScreen extends HookConsumerWidget {
       AiMessage aiMessage,
       String userQuestion,
     ) async {
-      if (composerLocked ||
-          activeCourse == null ||
-          mentorRequestingMessageId.value != null) {
+      if (composerLocked || mentorRequestingMessageId.value != null) return;
+      if (activeCourse == null || userQuestion.trim().isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Thiếu thông tin môn học, lớp hoặc câu hỏi.'),
+          ),
+        );
         return;
       }
 
@@ -1933,7 +1945,7 @@ class ChatScreen extends HookConsumerWidget {
         if (!context.mounted) return;
         ref.invalidate(escalationHistoryControllerProvider);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Đã gửi yêu cầu hỗ trợ cho mentor.')),
+          const SnackBar(content: Text('Đã tạo yêu cầu hỗ trợ từ giảng viên.')),
         );
       } catch (e) {
         if (!context.mounted) return;
@@ -1945,89 +1957,10 @@ class ChatScreen extends HookConsumerWidget {
       }
 
       if (context.mounted && escalationId != null) {
-        context.push(AppRoutes.studentSupport(ticketId: escalationId));
+        // Like the web, stay in the chat: the inline card moves on to
+        // picking a mentor instead of leaving the conversation.
+        setSupportCardOpen(aiMessage.id, true);
       }
-    }
-
-    Future<void> showMentorReviewConfirmation(
-      AiMessage aiMessage,
-      String userQuestion,
-    ) {
-      return showModalBottomSheet<void>(
-        context: context,
-        backgroundColor: AppColors.card,
-        isScrollControlled: true,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
-        ),
-        builder: (sheetContext) => SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              Insets.screenH,
-              Insets.lg,
-              Insets.screenH,
-              Insets.lg + MediaQuery.viewInsetsOf(sheetContext).bottom,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    const Icon(LucideIcons.lifeBuoy, color: AppColors.primary),
-                    const Gap(Insets.sm),
-                    Expanded(
-                      child: Text(
-                        'Gửi mentor xem xét',
-                        style: Theme.of(sheetContext).textTheme.titleLarge
-                            ?.copyWith(fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Đóng',
-                      onPressed: () => Navigator.of(sheetContext).pop(),
-                      icon: const Icon(LucideIcons.x),
-                    ),
-                  ],
-                ),
-                const Gap(Insets.sm),
-                Text(
-                  'Hệ thống sẽ lưu câu hỏi, câu trả lời AI, môn học và lớp trước khi tìm mentor phù hợp.',
-                  style: Theme.of(sheetContext).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const Gap(Insets.lg),
-                Text(
-                  'Câu hỏi trong AI Tutor',
-                  style: Theme.of(sheetContext).textTheme.labelLarge?.copyWith(
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const Gap(Insets.xs),
-                FptCard(
-                  outlined: true,
-                  child: Text(
-                    userQuestion,
-                    style: Theme.of(sheetContext).textTheme.bodyLarge,
-                  ),
-                ),
-                const Gap(Insets.lg),
-                FptButton(
-                  label: 'Tạo yêu cầu',
-                  icon: LucideIcons.send,
-                  expand: true,
-                  onPressed: () {
-                    Navigator.of(sheetContext).pop();
-                    handleMentorReview(aiMessage, userQuestion);
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
     }
 
     Future<void> handlePinToggle(AiMessage message) async {
@@ -2747,46 +2680,59 @@ class ChatScreen extends HookConsumerWidget {
                                   left: 44,
                                   bottom: Insets.sm,
                                 ),
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: FptButton(
-                                    label: effectiveEscalationId == null
-                                        ? 'Gửi mentor xem xét'
-                                        : 'Mở hỗ trợ mentor',
-                                    icon: LucideIcons.lifeBuoy,
-                                    size: FptButtonSize.sm,
-                                    variant: FptButtonVariant.tonal,
-                                    loading:
-                                        effectiveEscalationId == null &&
-                                        mentorRequestingMessageId.value ==
+                                // Web: the action button opens an inline
+                                // support card under the answer; once a
+                                // request exists the card replaces it.
+                                child:
+                                    effectiveEscalationId != null ||
+                                        openSupportCards.value[message.id] ==
+                                            true
+                                    ? InlineMentorSupportCard(
+                                        question: userQuestion,
+                                        escalationId: effectiveEscalationId,
+                                        existingRequest: existingMentorRequest,
+                                        courseCode: activeCourse?.code,
+                                        classLabel: activeCourse?.classLabel,
+                                        isOpen:
+                                            openSupportCards.value[message
+                                                .id] ==
+                                            true,
+                                        onOpen: () => setSupportCardOpen(
+                                          message.id,
+                                          true,
+                                        ),
+                                        onClose: () => setSupportCardOpen(
+                                          message.id,
+                                          false,
+                                        ),
+                                        submitting:
+                                            mentorRequestingMessageId.value ==
                                             message.id,
-                                    onPressed:
-                                        !canUseMentorReviewAction(
+                                        canSubmit: canUseMentorReviewAction(
                                           composerLocked: composerLocked,
                                           requestInFlight:
                                               mentorRequestingMessageId.value !=
                                               null,
-                                          hasExistingRequest:
-                                              effectiveEscalationId != null,
-                                        )
-                                        ? null
-                                        : () {
-                                            if (effectiveEscalationId != null) {
-                                              context.push(
-                                                AppRoutes.studentSupport(
-                                                  ticketId:
-                                                      effectiveEscalationId,
-                                                ),
-                                              );
-                                              return;
-                                            }
-                                            showMentorReviewConfirmation(
-                                              message,
-                                              userQuestion,
-                                            );
-                                          },
-                                  ),
-                                ),
+                                          hasExistingRequest: false,
+                                        ),
+                                        onSubmit: () => handleMentorReview(
+                                          message,
+                                          userQuestion,
+                                        ),
+                                      )
+                                    : Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: FptButton(
+                                          label: 'Gửi mentor xem xét',
+                                          icon: LucideIcons.lifeBuoy,
+                                          size: FptButtonSize.sm,
+                                          variant: FptButtonVariant.tonal,
+                                          onPressed: () => setSupportCardOpen(
+                                            message.id,
+                                            true,
+                                          ),
+                                        ),
+                                      ),
                               ),
                             if (!message.isUser &&
                                 !isRetryableError &&

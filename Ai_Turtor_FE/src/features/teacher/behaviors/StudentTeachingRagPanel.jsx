@@ -9,13 +9,27 @@ import {
   buildTeachingApproaches,
 } from '../../student/learning/aiSupportPresentation';
 import { TeachingStrategyEvidence } from '../../student/chat/components/TeachingStrategyBadge';
+import StudentAiReviewCard from './StudentAiReviewCard';
+import { useStudentAiReview } from './useStudentAiReview';
 import './TeachingBehaviors.css';
 
 const EMPTY_LIST = [];
 
+function mergeTopics(...lists) {
+  const seen = new Set();
+  return lists.flat().filter((item) => {
+    const text = String(item || '').trim();
+    const key = text.toLowerCase();
+    if (!text || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 /**
- * How AI supports one student in a course. Read-only: the AI picks and applies
- * its teaching approach itself from the student's results.
+ * How AI supports one student in a course, in one place: the AI's latest
+ * assessment (with the teacher's decision on the support level), the learning
+ * overview, the approaches the AI applies, and how well each approach worked.
  */
 export default function StudentTeachingRagPanel({
   studentId,
@@ -26,8 +40,11 @@ export default function StudentTeachingRagPanel({
   recentResults,
   learningUpdatedAt,
   supportLevel,
+  triggerToast,
 }) {
   const enabled = Boolean(studentId && courseId && classId);
+  const aiReview = useStudentAiReview(studentId, courseId, classId);
+  const reviewGaps = aiReview.review?.status === 'REJECTED' ? EMPTY_LIST : (aiReview.review?.knowledgeGaps ?? EMPTY_LIST);
   const strategyQuery = useQuery({
     queryKey: ['teacher', 'student-strategies', studentId, courseId, classId],
     queryFn: ({ signal }) => teachingBehaviorApi.getStudentStrategies(studentId, courseId, classId, { signal }),
@@ -49,7 +66,8 @@ export default function StudentTeachingRagPanel({
   const learningOverview = useMemo(() => buildLearningOverview({
     // Only show topics backed by learning evidence props — never invent progress.
     masteredTopics,
-    improveTopics,
+    // Gaps the AI found in its latest review join the roster's weak topics (no duplicates).
+    improveTopics: mergeTopics(reviewGaps, improveTopics || EMPTY_LIST),
     recentResults,
     updatedAt: learningUpdatedAt || profile?.updatedAt,
   }), [
@@ -58,6 +76,7 @@ export default function StudentTeachingRagPanel({
     masteredTopics,
     profile?.updatedAt,
     recentResults,
+    reviewGaps,
   ]);
 
   // What the tutor applies: the student's own approaches (chosen by the AI) plus
@@ -90,10 +109,18 @@ export default function StudentTeachingRagPanel({
 
   return (
     <div className="student-rag-panel">
+      <StudentAiReviewCard
+        studentId={studentId}
+        courseId={courseId}
+        classId={classId}
+        aiReview={aiReview}
+        triggerToast={triggerToast}
+      />
+
       <section className="student-rag-card">
         <h5>Tình hình học tập</h5>
         <p className="student-rag-card__hint">
-          Lấy từ lịch sử học với AI Tutor. Chủ đề đã học chưa phải là đánh giá mức nắm vững; xem phần đánh giá tiến bộ ở trên.
+          Lấy từ lịch sử học với AI Tutor. Chủ đề đã học chưa phải là đánh giá mức nắm vững.
         </p>
         <div className="student-rag-overview">
           <div>
