@@ -57,7 +57,12 @@ public final class GuidedPracticeGuard {
         String kept = usable ? firstSection(markdown) : null;
         String body = removeAllSections(markdown);
         String written = hasUsablePractice(writtenPractice) ? firstSection(writtenPractice).trim() : null;
-        String practice = usable ? kept.trim() : written != null ? written : fallback(question, support);
+        // Order: the answer's own exercise, then one written for this lesson, then one built from
+        // the lesson's bold terms, then the generic template. Model-written exercises lose any hint
+        // that states the expected answer.
+        String practice = usable ? withoutAnswerHints(kept.trim())
+                : written != null ? withoutAnswerHints(written)
+                : fallback(question, support, body);
 
         Matcher sources = SOURCES_HEADING.matcher(body);
         if (sources.find()) {
@@ -68,7 +73,60 @@ public final class GuidedPracticeGuard {
         return body.trim() + "\n\n" + practice;
     }
 
+    /** A quoted term: “x”, "x" or 'x'. */
+    private static final String QUOTED = "[“\"'‘][^”\"'’\\n]{1,60}[”\"'’]";
+    /** ", ví dụ: “prevention”" inside a blank's instruction hands over the answer. */
+    private static final String EXAMPLE_LEAD = "(?:ví dụ|vd|chẳng hạn|e\\.g\\.)\\s*[:：]?\\s*(?:như\\s+)?";
+    private static final Pattern EXAMPLE_ANSWER_PARENS = Pattern.compile(
+            "(?iu)\\s*\\(\\s*" + EXAMPLE_LEAD + QUOTED + "\\s*\\)");
+    private static final Pattern EXAMPLE_ANSWER = Pattern.compile(
+            "(?iu)[,;]?\\s*" + EXAMPLE_LEAD + QUOTED);
+    /** "(gợi ý: “circular wait” ...)" quotes the expected word. */
+    private static final Pattern QUOTED_HINT_PARENS = Pattern.compile(
+            "(?iu)\\s*\\*?\\(\\s*(?:gợi ý|hint)[^()\\n]*" + QUOTED + "[^()\\n]*\\)\\*?");
+    /** From "gợi ý"/"hint" to the end of the line, when that tail quotes a term. */
+    private static final Pattern QUOTED_HINT_TAIL = Pattern.compile(
+            "(?iu)[\\s(*\\-–—]*(?:gợi ý|hint)\\b.*" + QUOTED + ".*$");
+    /** "- **Mutual exclusion**: tài nguyên chỉ ..." taught in the explanation. */
+    private static final Pattern TERM_DEFINITION = Pattern.compile(
+            "(?mu)^\\s*(?:[-*+]|\\d+[.)])\\s+\\*\\*([^*\\n]{2,60})\\*\\*\\s*[:：–—-]\\s*(\\S[^\\n]{9,})$");
+
+    /**
+     * Drops hints and examples that state the expected answer. A hint may say where to look,
+     * never what to write: the 2026-12-08 deadlock exercise said "ví dụ: “prevention”" next to
+     * the blank whose answer was prevention, and quoted “circular wait” in its hint line.
+     */
+    static String withoutAnswerHints(String section) {
+        StringBuilder out = new StringBuilder();
+        for (String line : section.split("\\R", -1)) {
+            String cleaned = QUOTED_HINT_PARENS.matcher(line).replaceAll("");
+            cleaned = EXAMPLE_ANSWER_PARENS.matcher(cleaned).replaceAll("");
+            cleaned = EXAMPLE_ANSWER.matcher(cleaned).replaceAll("");
+            Matcher hint = QUOTED_HINT_TAIL.matcher(cleaned);
+            if (hint.find()) {
+                cleaned = cleaned.substring(0, hint.start());
+                // A line that was only the hint ("*(Gợi ý ...)*") disappears with it.
+                if (cleaned.replaceAll("[\\s*_()\\-–—]", "").isEmpty()) continue;
+            }
+            out.append(cleaned.stripTrailing()).append('\n');
+        }
+        return out.toString().replaceAll("\\n{3,}", "\n\n").trim();
+    }
+
     static String fallback(String question, SupportLevelPrompt level) {
+        return fallback(question, level, "");
+    }
+
+    /**
+     * Without a model exercise, the lesson's own bold terms become a fill-in exercise
+     * ("____: tài nguyên chỉ được một tiến trình nắm giữ"). Only when the lesson
+     * names no terms does a generic topic exercise remain.
+     */
+    static String fallback(String question, SupportLevelPrompt level, String lesson) {
+        String fromLesson = termExercise(lesson, level);
+        if (fromLesson != null) {
+            return fromLesson;
+        }
         String topic = topicOf(question);
         StringBuilder lines = new StringBuilder();
         switch (level) {
@@ -85,11 +143,57 @@ public final class GuidedPracticeGuard {
             case STANDARD -> {
                 lines.append("1. Ý chính của ").append(topic).append(": ____\n");
                 lines.append("2. Trường hợp áp dụng ").append(topic).append(": ____\n");
-                lines.append("3. Một lỗi dễ mắc với ").append(topic).append(" là ____   (gợi ý: xem lại phần lưu ý)\n");
+                lines.append("3. Một lỗi dễ mắc với ").append(topic).append(" là ____   (gợi ý: xem lại phần giải thích ở trên)\n");
             }
         }
         return "## Bài tập có hướng dẫn\n\n"
                 + "Điền vào các chỗ trống dựa trên phần vừa học.\n\n"
+                + "```\n" + lines.toString().trim() + "\n```";
+    }
+
+    private static String termExercise(String lesson, SupportLevelPrompt level) {
+        if (lesson == null || lesson.isBlank()) {
+            return null;
+        }
+        java.util.Map<String, String> terms = new java.util.LinkedHashMap<>();
+        Matcher matcher = TERM_DEFINITION.matcher(lesson);
+        while (matcher.find()) {
+            String term = matcher.group(1).trim();
+            String definition = matcher.group(2).replaceAll("[*_`]+", "").trim();
+            String key = term.toLowerCase(java.util.Locale.ROOT);
+            // A definition that repeats its own term would show the answer.
+            if (definition.toLowerCase(java.util.Locale.ROOT).contains(key) || terms.containsKey(key)) {
+                continue;
+            }
+            if (definition.length() > 160) {
+                definition = definition.substring(0, 157).trim() + "...";
+            }
+            terms.put(key, term + "\u0000" + definition);
+        }
+        int wanted = switch (level) {
+            case HIGH_SUPPORT -> 2;
+            case STANDARD -> 3;
+            case CHALLENGE -> 4;
+        };
+        if (terms.size() < 2) {
+            return null;
+        }
+        StringBuilder lines = new StringBuilder();
+        int number = 0;
+        for (String entry : terms.values()) {
+            if (number == wanted) break;
+            String[] parts = entry.split("\u0000", 2);
+            number++;
+            lines.append(number).append(". ____: ").append(parts[1]);
+            if (level == SupportLevelPrompt.HIGH_SUPPORT) {
+                // Unquoted on purpose: withoutAnswerHints drops hints that quote a term.
+                lines.append("   (gợi ý: bắt đầu bằng chữ ")
+                        .append(parts[0].substring(0, 1).toUpperCase(java.util.Locale.ROOT)).append(")");
+            }
+            lines.append('\n');
+        }
+        return "## Bài tập có hướng dẫn\n\n"
+                + "Điền tên khái niệm đúng với từng mô tả trong phần vừa học.\n\n"
                 + "```\n" + lines.toString().trim() + "\n```";
     }
 

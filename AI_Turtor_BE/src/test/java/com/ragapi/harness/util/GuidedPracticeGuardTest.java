@@ -21,6 +21,17 @@ class GuidedPracticeGuardTest {
     }
 
     @Test
+    void exerciseWrittenForTheLessonLosesHintsThatStateTheAnswer() {
+        String written = "## Bài tập có hướng dẫn\n\n```\n1. Giao diện nhận lệnh người dùng là ____ (ví dụ: “shell”)\n"
+                + "2. Thư viện ____   (gợi ý: “C”)\n```";
+
+        String result = GuidedPracticeGuard.ensure(LESSON, "Linux là gì?", SupportLevelPrompt.STANDARD, written);
+
+        assertThat(result).contains("1. Giao diện nhận lệnh người dùng là ____", "2. Thư viện ____")
+                .doesNotContain("“shell”", "“C”", "Ý chính của");
+    }
+
+    @Test
     void templateIsTheLastResortWhenNothingUsableWasWritten() {
         String result = GuidedPracticeGuard.ensure(LESSON, "Linux là gì?", SupportLevelPrompt.STANDARD,
                 "## Bài tập có hướng dẫn\nTải ảnh Tux trên web.");

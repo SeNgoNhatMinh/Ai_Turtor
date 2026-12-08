@@ -94,6 +94,10 @@ public enum SupportLevelPrompt {
                 The task practices the SAME concept as STUDENT QUESTION, using only COURSE MATERIAL CONTEXT.
                 For code topics use a code skeleton; for theory topics use 2-4 fill-in sentences inside the block.
                 Mark every blank as ____ (four underscores). Never paste the finished solution or the answers.
+                A hint may say where to look in the lesson, never what to write: no "ví dụ: <answer>",
+                no quoted expected word, no hint line that names the answer.
+                If the task says how many items there are (for example "4 điều kiện"), write exactly that many blanks.
+                Put the task sentence before the fenced block; write nothing after the block.
                 %s
                 """.formatted(scaffolding);
     }

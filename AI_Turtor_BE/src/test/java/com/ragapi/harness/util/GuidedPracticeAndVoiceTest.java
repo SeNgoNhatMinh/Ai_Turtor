@@ -42,6 +42,79 @@ class GuidedPracticeAndVoiceTest {
     }
 
     @Test
+    void dropsHintsThatHandOverTheAnswer() {
+        // Review-turn exercise from 2026-12-08: the examples and the hint were the answers.
+        String answer = """
+                ## 3. Giải thích
+                Nội dung.
+
+                ## 4. Bài tập có hướng dẫn
+
+                Công việc: luyện tập các điều kiện và biện pháp liên quan tới deadlock.
+
+                ```markdown
+                Deadlock xảy ra khi một nhóm tiến trình cùng lúc thực hiện những điều kiện sau:
+                1. ________ (định nghĩa điều kiện cần thiết cho deadlock)
+                2. ________ (định nghĩa điều kiện cần thiết khác)
+
+                Để tránh deadlock, hệ thống có thể áp dụng một trong các phương pháp sau:
+                - Phương pháp ________ (đưa ra một phương pháp cụ thể, ví dụ: “prevention”)
+                - Phương pháp ________ (đưa ra một phương pháp khác, ví dụ: “avoidance”)
+                ```
+
+                *(Gợi ý cho ô trống khó nhất: “circular wait” – đây là điều kiện cuối cùng trong chuỗi 4 điều kiện deadlock.)*
+                """;
+
+        String out = GuidedPracticeGuard.ensure(answer, "Deadlock", SupportLevelPrompt.STANDARD);
+
+        assertThat(out).doesNotContain("prevention", "avoidance", "circular wait", "Gợi ý cho ô trống");
+        assertThat(out).contains("- Phương pháp ________ (đưa ra một phương pháp cụ thể)",
+                "1. ________ (định nghĩa điều kiện cần thiết cho deadlock)",
+                "Công việc: luyện tập");
+        assertThat(count(out, "________")).isEqualTo(4);
+    }
+
+    @Test
+    void keepsTheBlankWhenOnlyItsHintQuotesTheAnswer() {
+        String section = "## Bài tập có hướng dẫn\n```\n1. Điều kiện cuối: ____ — gợi ý: “circular wait”\n```";
+
+        assertThat(GuidedPracticeGuard.withoutAnswerHints(section))
+                .contains("1. Điều kiện cuối: ____")
+                .doesNotContain("circular wait");
+    }
+
+    @Test
+    void fallbackBuildsTheExerciseFromTheTermsTheLessonTaught() {
+        // Lesson from 2026-12-08 where Worker 1 wrote no exercise.
+        String lesson = """
+                ## 3. Điều kiện cần thiết để xảy ra deadlock
+                - **Mutual exclusion**: tài nguyên chỉ được một tiến trình duy nhất nắm giữ.
+                - **Hold and wait**: tiến trình giữ tài nguyên và đang chờ thêm tài nguyên khác.
+                - **No preemption**: tài nguyên không thể lấy lại từ tiến trình mà không đồng ý.
+                - **Circular wait**: chuỗi tiến trình chờ lẫn nhau thành vòng tròn.
+
+                ## Nguồn tài liệu đã dùng
+                - Chương 6
+                """;
+
+        String standard = GuidedPracticeGuard.ensure(lesson,
+                "Tôi muốn tìm hiểu về Bài 6: Trạng thái deadlock (Deadlocks).", SupportLevelPrompt.STANDARD);
+        String high = GuidedPracticeGuard.ensure(lesson, "Deadlock", SupportLevelPrompt.HIGH_SUPPORT);
+
+        assertThat(standard).doesNotContain("Ý chính của", "phần lưu ý");
+        assertThat(standard).contains(
+                "1. ____: tài nguyên chỉ được một tiến trình duy nhất nắm giữ.",
+                "3. ____: tài nguyên không thể lấy lại từ tiến trình mà không đồng ý.");
+        assertThat(count(standard, "____")).isEqualTo(3);
+        assertThat(count(high, "____")).isEqualTo(2);
+        assertThat(high).contains("(gợi ý: bắt đầu bằng chữ M)");
+        // The exercise section sits before the sources and the answers stay hidden.
+        String practice = standard.substring(standard.indexOf("## Bài tập có hướng dẫn"),
+                standard.indexOf("## Nguồn tài liệu"));
+        assertThat(practice).doesNotContain("Mutual exclusion", "Hold and wait");
+    }
+
+    @Test
     void keepsTheModelExerciseOnceAndDropsDuplicates() {
         String answer = """
                 ## 1. Giải thích
