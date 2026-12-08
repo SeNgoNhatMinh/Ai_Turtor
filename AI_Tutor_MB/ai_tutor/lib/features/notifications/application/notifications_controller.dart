@@ -11,7 +11,7 @@ class NotificationsController
   @override
   Future<List<AppNotification>> build() async {
     ref.watch(realtimeRefreshTickProvider);
-    final session = ref.watch(authControllerProvider).valueOrNull;
+    final session = ref.watch(sessionIdentityProvider);
     if (session == null) return [];
 
     final items = <AppNotification>[];
@@ -50,7 +50,6 @@ class NotificationsController
 
     return items;
   }
-
 }
 
 final notificationsControllerProvider =

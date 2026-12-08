@@ -26,22 +26,32 @@ class ProfileScreen extends ConsumerWidget {
     final session = ref.watch(authControllerProvider).valueOrNull;
     final profileAsync = ref.watch(profileControllerProvider);
     final chatUnread = ref.watch(chatUnreadProvider).valueOrNull ?? 0;
+    // Khi hồ sơ đang tải, hiện ngay tên/email/ảnh có sẵn trong phiên đăng
+    // nhập thay vì skeleton toàn màn — chuyển tab không bị "đứng".
+    final profile = profileAsync.valueOrNull;
     return Scaffold(
       backgroundColor: AppColors.card,
-      body: profileAsync.when(
-        loading: () => const LoadingSkeleton(itemCount: 5),
-        error: (error, _) => ErrorState(
-          message: describeError(error),
-          onRetry: () => ref.invalidate(profileControllerProvider),
-        ),
-        data: (profile) {
-          final displayName = profile.fullName.isNotEmpty
-              ? profile.fullName
-              : (session?.fullName ?? '—');
-          final email = (profile.email ?? '').trim();
+      body: Builder(
+        builder: (context) {
+          if (profile == null && session == null) {
+            return profileAsync.hasError
+                ? ErrorState(
+                    message: describeError(profileAsync.error!),
+                    onRetry: () => ref.invalidate(profileControllerProvider),
+                  )
+                : const LoadingSkeleton(itemCount: 5);
+          }
+          final profileName = profile?.fullName ?? '';
+          final displayName = profileName.isNotEmpty
+              ? profileName
+              : ((session?.fullName ?? '').isNotEmpty
+                    ? session!.fullName
+                    : '—');
+          final rawEmail = profile != null ? profile.email : session?.email;
+          final email = (rawEmail ?? '').trim();
           final subtitle = email.isNotEmpty
               ? email
-              : _studentCode(profile.userId, profile.email);
+              : _studentCode(profile?.userId ?? session!.userId, rawEmail);
 
           return RefreshIndicator(
             color: AppColors.loginAccent,
@@ -58,7 +68,9 @@ class ProfileScreen extends ConsumerWidget {
                 _ProfileHeaderCard(
                   name: displayName,
                   subtitle: subtitle,
-                  avatarUrl: profile.avatarUrl,
+                  avatarUrl: profile != null
+                      ? profile.avatarUrl
+                      : session?.avatarUrl,
                   onTap: () => context.push(AppRoutes.editProfile),
                 ),
                 const Gap(Insets.xl),

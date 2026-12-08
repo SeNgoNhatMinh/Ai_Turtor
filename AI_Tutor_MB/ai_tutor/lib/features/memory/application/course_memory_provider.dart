@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utils/provider_cache.dart';
+
 import '../../../shared/models/course.dart';
 import '../../../shared/models/improve_plan.dart';
 import '../../../shared/models/improve_suggestion.dart';
@@ -43,9 +45,11 @@ final courseMemoryProvider = FutureProvider.autoDispose
     .family<StudentMemory, String>((ref, courseRouteId) async {
       final studentId = ref.watch(currentUserIdProvider);
       final courseId = resolveCourseApiId(ref, courseRouteId);
-      return ref
-          .read(improvePlanRepositoryProvider)
-          .fetchMemory(studentId: studentId, courseId: courseId);
+      return ref.cachedFor(
+        () => ref
+            .read(improvePlanRepositoryProvider)
+            .fetchMemory(studentId: studentId, courseId: courseId),
+      );
     });
 
 /// Gộp chủ đề hiển thị trên Improve Plan: improveSuggestions + weakTopics + plan.

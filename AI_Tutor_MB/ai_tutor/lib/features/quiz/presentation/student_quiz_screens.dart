@@ -17,6 +17,7 @@ import '../../../shared/models/quiz.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../courses/application/courses_controller.dart';
 import '../../ai_tutor/application/course_learning_guide_provider.dart';
+import '../../learning/application/learning_progress_controller.dart';
 import '../../memory/application/course_memory_provider.dart';
 import '../../memory/application/improve_plan_controller.dart';
 import '../../student/student_route_handoff.dart';
@@ -623,8 +624,7 @@ class _GenerateQuizTab extends HookConsumerWidget {
                       ChoiceChip(
                         label: Text(item),
                         selected: suggested.value == item,
-                        onSelected: (on) =>
-                            suggested.value = on ? item : null,
+                        onSelected: (on) => suggested.value = on ? item : null,
                         selectedColor: AppColors.loginBgTop,
                         labelStyle: textTheme.bodySmall?.copyWith(
                           color: suggested.value == item
@@ -1228,6 +1228,9 @@ class TakeQuizScreen extends HookConsumerWidget {
       ref.invalidate(studentQuizHistoryProvider(routeId));
       ref.invalidate(courseMemoryProvider(routeId));
       ref.invalidate(improvePlanControllerProvider(routeId));
+      // Tab Tiến độ đang giữ cache → làm mới sau khi nộp bài.
+      ref.invalidate(learningProgressProvider(routeId));
+      ref.invalidate(studentOverviewStatsProvider);
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1367,7 +1370,9 @@ class _OptionTile extends StatelessWidget {
                 shape: BoxShape.circle,
                 color: selected ? AppColors.loginAccent : Colors.transparent,
                 border: Border.all(
-                  color: selected ? AppColors.loginAccent : AppColors.borderStrong,
+                  color: selected
+                      ? AppColors.loginAccent
+                      : AppColors.borderStrong,
                   width: 2,
                 ),
               ),

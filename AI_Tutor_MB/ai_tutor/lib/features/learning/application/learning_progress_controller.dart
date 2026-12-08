@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utils/provider_cache.dart';
+
 import '../../../shared/models/improve_plan.dart';
 import '../../../shared/models/student_dashboard.dart';
 import '../../../shared/models/student_overview_stats.dart';
@@ -22,7 +24,7 @@ class LearningProgressData {
 
 final learningProgressProvider = FutureProvider.autoDispose
     .family<LearningProgressData, String>((ref, courseRouteId) async {
-      final session = ref.watch(authControllerProvider).valueOrNull;
+      final session = ref.watch(sessionIdentityProvider);
       if (session == null) {
         throw StateError('Not authenticated');
       }
@@ -31,37 +33,44 @@ final learningProgressProvider = FutureProvider.autoDispose
       final improveRepo = ref.read(improvePlanRepositoryProvider);
       final homeRepo = ref.read(homeRepositoryProvider);
 
-      final results = await Future.wait([
-        homeRepo.fetchDashboard(
-          studentId: session.userId,
-          requesterId: session.userId,
-          requesterRole: session.role,
-        ),
-        improveRepo.fetchMemory(studentId: session.userId, courseId: courseId),
-        improveRepo.fetchPlan(studentId: session.userId, courseId: courseId),
-      ]);
+      return ref.cachedFor(() async {
+        final results = await Future.wait([
+          homeRepo.fetchDashboard(
+            studentId: session.userId,
+            requesterId: session.userId,
+            requesterRole: session.role,
+          ),
+          improveRepo.fetchMemory(
+            studentId: session.userId,
+            courseId: courseId,
+          ),
+          improveRepo.fetchPlan(studentId: session.userId, courseId: courseId),
+        ]);
 
-      return LearningProgressData(
-        dashboard: results[0] as StudentDashboard,
-        memory: results[1] as StudentMemory,
-        plan: results[2] as ImprovePlan?,
-      );
+        return LearningProgressData(
+          dashboard: results[0] as StudentDashboard,
+          memory: results[1] as StudentMemory,
+          plan: results[2] as ImprovePlan?,
+        );
+      });
     });
 
 /// Số liệu tổng quan toàn bộ môn (giống web), không phụ thuộc môn đang chọn.
 final studentOverviewStatsProvider =
     FutureProvider.autoDispose<StudentOverviewStats>((ref) async {
-      final session = ref.watch(authControllerProvider).valueOrNull;
+      final session = ref.watch(sessionIdentityProvider);
       if (session == null) {
         throw StateError('Not authenticated');
       }
-      return ref
-          .read(homeRepositoryProvider)
-          .fetchOverviewStats(
-            studentId: session.userId,
-            requesterId: session.userId,
-            requesterRole: session.role,
-          );
+      return ref.cachedFor(
+        () => ref
+            .read(homeRepositoryProvider)
+            .fetchOverviewStats(
+              studentId: session.userId,
+              requesterId: session.userId,
+              requesterRole: session.role,
+            ),
+      );
     });
 
 List<String> parseTopicList(String raw) {

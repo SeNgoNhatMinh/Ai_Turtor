@@ -1311,7 +1311,7 @@ class ChatScreen extends HookConsumerWidget {
         ? null
         : ref.watch(courseLearningGuideProvider(guideCourseId));
     final ttsScope = ttsScopeForChat(
-      userId: ref.watch(authControllerProvider).valueOrNull?.userId,
+      userId: ref.watch(sessionIdentityProvider)?.userId,
       courseId: activeCourse?.id,
       courseCode: activeCourse?.code,
       classId: activeCourse?.classId,
@@ -2176,616 +2176,634 @@ class ChatScreen extends HookConsumerWidget {
               },
             ),
           Expanded(
-            child: _ScrollToLatestOverlay(
-              controller: scrollController,
-              child: Builder(
-                builder: (context) {
-                  final loadedItems = messages.valueOrNull;
-                  if (messages.hasError && loadedItems == null) {
-                    return ErrorState(
-                      message: describeError(messages.error!),
-                      onRetry: () => ref.invalidate(
-                        chatControllerProvider(conversationId),
-                      ),
+            // Chạm vào vùng tin nhắn để ẩn bàn phím (như các app chat khác);
+            // nút/thẻ bên trong vẫn nhận chạm của riêng chúng.
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+              child: _ScrollToLatestOverlay(
+                controller: scrollController,
+                child: Builder(
+                  builder: (context) {
+                    final loadedItems = messages.valueOrNull;
+                    if (messages.hasError && loadedItems == null) {
+                      return ErrorState(
+                        message: describeError(messages.error!),
+                        onRetry: () => ref.invalidate(
+                          chatControllerProvider(conversationId),
+                        ),
+                      );
+                    }
+                    if (loadedItems == null && !isPending) {
+                      return const LoadingSkeleton(itemCount: 4);
+                    }
+                    final items = visibleChatMessagesAfterCourseOpening(
+                      loadedItems ?? const <AiMessage>[],
                     );
-                  }
-                  if (loadedItems == null && !isPending) {
-                    return const LoadingSkeleton(itemCount: 4);
-                  }
-                  final items = visibleChatMessagesAfterCourseOpening(
-                    loadedItems ?? const <AiMessage>[],
-                  );
-                  var latestSuggestionMessageIndex = -1;
-                  if (!isPending) {
-                    for (var i = items.length - 1; i >= 0; i--) {
-                      final candidate = items[i];
-                      if (candidate.isUser ||
-                          candidate.id.startsWith('err-') ||
-                          candidate.escalated ||
-                          (candidate.questionEscalationId ?? '').isNotEmpty ||
-                          !hasMeaningfulAiChatContent(candidate.content)) {
-                        continue;
-                      }
-                      final candidateQuestion =
-                          ChatController.precedingUserQuestion(items, i);
-                      if (!isWelcomeTutorTurn(
-                        candidate,
-                        precedingUserQuestion: candidateQuestion,
-                      )) {
-                        latestSuggestionMessageIndex = i;
-                        break;
+                    var latestSuggestionMessageIndex = -1;
+                    if (!isPending) {
+                      for (var i = items.length - 1; i >= 0; i--) {
+                        final candidate = items[i];
+                        if (candidate.isUser ||
+                            candidate.id.startsWith('err-') ||
+                            candidate.escalated ||
+                            (candidate.questionEscalationId ?? '').isNotEmpty ||
+                            !hasMeaningfulAiChatContent(candidate.content)) {
+                          continue;
+                        }
+                        final candidateQuestion =
+                            ChatController.precedingUserQuestion(items, i);
+                        if (!isWelcomeTutorTurn(
+                          candidate,
+                          precedingUserQuestion: candidateQuestion,
+                        )) {
+                          latestSuggestionMessageIndex = i;
+                          break;
+                        }
                       }
                     }
-                  }
-                  const listHeaderCount = 1;
-                  return ListView.builder(
-                    controller: scrollController,
-                    padding: const EdgeInsets.fromLTRB(
-                      Insets.screenH,
-                      Insets.sm,
-                      Insets.screenH,
-                      Insets.lg,
-                    ),
-                    itemCount:
-                        items.length + (isPending ? 1 : 0) + listHeaderCount,
-                    itemBuilder: (context, index) {
-                      if (index == 0) {
-                        if (items.isEmpty && !isPending) {
-                          final guide = learningGuide?.valueOrNull;
-                          if (guide != null &&
-                              guide.welcomeMarkdown.trim().isNotEmpty) {
-                            return _CourseCurriculumOpening(
-                              guide: guide,
+                    const listHeaderCount = 1;
+                    return ListView.builder(
+                      controller: scrollController,
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: const EdgeInsets.fromLTRB(
+                        Insets.screenH,
+                        Insets.sm,
+                        Insets.screenH,
+                        Insets.lg,
+                      ),
+                      itemCount:
+                          items.length + (isPending ? 1 : 0) + listHeaderCount,
+                      itemBuilder: (context, index) {
+                        if (index == 0) {
+                          if (items.isEmpty && !isPending) {
+                            final guide = learningGuide?.valueOrNull;
+                            if (guide != null &&
+                                guide.welcomeMarkdown.trim().isNotEmpty) {
+                              return _CourseCurriculumOpening(
+                                guide: guide,
+                                enabled: !isPending && !composerLocked,
+                                onSuggestionSelected: (item) =>
+                                    startCurriculumLesson(
+                                      label: item.suggestionText,
+                                      chapterTitle: item.chapterTitle,
+                                    ),
+                              );
+                            }
+                            if (learningGuide?.isLoading == true) {
+                              return const LoadingSkeleton(itemCount: 3);
+                            }
+                            if (!courseHasHistory) {
+                              return const AiChatOpeningPlaceholder();
+                            }
+                            return AiChatPromptStarters(
                               enabled: !isPending && !composerLocked,
-                              onSuggestionSelected: (item) =>
-                                  startCurriculumLesson(
-                                    label: item.suggestionText,
-                                    chapterTitle: item.chapterTitle,
-                                  ),
+                              onSelect: (prompt) {
+                                final bar = chatInputKey.currentState;
+                                if (bar == null) return;
+                                bar.setDraft(prompt);
+                                bar.sendDraft();
+                              },
                             );
                           }
-                          if (learningGuide?.isLoading == true) {
-                            return const LoadingSkeleton(itemCount: 3);
-                          }
-                          if (!courseHasHistory) {
-                            return const AiChatOpeningPlaceholder();
-                          }
-                          return AiChatPromptStarters(
-                            enabled: !isPending && !composerLocked,
-                            onSelect: (prompt) {
-                              final bar = chatInputKey.currentState;
-                              if (bar == null) return;
-                              bar.setDraft(prompt);
-                              bar.sendDraft();
-                            },
+                          return AiChatDateSeparator(label: l10n.chatToday);
+                        }
+
+                        final msgIndex = index - listHeaderCount;
+                        if (isPending && msgIndex == items.length) {
+                          return const AiMessageRow(
+                            isUser: false,
+                            child: AiChatLoadingSteps(),
                           );
                         }
-                        return AiChatDateSeparator(label: l10n.chatToday);
-                      }
 
-                      final msgIndex = index - listHeaderCount;
-                      if (isPending && msgIndex == items.length) {
-                        return const AiMessageRow(
-                          isUser: false,
-                          child: AiChatLoadingSteps(),
+                        final message = items[msgIndex];
+                        final hasUsableAssistantContent =
+                            message.isUser ||
+                            hasMeaningfulAiChatContent(message.content);
+                        final isRetryableError =
+                            !message.isUser &&
+                            (message.id.startsWith('err-') ||
+                                !hasUsableAssistantContent);
+                        final visibleMessageContent = hasUsableAssistantContent
+                            ? message.content
+                            : 'AI Tutor chưa trả về nội dung đầy đủ. Vui lòng thử lại.';
+                        final userQuestion = message.isUser
+                            ? null
+                            : ChatController.precedingUserQuestion(
+                                items,
+                                msgIndex,
+                              );
+                        final existingMentorRequest = userQuestion == null
+                            ? null
+                            : findMentorRequest(userQuestion);
+                        final effectiveEscalationId =
+                            (message.questionEscalationId != null &&
+                                message.questionEscalationId!.isNotEmpty)
+                            ? message.questionEscalationId
+                            : existingMentorRequest?.id;
+                        final messageKey = messageKeys.putIfAbsent(
+                          message.id,
+                          GlobalKey.new,
                         );
-                      }
-
-                      final message = items[msgIndex];
-                      final hasUsableAssistantContent =
-                          message.isUser ||
-                          hasMeaningfulAiChatContent(message.content);
-                      final isRetryableError =
-                          !message.isUser &&
-                          (message.id.startsWith('err-') ||
-                              !hasUsableAssistantContent);
-                      final visibleMessageContent = hasUsableAssistantContent
-                          ? message.content
-                          : 'AI Tutor chưa trả về nội dung đầy đủ. Vui lòng thử lại.';
-                      final userQuestion = message.isUser
-                          ? null
-                          : ChatController.precedingUserQuestion(
-                              items,
-                              msgIndex,
+                        // Web `getLearningEventCard`: an app-sent remediation or
+                        // review turn shows as a card, not as the hidden prompt.
+                        final learningEvent = message.isUser
+                            ? learningEventCardFor(message.content)
+                            : null;
+                        if (learningEvent != null) {
+                          return KeyedSubtree(
+                            key: messageKey,
+                            child: Padding(
+                              padding: const EdgeInsets.only(
+                                left: 48,
+                                bottom: Insets.sm,
+                              ),
+                              child: LearningEventCard(data: learningEvent),
+                            ),
+                          );
+                        }
+                        final extracted = message.isUser
+                            ? const UnderstandingCheckExtract(
+                                before: '',
+                                after: '',
+                              )
+                            : resolveUnderstandingCheck(
+                                markdown: message.content,
+                                structured: message.understandingCheck,
+                                attempts: message.understandingCheckAttempts
+                                    .map(
+                                      (attempt) => {
+                                        'quizIndex': attempt.quizIndex,
+                                        'check': attempt.check,
+                                      },
+                                    ),
+                              );
+                        final quiz = extracted.quiz;
+                        final localQuizProgress =
+                            understandingProgress[message.id] ??
+                            const <int, UnderstandingRemediationAttempt>{};
+                        // Web `quizFinished`: every quiz item has a chosen answer.
+                        final answeredQuizIndexes = <int>{
+                          ...localQuizProgress.keys,
+                          for (final saved
+                              in message.understandingCheckAttempts)
+                            if ((saved.selectedKey ?? '').trim().isNotEmpty &&
+                                saved.quizIndex >= 0)
+                              saved.quizIndex,
+                          if ((message.understandingSelectedKey ?? '')
+                              .trim()
+                              .isNotEmpty)
+                            0,
+                        };
+                        final quizFinished =
+                            quiz != null &&
+                            answeredQuizIndexes.length >=
+                                extracted.quizzes.length;
+                        // Đúng/sai hiện ngay khi chọn đáp án từng câu, không
+                        // chờ làm xong cả quiz hay bài tập có hướng dẫn. Đáp án
+                        // đã chọn được lưu trên server nên quay lại vẫn còn màu.
+                        const revealQuizGrade = true;
+                        final isWelcomeTurn = isWelcomeTutorTurn(
+                          message,
+                          precedingUserQuestion: userQuestion,
+                        );
+                        final curriculumSuggestions =
+                            curriculumStudySuggestionsForMessage(
+                              markdown: visibleMessageContent,
+                              isUser: message.isUser,
+                              hasInteractiveQuiz: quiz != null,
                             );
-                      final existingMentorRequest = userQuestion == null
-                          ? null
-                          : findMentorRequest(userQuestion);
-                      final effectiveEscalationId =
-                          (message.questionEscalationId != null &&
-                              message.questionEscalationId!.isNotEmpty)
-                          ? message.questionEscalationId
-                          : existingMentorRequest?.id;
-                      final messageKey = messageKeys.putIfAbsent(
-                        message.id,
-                        GlobalKey.new,
-                      );
-                      // Web `getLearningEventCard`: an app-sent remediation or
-                      // review turn shows as a card, not as the hidden prompt.
-                      final learningEvent = message.isUser
-                          ? learningEventCardFor(message.content)
-                          : null;
-                      if (learningEvent != null) {
+                        final curriculumDisplayContent =
+                            curriculumSuggestions.isEmpty
+                            ? visibleMessageContent
+                            : stripCurriculumStudySuggestionSection(
+                                visibleMessageContent,
+                              );
+                        final pathSuggestions =
+                            message.isUser || isRetryableError || isWelcomeTurn
+                            ? const <ImproveSuggestionItem>[]
+                            : expandImproveSuggestions(
+                                chatImproveSuggestionsForMessage(
+                                  answer: message.content,
+                                  apiSuggestions: message.improveSuggestions,
+                                  apiSuggestionsProvided:
+                                      message.hasNextImproveSuggestionsPayload,
+                                ),
+                                answer: message.content,
+                              );
+                        final nextLessonTips =
+                            message.isUser || isRetryableError || isWelcomeTurn
+                            ? const <String>[]
+                            : nextLessonTipsForAnswer(message.content);
+                        final showStudySuggestions =
+                            msgIndex == latestSuggestionMessageIndex &&
+                            revealingMessageId != message.id;
+                        final currentLearnedSuggestion =
+                            userQuestion == null || userQuestion.trim().isEmpty
+                            ? null
+                            : ImproveSuggestionItem.fromLabel(userQuestion);
+                        final studySuggestions = <ImproveSuggestionItem>[
+                          if (currentLearnedSuggestion != null &&
+                              consumedKeys.contains(
+                                currentLearnedSuggestion.key,
+                              ))
+                            currentLearnedSuggestion,
+                          ...curriculumSuggestions.map(
+                            (item) =>
+                                ImproveSuggestionItem.fromLabel(
+                                  item.suggestionText,
+                                ).copyWith(
+                                  interactionType: 'CURRICULUM_STARTER',
+                                  chapterTitle: item.chapterTitle,
+                                ),
+                          ),
+                          ...pathSuggestions,
+                          ...nextLessonTips.map(
+                            ImproveSuggestionItem.fromLabel,
+                          ),
+                        ];
                         return KeyedSubtree(
                           key: messageKey,
-                          child: Padding(
-                            padding: const EdgeInsets.only(
-                              left: 48,
-                              bottom: Insets.sm,
-                            ),
-                            child: LearningEventCard(data: learningEvent),
-                          ),
-                        );
-                      }
-                      final extracted = message.isUser
-                          ? const UnderstandingCheckExtract(
-                              before: '',
-                              after: '',
-                            )
-                          : resolveUnderstandingCheck(
-                              markdown: message.content,
-                              structured: message.understandingCheck,
-                              attempts: message.understandingCheckAttempts.map(
-                                (attempt) => {
-                                  'quizIndex': attempt.quizIndex,
-                                  'check': attempt.check,
-                                },
-                              ),
-                            );
-                      final quiz = extracted.quiz;
-                      final localQuizProgress =
-                          understandingProgress[message.id] ??
-                          const <int, UnderstandingRemediationAttempt>{};
-                      // Web `quizFinished`: every quiz item has a chosen answer.
-                      final answeredQuizIndexes = <int>{
-                        ...localQuizProgress.keys,
-                        for (final saved in message.understandingCheckAttempts)
-                          if ((saved.selectedKey ?? '').trim().isNotEmpty &&
-                              saved.quizIndex >= 0)
-                            saved.quizIndex,
-                        if ((message.understandingSelectedKey ?? '')
-                            .trim()
-                            .isNotEmpty)
-                          0,
-                      };
-                      final quizFinished =
-                          quiz != null &&
-                          answeredQuizIndexes.length >=
-                              extracted.quizzes.length;
-                      // Đúng/sai hiện ngay khi chọn đáp án từng câu, không
-                      // chờ làm xong cả quiz hay bài tập có hướng dẫn. Đáp án
-                      // đã chọn được lưu trên server nên quay lại vẫn còn màu.
-                      const revealQuizGrade = true;
-                      final isWelcomeTurn = isWelcomeTutorTurn(
-                        message,
-                        precedingUserQuestion: userQuestion,
-                      );
-                      final curriculumSuggestions =
-                          curriculumStudySuggestionsForMessage(
-                            markdown: visibleMessageContent,
-                            isUser: message.isUser,
-                            hasInteractiveQuiz: quiz != null,
-                          );
-                      final curriculumDisplayContent =
-                          curriculumSuggestions.isEmpty
-                          ? visibleMessageContent
-                          : stripCurriculumStudySuggestionSection(
-                              visibleMessageContent,
-                            );
-                      final pathSuggestions =
-                          message.isUser || isRetryableError || isWelcomeTurn
-                          ? const <ImproveSuggestionItem>[]
-                          : expandImproveSuggestions(
-                              chatImproveSuggestionsForMessage(
-                                answer: message.content,
-                                apiSuggestions: message.improveSuggestions,
-                                apiSuggestionsProvided:
-                                    message.hasNextImproveSuggestionsPayload,
-                              ),
-                              answer: message.content,
-                            );
-                      final nextLessonTips =
-                          message.isUser || isRetryableError || isWelcomeTurn
-                          ? const <String>[]
-                          : nextLessonTipsForAnswer(message.content);
-                      final showStudySuggestions =
-                          msgIndex == latestSuggestionMessageIndex &&
-                          revealingMessageId != message.id;
-                      final currentLearnedSuggestion =
-                          userQuestion == null || userQuestion.trim().isEmpty
-                          ? null
-                          : ImproveSuggestionItem.fromLabel(userQuestion);
-                      final studySuggestions = <ImproveSuggestionItem>[
-                        if (currentLearnedSuggestion != null &&
-                            consumedKeys.contains(currentLearnedSuggestion.key))
-                          currentLearnedSuggestion,
-                        ...curriculumSuggestions.map(
-                          (item) =>
-                              ImproveSuggestionItem.fromLabel(
-                                item.suggestionText,
-                              ).copyWith(
-                                interactionType: 'CURRICULUM_STARTER',
-                                chapterTitle: item.chapterTitle,
-                              ),
-                        ),
-                        ...pathSuggestions,
-                        ...nextLessonTips.map(ImproveSuggestionItem.fromLabel),
-                      ];
-                      return KeyedSubtree(
-                        key: messageKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            AiMessageRow(
-                              isUser: message.isUser,
-                              child: _ChatBubbleRevealBoundary(
-                                conversationId: conversationId,
-                                messageId: message.id,
-                                enabled: !message.isUser,
-                                builder: (revealMarkdown, onRevealComplete) => ChatBubble(
-                                  isUser: message.isUser,
-                                  onDownloadSource: downloadSource,
-                                  codeSnippet: message.codeSnippet,
-                                  revealMarkdown: revealMarkdown,
-                                  onRevealComplete: onRevealComplete,
-                                  guidedPracticeBuilder: message.isUser
-                                      ? null
-                                      : (practice) => GuidedPracticeCard(
-                                          practice: practice,
-                                          draftKey: message.id,
-                                          enabled:
-                                              !isPending && !composerLocked,
-                                          waitsForQuiz: quiz != null,
-                                          quizFinished: quizFinished,
-                                          // Saving never sends a message by
-                                          // itself; with a finished quiz it
-                                          // starts the one combined review.
-                                          onSaved: (_) {
-                                            if (quiz == null || !quizFinished) {
-                                              return;
-                                            }
-                                            final draft = ref.read(
-                                              guidedPracticeDraftsProvider,
-                                            )[message.id];
-                                            if (draft == null ||
-                                                draft.reviewed) {
-                                              return;
-                                            }
-                                            sendFinishedWorkReview(
-                                              message,
-                                              extracted.quizzes,
-                                              draft,
-                                              originalQuestion:
-                                                  userQuestion ?? '',
-                                            );
-                                          },
-                                        ),
-                                  content: quiz == null
-                                      ? curriculumDisplayContent
-                                      : extracted.before,
-                                  afterContent: quiz == null
-                                      ? null
-                                      : extracted.after,
-                                  betweenContent: quiz == null
-                                      ? null
-                                      : Column(
-                                          children: [
-                                            for (
-                                              var quizIndex = 0;
-                                              quizIndex <
-                                                  extracted.quizzes.length;
-                                              quizIndex++
-                                            )
-                                              UnderstandingCheckQuiz(
-                                                key: ValueKey(
-                                                  '${message.id}-$quizIndex',
-                                                ),
-                                                enabled: !composerLocked,
-                                                quiz: extracted
-                                                    .quizzes[quizIndex],
-                                                lockedKey:
-                                                    message
-                                                        .understandingCheckAttempts
-                                                        .where(
-                                                          (attempt) =>
-                                                              attempt
-                                                                  .quizIndex ==
-                                                              quizIndex,
-                                                        )
-                                                        .firstOrNull
-                                                        ?.selectedKey ??
-                                                    (quizIndex == 0
-                                                        ? message.understandingSelectedKey ??
-                                                              ''
-                                                        : ''),
-                                                localLockedKey:
-                                                    localQuizProgress[quizIndex]
-                                                        ?.selected
-                                                        .key ??
-                                                    '',
-                                                restoredGrade:
-                                                    localQuizProgress[quizIndex]
-                                                        ?.grade,
-                                                revealGrade: revealQuizGrade,
-                                                onLockAnswer: (key, attempt) =>
-                                                    handleUnderstandingCheckAnswer(
-                                                      message: message,
-                                                      selectedKey: key,
-                                                      attempt: attempt,
-                                                      quizIndex: quizIndex,
-                                                      quizzes:
-                                                          extracted.quizzes,
-                                                      originalQuestion:
-                                                          userQuestion ?? '',
-                                                    ),
-                                              ),
-                                          ],
-                                        ),
-                                  mode: message.mode,
-                                  groundingType: hasUsableAssistantContent
-                                      ? message.groundingType
-                                      : null,
-                                  confidence: hasUsableAssistantContent
-                                      ? message.confidence
-                                      : null,
-                                  sources: hasUsableAssistantContent
-                                      ? message.sources
-                                      : const [],
-                                  sourceEvidence: hasUsableAssistantContent
-                                      ? message.sourceEvidence
-                                      : const [],
-                                  visualEvidence: hasUsableAssistantContent
-                                      ? message.visualEvidence
-                                      : const [],
-                                  showSourceReferences: false,
-                                  escalated:
-                                      message.escalated ||
-                                      effectiveEscalationId != null,
-                                  pinned: message.pinned,
-                                  pinnedLabel: l10n.pinnedLabel,
-                                  answerAction:
-                                      // Lời chào mở đầu môn không có nút đọc;
-                                      // chỉ câu trả lời của AI mới có.
-                                      !message.isUser &&
-                                          !isRetryableError &&
-                                          !isWelcomeTurn &&
-                                          ttsEnabled &&
-                                          message.content.trim().isNotEmpty
-                                      ? TtsAnswerControls(
-                                          conversationId: conversationId,
-                                          messageKey: message.id,
-                                          messageId: message.id,
-                                          courseId: ttsScope.courseId,
-                                          classId: ttsScope.classId,
-                                          text: ttsSpeakableText(
-                                            quiz == null
-                                                ? message.content
-                                                : extracted.before,
-                                            hasEvidenceMetadata:
-                                                message
-                                                    .sourceEvidence
-                                                    .isNotEmpty ||
-                                                message.sources.isNotEmpty,
-                                          ),
-                                          voiceId: resolvedTtsVoiceId,
-                                          voices: ttsVoices,
-                                          voicesLoading:
-                                              ttsVoicesAsync.isLoading,
-                                          voicesError: ttsVoicesError,
-                                          onVoiceChange: (voiceId) {
-                                            ref
-                                                .read(
-                                                  ttsSelectedVoiceProvider(
-                                                    ttsScope,
-                                                  ).notifier,
-                                                )
-                                                .select(voiceId);
-                                          },
-                                        )
-                                      : null,
-                                  onStudyTipTap:
-                                      message.isUser || composerLocked
-                                      ? null
-                                      : (tip) => handleStudyTipTap(
-                                          tip,
-                                          currentQuestion: userQuestion ?? '',
-                                          sourceEvidence:
-                                              message.sourceEvidence,
-                                        ),
-                                ),
-                              ),
-                            ),
-                            if (!message.isUser &&
-                                !isWelcomeTurn &&
-                                !isRetryableError)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  left: 48,
-                                  bottom: Insets.sm,
-                                ),
-                                child: TeachingStrategyChip(
-                                  strategy:
-                                      message.teachingStrategy ??
-                                      TeachingStrategyInfo.pending,
-                                  studentId: ref.read(currentUserIdProvider),
-                                  courseId: activeCourse?.code.trim() ?? '',
-                                ),
-                              ),
-                            if (curriculumSuggestions.isNotEmpty &&
-                                isWelcomeTurn)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  left: 48,
-                                  bottom: Insets.sm,
-                                ),
-                                child: CurriculumStudySuggestions(
-                                  suggestions: curriculumSuggestions,
-                                  learnedKeys: consumedKeys,
-                                  enabled: !isPending && !composerLocked,
-                                  onSelected: (item) => startCurriculumLesson(
-                                    label: item.suggestionText,
-                                    chapterTitle: item.chapterTitle,
-                                  ),
-                                ),
-                              ),
-                            if (message.isUser)
-                              AiUserMessageActions(
-                                canResend: !isPending && !composerLocked,
-                                onCopy: () =>
-                                    _copyAiAnswer(context, message.content),
-                                onEdit: () {
-                                  chatInputKey.currentState?.setDraft(
-                                    message.content,
-                                  );
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Tin nhắn cũ vẫn được giữ trong lịch sử. Chỉnh sửa rồi gửi lại.',
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            if (isRetryableError && userQuestion != null)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  left: 44,
-                                  bottom: Insets.sm,
-                                ),
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: FptButton(
-                                    label: 'Thử lại',
-                                    icon: LucideIcons.refreshCw,
-                                    size: FptButtonSize.sm,
-                                    variant: FptButtonVariant.tonal,
-                                    onPressed: isPending || composerLocked
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              AiMessageRow(
+                                isUser: message.isUser,
+                                child: _ChatBubbleRevealBoundary(
+                                  conversationId: conversationId,
+                                  messageId: message.id,
+                                  enabled: !message.isUser,
+                                  builder: (revealMarkdown, onRevealComplete) => ChatBubble(
+                                    isUser: message.isUser,
+                                    onDownloadSource: downloadSource,
+                                    codeSnippet: message.codeSnippet,
+                                    revealMarkdown: revealMarkdown,
+                                    onRevealComplete: onRevealComplete,
+                                    guidedPracticeBuilder: message.isUser
                                         ? null
-                                        : () {
-                                            final bar =
-                                                chatInputKey.currentState;
-                                            if (bar == null) return;
-                                            bar.setDraft(userQuestion);
-                                            bar.sendDraft();
-                                          },
+                                        : (practice) => GuidedPracticeCard(
+                                            practice: practice,
+                                            draftKey: message.id,
+                                            enabled:
+                                                !isPending && !composerLocked,
+                                            waitsForQuiz: quiz != null,
+                                            quizFinished: quizFinished,
+                                            // Saving never sends a message by
+                                            // itself; with a finished quiz it
+                                            // starts the one combined review.
+                                            onSaved: (_) {
+                                              if (quiz == null ||
+                                                  !quizFinished) {
+                                                return;
+                                              }
+                                              final draft = ref.read(
+                                                guidedPracticeDraftsProvider,
+                                              )[message.id];
+                                              if (draft == null ||
+                                                  draft.reviewed) {
+                                                return;
+                                              }
+                                              sendFinishedWorkReview(
+                                                message,
+                                                extracted.quizzes,
+                                                draft,
+                                                originalQuestion:
+                                                    userQuestion ?? '',
+                                              );
+                                            },
+                                          ),
+                                    content: quiz == null
+                                        ? curriculumDisplayContent
+                                        : extracted.before,
+                                    afterContent: quiz == null
+                                        ? null
+                                        : extracted.after,
+                                    betweenContent: quiz == null
+                                        ? null
+                                        : Column(
+                                            children: [
+                                              for (
+                                                var quizIndex = 0;
+                                                quizIndex <
+                                                    extracted.quizzes.length;
+                                                quizIndex++
+                                              )
+                                                UnderstandingCheckQuiz(
+                                                  key: ValueKey(
+                                                    '${message.id}-$quizIndex',
+                                                  ),
+                                                  enabled: !composerLocked,
+                                                  quiz: extracted
+                                                      .quizzes[quizIndex],
+                                                  lockedKey:
+                                                      message
+                                                          .understandingCheckAttempts
+                                                          .where(
+                                                            (attempt) =>
+                                                                attempt
+                                                                    .quizIndex ==
+                                                                quizIndex,
+                                                          )
+                                                          .firstOrNull
+                                                          ?.selectedKey ??
+                                                      (quizIndex == 0
+                                                          ? message.understandingSelectedKey ??
+                                                                ''
+                                                          : ''),
+                                                  localLockedKey:
+                                                      localQuizProgress[quizIndex]
+                                                          ?.selected
+                                                          .key ??
+                                                      '',
+                                                  restoredGrade:
+                                                      localQuizProgress[quizIndex]
+                                                          ?.grade,
+                                                  revealGrade: revealQuizGrade,
+                                                  onLockAnswer: (key, attempt) =>
+                                                      handleUnderstandingCheckAnswer(
+                                                        message: message,
+                                                        selectedKey: key,
+                                                        attempt: attempt,
+                                                        quizIndex: quizIndex,
+                                                        quizzes:
+                                                            extracted.quizzes,
+                                                        originalQuestion:
+                                                            userQuestion ?? '',
+                                                      ),
+                                                ),
+                                            ],
+                                          ),
+                                    mode: message.mode,
+                                    groundingType: hasUsableAssistantContent
+                                        ? message.groundingType
+                                        : null,
+                                    confidence: hasUsableAssistantContent
+                                        ? message.confidence
+                                        : null,
+                                    sources: hasUsableAssistantContent
+                                        ? message.sources
+                                        : const [],
+                                    sourceEvidence: hasUsableAssistantContent
+                                        ? message.sourceEvidence
+                                        : const [],
+                                    visualEvidence: hasUsableAssistantContent
+                                        ? message.visualEvidence
+                                        : const [],
+                                    showSourceReferences: false,
+                                    escalated:
+                                        message.escalated ||
+                                        effectiveEscalationId != null,
+                                    pinned: message.pinned,
+                                    pinnedLabel: l10n.pinnedLabel,
+                                    answerAction:
+                                        // Lời chào mở đầu môn không có nút đọc;
+                                        // chỉ câu trả lời của AI mới có.
+                                        !message.isUser &&
+                                            !isRetryableError &&
+                                            !isWelcomeTurn &&
+                                            ttsEnabled &&
+                                            message.content.trim().isNotEmpty
+                                        ? TtsAnswerControls(
+                                            conversationId: conversationId,
+                                            messageKey: message.id,
+                                            messageId: message.id,
+                                            courseId: ttsScope.courseId,
+                                            classId: ttsScope.classId,
+                                            text: ttsSpeakableText(
+                                              quiz == null
+                                                  ? message.content
+                                                  : extracted.before,
+                                              hasEvidenceMetadata:
+                                                  message
+                                                      .sourceEvidence
+                                                      .isNotEmpty ||
+                                                  message.sources.isNotEmpty,
+                                            ),
+                                            voiceId: resolvedTtsVoiceId,
+                                            voices: ttsVoices,
+                                            voicesLoading:
+                                                ttsVoicesAsync.isLoading,
+                                            voicesError: ttsVoicesError,
+                                            onVoiceChange: (voiceId) {
+                                              ref
+                                                  .read(
+                                                    ttsSelectedVoiceProvider(
+                                                      ttsScope,
+                                                    ).notifier,
+                                                  )
+                                                  .select(voiceId);
+                                            },
+                                          )
+                                        : null,
+                                    onStudyTipTap:
+                                        message.isUser || composerLocked
+                                        ? null
+                                        : (tip) => handleStudyTipTap(
+                                            tip,
+                                            currentQuestion: userQuestion ?? '',
+                                            sourceEvidence:
+                                                message.sourceEvidence,
+                                          ),
                                   ),
                                 ),
                               ),
-                            if (!isRetryableError &&
-                                !message.isUser &&
-                                !isWelcomeTurn &&
-                                userQuestion != null)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  left: 44,
-                                  bottom: Insets.sm,
+                              if (!message.isUser &&
+                                  !isWelcomeTurn &&
+                                  !isRetryableError)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: 48,
+                                    bottom: Insets.sm,
+                                  ),
+                                  child: TeachingStrategyChip(
+                                    strategy:
+                                        message.teachingStrategy ??
+                                        TeachingStrategyInfo.pending,
+                                    studentId: ref.read(currentUserIdProvider),
+                                    courseId: activeCourse?.code.trim() ?? '',
+                                  ),
                                 ),
-                                // Web: the action button opens an inline
-                                // support card under the answer; once a
-                                // request exists the card replaces it.
-                                child:
-                                    effectiveEscalationId != null ||
-                                        openSupportCards.value[message.id] ==
-                                            true
-                                    ? InlineMentorSupportCard(
-                                        question: userQuestion,
-                                        escalationId: effectiveEscalationId,
-                                        existingRequest: existingMentorRequest,
-                                        courseCode: activeCourse?.code,
-                                        classLabel: activeCourse?.classLabel,
-                                        isOpen:
-                                            openSupportCards.value[message
-                                                .id] ==
-                                            true,
-                                        onOpen: () => setSupportCardOpen(
-                                          message.id,
-                                          true,
-                                        ),
-                                        onClose: () => setSupportCardOpen(
-                                          message.id,
-                                          false,
-                                        ),
-                                        submitting:
-                                            mentorRequestingMessageId.value ==
-                                            message.id,
-                                        canSubmit: canUseMentorReviewAction(
-                                          composerLocked: composerLocked,
-                                          requestInFlight:
-                                              mentorRequestingMessageId.value !=
-                                              null,
-                                          hasExistingRequest: false,
-                                        ),
-                                        onSubmit: () => handleMentorReview(
-                                          message,
-                                          userQuestion,
-                                        ),
-                                      )
-                                    : Align(
-                                        alignment: Alignment.centerLeft,
-                                        child: FptButton(
-                                          label: 'Gửi mentor xem xét',
-                                          icon: LucideIcons.lifeBuoy,
-                                          size: FptButtonSize.sm,
-                                          variant: FptButtonVariant.tonal,
-                                          onPressed: () => setSupportCardOpen(
-                                            message.id,
-                                            true,
-                                          ),
-                                        ),
-                                      ),
-                              ),
-                            if (!message.isUser &&
-                                !isRetryableError &&
-                                !isWelcomeTurn)
-                              _ChatReviewBoundary(
-                                conversationId: conversationId,
-                                messageId: message.id,
-                                builder: (reviewed) => AiChatReviewBar(
-                                  ratingPrompt: l10n.reviewHelpfulPrompt,
-                                  reviewSubmitted: reviewed,
-                                  reviewSubmittedLabel:
-                                      l10n.reviewAlreadySubmitted,
-                                  isPinned: message.pinned,
-                                  canPin: _isPersistedMessageId(message.id),
+                              if (curriculumSuggestions.isNotEmpty &&
+                                  isWelcomeTurn)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: 48,
+                                    bottom: Insets.sm,
+                                  ),
+                                  child: CurriculumStudySuggestions(
+                                    suggestions: curriculumSuggestions,
+                                    learnedKeys: consumedKeys,
+                                    enabled: !isPending && !composerLocked,
+                                    onSelected: (item) => startCurriculumLesson(
+                                      label: item.suggestionText,
+                                      chapterTitle: item.chapterTitle,
+                                    ),
+                                  ),
+                                ),
+                              if (message.isUser)
+                                AiUserMessageActions(
+                                  canResend: !isPending && !composerLocked,
                                   onCopy: () =>
                                       _copyAiAnswer(context, message.content),
-                                  onPin: () => handlePinToggle(message),
-                                  onRatingSelected: reviewed
-                                      ? null
-                                      : (rating) {
-                                          final question =
-                                              ChatController.precedingUserQuestion(
-                                                items,
-                                                msgIndex,
-                                              );
-                                          if (question == null) return;
-                                          handleReviewRating(
-                                            message,
-                                            question,
-                                            rating,
-                                          );
-                                        },
+                                  onEdit: () {
+                                    chatInputKey.currentState?.setDraft(
+                                      message.content,
+                                      focus: true,
+                                    );
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Tin nhắn cũ vẫn được giữ trong lịch sử. Chỉnh sửa rồi gửi lại.',
+                                        ),
+                                      ),
+                                    );
+                                  },
                                 ),
-                              ),
-                            if (!isRetryableError &&
-                                !message.isUser &&
-                                showStudySuggestions &&
-                                (userQuestion ?? '').trim().isNotEmpty &&
-                                studySuggestions.isEmpty)
-                              LessonDeepDiveCta(
-                                question: userQuestion!,
-                                answer: message.content,
-                                enabled: !isPending && !composerLocked,
-                                onStudy: (prompt) {
-                                  unawaited(handleDeepDiveStudy(prompt));
-                                },
-                              ),
-                          ],
-                        ),
-                      );
-                    },
-                  );
-                },
+                              if (isRetryableError && userQuestion != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: 44,
+                                    bottom: Insets.sm,
+                                  ),
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: FptButton(
+                                      label: 'Thử lại',
+                                      icon: LucideIcons.refreshCw,
+                                      size: FptButtonSize.sm,
+                                      variant: FptButtonVariant.tonal,
+                                      onPressed: isPending || composerLocked
+                                          ? null
+                                          : () {
+                                              final bar =
+                                                  chatInputKey.currentState;
+                                              if (bar == null) return;
+                                              bar.setDraft(userQuestion);
+                                              bar.sendDraft();
+                                            },
+                                    ),
+                                  ),
+                                ),
+                              if (!isRetryableError &&
+                                  !message.isUser &&
+                                  !isWelcomeTurn &&
+                                  userQuestion != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: 44,
+                                    bottom: Insets.sm,
+                                  ),
+                                  // Web: the action button opens an inline
+                                  // support card under the answer; once a
+                                  // request exists the card replaces it.
+                                  child:
+                                      effectiveEscalationId != null ||
+                                          openSupportCards.value[message.id] ==
+                                              true
+                                      ? InlineMentorSupportCard(
+                                          question: userQuestion,
+                                          escalationId: effectiveEscalationId,
+                                          existingRequest:
+                                              existingMentorRequest,
+                                          courseCode: activeCourse?.code,
+                                          classLabel: activeCourse?.classLabel,
+                                          isOpen:
+                                              openSupportCards.value[message
+                                                  .id] ==
+                                              true,
+                                          onOpen: () => setSupportCardOpen(
+                                            message.id,
+                                            true,
+                                          ),
+                                          onClose: () => setSupportCardOpen(
+                                            message.id,
+                                            false,
+                                          ),
+                                          submitting:
+                                              mentorRequestingMessageId.value ==
+                                              message.id,
+                                          canSubmit: canUseMentorReviewAction(
+                                            composerLocked: composerLocked,
+                                            requestInFlight:
+                                                mentorRequestingMessageId
+                                                    .value !=
+                                                null,
+                                            hasExistingRequest: false,
+                                          ),
+                                          onSubmit: () => handleMentorReview(
+                                            message,
+                                            userQuestion,
+                                          ),
+                                        )
+                                      : Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: FptButton(
+                                            label: 'Gửi mentor xem xét',
+                                            icon: LucideIcons.lifeBuoy,
+                                            size: FptButtonSize.sm,
+                                            variant: FptButtonVariant.tonal,
+                                            onPressed: () => setSupportCardOpen(
+                                              message.id,
+                                              true,
+                                            ),
+                                          ),
+                                        ),
+                                ),
+                              if (!message.isUser &&
+                                  !isRetryableError &&
+                                  !isWelcomeTurn)
+                                _ChatReviewBoundary(
+                                  conversationId: conversationId,
+                                  messageId: message.id,
+                                  builder: (reviewed) => AiChatReviewBar(
+                                    ratingPrompt: l10n.reviewHelpfulPrompt,
+                                    reviewSubmitted: reviewed,
+                                    reviewSubmittedLabel:
+                                        l10n.reviewAlreadySubmitted,
+                                    isPinned: message.pinned,
+                                    canPin: _isPersistedMessageId(message.id),
+                                    onCopy: () =>
+                                        _copyAiAnswer(context, message.content),
+                                    onPin: () => handlePinToggle(message),
+                                    onRatingSelected: reviewed
+                                        ? null
+                                        : (rating) {
+                                            final question =
+                                                ChatController.precedingUserQuestion(
+                                                  items,
+                                                  msgIndex,
+                                                );
+                                            if (question == null) return;
+                                            handleReviewRating(
+                                              message,
+                                              question,
+                                              rating,
+                                            );
+                                          },
+                                  ),
+                                ),
+                              if (!isRetryableError &&
+                                  !message.isUser &&
+                                  showStudySuggestions &&
+                                  (userQuestion ?? '').trim().isNotEmpty &&
+                                  studySuggestions.isEmpty)
+                                LessonDeepDiveCta(
+                                  question: userQuestion!,
+                                  answer: message.content,
+                                  enabled: !isPending && !composerLocked,
+                                  onStudy: (prompt) {
+                                    unawaited(handleDeepDiveStudy(prompt));
+                                  },
+                                ),
+                            ],
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
               ),
             ),
           ),
@@ -2994,11 +3012,13 @@ class _ChatInputBarState extends ConsumerState<_ChatInputBar> {
   var _speechBaseText = '';
   var _requestedMode = 'RAG';
 
-  void setDraft(String text) {
+  /// Điền sẵn nội dung vào ô nhập. Chỉ mở bàn phím khi [focus] (ví dụ người
+  /// dùng bấm "Chỉnh sửa"); gợi ý/gửi tự động không bật bàn phím.
+  void setDraft(String text, {bool focus = false}) {
     _messageController
       ..text = text
       ..selection = TextSelection.collapsed(offset: text.length);
-    _focusNode.requestFocus();
+    if (focus) _focusNode.requestFocus();
   }
 
   Future<void> sendDraft() => _send();
@@ -3072,6 +3092,8 @@ class _ChatInputBarState extends ConsumerState<_ChatInputBar> {
     if (quota.exhausted && !ownLlmReady) return;
     _messageController.clear();
     _codeController.clear();
+    // Gửi xong thì ẩn bàn phím để thấy câu trả lời.
+    _focusNode.unfocus();
     setState(() {
       _attachments.clear();
       _codeExpanded = false;

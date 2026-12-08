@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utils/provider_cache.dart';
+
 import '../../../shared/models/user_profile.dart';
 import '../../auth/application/auth_controller.dart';
 import '../data/profile_repository.dart';
@@ -8,7 +10,9 @@ class ProfileController extends AutoDisposeAsyncNotifier<UserProfile> {
   @override
   Future<UserProfile> build() async {
     final userId = ref.watch(currentUserIdProvider);
-    return ref.read(profileRepositoryProvider).fetchProfile(userId);
+    return ref.cachedFor(
+      () => ref.read(profileRepositoryProvider).fetchProfile(userId),
+    );
   }
 
   Future<void> updateProfile({
