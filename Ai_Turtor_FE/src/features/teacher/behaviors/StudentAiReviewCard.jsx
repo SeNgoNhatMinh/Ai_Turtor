@@ -15,6 +15,18 @@ const LEVEL_LABELS = {
 };
 const levelLabel = (level) => LEVEL_LABELS[level] || level || 'Tiêu chuẩn';
 
+/** Kept in step with AdaptiveReviewPrompts.ASSESSMENT_VERSION on the backend. */
+const ASSESSMENT_VERSION = 2;
+
+/**
+ * Reviews assessed by the old prompt never reached the AI with their evidence
+ * (the prompt was cut to fit the model), so their summary says "no data".
+ */
+const isStaleAssessment = (review) => review?.status === 'PENDING'
+  && !review.evaluationError
+  && (review.assessmentVersion ?? 1) < ASSESSMENT_VERSION
+  && Array.isArray(review.evidence) && review.evidence.length > 0;
+
 const STATUS_LABELS = {
   PENDING: 'Chờ nhận xét',
   APPROVED: 'Đã duyệt',
@@ -264,20 +276,23 @@ export default function StudentAiReviewCard({ studentId, courseId, classId, aiRe
     }
   };
 
-  // One automatic repair attempt when an incomplete review is opened.
+  const stale = isStaleAssessment(review);
+  const incomplete = Boolean(review?.evaluationError) || stale;
+
+  // One automatic repair attempt when an incomplete or outdated review is opened.
   const autoRetriedRef = useRef('');
   useEffect(() => {
-    if (!review?.id || review.status !== 'PENDING' || !review.evaluationError) return undefined;
+    if (!review?.id || review.status !== 'PENDING' || !incomplete) return undefined;
     if (autoRetriedRef.current === review.id) return undefined;
     autoRetriedRef.current = review.id;
     const timer = window.setTimeout(() => { retryEvaluation(); }, 800);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [review?.id, review?.status, review?.evaluationError]);
+  }, [review?.id, review?.status, incomplete]);
 
   const submitDecision = async () => {
     if (!review || saving) return;
-    if (review.evaluationError) {
+    if (incomplete) {
       triggerToastRef.current?.('Đánh giá tự động chưa xong. Hệ thống đang chạy lại — đợi kết quả rồi nhận xét.');
       return;
     }
@@ -355,12 +370,17 @@ export default function StudentAiReviewCard({ studentId, courseId, classId, aiRe
       {review.evaluationError ? (
         <Alert type="info" showIcon message="Đang hoàn tất đánh giá tự động"
           description={retrying ? 'Đang cập nhật…' : 'Hệ thống đang tự chạy lại đánh giá. Đợi kết quả rồi nhận xét.'} />
+      ) : stale ? (
+        <Alert type="info" showIcon message="AI đang đánh giá lại với đầy đủ dữ liệu"
+          description={retrying
+            ? 'Đang đọc lại câu hỏi và kết quả kiểm tra của chu kỳ này…'
+            : `Bản đánh giá này được tạo trước khi AI đọc được bằng chứng (${review.evidence.length} mục). Hệ thống đang chạy lại; đợi kết quả rồi nhận xét.`} />
       ) : null}
 
       <div className="adaptive-review-summary">
         <h4>Nhận định của AI</h4>
-        <p>{review.summary || 'Chưa có nhận định.'}</p>
-        {(review.strengths || []).length > 0 && (
+        <p>{stale ? 'Đang cập nhật nhận định…' : (review.summary || 'Chưa có nhận định.')}</p>
+        {!stale && (review.strengths || []).length > 0 && (
           <div className="adaptive-review-summary__columns adaptive-review-summary__columns--single">
             <div><strong>Điểm mạnh</strong><ul>{review.strengths.map((item) => <li key={item}>{item}</li>)}</ul></div>
           </div>
@@ -397,7 +417,7 @@ export default function StudentAiReviewCard({ studentId, courseId, classId, aiRe
               </label>
             )}
           </div>
-          <Button type="primary" block loading={saving} disabled={Boolean(review.evaluationError) || retrying}
+          <Button type="primary" block loading={saving} disabled={incomplete || retrying}
             onClick={submitDecision}>
             {decision === 'APPROVE' ? 'Đã đọc · Đồng ý' : decision === 'MODIFY' ? 'Đã đọc · Lưu mức mới' : 'Đã đọc · Từ chối'}
           </Button>

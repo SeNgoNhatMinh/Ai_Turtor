@@ -24,4 +24,11 @@ public interface AdaptiveLearningReviewRepository extends MongoRepository<Adapti
     /** PENDING reviews whose automatic LLM assessment still needs repairing. */
     @Query("{ 'status': 'PENDING', 'evaluationError': { $type: 'string', $ne: '' } }")
     List<AdaptiveLearningReview> findPendingWithEvaluationError(Pageable pageable);
+
+    /**
+     * PENDING reviews assessed by an older prompt that still have evidence.
+     * Keep the number in step with AdaptiveReviewPrompts.ASSESSMENT_VERSION.
+     */
+    @Query("{ 'status': 'PENDING', 'assessmentVersion': { $not: { $gte: 2 } }, 'evidence.0': { $exists: true } }")
+    List<AdaptiveLearningReview> findPendingWithStaleAssessment(Pageable pageable);
 }

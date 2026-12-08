@@ -1,4 +1,5 @@
 package com.ragapi.harness.review;
+import com.ragapi.harness.adaptive.AdaptiveReviewPrompts;
 import com.ragapi.harness.directive.PedagogicalDirectiveService;
 import com.ragapi.service.course.ClassRosterService;
 import com.ragapi.service.llm.OpenRouterChatService;
@@ -814,6 +815,51 @@ class AdaptiveLearningReviewServiceTest {
         request.setDecision("APPROVE");
         assertThatThrownBy(() -> service.decide("rev-1", "teacher-1", request))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void staleNewestReviewIsAssessedAgainWithTheCurrentPrompt() {
+        AdaptiveLearningReview review = pendingReview();
+        when(reviewRepository.findByStudentIdAndCourseIdOrderByCreatedAtDesc(STUDENT, COURSE))
+                .thenReturn(List.of(review));
+        when(reviewRepository.findById("rev-1")).thenReturn(Optional.of(review));
+        when(reviewRepository.save(any(AdaptiveLearningReview.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(chatService.generateUtility(anyString()))
+                .thenReturn(assessmentJson(60, 55, 50, 45, "HIGH_SUPPORT"));
+
+        assertThat(service.reassessIfStale(review)).isTrue();
+
+        assertThat(review.getAssessmentVersion()).isEqualTo(AdaptiveReviewPrompts.ASSESSMENT_VERSION);
+        assertThat(review.getSummary()).isEqualTo("Đánh giá từ bằng chứng hội thoại.");
+        assertThat(review.getEvaluationError()).isNull();
+    }
+
+    @Test
+    void staleOlderReviewIsOnlyMarkedSoCurrentStrategiesStay() {
+        AdaptiveLearningReview older = pendingReview();
+        AdaptiveLearningReview newest = pendingReview();
+        newest.setId("rev-2");
+        when(reviewRepository.findByStudentIdAndCourseIdOrderByCreatedAtDesc(STUDENT, COURSE))
+                .thenReturn(List.of(newest, older));
+
+        assertThat(service.reassessIfStale(older)).isFalse();
+
+        assertThat(older.getAssessmentVersion()).isEqualTo(AdaptiveReviewPrompts.ASSESSMENT_VERSION);
+        verify(reviewRepository).save(older);
+        verify(chatService, never()).generateUtility(anyString());
+        verify(behaviorService, never()).createPendingFromReview(any());
+    }
+
+    @Test
+    void currentReviewIsNotAssessedAgain() {
+        AdaptiveLearningReview review = pendingReview();
+        review.setAssessmentVersion(AdaptiveReviewPrompts.ASSESSMENT_VERSION);
+
+        assertThat(service.reassessIfStale(review)).isFalse();
+
+        verify(reviewRepository, never()).save(any());
+        verify(chatService, never()).generateUtility(anyString());
     }
 
     private AdaptiveLearningReview pendingReview() {

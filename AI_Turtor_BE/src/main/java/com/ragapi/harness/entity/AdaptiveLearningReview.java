@@ -69,6 +69,8 @@ public class AdaptiveLearningReview {
     private String teacherDecision;
     private String appliedDirectiveId;
     private String evaluationError;
+    /** Prompt version that produced the assessment; null means the pre-budget prompt (v1). */
+    private Integer assessmentVersion;
     private LocalDateTime createdAt;
     private LocalDateTime reviewedAt;
     private LocalDateTime updatedAt;

@@ -260,6 +260,7 @@ public class AdaptiveLearningReviewService {
                 .struggleSignals(strings(assessment.get("struggleSignals")))
                 .evidence(evidence)
                 .evaluationError(failure)
+                .assessmentVersion(AdaptiveReviewPrompts.ASSESSMENT_VERSION)
                 .createdAt(now)
                 .updatedAt(now)
                 .build();
@@ -323,6 +324,7 @@ public class AdaptiveLearningReviewService {
         review.setLearnsBestWith(strings(assessment.get("learnsBestWith")));
         review.setStruggleSignals(strings(assessment.get("struggleSignals")));
         review.setEvaluationError(parsed.failure());
+        review.setAssessmentVersion(AdaptiveReviewPrompts.ASSESSMENT_VERSION);
         review.setUpdatedAt(LocalDateTime.now());
         AdaptiveLearningReview saved = reviewRepository.save(review);
         if (parsed.failure() == null) {
@@ -330,6 +332,31 @@ public class AdaptiveLearningReviewService {
         }
         attachStudentIdentity(saved);
         return saved;
+    }
+
+    /**
+     * Re-assess a PENDING review written by an older prompt. Only the newest
+     * review of the student in the course runs again: re-assessing an older one
+     * would replace the AI strategies of the current cycle with stale ones.
+     *
+     * @return true when the LLM assessment ran again
+     */
+    public boolean reassessIfStale(AdaptiveLearningReview review) {
+        if (review == null || !"PENDING".equalsIgnoreCase(review.getStatus())) return false;
+        Integer version = review.getAssessmentVersion();
+        if (version != null && version >= AdaptiveReviewPrompts.ASSESSMENT_VERSION) return false;
+        boolean newest = reviewRepository
+                .findByStudentIdAndCourseIdOrderByCreatedAtDesc(review.getStudentId(), review.getCourseId())
+                .stream().findFirst()
+                .map(latest -> Objects.equals(latest.getId(), review.getId()))
+                .orElse(false);
+        if (!newest) {
+            review.setAssessmentVersion(AdaptiveReviewPrompts.ASSESSMENT_VERSION);
+            reviewRepository.save(review);
+            return false;
+        }
+        retryEvaluation(review.getId());
+        return true;
     }
 
     private record AssessmentParse(Map<String, Object> assessment, String failure) {}

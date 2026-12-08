@@ -56,6 +56,7 @@ const pendingReview = {
     content: 'Em đã tự viết lớp Student có thuộc tính private và getter.',
   }],
   createdAt: '2026-10-20T09:30:00',
+  assessmentVersion: 2,
 };
 
 function renderPanel(props = {}) {
@@ -120,6 +121,35 @@ describe('StudentTeachingRagPanel with the AI review merged in', () => {
     expect(screen.queryByText(/Em đã tự viết lớp Student/)).not.toBeInTheDocument();
     fireEvent.click(toggle);
     expect(screen.getByText(/Em đã tự viết lớp Student/)).toBeInTheDocument();
+  });
+
+  it('puts the teaching statistics above the AI assessment', async () => {
+    renderPanel();
+
+    await screen.findByText('Sinh viên hiểu tốt OOP và tự làm được bài tập.');
+    const headings = screen.getAllByRole('heading', { level: 5 }).map((node) => node.textContent);
+    expect(headings.indexOf('Cách giảng hiệu quả với sinh viên này'))
+      .toBeLessThan(headings.indexOf('Đánh giá gần nhất của AI'));
+    expect(headings.indexOf('Đánh giá gần nhất của AI')).toBeLessThan(headings.indexOf('Tình hình học tập'));
+  });
+
+  it('re-assesses an outdated review instead of showing its "no data" summary', async () => {
+    const outdated = {
+      ...pendingReview,
+      assessmentVersion: undefined,
+      summary: 'Bạn chưa cung cấp dữ liệu thực tế về các câu hỏi.',
+    };
+    teacherReviewApi.getAdaptiveLearningReviews.mockResolvedValue([outdated]);
+    teacherReviewApi.retryAdaptiveLearningReview.mockResolvedValue({
+      ...pendingReview, summary: 'Sai 3 câu kiểm tra về đa hình.',
+    });
+    renderPanel();
+
+    expect(await screen.findByText('AI đang đánh giá lại với đầy đủ dữ liệu')).toBeInTheDocument();
+    expect(screen.queryByText(/Bạn chưa cung cấp dữ liệu/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Đã đọc · Đồng ý' })).toBeDisabled();
+    await waitFor(() => expect(teacherReviewApi.retryAdaptiveLearningReview).toHaveBeenCalledWith('rev-1'));
+    expect(teacherReviewApi.retryAdaptiveLearningReview).toHaveBeenCalledTimes(1);
   });
 
   it('explains the review cycle when the AI has not assessed the student yet', async () => {

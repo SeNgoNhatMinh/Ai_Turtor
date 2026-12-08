@@ -109,6 +109,24 @@ export default function StudentTeachingRagPanel({
 
   return (
     <div className="student-rag-panel">
+      {/* Teaching statistics first: they are measured, the assessment below is the AI's reading of them. */}
+      <section className="student-rag-card" aria-label="Thống kê cách giảng">
+        <h5>Cách giảng hiệu quả với sinh viên này</h5>
+        <p className="student-rag-card__hint">
+          AI luân phiên thử các cách giảng và đếm số câu “Kiểm tra hiểu” sinh viên trả lời đúng ngay sau mỗi cách.
+          {strategyQuery.data?.bestName
+            ? ` Hiện ưu tiên: ${strategyQuery.data.bestName}.`
+            : ' Chưa đủ 3 câu kiểm tra cho một cách nào để kết luận.'}
+        </p>
+        {strategyQuery.isPending ? (
+          <p className="student-rag-card__hint">Đang tải…</p>
+        ) : strategyQuery.isError ? (
+          <p className="student-rag-card__hint">Chưa tải được số liệu cách giảng.</p>
+        ) : (
+          <TeachingStrategyEvidence summary={strategyQuery.data} />
+        )}
+      </section>
+
       <StudentAiReviewCard
         studentId={studentId}
         courseId={courseId}
@@ -170,23 +188,6 @@ export default function StudentTeachingRagPanel({
           AI tự chọn cách hỗ trợ sinh viên dựa trên kết quả học tập
           {learningOverview.updatedAt ? ` · Cập nhật lần cuối: ${learningOverview.updatedAt}` : ''}
         </p>
-      </section>
-
-      <section className="student-rag-card">
-        <h5>Cách giảng hiệu quả với sinh viên này</h5>
-        <p className="student-rag-card__hint">
-          AI luân phiên thử các cách giảng và đếm số câu “Kiểm tra hiểu” sinh viên trả lời đúng ngay sau mỗi cách.
-          {strategyQuery.data?.bestName
-            ? ` Hiện ưu tiên: ${strategyQuery.data.bestName}.`
-            : ' Chưa đủ 3 câu kiểm tra cho một cách nào để kết luận.'}
-        </p>
-        {strategyQuery.isPending ? (
-          <p className="student-rag-card__hint">Đang tải…</p>
-        ) : strategyQuery.isError ? (
-          <p className="student-rag-card__hint">Chưa tải được số liệu cách giảng.</p>
-        ) : (
-          <TeachingStrategyEvidence summary={strategyQuery.data} />
-        )}
       </section>
 
     </div>
