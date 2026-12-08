@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../../core/network/dio_client.dart';
 import '../../../core/network/network_providers.dart';
+import '../../../core/network/session_refresher.dart';
 import '../../../core/utils/json_helpers.dart';
 import '../../../core/utils/status_style.dart';
 import '../../../shared/models/auth_session.dart';
@@ -61,7 +64,11 @@ class AuthRepository {
     if (isTeacherRole(role) && !isAdminRole(role)) {
       data['mentorCode'] = await _resolveMentorCode(data['userId'] as String);
     }
-    await _persistSession(data, email: email);
+    await _persistSession(
+      data,
+      email: email,
+      refreshToken: extractRefreshCookie(response.headers.map),
+    );
     return AuthSession.fromJson({...data, 'email': email});
   }
 
@@ -72,7 +79,8 @@ class AuthRepository {
         options: _authOptions,
       );
       final mentor = unwrapMap(res.data, keys: ['mentor']);
-      final code = mentor['code']?.toString() ?? mentor['mentorCode']?.toString();
+      final code =
+          mentor['code']?.toString() ?? mentor['mentorCode']?.toString();
       if (code != null && code.isNotEmpty) return code;
     } on DioException catch (_) {}
     return null;
@@ -115,7 +123,11 @@ class AuthRepository {
       'role': response.data!['role'] ?? 'STUDENT',
       'fullName': response.data!['fullName'] ?? fullName,
     };
-    await _persistSession(data, email: email);
+    await _persistSession(
+      data,
+      email: email,
+      refreshToken: extractRefreshCookie(response.headers.map),
+    );
     return AuthSession.fromJson({...data, 'email': email});
   }
 
@@ -130,9 +142,60 @@ class AuthRepository {
     }
   }
 
-  Future<void> logout() => _storage.deleteAll();
+  Future<void> logout() async {
+    final refreshToken = (await _storage.read(
+      key: refreshTokenStorageKey,
+    ))?.trim();
+    await _storage.deleteAll(iOptions: _anyAccessibility);
+    if (refreshToken == null || refreshToken.isEmpty) return;
+    // Thu hồi refresh token trên server; không chờ để màn đăng nhập hiện ngay.
+    unawaited(
+      _dio
+          .post<void>(
+            logoutPath,
+            options: Options(
+              headers: refreshCookieHeader(refreshToken),
+              receiveTimeout: const Duration(seconds: 10),
+            ),
+          )
+          .then((_) {}, onError: (_) {}),
+    );
+  }
 
-  Future<void> _persistSession(Map<String, dynamic> data, {String? email}) async {
+  static const _sessionKeys = [
+    'auth_token',
+    refreshTokenStorageKey,
+    'user_id',
+    'role',
+    'full_name',
+    'email',
+    'avatar_url',
+    'mentor_code',
+  ];
+  static const _keychainMigratedKey = 'keychain_first_unlock_v1';
+
+  /// iOS: bỏ điều kiện quyền truy cập Keychain khi xóa, để xóa được cả các
+  /// mục ghi bằng quyền cũ (`unlocked`) trước bản cập nhật.
+  static const _anyAccessibility = IOSOptions(accessibility: null);
+
+  /// Ghi lại các khóa phiên đăng nhập với quyền Keychain mới (`first_unlock`).
+  /// Trên iOS, `write` thấy quyền khác sẽ xóa mục cũ và tạo lại với quyền mới.
+  /// Chỉ chạy một lần.
+  Future<void> migrateKeychainAccessibility() async {
+    if (await _storage.read(key: _keychainMigratedKey) != null) return;
+    for (final key in _sessionKeys) {
+      final value = await _storage.read(key: key);
+      if (value == null) continue;
+      await _storage.write(key: key, value: value);
+    }
+    await _storage.write(key: _keychainMigratedKey, value: '1');
+  }
+
+  Future<void> _persistSession(
+    Map<String, dynamic> data, {
+    String? email,
+    String? refreshToken,
+  }) async {
     final userId = data['userId'] as String?;
     if (userId == null) {
       throw StateError('Auth response missing userId');
@@ -145,6 +208,14 @@ class AuthRepository {
       );
     }
     await _storage.write(key: 'auth_token', value: token.trim());
+    if (refreshToken != null && refreshToken.isNotEmpty) {
+      await _storage.write(key: refreshTokenStorageKey, value: refreshToken);
+    } else {
+      await _storage.delete(
+        key: refreshTokenStorageKey,
+        iOptions: _anyAccessibility,
+      );
+    }
     await _storage.write(key: 'user_id', value: userId);
     await _storage.write(
       key: 'role',

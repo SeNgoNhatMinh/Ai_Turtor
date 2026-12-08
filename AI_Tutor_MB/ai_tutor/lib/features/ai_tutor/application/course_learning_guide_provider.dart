@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utils/provider_cache.dart';
+
 import '../../courses/application/courses_controller.dart';
 import '../data/ai_tutor_repository.dart';
 import '../data/course_learning_guide.dart';
@@ -13,7 +15,9 @@ final courseLearningGuideProvider = FutureProvider.autoDispose
           )
           .firstOrNull;
       final apiCourseId = (course?.code ?? courseIdOrCode).trim();
-      return ref
-          .read(aiTutorRepositoryProvider)
-          .fetchCourseLearningGuide(apiCourseId);
+      return ref.cachedFor(
+        () => ref
+            .read(aiTutorRepositoryProvider)
+            .fetchCourseLearningGuide(apiCourseId),
+      );
     });

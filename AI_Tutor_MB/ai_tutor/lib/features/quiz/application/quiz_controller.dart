@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utils/provider_cache.dart';
+
 import '../../../shared/models/quiz.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../courses/application/courses_controller.dart';
@@ -17,9 +19,11 @@ class StudentQuizHistoryController
     final resolvedCourseId = course != null && course.code.isNotEmpty
         ? course.code
         : courseId;
-    return ref
-        .read(quizRepositoryProvider)
-        .listStudentQuizzes(studentId: userId, courseId: resolvedCourseId);
+    return ref.cachedFor(
+      () => ref
+          .read(quizRepositoryProvider)
+          .listStudentQuizzes(studentId: userId, courseId: resolvedCourseId),
+    );
   }
 }
 

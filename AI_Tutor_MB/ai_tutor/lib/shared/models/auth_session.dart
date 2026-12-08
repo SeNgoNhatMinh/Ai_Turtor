@@ -24,6 +24,7 @@ class AuthSession {
     String? avatarUrl,
     String? email,
     String? mentorCode,
+    String? token,
   }) {
     return AuthSession(
       userId: userId,
@@ -31,7 +32,7 @@ class AuthSession {
       fullName: fullName ?? this.fullName,
       email: email ?? this.email,
       avatarUrl: avatarUrl ?? this.avatarUrl,
-      token: token,
+      token: token ?? this.token,
       mentorCode: mentorCode ?? this.mentorCode,
     );
   }

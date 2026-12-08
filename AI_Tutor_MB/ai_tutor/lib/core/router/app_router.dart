@@ -17,8 +17,24 @@ import '../../features/profile/presentation/change_password_screen.dart';
 import '../../features/profile/presentation/edit_profile_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/quiz/presentation/student_quiz_screens.dart';
+import '../theme/app_motion.dart';
 import 'routes.dart';
 import 'student_shell.dart';
+
+/// Trang gốc của tab: chuyển tab bằng hiệu ứng mờ ngắn thay vì trượt như mở
+/// trang mới (iOS mặc định trượt ngang, nhìn như bị "đứng" khi đổi tab).
+Page<void> _tabPage(GoRouterState state, Widget child) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: Motion.fast,
+    reverseTransitionDuration: Motion.fast,
+    transitionsBuilder: (_, animation, __, child) => FadeTransition(
+      opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+      child: child,
+    ),
+  );
+}
 
 class _RouterRefresh extends ChangeNotifier {
   _RouterRefresh(this._ref) {
@@ -110,11 +126,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: AppRoutes.studentHome,
-            builder: (_, __) => const StudentHomeScreen(),
+            pageBuilder: (_, state) =>
+                _tabPage(state, const StudentHomeScreen()),
           ),
           GoRoute(
             path: AppRoutes.studentTutor,
-            builder: (_, __) => const TutorEntryScreen(),
+            pageBuilder: (_, state) =>
+                _tabPage(state, const TutorEntryScreen()),
           ),
           GoRoute(
             path: AppRoutes.studentMaterials,
@@ -122,7 +140,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: AppRoutes.studentProgress,
-            builder: (_, __) => const LearningProgressScreen(),
+            pageBuilder: (_, state) =>
+                _tabPage(state, const LearningProgressScreen()),
           ),
           GoRoute(
             path: '/s/tutor/code-mentor',
@@ -143,7 +162,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: AppRoutes.studentProfile,
-            builder: (_, __) => const ProfileScreen(),
+            pageBuilder: (_, state) => _tabPage(state, const ProfileScreen()),
           ),
           GoRoute(
             path: '/s/profile/improve/:courseId',
@@ -158,7 +177,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: AppRoutes.studentQuiz,
-            builder: (_, __) => const StudentQuizScreen(),
+            pageBuilder: (_, state) =>
+                _tabPage(state, const StudentQuizScreen()),
           ),
           GoRoute(
             path: '/s/quiz/:courseId',

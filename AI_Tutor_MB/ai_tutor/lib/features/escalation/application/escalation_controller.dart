@@ -418,7 +418,7 @@ final liveChatControllerProvider =
 
 final chatUnreadProvider = FutureProvider.autoDispose<int>((ref) async {
   ref.watch(realtimeRefreshTickProvider);
-  final session = ref.watch(authControllerProvider).valueOrNull;
+  final session = ref.watch(sessionIdentityProvider);
   if (session == null) return 0;
   final summary = await ref
       .read(chatRepositoryProvider)

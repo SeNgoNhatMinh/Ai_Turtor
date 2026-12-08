@@ -24,7 +24,7 @@ class HomeData {
 class HomeController extends AutoDisposeAsyncNotifier<HomeData> {
   @override
   Future<HomeData> build() async {
-    final session = ref.watch(authControllerProvider).valueOrNull;
+    final session = ref.watch(sessionIdentityProvider);
     if (session == null) {
       throw StateError('Not authenticated');
     }

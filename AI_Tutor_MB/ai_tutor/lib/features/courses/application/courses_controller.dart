@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utils/provider_cache.dart';
+
 import '../../../shared/models/course.dart';
 import '../../auth/application/auth_controller.dart';
 import '../data/courses_repository.dart';
@@ -10,18 +12,22 @@ class CoursesController extends AutoDisposeAsyncNotifier<List<Course>> {
   Future<List<Course>> build() async {
     final studentId = ref.watch(currentUserIdProvider);
     final repository = ref.read(coursesRepositoryProvider);
-    final enrollments = await repository.fetchStudentCourses(studentId);
-    if (enrollments.every((course) => course.displayName.isNotEmpty)) {
-      return dedupeEnrollments(enrollments);
-    }
-    var catalog = const <Course>[];
-    try {
-      catalog = await repository.fetchCourseCatalog();
-    } catch (error) {
-      // Names are cosmetic; the enrollment list must still load.
-      debugPrint('Course catalog unavailable: $error');
-    }
-    return dedupeEnrollments(withCatalogNames(enrollments, catalog));
+    // Dùng chung cho tab Quiz/Tiến độ/AI Tutor: giữ lại để chuyển tab không
+    // phải tải lại danh sách môn.
+    return ref.cachedFor(() async {
+      final enrollments = await repository.fetchStudentCourses(studentId);
+      if (enrollments.every((course) => course.displayName.isNotEmpty)) {
+        return dedupeEnrollments(enrollments);
+      }
+      var catalog = const <Course>[];
+      try {
+        catalog = await repository.fetchCourseCatalog();
+      } catch (error) {
+        // Names are cosmetic; the enrollment list must still load.
+        debugPrint('Course catalog unavailable: $error');
+      }
+      return dedupeEnrollments(withCatalogNames(enrollments, catalog));
+    });
   }
 }
 
