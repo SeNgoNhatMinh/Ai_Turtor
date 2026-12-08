@@ -72,11 +72,12 @@ export const conversationApi = {
     });
   },
 
-  async recordUnderstandingCheck(conversationId, messageId, userId, selectedKey, quizIndex = 0) {
+  async recordUnderstandingCheck(conversationId, messageId, userId, selectedKey, quizIndex = 0, selectedText = '') {
     return request(`${API_BASE_URL}/ai/conversations/${encodePath(conversationId)}/messages/${encodePath(messageId)}/understanding-check`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, selectedKey, quizIndex }),
+      // The server grades by the clicked text when it matches one option.
+      body: JSON.stringify({ userId, selectedKey, quizIndex, ...(selectedText ? { selectedText } : {}) }),
     });
   },
 

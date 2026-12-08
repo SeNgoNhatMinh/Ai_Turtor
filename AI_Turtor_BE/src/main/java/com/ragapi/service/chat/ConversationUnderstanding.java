@@ -129,6 +129,17 @@ class ConversationUnderstanding {
             String selectedKey,
             int quizIndex
     ) {
+        return recordUnderstandingCheck(conversationId, messageId, userId, selectedKey, quizIndex, null);
+    }
+
+    public UnderstandingCheckResultResponse recordUnderstandingCheck(
+            String conversationId,
+            String messageId,
+            String userId,
+            String selectedKey,
+            int quizIndex,
+            String selectedText
+    ) {
         AiConversation conversation = conversations.requireConversation(conversationId, userId);
         String key = selectedKey == null ? "" : selectedKey.trim().toUpperCase();
         if (!key.matches("[A-D]")) {
@@ -145,6 +156,15 @@ class ConversationUnderstanding {
             throw new IllegalArgumentException("Câu kiểm tra hiểu không tồn tại");
         }
         UnderstandingCheckAttempt attempt = attempts.get(quizIndex);
+        boolean newlyAnswered = attempt.getSelectedKey() == null || attempt.getSelectedKey().isBlank();
+        if (newlyAnswered) {
+            // An unanswered item is graded against what the student is shown now
+            // (the current parse of the content), not a copy saved by an older parser.
+            List<UnderstandingCheckPayload> current = UnderstandingCheckExtractor.extractAll(message.getContent());
+            if (current.size() == attempts.size() && current.get(quizIndex) != null) {
+                attempt.setCheck(current.get(quizIndex));
+            }
+        }
         UnderstandingCheckPayload check = attempt.getCheck();
         if (check == null || check.getCorrectKey() == null || check.getCorrectKey().isBlank()) {
             throw new IllegalArgumentException("Câu kiểm tra hiểu chưa có đáp án hợp lệ");
@@ -152,8 +172,8 @@ class ConversationUnderstanding {
         if (message.getUnderstandingCheck() == null) {
             message.setUnderstandingCheck(attempts.get(0).getCheck());
         }
-        boolean newlyAnswered = attempt.getSelectedKey() == null || attempt.getSelectedKey().isBlank();
         if (newlyAnswered) {
+            key = keyForSelectedText(check, selectedText, key);
             attempt.setSelectedKey(key);
             attempt.setCorrect(key.equalsIgnoreCase(check.getCorrectKey()));
             attempt.setAnsweredAt(LocalDateTime.now());
@@ -198,6 +218,29 @@ class ConversationUnderstanding {
                 .explanation(check.getExplanation())
                 .answeredAt(attempt.getAnsweredAt())
                 .build();
+    }
+
+    /**
+     * The key of the option whose text the student clicked. Grading by text keeps a
+     * client that shows another option order from being marked wrong for a right choice.
+     */
+    static String keyForSelectedText(UnderstandingCheckPayload check, String selectedText, String fallbackKey) {
+        String wanted = normalizeOptionText(selectedText);
+        if (wanted.isEmpty() || check == null || check.getOptions() == null) return fallbackKey;
+        List<String> keys = check.getOptions().stream()
+                .filter(option -> wanted.equals(normalizeOptionText(option.getText())))
+                .map(option -> option.getKey().trim().toUpperCase())
+                .distinct()
+                .toList();
+        return keys.size() == 1 ? keys.get(0) : fallbackKey;
+    }
+
+    private static String normalizeOptionText(String value) {
+        return value == null ? "" : value.replaceAll("[*_`]+", "")
+                .replaceAll("\\s+", " ")
+                .replaceAll("[\\s.;|]+$", "")
+                .trim()
+                .toLowerCase(java.util.Locale.ROOT);
     }
 
     public RagQueryIntent buildUnderstandingRemediationIntent(
@@ -283,9 +326,9 @@ class ConversationUnderstanding {
         return AiMessageInfo.builder()
                 .messageId(message.getId())
                 .role(message.getRole())
-                .content(revealUnderstandingResult
-                        ? message.getContent()
-                        : UnderstandingCheckExtractor.stripHiddenAnswerMetadata(message.getContent()))
+                // Always the graded order without keys; answered items reveal their key
+                // and explanation through understandingCheckAttempts below.
+                .content(UnderstandingCheckExtractor.stripHiddenAnswerMetadata(message.getContent()))
                 .mode(message.getMode())
                 .confidence(message.getConfidence())
                 .sources(message.getSources())

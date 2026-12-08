@@ -13,6 +13,7 @@ import {
   composeFinishedQuizPrompt,
   extractUnderstandingCheck,
   normalizeStructuredUnderstandingQuiz,
+  withAttemptAnswer,
 } from '../features/student/chat/understandingCheck';
 
 function numberedSectionCount(markdown) {
@@ -108,7 +109,7 @@ function AnswerWithQuizzes({
         return (
           <UnderstandingCheckQuiz
             key={`${quiz.question}-${index}`}
-            quiz={quiz}
+            quiz={withAttemptAnswer(quiz, savedAttempt)}
             reviewer={reviewer}
             lockedKey={savedAttempt?.selectedKey || (index === 0 ? understandingSelectedKey : '')}
             attemptId={attemptId ? `${attemptId}:${index + 1}` : `inline-quiz-${index + 1}`}
@@ -204,7 +205,7 @@ function AiAnswer({
     const incorrectAnswers = (Array.isArray(understandingAttempts) ? understandingAttempts : [])
       .map((attempt) => {
         const index = Number(attempt?.quizIndex ?? -1);
-        const quiz = reviewQuizzes[index];
+        const quiz = withAttemptAnswer(reviewQuizzes[index], attempt);
         const selectedKey = String(attempt?.selectedKey || '').trim().toUpperCase();
         if (!selectedKey) return null;
         const selected = (Array.isArray(quiz?.options) ? quiz.options : [])

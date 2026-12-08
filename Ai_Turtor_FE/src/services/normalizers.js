@@ -54,6 +54,13 @@ const getMessageQuizAttempt = (message = {}) => ({
       selectedKey: String(attempt?.selectedKey || '').trim(),
       correct: typeof attempt?.correct === 'boolean' ? attempt.correct : null,
       answeredAt: attempt?.answeredAt || null,
+      // The content never carries answer keys; an answered item reveals its key here.
+      check: attempt?.check?.correctKey
+        ? {
+          correctKey: String(attempt.check.correctKey).trim().toUpperCase(),
+          explanation: String(attempt.check.explanation || '').trim(),
+        }
+        : null,
     })),
 });
 

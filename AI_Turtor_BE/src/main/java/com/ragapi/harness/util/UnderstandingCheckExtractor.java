@@ -21,6 +21,12 @@ public final class UnderstandingCheckExtractor {
     private static final Pattern NEXT_HEADING = Pattern.compile("(?m)^#{1,6}\\s+\\S");
     private static final Pattern OPTION = Pattern.compile(
             "(?iu)(?:^|\\s)(?:\\(([A-D])\\)|([A-D])\\.)\\s+");
+    /** An option label at the start of a line: "A. text" or "(A) text". */
+    private static final Pattern LINE_OPTION = Pattern.compile(
+            "(?mu)^[ \\t]*(?:\\(([A-D])\\)|([A-D])\\.)[ \\t]+");
+    /** Prompt placeholders a model copied literally, e.g. "<question>". */
+    private static final Pattern PLACEHOLDER_TAG = Pattern.compile(
+            "(?iu)</?[ \\t]*(?:question|câu hỏi|choice|option|answer|đáp án)[ \\t]*/?>");
     private static final Pattern QUESTION_PREFIX = Pattern.compile(
             "(?iu)^(?:câu hỏi|cau hoi|question)\\s*[:：]\\s*");
     private static final Pattern ANSWER = Pattern.compile(
@@ -62,6 +68,10 @@ public final class UnderstandingCheckExtractor {
         if (body == null || body.isBlank()) {
             return List.of();
         }
+        return parseItems(body);
+    }
+
+    private static List<UnderstandingCheckPayload> parseItems(String body) {
         List<String> chunks = new ArrayList<>();
         Matcher starts = QUIZ_ITEM_START.matcher(body);
         List<Integer> indexes = new ArrayList<>();
@@ -92,7 +102,7 @@ public final class UnderstandingCheckExtractor {
     }
 
     private static UnderstandingCheckPayload parseBody(String body) {
-        String raw = DECORATION.matcher(body).replaceAll("").trim();
+        String raw = PLACEHOLDER_TAG.matcher(DECORATION.matcher(body).replaceAll("")).replaceAll("").trim();
         Matcher answerMatcher = ANSWER.matcher(raw);
         boolean hasAnswer = answerMatcher.find();
         Matcher explanationMatcher = EXPLANATION.matcher(raw);
@@ -109,19 +119,19 @@ public final class UnderstandingCheckExtractor {
                 .replaceFirst("(?s)(?:^|\\n)\\s*[-+]\\s*$", "")
                 .trim();
 
-        List<OptionMark> marks = new ArrayList<>();
-        Matcher optionMatcher = OPTION.matcher(visible);
-        while (optionMatcher.find()) {
-            String key = optionMatcher.group(1) != null ? optionMatcher.group(1) : optionMatcher.group(2);
-            marks.add(new OptionMark(key.toUpperCase(Locale.ROOT), optionMatcher.start(), optionMatcher.end()));
+        // Options written one per line win; an inline "B." inside the question
+        // ("...tài nguyên B. P2 yêu cầu...") is then part of the question.
+        List<OptionMark> marks = sequentialTail(optionMarks(LINE_OPTION, visible));
+        if (marks.size() < 2) {
+            marks = sequentialTail(optionMarks(OPTION, visible));
         }
         if (marks.size() < 2) {
             return null;
         }
 
-        String question = clean(visible.substring(0, marks.get(0).start()));
+        String question = clean(visible.substring(0, marks.get(0).start()))
+                .replaceFirst("(?i)^Q\\d+\\.?\\s*", "");
         question = QUESTION_PREFIX.matcher(question).replaceFirst("")
-                .replaceFirst("(?i)^Q\\d+\\.?\\s*", "")
                 .replaceAll("[?\\s]+$", "").trim();
         if (question.isBlank()) {
             return null;
@@ -167,6 +177,13 @@ public final class UnderstandingCheckExtractor {
         );
     }
 
+    /**
+     * The quiz section as the student sees it: every item in the exact order and with the exact
+     * keys the server grades against ({@link #extractAll}), and never an answer key or explanation.
+     * Clients render these options as they are; answers come back only through graded attempts.
+     * Before this, the hidden copy kept the model's original order while grading used the shuffled
+     * order, so a student who picked the right text could be marked wrong.
+     */
     public static String stripHiddenAnswerMetadata(String answer) {
         if (answer == null || answer.isBlank()) return answer;
         Matcher heading = CHECK_HEADING.matcher(answer);
@@ -176,9 +193,52 @@ public final class UnderstandingCheckExtractor {
         Matcher next = NEXT_HEADING.matcher(rest);
         int bodyEnd = next.find() ? bodyStart + next.start() : answer.length();
         String body = answer.substring(bodyStart, bodyEnd);
-        body = ANSWER_LINE.matcher(body).replaceAll("");
-        body = EXPLANATION_LINE.matcher(body).replaceAll("");
-        return answer.substring(0, bodyStart) + body + answer.substring(bodyEnd);
+        List<UnderstandingCheckPayload> items = parseItems(body);
+        if (items.isEmpty()) {
+            String stripped = EXPLANATION_LINE.matcher(ANSWER_LINE.matcher(body).replaceAll("")).replaceAll("");
+            return answer.substring(0, bodyStart) + stripped + answer.substring(bodyEnd);
+        }
+        StringBuilder out = new StringBuilder(answer.substring(0, bodyStart).stripTrailing()).append("\n\n");
+        for (int index = 0; index < items.size(); index++) {
+            UnderstandingCheckPayload item = items.get(index);
+            if (index > 0) out.append('\n');
+            out.append('Q').append(index + 1).append(".\n").append(item.getQuestion()).append('\n');
+            for (UnderstandingCheckPayload.Option option : item.getOptions()) {
+                out.append(option.getKey()).append(". ").append(option.getText()).append('\n');
+            }
+        }
+        String after = answer.substring(bodyEnd).stripLeading();
+        return after.isEmpty() ? out.toString() : out.append('\n').append(after).toString();
+    }
+
+    private static List<OptionMark> optionMarks(Pattern pattern, String visible) {
+        List<OptionMark> marks = new ArrayList<>();
+        Matcher matcher = pattern.matcher(visible);
+        while (matcher.find()) {
+            String key = matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
+            marks.add(new OptionMark(key.toUpperCase(Locale.ROOT), matcher.start(), matcher.end()));
+        }
+        return marks;
+    }
+
+    /**
+     * The trailing run of labels that reads A, B, C, D in order. Labels before it belong to the
+     * question text; a list that never forms such a run (duplicate or skipped keys) is no quiz.
+     */
+    private static List<OptionMark> sequentialTail(List<OptionMark> marks) {
+        for (int start = marks.size() - 2; start >= 0; start--) {
+            if (!"A".equals(marks.get(start).key())) continue;
+            boolean sequential = true;
+            for (int index = start; index < marks.size(); index++) {
+                String expected = String.valueOf((char) ('A' + index - start));
+                if (!expected.equals(marks.get(index).key())) {
+                    sequential = false;
+                    break;
+                }
+            }
+            if (sequential) return marks.subList(start, marks.size());
+        }
+        return List.of();
     }
 
     /**

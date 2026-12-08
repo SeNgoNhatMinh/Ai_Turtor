@@ -584,6 +584,18 @@ public class AiConversationService {
                 conversationId, messageId, userId, selectedKey, quizIndex);
     }
 
+    public UnderstandingCheckResultResponse recordUnderstandingCheck(
+            String conversationId,
+            String messageId,
+            String userId,
+            String selectedKey,
+            int quizIndex,
+            String selectedText
+    ) {
+        return understanding().recordUnderstandingCheck(
+                conversationId, messageId, userId, selectedKey, quizIndex, selectedText);
+    }
+
     public RagQueryIntent buildUnderstandingRemediationIntent(
             String messageId,
             String attemptId,

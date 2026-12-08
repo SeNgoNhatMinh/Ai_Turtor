@@ -8,6 +8,7 @@ import {
   isFinishedWorkReviewQuestion,
   normalizeStructuredUnderstandingQuiz,
   parseUnderstandingQuiz,
+  withAttemptAnswer,
 } from '../src/features/student/chat/understandingCheck.js';
 
 test('validates a structured understanding-check payload from the API', () => {
@@ -551,3 +552,41 @@ test('work review prompt asks for the mistake only and is recognized as a hidden
   assert.doesNotMatch(prompt, /Giải thích khái niệm và Minh họa trực quan/);
 });
 
+
+// 2026-12-08 deadlock lesson: the old normalizer broke "tài nguyên B. P2" onto its own line.
+test('keeps a letter inside the question text and reads only the A-D run as options', () => {
+  const quiz = parseUnderstandingQuiz([
+    'Q3.',
+    'Giả sử một hệ thống có hai tiến trình, P1 và P2. P1 yêu cầu tài nguyên A, sau đó yêu cầu tài nguyên',
+    'B. P2 yêu cầu tài nguyên B, sau đó yêu cầu tài nguyên',
+    'A. Điều này mô tả một tình huống nào?',
+    'A. Một ví dụ về hệ thống hoạt động hiệu quả.',
+    'B. Một ví dụ về deadlock.',
+    'C. Một ví dụ về hệ thống có độ tin cậy cao.',
+    'D. Một ví dụ về hệ thống có tính mở rộng cao.',
+  ].join('\n'));
+
+  assert.equal(
+    quiz.question,
+    'Giả sử một hệ thống có hai tiến trình, P1 và P2. P1 yêu cầu tài nguyên A, sau đó yêu cầu tài nguyên B. '
+      + 'P2 yêu cầu tài nguyên B, sau đó yêu cầu tài nguyên A. Điều này mô tả một tình huống nào?',
+  );
+  assert.deepEqual(quiz.options.map((option) => option.key), ['A', 'B', 'C', 'D']);
+});
+
+test('drops a copied <question> placeholder from the question', () => {
+  const quiz = parseUnderstandingQuiz('Q1.\n<question>\nDeadlock là gì?\nA. Một\nB. Hai');
+  assert.equal(quiz.question, 'Deadlock là gì?');
+});
+
+test('rejects an item whose labels never read A, B, C', () => {
+  assert.equal(parseUnderstandingQuiz('Câu này hỏi gì?\nB. Một\nB. Hai\nD. Ba'), null);
+});
+
+test('an answered item takes its key from the graded attempt; the served answer has none', () => {
+  const quiz = { question: 'Q?', options: [{ key: 'A', text: 'x' }, { key: 'B', text: 'y' }], correctKey: '', explanation: '' };
+  const answered = withAttemptAnswer(quiz, { check: { correctKey: 'B', explanation: 'Vì y.' } });
+  assert.equal(answered.correctKey, 'B');
+  assert.equal(answered.explanation, 'Vì y.');
+  assert.equal(withAttemptAnswer(quiz, { selectedKey: 'A' }), quiz);
+});
