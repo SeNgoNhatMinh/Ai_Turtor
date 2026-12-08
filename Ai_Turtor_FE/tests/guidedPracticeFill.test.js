@@ -97,3 +97,29 @@ int sum = a + b;
   assert.equal(practice.token, '');
   assert.match(filledPracticeMessage(practice, 'return a + b;'), /Chỗ mình điền: return a \+ b;/);
 });
+
+// Review-turn exercise from 2026-12-08: the task line and the hint were shown twice.
+test('fills only the fenced block; the task line outside it is prose, shown once', () => {
+  const practice = extractGuidedPractice([
+    '## 4. Bài tập có hướng dẫn',
+    '',
+    'Công việc: luyện tập các điều kiện và biện pháp liên quan tới deadlock.',
+    '',
+    '```markdown',
+    'Deadlock xảy ra khi:',
+    '1. ________ (điều kiện thứ nhất)',
+    '2. ________ (điều kiện thứ hai)',
+    '```',
+    '',
+    '## Kiểm tra hiểu',
+  ].join('\n'));
+
+  assert.equal(practice.blankCount, 2);
+  const boxText = practice.segments.filter((segment) => segment.type === 'text').map((segment) => segment.text).join('');
+  assert.ok(!boxText.includes('Công việc'), boxText);
+  assert.match(practice.prose, /^Công việc: luyện tập/);
+  assert.equal(
+    filledPracticeMessage(practice, ['mutual exclusion', 'hold and wait']).includes('Công việc'),
+    false,
+  );
+});

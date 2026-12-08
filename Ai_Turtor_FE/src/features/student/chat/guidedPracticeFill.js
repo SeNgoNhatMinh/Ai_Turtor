@@ -85,7 +85,9 @@ export function extractGuidedPractice(markdown) {
     .slice(0, 2)
     .join(' ')
     .trim();
-  const blankSource = fillableBody(body) || code || body;
+  // A fenced block that holds the blanks is the whole exercise: the task line and any
+  // hint outside it are shown once as prose, never copied into the fill-in box too.
+  const blankSource = (code && BLANK.test(code) ? code : '') || fillableBody(body) || code || body;
   const { segments, blankCount } = splitBlanks(blankSource);
   const match = blankSource.match(BLANK);
   const token = match ? match[0] : '';
