@@ -31,7 +31,8 @@ test('teacher student labels prefer name and student code over UUID', () => {
     }),
     'Sinh viên',
   );
-  assert.equal(studentInitials({ studentName: 'Nguyen Van A' }), 'NA');
+  // Initials follow the given name (last two words), as in the header avatar.
+  assert.equal(studentInitials({ studentName: 'Nguyen Van A' }), 'VA');
 });
 
 test('merges class roster identity onto a tutor summary UUID', () => {

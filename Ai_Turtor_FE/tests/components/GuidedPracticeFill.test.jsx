@@ -92,8 +92,9 @@ describe('guided practice fill', () => {
       />,
     );
 
-    expect(screen.getByText(/Đã lưu lựa chọn A/)).toBeVisible();
-    expect(screen.queryByText(/Đúng rồi|Chưa đúng/)).toBeNull();
+    // One click locks the choice and shows the result at once (47ec696).
+    expect(screen.getByText(/Đúng rồi\.|Chưa đúng\./)).toBeVisible();
+    expect(onSubmitGuidedPractice).not.toHaveBeenCalled();
 
     const [method, request] = screen.getAllByRole('textbox');
     fireEvent.change(method, { target: { value: 'doGet' } });

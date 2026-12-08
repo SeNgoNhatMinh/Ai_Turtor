@@ -105,7 +105,7 @@ function CodeRenderer({ inline, className = '', children, ...props }) {
     // Vietnamese terms wrapped in backticks (course keywords, concept names) are words,
     // not code: show them as a keyword tag in the text font instead of monospace.
     const looksLikeCode = /[=;{}"'`<>]|\w\.\w|\w\(/.test(inlineText);
-    if (!isKeyboardShortcut && !looksLikeCode && /[^\x00-\x7F]/.test(inlineText) && /\p{L}/u.test(inlineText)) {
+    if (!isKeyboardShortcut && !looksLikeCode && /[\u0080-￿]/.test(inlineText) && /\p{L}/u.test(inlineText)) {
       return <span className="ai-answer-keyword">{inlineText}</span>;
     }
     return (
