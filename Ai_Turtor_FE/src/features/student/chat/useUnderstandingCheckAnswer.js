@@ -1,4 +1,5 @@
 import { conversationApi } from '../../../services/conversationApi';
+import { inClientKeys } from './understandingCheck';
 
 const messageKey = (item) => item?.assistantMessageId || item?.messageId || item?.id;
 
@@ -63,19 +64,28 @@ export function useUnderstandingCheckAnswer({ activeSessionId, setMessages, getS
     }
 
     try {
-      const result = await conversationApi.recordUnderstandingCheck(
+      const serverResult = await conversationApi.recordUnderstandingCheck(
         conversationId,
         messageId,
         studentId,
         key,
         quizIndex,
+        attempt?.selected?.text || '',
       );
+      const result = inClientKeys(serverResult, quiz, key);
       setMessages((prev) => prev.map((item) => {
         if (messageKey(item) !== messageId) return item;
         const attempts = (Array.isArray(item?.understandingCheckAttempts)
           ? item.understandingCheckAttempts : [])
           .map((entry) => (Number(entry?.quizIndex ?? -1) === quizIndex
-            ? { ...entry, correct: result?.correct, attemptId: result?.attemptId || entry.attemptId || '' }
+            ? {
+              ...entry,
+              correct: result?.correct,
+              attemptId: result?.attemptId || entry.attemptId || '',
+              check: result?.correctKey
+                ? { correctKey: result.correctKey, explanation: result.explanation || '' }
+                : entry.check || null,
+            }
             : entry));
         return {
           ...item,

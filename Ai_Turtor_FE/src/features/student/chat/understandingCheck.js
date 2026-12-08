@@ -161,8 +161,24 @@ function splitQuizItems(sectionBody) {
   return [text];
 }
 
+// Prompt placeholders a model copied literally, e.g. "<question>".
+const PLACEHOLDER_TAG = /<\/?[ \t]*(?:question|câu hỏi|choice|option|answer|đáp án)[ \t]*\/?>/gi;
+
+/**
+ * Index where the trailing run of labels reads A, B, C, D in order, or -1.
+ * Labels before it belong to the question ("...tài nguyên B. P2 ..."). Mirrors
+ * UnderstandingCheckExtractor.sequentialTail on the server.
+ */
+function sequentialTailStart(keys) {
+  for (let start = keys.length - 2; start >= 0; start -= 1) {
+    if (keys[start] !== 'A') continue;
+    if (keys.slice(start).every((key, offset) => key === String.fromCharCode(65 + offset))) return start;
+  }
+  return -1;
+}
+
 export function parseUnderstandingQuiz(sectionBody) {
-  const raw = stripMarkdownWrappers(sectionBody).trim();
+  const raw = stripMarkdownWrappers(sectionBody).replace(PLACEHOLDER_TAG, '').trim();
   if (!raw) return null;
 
   const canonicalMatch = raw.match(CANONICAL_ANSWER);
@@ -208,8 +224,22 @@ export function parseUnderstandingQuiz(sectionBody) {
   }
   working = working.replace(QUESTION_PREFIX, '').trim();
 
-  const lineParsed = parseLineOptions(working);
-  const marks = [];
+  let lineParsed = parseLineOptions(working);
+  if (lineParsed) {
+    const tail = sequentialTailStart(lineParsed.options.map((option) => option.key));
+    if (tail < 0) {
+      lineParsed = null;
+    } else if (tail > 0) {
+      lineParsed = {
+        questionText: [
+          lineParsed.questionText,
+          ...lineParsed.options.slice(0, tail).map((option) => `${option.key}. ${option.text}`),
+        ].join('\n'),
+        options: lineParsed.options.slice(tail),
+      };
+    }
+  }
+  let marks = [];
   if (!lineParsed) {
     OPTION_MARK.lastIndex = 0;
     let match = OPTION_MARK.exec(working);
@@ -221,7 +251,9 @@ export function parseUnderstandingQuiz(sectionBody) {
       });
       match = OPTION_MARK.exec(working);
     }
-    if (marks.length < 2) return null;
+    const tail = sequentialTailStart(marks.map((mark) => mark.key));
+    if (tail < 0) return null;
+    marks = marks.slice(tail);
   }
 
   const question = stripDecorations(
@@ -404,6 +436,36 @@ export function buildIncorrectAnswersRemediationPrompt(attempts) {
     'Không chuyển sang chủ đề mới và không lặp lại cùng một ý giữa các phần giảng.',
     'Phần câu trắc nghiệm kiểm tra lại sẽ do worker quiz tạo riêng: một câu dễ hơn, paraphrase hoàn toàn, để học sinh tự chọn trước khi hiện đáp án.',
   ].join('\n');
+}
+
+/**
+ * The served answer never carries quiz keys. An answered item gets its key and
+ * explanation from the graded attempt, so a reload still shows right and wrong.
+ */
+export function withAttemptAnswer(quiz, attempt) {
+  const correctKey = String(attempt?.check?.correctKey || '').trim().toUpperCase();
+  if (!quiz || quiz.correctKey || !correctKey) return quiz;
+  if (!(quiz.options || []).some((option) => option.key === correctKey)) return quiz;
+  return { ...quiz, correctKey, explanation: quiz.explanation || attempt.check.explanation || '' };
+}
+
+const sameText = (left, right) => String(left || '').replace(/\s+/g, ' ').replace(/[\s.;|]+$/, '').trim().toLowerCase()
+  === String(right || '').replace(/\s+/g, ' ').replace(/[\s.;|]+$/, '').trim().toLowerCase();
+
+/**
+ * The server grades by the clicked option's text and answers with its own keys.
+ * Map the correct answer back onto the options this client shows, by text.
+ */
+export function inClientKeys(result, quiz, clickedKey) {
+  if (!result || typeof result !== 'object') return result;
+  const options = Array.isArray(quiz?.options) ? quiz.options : [];
+  const correctText = String(result.correctOptionText || '').trim();
+  const shown = correctText ? options.find((option) => sameText(option.text, correctText)) : null;
+  return {
+    ...result,
+    selectedKey: clickedKey,
+    correctKey: shown?.key || String(result.correctKey || '').trim().toUpperCase(),
+  };
 }
 
 export const FINISHED_WORK_REVIEW_LABEL = 'Ôn tập lại';

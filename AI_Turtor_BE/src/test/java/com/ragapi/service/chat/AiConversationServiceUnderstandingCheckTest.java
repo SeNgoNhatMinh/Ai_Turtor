@@ -223,6 +223,40 @@ class AiConversationServiceUnderstandingCheckTest {
     }
 
     @Test
+    void gradesTheClickedTextEvenWhenTheClientShowedAnotherOrder() {
+        // 2026-12-08: the student clicked the right text, shown as B in the model's order,
+        // while the server's shuffled copy has that text under another key.
+        AiMessage message = understandingMessage();
+        when(messageRepository.findByIdAndConversationIdAndUserId(
+                "assistant-1", "conversation-1", "student-1"))
+                .thenReturn(Optional.of(message));
+
+        UnderstandingCheckResultResponse result = service.recordUnderstandingCheck(
+                "conversation-1", "assistant-1", "student-1", "B", 0, "Gọi ViewResolver");
+
+        assertTrue(result.isCorrect());
+        assertEquals(result.getCorrectKey(), result.getSelectedKey());
+    }
+
+    @Test
+    void historyShowsTheQuizInGradedOrderWithoutKeysEvenAfterAnAnswer() {
+        AiMessage message = understandingMessage();
+        message.setUnderstandingSelectedKey("A");
+        message.setUnderstandingCorrect(false);
+        when(messageRepository.findByConversationId(eq("conversation-1"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(message)));
+
+        var history = service.getMessages("conversation-1", "student-1", 0, 20);
+        String content = history.getMessages().get(0).getContent();
+        var shown = com.ragapi.harness.util.UnderstandingCheckExtractor.extractAll(content);
+        var graded = com.ragapi.harness.util.UnderstandingCheckExtractor.extractAll(message.getContent());
+
+        assertFalse(content.contains("Đáp án"));
+        assertFalse(content.contains("Giải thích"));
+        assertEquals(graded.get(0).getOptions(), shown.get(0).getOptions());
+    }
+
+    @Test
     void buildsRemediationIntentFromTheOriginatingEvidence() {
         AiMessage message = understandingMessage();
         message.setUnderstandingAttemptId("attempt-1");

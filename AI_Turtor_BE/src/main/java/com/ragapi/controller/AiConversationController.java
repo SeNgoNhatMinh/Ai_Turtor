@@ -189,7 +189,8 @@ public class AiConversationController {
             accessGuard.allowStudentSelfOrAdmin(authentication.getName(), role(authentication), userId);
             return ResponseEntity.ok(aiConversationService.recordUnderstandingCheck(
                     conversationId, messageId, userId, request == null ? "" : request.getSelectedKey(),
-                    request == null || request.getQuizIndex() == null ? 0 : request.getQuizIndex()));
+                    request == null || request.getQuizIndex() == null ? 0 : request.getQuizIndex(),
+                    request == null ? null : request.getSelectedText()));
         } catch (IllegalArgumentException e) {
             String message = e.getMessage() == null ? "" : e.getMessage();
             HttpStatus status = message.contains("Không tìm thấy") ? HttpStatus.NOT_FOUND : HttpStatus.BAD_REQUEST;
