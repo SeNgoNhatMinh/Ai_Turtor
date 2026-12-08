@@ -32,6 +32,8 @@ class CourseAnswerWorkerPipeline {
     private static final int REQUIRED_FOLLOW_UP_ATTEMPTS = 3;
     /** Cloud providers still fail over on their own short timeout. Local Ollama may use the rest of this wait. */
     private static final Duration LOCAL_FALLBACK_WAIT = Duration.ofHours(6);
+    private static final Pattern QUIZ_ANSWER_KEY = Pattern.compile("(?im)^Đáp án(?: đúng)?\\s*:\\s*[A-D]\\b");
+    private static final Pattern QUIZ_ITEM_START = Pattern.compile("(?im)^(?:Q\\d+\\.|Câu hỏi\\s*:)");
 
     private final CourseAnswerGenerationService generationService;
     private final AiWorkerTraceService traceService;
@@ -46,7 +48,13 @@ class CourseAnswerWorkerPipeline {
         boolean remediation = prepared.understandingRemediation();
         boolean workReview = CourseAnswerRequestPolicyService.isFinishedWorkReview(question);
         SupportLevelPrompt supportLevel = resolveSupportLevel(request);
-        String quizCountInstruction = supportLevel.quizCountInstruction();
+        // A review re-checks every wrong quiz item, even past the level's usual quiz size.
+        int wrongQuizItems = workReview ? CourseAnswerRequestPolicyService.reviewQuizMistakeCount(question) : 0;
+        int minQuizItems = remediation ? 1 : Math.max(supportLevel.minQuizItems(), wrongQuizItems);
+        int maxQuizItems = remediation ? 1 : Math.max(supportLevel.maxQuizItems(), wrongQuizItems);
+        String quizCountInstruction = wrongQuizItems > supportLevel.minQuizItems()
+                ? reviewQuizCountInstruction(minQuizItems, maxQuizItems)
+                : supportLevel.quizCountInstruction();
         // A review quizzes the concept the student asked about, not the grading instructions.
         String quizTopic = workReview ? CourseAnswerRequestPolicyService.reviewConcept(question) : question;
         String quizPrompt = remediation
@@ -228,10 +236,9 @@ class CourseAnswerWorkerPipeline {
             }
             // Every review round re-checks the concept with a quiz, at every support level.
             Map<String, AiWorkerResult<String>> reviewQuiz = workerOrchestrator.executeParallel(
-                    Map.of("worker-2", () -> produceUntilUsable(
-                            "worker-2",
+                    Map.of("worker-2", () -> produceQuiz(
                             () -> generationService.generateWorkerUtilityAnswer(voicedQuizPrompt),
-                            CourseAnswerWorkerPipeline::isUsableQuiz)),
+                            minQuizItems, maxQuizItems)),
                     LOCAL_FALLBACK_WAIT);
             String quiz = successfulOutput(reviewQuiz.get("worker-2"));
             recordWorkerOutput(traceId, "worker-2", "Worker 2 · Quiz Generator", "GENERATE_QUIZ",
@@ -243,10 +250,9 @@ class CourseAnswerWorkerPipeline {
             answer = StudentFacingMessages.GENERATION_UNAVAILABLE;
         }
         Map<String, Supplier<String>> followUpWorkers = new LinkedHashMap<>();
-        followUpWorkers.put("worker-2", () -> produceUntilUsable(
-                "worker-2",
+        followUpWorkers.put("worker-2", () -> produceQuiz(
                 () -> generationService.generateWorkerUtilityAnswer(voicedQuizPrompt),
-                CourseAnswerWorkerPipeline::isUsableQuiz));
+                minQuizItems, maxQuizItems));
         followUpWorkers.put("worker-3", () -> produceUntilUsable(
                 "worker-3",
                 () -> generationService.generateWorkerUtilityAnswer(deepStudyPrompt),
@@ -308,6 +314,81 @@ class CourseAnswerWorkerPipeline {
         return "";
     }
 
+    /**
+     * Worker 2: retries until the quiz has at least {@code minItems} questions. When no attempt
+     * reaches that, the attempt with the most questions is kept rather than dropping the quiz.
+     * Questions past {@code maxItems} are cut off.
+     */
+    static String produceQuiz(Supplier<String> generate, int minItems, int maxItems) {
+        String best = "";
+        int bestItems = 0;
+        for (int attempt = 1; attempt <= REQUIRED_FOLLOW_UP_ATTEMPTS; attempt++) {
+            String produced;
+            try {
+                produced = generate.get();
+            } catch (RuntimeException error) {
+                log.warn("worker-2 attempt {} failed: {}", attempt, error.getMessage());
+                continue;
+            }
+            if (!isUsableQuiz(produced)) {
+                log.warn("worker-2 attempt {} did not produce the required output", attempt);
+                continue;
+            }
+            int items = countQuizItems(produced);
+            if (items >= minItems) {
+                if (attempt > 1) {
+                    log.info("worker-2 produced the required output on attempt {}", attempt);
+                }
+                return limitQuizItems(produced, maxItems);
+            }
+            log.warn("worker-2 attempt {} wrote {} quiz questions; {} are required", attempt, items, minItems);
+            if (items > bestItems) {
+                best = produced;
+                bestItems = items;
+            }
+        }
+        if (bestItems > 0) {
+            log.warn("worker-2 keeps its best quiz: {} of {} required questions", bestItems, minItems);
+            return limitQuizItems(best, maxItems);
+        }
+        log.warn("worker-2 did not produce the required output after {} attempts", REQUIRED_FOLLOW_UP_ATTEMPTS);
+        return "";
+    }
+
+    static String reviewQuizCountInstruction(int minItems, int maxItems) {
+        return minItems >= maxItems
+                ? "Write exactly %d multiple-choice questions: one for each wrong quiz item.".formatted(minItems)
+                : ("Write %d to %d multiple-choice questions (no fewer than %d): "
+                        + "one for each wrong quiz item, then new ones.").formatted(minItems, maxItems, minItems);
+    }
+
+    /** Questions in a Worker 2 quiz, counted by their answer-key lines. */
+    static int countQuizItems(String quiz) {
+        Matcher keys = QUIZ_ANSWER_KEY.matcher(normalizeWorkerQuizMarkdown(quiz));
+        int count = 0;
+        while (keys.find()) {
+            count++;
+        }
+        return count;
+    }
+
+    /** Keeps the first {@code maxItems} questions; the quiz is returned as-is when it is not longer. */
+    static String limitQuizItems(String quiz, int maxItems) {
+        if (maxItems < 1 || countQuizItems(quiz) <= maxItems) {
+            return quiz;
+        }
+        String text = normalizeWorkerQuizMarkdown(quiz);
+        Matcher starts = QUIZ_ITEM_START.matcher(text);
+        int seen = 0;
+        while (starts.find()) {
+            seen++;
+            if (seen == maxItems + 1) {
+                return text.substring(0, starts.start()).trim();
+            }
+        }
+        return quiz;
+    }
+
     static boolean isUsableQuiz(String quiz) {
         String text = normalizeWorkerQuizMarkdown(quiz);
         if (!hasText(text)) {
@@ -319,8 +400,7 @@ class CourseAnswerWorkerPipeline {
                 options++;
             }
         }
-        boolean answerKey = Pattern.compile("(?im)^Đáp án(?: đúng)?\\s*:\\s*[A-D]\\b").matcher(text).find();
-        return options >= 3 && answerKey;
+        return options >= 3 && QUIZ_ANSWER_KEY.matcher(text).find();
     }
 
     private String limitWorkerContext(String context) {

@@ -85,15 +85,95 @@ public class CourseAnswerRequestPolicyService {
         return concept.find() ? concept.group(1) : question;
     }
 
-    /** The "Câu trắc nghiệm chưa đúng:" block of a finished-work review, or "" when every item was right. */
+    private static final java.util.regex.Pattern REVIEW_MISTAKES_HEADER = java.util.regex.Pattern
+            .compile("(?i)^Câu trắc nghiệm chưa đúng:\\s*$");
+    private static final java.util.regex.Pattern REVIEW_MISTAKE_ITEM = java.util.regex.Pattern
+            .compile("(?i)^-\\s*Câu\\s+\\d+\\s*:");
+    private static final java.util.regex.Pattern REVIEW_MISTAKE_DETAIL = java.util.regex.Pattern
+            .compile("(?i)^(?:Đã chọn|Đáp án đúng|Đáp án)\\s*:");
+
+    /**
+     * The "Câu trắc nghiệm chưa đúng:" block of a finished-work review, or "" when every item was right.
+     * Each item is "- Câu N: question", then "Đã chọn:" and "Đáp án đúng:" lines. Those detail lines may
+     * arrive with or without their indent, and a question may span several lines (code), so the block is
+     * read line by line: it ends at the first unindented line after an item's details that is not a new item.
+     */
     public static String reviewQuizMistakes(String question) {
         if (question == null || !isFinishedWorkReview(question)) {
             return "";
         }
-        java.util.regex.Matcher block = java.util.regex.Pattern
-                .compile("(?ms)^\\s*Câu trắc nghiệm chưa đúng:\\s*\\n(.*?)(?=^(?![-\\s])|\\z)")
-                .matcher(question);
-        return block.find() ? block.group(1).trim() : "";
+        String[] lines = question.split("\\R", -1);
+        int index = 0;
+        while (index < lines.length && !REVIEW_MISTAKES_HEADER.matcher(lines[index].trim()).matches()) {
+            index++;
+        }
+        StringBuilder block = new StringBuilder();
+        boolean inItem = false;
+        boolean itemHasDetails = false;
+        for (index++; index < lines.length; index++) {
+            String line = lines[index];
+            String trimmed = line.trim();
+            if (trimmed.isEmpty()) {
+                if (inItem && !nextNonBlankIsMistakeItem(lines, index + 1)) {
+                    break;
+                }
+                continue;
+            }
+            if (REVIEW_MISTAKE_ITEM.matcher(trimmed).find()) {
+                appendLine(block, trimmed);
+                inItem = true;
+                itemHasDetails = false;
+                continue;
+            }
+            if (!inItem) {
+                break;
+            }
+            if (REVIEW_MISTAKE_DETAIL.matcher(trimmed).find()) {
+                appendLine(block, "  " + trimmed);
+                itemHasDetails = true;
+                continue;
+            }
+            boolean indented = Character.isWhitespace(line.charAt(0));
+            if (indented || !itemHasDetails) {
+                // Indented text, or a question that continues on its own lines before "Đã chọn:".
+                appendLine(block, line.stripTrailing());
+                continue;
+            }
+            break;
+        }
+        return block.toString().trim();
+    }
+
+    /** How many wrong quiz items a finished-work review lists. */
+    public static int reviewQuizMistakeCount(String question) {
+        String block = reviewQuizMistakes(question);
+        if (block.isEmpty()) {
+            return 0;
+        }
+        int count = 0;
+        for (String line : block.split("\\R")) {
+            if (REVIEW_MISTAKE_ITEM.matcher(line.trim()).find()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static boolean nextNonBlankIsMistakeItem(String[] lines, int from) {
+        for (int next = from; next < lines.length; next++) {
+            String trimmed = lines[next].trim();
+            if (!trimmed.isEmpty()) {
+                return REVIEW_MISTAKE_ITEM.matcher(trimmed).find();
+            }
+        }
+        return false;
+    }
+
+    private static void appendLine(StringBuilder block, String line) {
+        if (block.length() > 0) {
+            block.append('\n');
+        }
+        block.append(line);
     }
 
     public boolean isGuidedLessonMode(String teachingMode) {

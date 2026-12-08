@@ -63,6 +63,19 @@ public enum SupportLevelPrompt {
         return this == HIGH_SUPPORT;
     }
 
+    /** Fewest quiz questions Worker 2 must return at this level; matches {@link #quizCountInstruction()}. */
+    public int minQuizItems() {
+        return this == HIGH_SUPPORT ? 2 : 3;
+    }
+
+    /** Most quiz questions Worker 2 may return at this level; matches {@link #quizCountInstruction()}. */
+    public int maxQuizItems() {
+        return switch (this) {
+            case HIGH_SUPPORT, STANDARD -> 3;
+            case CHALLENGE -> 5;
+        };
+    }
+
     public String quizCountInstruction() {
         return switch (this) {
             case HIGH_SUPPORT -> "Write 2 to 3 multiple-choice questions (no fewer than 2, no more than 3).";

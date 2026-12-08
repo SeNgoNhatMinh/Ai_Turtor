@@ -426,6 +426,49 @@ class LlmProviderChainTest {
         assertEquals("first", result.provider());
     }
 
+    @Test
+    void preferredLocalProviderRunsBeforeTheChainHead() throws Exception {
+        AtomicInteger exoCalls = new AtomicInteger();
+        LlmProviderChain chain = chain(
+                provider("groq-1", prompt -> {
+                    exoCalls.incrementAndGet();
+                    return "exo";
+                }),
+                provider("ollama", prompt -> "local")
+        );
+
+        LlmProviderChain.Result result = chain.generatePreferringProviders("quiz", LlmProviderChain::isLocalFallback);
+
+        assertEquals("ollama", result.provider());
+        assertEquals(0, exoCalls.get());
+        assertEquals("groq-1", chain.generate("answer").provider());
+    }
+
+    @Test
+    void preferredProviderFailureEvenFatalFallsBackAndCoolsDown() throws Exception {
+        AtomicInteger localCalls = new AtomicInteger();
+        LlmProviderChain chain = chain(
+                provider("groq-1", prompt -> "exo"),
+                provider("ollama", prompt -> {
+                    localCalls.incrementAndGet();
+                    throw new RuntimeException("model \"gemma3:12b\" not found, try pulling it first");
+                })
+        );
+
+        assertEquals("groq-1", chain.generatePreferringProviders("quiz", LlmProviderChain::isLocalFallback).provider());
+        assertTrue(chain.isCoolingDown("ollama"));
+        assertEquals("groq-1", chain.generatePreferringProviders("quiz 2", LlmProviderChain::isLocalFallback).provider());
+        assertEquals(1, localCalls.get());
+    }
+
+    @Test
+    void preferredProviderAloneStillReportsItsFailure() {
+        LlmProviderChain chain = chain(provider("ollama", prompt -> { throw new RuntimeException("connection refused"); }));
+
+        assertThrows(RuntimeException.class,
+                () -> chain.generatePreferringProviders("quiz", LlmProviderChain::isLocalFallback));
+    }
+
     private LlmProviderChain chain(LlmProviderChain.Provider... providers) {
         return new LlmProviderChain(List.of(providers), Duration.ofSeconds(60), FIXED_CLOCK);
     }

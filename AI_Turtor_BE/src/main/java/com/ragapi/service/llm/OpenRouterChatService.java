@@ -88,6 +88,14 @@ public class OpenRouterChatService {
     @Value("${llm.cloud-failover-timeout-seconds:12}")
     private int cloudFailoverTimeoutSeconds;
 
+    /**
+     * Utility prompts (Worker 2 quiz, Worker 3 deep study, intent, normalization, review) go to
+     * Ollama first while it is reachable; the rest of the chain stays their fallback. Main answers
+     * keep the normal chain order.
+     */
+    @Value("${llm.utility.prefer-ollama:false}")
+    private boolean utilityPreferOllama;
+
     @Value("${llm.max-provider-attempts:5}")
     private int maxProviderAttempts;
 
@@ -299,7 +307,7 @@ public class OpenRouterChatService {
      */
     public String generateUtility(String prompt) {
         try {
-            String answer = generateInternalResult(prompt, "utility").text();
+            String answer = generateInternalResult(prompt, "utility", false, preferOllamaForUtility()).text();
             return answer == null ? null : answer.trim();
         } catch (Exception error) {
             log.warn("Utility generation failed: {}", summarize(error));
@@ -351,10 +359,26 @@ public class OpenRouterChatService {
         return generateInternalResult(prompt, operation, false);
     }
 
+    private boolean preferOllamaForUtility() {
+        return utilityPreferOllama
+                && ollamaActive
+                && !ollamaOnlyActive
+                && OllamaEndpointResolver.isReachableCached(resolvedOllamaBaseUrl);
+    }
+
     private LlmProviderChain.Result generateInternalResult(
             String prompt,
             String operation,
             boolean qualityFallback
+    ) throws Exception {
+        return generateInternalResult(prompt, operation, qualityFallback, false);
+    }
+
+    private LlmProviderChain.Result generateInternalResult(
+            String prompt,
+            String operation,
+            boolean qualityFallback,
+            boolean preferOllama
     ) throws Exception {
         if (generationGate != null) generationGate.checkpoint();
         String safePrompt = fitPrompt(privacySanitizer.sanitize(prompt));
@@ -366,6 +390,8 @@ public class OpenRouterChatService {
         try {
             LlmProviderChain.Result result = qualityFallback
                     ? chain.generateQualityFallback(safePrompt, this::isAcceptableQualityFallback)
+                    : preferOllama
+                    ? chain.generatePreferringProviders(safePrompt, LlmProviderChain::isLocalFallback)
                     : chain.generate(safePrompt);
             log.info("LLM generation succeeded: operation={}, provider={}, model={}, elapsedMs={}",
                     operation, result.provider(), result.model(), elapsedMillis(startedNanos));

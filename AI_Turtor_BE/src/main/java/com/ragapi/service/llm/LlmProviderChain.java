@@ -145,6 +145,37 @@ final class LlmProviderChain {
         return generateFromOrder(prompt, attemptOrder, 0, ignored -> true);
     }
 
+    /**
+     * Tries the ready providers accepted by {@code preferred} first (for example a local Ollama
+     * for utility prompts), then the rest of the chain in normal order. Any failure of a preferred
+     * provider, even one the chain would treat as fatal (such as a model that is not pulled), falls
+     * back to the rest and cools the preferred provider down, so later calls go straight to the rest.
+     */
+    Result generatePreferringProviders(String prompt, Predicate<Provider> preferred) throws Exception {
+        List<Provider> ordered = orderedProviders(clock.instant());
+        List<Provider> first = preferred == null ? List.of() : ordered.stream()
+                .filter(preferred)
+                .filter(provider -> !isCoolingDown(provider.name()))
+                .toList();
+        List<Provider> rest = ordered.stream()
+                .filter(provider -> !first.contains(provider))
+                .toList();
+        if (first.isEmpty() || rest.isEmpty()) {
+            return generateFromOrder(prompt, ordered, 0, ignored -> true);
+        }
+        try {
+            return generateFromOrder(prompt, first, 0, ignored -> true);
+        } catch (ChatGenerationGate.GenerationCancelledException cancelled) {
+            throw cancelled;
+        } catch (Exception error) {
+            Instant failedAt = clock.instant();
+            first.forEach(provider -> applyCooldown(provider.name(), failedAt, cooldown));
+            log.warn("Preferred LLM providers failed; using the rest of the chain: preferred={}, error={}",
+                    first.stream().map(Provider::name).toList(), summarize(error));
+            return generateFromOrder(prompt, rest, 0, ignored -> true);
+        }
+    }
+
     private Result generate(String prompt, int providersToSkip, Predicate<String> acceptableAnswer) throws Exception {
         return generateFromOrder(prompt, orderedProviders(clock.instant()), providersToSkip, acceptableAnswer);
     }
@@ -418,7 +449,7 @@ final class LlmProviderChain {
                 && Duration.ofNanos(System.nanoTime() - generationStartedNanos).compareTo(generationDeadline) >= 0;
     }
 
-    private static boolean isLocalFallback(Provider provider) {
+    static boolean isLocalFallback(Provider provider) {
         return provider != null && "ollama".equalsIgnoreCase(provider.name());
     }
 

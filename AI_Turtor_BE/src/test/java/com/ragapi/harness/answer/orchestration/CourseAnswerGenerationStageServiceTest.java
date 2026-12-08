@@ -616,6 +616,24 @@ class CourseAnswerGenerationStageServiceTest {
                 D. Tới toàn bộ danh sách
                 Đáp án đúng: B
                 Giải thích: next trỏ tới nút kế tiếp trong danh sách liên kết đơn.
+
+                Q2.
+                Chèn vào đầu danh sách liên kết đơn tốn bao nhiêu thời gian?
+                A. Hằng số
+                B. Tuyến tính
+                C. Bình phương
+                D. Logarit
+                Đáp án đúng: A
+                Giải thích: chỉ cần đổi tham chiếu head.
+
+                Q3.
+                Nút cuối của danh sách liên kết đơn có next là gì?
+                A. Nút đầu
+                B. Chính nó
+                C. null
+                D. Nút trước
+                Đáp án đúng: C
+                Giải thích: nút cuối không trỏ tới nút nào.
                 """;
 
 

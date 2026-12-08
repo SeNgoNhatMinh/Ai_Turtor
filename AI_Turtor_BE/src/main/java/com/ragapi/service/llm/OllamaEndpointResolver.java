@@ -24,6 +24,7 @@ final class OllamaEndpointResolver {
     private static final Duration PROBE_TIMEOUT = Duration.ofSeconds(2);
     private static final long CACHE_TTL_MS = 30_000L;
     private static final AtomicReference<CachedEndpoint> CACHE = new AtomicReference<>();
+    private static final AtomicReference<CachedProbe> PROBE_CACHE = new AtomicReference<>();
 
     private OllamaEndpointResolver() {
     }
@@ -54,6 +55,31 @@ final class OllamaEndpointResolver {
         log.warn("Ollama endpoint probe failed for {}; using {} anyway", candidates, fallback);
         CACHE.set(new CachedEndpoint(primary, fallback, System.currentTimeMillis()));
         return fallback;
+    }
+
+    /**
+     * Whether {@code baseUrl} answers right now, cached for {@link #CACHE_TTL_MS}. Callers use it to
+     * skip an Ollama-first route when the Ollama machine is offline, instead of waiting on a connect.
+     */
+    static boolean isReachableCached(String baseUrl) {
+        String url = normalize(baseUrl);
+        if (url == null) {
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        CachedProbe cached = PROBE_CACHE.get();
+        if (cached != null && cached.url().equals(url) && (now - cached.checkedAtMs()) < CACHE_TTL_MS) {
+            return cached.reachable();
+        }
+        HttpClient client = HttpClient.newBuilder()
+                .connectTimeout(PROBE_TIMEOUT)
+                .build();
+        boolean reachable = isReachable(client, url);
+        if (cached == null || cached.reachable() != reachable) {
+            log.info("Ollama reachability for {}: {}", url, reachable ? "up" : "down");
+        }
+        PROBE_CACHE.set(new CachedProbe(url, reachable, now));
+        return reachable;
     }
 
     static List<String> candidates(String configuredBaseUrl) {
@@ -147,6 +173,9 @@ final class OllamaEndpointResolver {
             return value.substring(0, value.length() - 1);
         }
         return value;
+    }
+
+    private record CachedProbe(String url, boolean reachable, long checkedAtMs) {
     }
 
     private record CachedEndpoint(String configuredUrl, String resolvedUrl, long resolvedAtMs) {

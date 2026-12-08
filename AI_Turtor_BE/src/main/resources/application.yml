@@ -146,6 +146,10 @@ llm:
   max-output-tokens: ${LLM_MAX_OUTPUT_TOKENS:2048}
   # Stops further cloud providers. The local Ollama fallback is still called after this.
   generation-deadline-seconds: ${LLM_GENERATION_DEADLINE_SECONDS:180}
+  # Offline LAN: utility prompts (Worker 2/3, intent, normalization) run on the
+  # Ollama machine first and fall back to the rest of the chain. Off by default.
+  utility:
+    prefer-ollama: ${LLM_UTILITY_PREFER_OLLAMA:false}
   groq:
     enabled: ${GROQ_ENABLED:true}
     api-key: ${GROQ_API_KEY:}
