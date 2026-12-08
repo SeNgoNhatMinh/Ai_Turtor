@@ -10,6 +10,7 @@ import com.ragapi.harness.model.CourseAnswerRequest;
 import com.ragapi.harness.util.StudentFacingMessages;
 import com.ragapi.harness.util.TutorAddress;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -90,16 +91,7 @@ class CourseAnswerWorkerPipeline {
                 and a concise explanation for the answer. Vary difficulty from basic to applied when writing more than one item.
                 ALWAYS write every question, option, and explanation in Vietnamese, even when the course material is in English. Translate technical terms naturally.
                 Do not invent facts outside context.
-                Format each item exactly like this (plain text, no bold asterisks around labels):
-                Q1.
-                <question>
-                A. <choice>
-                B. <choice>
-                C. <choice>
-                D. <choice>
-                Đáp án đúng: <A|B|C|D>
-                Giải thích: <one short sentence>
-                Put Q1. / Q2. on its own line. Do not write "Đáp án đúng:*" or "Q1.*".
+                %s
                 For a single-question quiz, still use the Q1 format.
 
                 STUDENT QUESTION:
@@ -110,6 +102,7 @@ class CourseAnswerWorkerPipeline {
                 """.formatted(
                         supportLevel.name(),
                         quizCountInstruction,
+                        QUIZ_ITEM_FORMAT,
                         quizTopic,
                         limitWorkerContext(context));
         // Quiz explanations and deep-study titles reach the student too.
@@ -122,15 +115,7 @@ class CourseAnswerWorkerPipeline {
                 (apply it to a new situation). Then add new questions on CONCEPT until the count below is met.
                 %s
                 Use only COURSE MATERIAL CONTEXT. Write in Vietnamese.
-                Format each item exactly like this (plain text):
-                Q1.
-                <question>
-                A. <choice>
-                B. <choice>
-                C. <choice>
-                D. <choice>
-                Đáp án đúng: <A|B|C|D>
-                Giải thích: <one short sentence>
+                %s
 
                 CONCEPT:
                 %s
@@ -140,7 +125,7 @@ class CourseAnswerWorkerPipeline {
 
                 COURSE MATERIAL CONTEXT:
                 %s
-                """.formatted(quizCountInstruction, quizTopic,
+                """.formatted(quizCountInstruction, QUIZ_ITEM_FORMAT, quizTopic,
                         hasText(reviewMistakes) ? reviewMistakes : "(none)", limitWorkerContext(context)) : quizPrompt)
                 + TutorAddress.RULE;
         String deepStudyPrompt = """
@@ -420,11 +405,74 @@ class CourseAnswerWorkerPipeline {
                 .replace('\r', '\n');
         text = text.replaceAll("(?im)^\\s*câu hỏi trắc nghiệm\\s*[*:.：-]*\\s*", "");
         text = text.replaceAll("(?im)\\s*\\*{0,2}(Q\\d+)\\.\\*?\\s*", "\n\n$1.\n");
-        text = text.replaceAll("(?<!\\n)\\s+([A-D])\\.\\s+", "\n$1. ");
         text = text.replaceAll("(?im)\\s*\\*{0,2}Đáp án đúng\\*{0,2}\\s*[:：*]\\s*", "\nĐáp án đúng: ");
         text = text.replaceAll("(?im)\\s*\\*{0,2}Đáp án\\*{0,2}\\s*[:：*]\\s*", "\nĐáp án: ");
         text = text.replaceAll("(?im)\\s*\\*{0,2}Giải thích\\*{0,2}\\s*[:：*]\\s*", "\nGiải thích: ");
-        return text.replaceAll("\\n{3,}", "\n\n").trim();
+        StringBuilder lines = new StringBuilder();
+        for (String line : text.split("\n", -1)) {
+            if (lines.length() > 0) lines.append('\n');
+            lines.append(splitInlineOptions(line));
+        }
+        return lines.toString().replaceAll("\\n{3,}", "\n\n").trim();
+    }
+
+    /**
+     * Quiz item layout described line by line. No "<question>"-style placeholder:
+     * small local models copied that tag into the question text.
+     */
+    static final String QUIZ_ITEM_FORMAT = """
+            Write each item as plain text lines, in this order (no bold, no tags, no brackets):
+            - a line with only "Q1." (then "Q2.", "Q3." for the next items);
+            - one line with the full question sentence;
+            - one line per option, starting with "A. ", "B. ", "C. ", "D. "; never two options on one line;
+            - a line "Đáp án đúng: " followed by the single correct letter;
+            - a line "Giải thích: " followed by one short sentence.
+            Inside a question or option, name processes and resources P1, P2, R1, R2,
+            never with a lone capital letter A-D followed by a period.""";
+
+    private static final Pattern INLINE_OPTION = Pattern.compile("(?<=\\s)([A-D])\\.\\s+");
+    private static final Pattern ANSWER_OR_EXPLANATION_LINE =
+            Pattern.compile("(?iu)^\\s*(?:đáp án|giải thích)\\b");
+
+    /**
+     * Puts inline options ("... ? A. x B. y C. z") on their own lines. Only the longest run of
+     * labels reading A, B, C, D in order is split, so a letter inside the question sentence
+     * ("tài nguyên B. P2 ...") or at the end of an option ("rồi đến B.") stays where it is.
+     */
+    static String splitInlineOptions(String line) {
+        if (line.isBlank() || ANSWER_OR_EXPLANATION_LINE.matcher(line).find()) {
+            return line;
+        }
+        List<Integer> starts = new ArrayList<>();
+        List<Character> keys = new ArrayList<>();
+        Matcher matcher = INLINE_OPTION.matcher(line);
+        while (matcher.find()) {
+            starts.add(matcher.start());
+            keys.add(matcher.group(1).charAt(0));
+        }
+        int bestStart = -1;
+        int bestLength = 0;
+        for (int start = 0; start < keys.size(); start++) {
+            if (keys.get(start) != 'A') continue;
+            int length = 1;
+            while (start + length < keys.size() && keys.get(start + length) == (char) ('A' + length)) {
+                length++;
+            }
+            if (length >= 2 && length >= bestLength) {
+                bestStart = start;
+                bestLength = length;
+            }
+        }
+        if (bestStart < 0) {
+            return line;
+        }
+        StringBuilder out = new StringBuilder(line.substring(0, starts.get(bestStart)).stripTrailing());
+        int last = bestStart + bestLength - 1;
+        for (int index = bestStart; index <= last; index++) {
+            int end = index < last ? starts.get(index + 1) : line.length();
+            out.append('\n').append(line.substring(starts.get(index), end).stripTrailing());
+        }
+        return out.toString();
     }
 
     static String normalizeDeepStudyTitles(String deepStudy) {
