@@ -1,1 +1,7 @@
+#include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"
 #include "Generated.xcconfig"
+
+// Tên app trên màn hình chính. scripts/build-ios-router.sh ghi đè thành "Ai Tutor LAN".
+APP_DISPLAY_NAME = Ai Tutor
+// Đuôi Bundle ID: rỗng = bản Railway; build-ios-router.sh đặt ".router" để tách thành app riêng.
+APP_BUNDLE_ID_SUFFIX =
