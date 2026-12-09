@@ -75,8 +75,6 @@ public class CourseAnswerGenerationStageService {
         );
 
         log.info("Sending grounded course-learning prompt to LLM...");
-        traceService.recordOutput(traceService.currentTraceId(), "request", "Câu hỏi đưa vào tutor",
-                "QUESTION", prepared.question(), null);
         try {
             log.debug("Context size: {} bytes, question length: {}",
                     prepared.context().length(), prepared.question().length());
@@ -270,8 +268,6 @@ public class CourseAnswerGenerationStageService {
                     log.warn("Worker 1 omitted the guided practice; writing it from the lesson");
                     writtenPractice = generationService.writeGuidedPractice(
                             answerBody, prepared.question(), prepared.context(), level);
-                    traceService.recordOutput(traceService.currentTraceId(), "guided-practice",
-                            "Bài tập viết bù", "GENERATE_PRACTICE", writtenPractice, null);
                 }
                 answerBody = GuidedPracticeGuard.ensure(answerBody,
                         CourseAnswerRequestPolicyService.reviewConcept(prepared.question()),
@@ -292,9 +288,6 @@ public class CourseAnswerGenerationStageService {
             }
             answer = NumberedAnswerHeadings.number(StudentVoiceFilter.clean(finalContent.toString()));
             log.info("Received grounded answer from AI (length: {})", answer.length());
-            // The workers' raw outputs differ from what the student reads after guards and merging.
-            traceService.recordOutput(traceService.currentTraceId(), "final-answer",
-                    "Câu trả lời gửi sinh viên", "FINAL_ANSWER", answer, null);
             List<RetrievedCourseChunk> alignedChunks = evidenceService.selectAnswerEvidenceChunks(
                     prepared.chunks(), prepared.question(), answer);
             List<String> alignedSourceLabels = evidenceService.buildSourceLabels(

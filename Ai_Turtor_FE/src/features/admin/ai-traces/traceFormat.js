@@ -31,9 +31,6 @@ const WORKER_LABELS = {
   'worker-1': { short: 'W1', name: 'Worker 1 · Sinh câu trả lời' },
   'worker-2': { short: 'W2', name: 'Worker 2 · Sinh quiz' },
   'worker-3': { short: 'W3', name: 'Worker 3 · Gợi ý học chuyên sâu' },
-  request: { short: 'Q', name: 'Câu hỏi đưa vào tutor' },
-  'guided-practice': { short: 'BT', name: 'Bài tập viết bù' },
-  'final-answer': { short: 'TL', name: 'Câu trả lời gửi sinh viên' },
 };
 
 const STAGE_LABELS = {
@@ -42,20 +39,7 @@ const STAGE_LABELS = {
   GENERATE_QUIZ: 'Sinh quiz',
   GENERATE_DEEP_STUDY: 'Gợi ý học chuyên sâu',
   WORKER_TASK: 'Kiểm tra prompt',
-  QUESTION: 'Câu hỏi',
-  GENERATE_PRACTICE: 'Viết bài tập',
-  FINAL_ANSWER: 'Câu trả lời cuối',
 };
-
-/** Records of what went in and out of the pipeline: shown as content, not as worker bars. */
-export const CONTENT_RECORD_IDS = ['request', 'guided-practice', 'final-answer'];
-
-/** Latest output an event of this record id carries, with whether storage cut it. */
-export function contentRecord(events = [], recordId) {
-  const event = [...events].reverse().find((item) => item.workerId === recordId && (item.output || item.outputPreview));
-  if (!event) return null;
-  return { text: event.output || event.outputPreview, truncated: Boolean(event.outputTruncated) };
-}
 
 export const MAIN_WORKERS = ['worker-1', 'worker-2', 'worker-3'];
 
@@ -115,7 +99,6 @@ export function workerSpans(events = [], traceStart) {
   const spans = new Map();
   events.forEach((event) => {
     const workerId = event.workerId || 'unknown';
-    if (CONTENT_RECORD_IDS.includes(workerId)) return;
     const at = new Date(event.createdAt).getTime();
     const span = spans.get(workerId) || {
       workerId,
