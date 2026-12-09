@@ -117,47 +117,6 @@ public class CourseAnswerRequestPolicyService {
         );
     }
 
-    public boolean asksForUnsupportedExpansion(String question, String context) {
-        String normalizedQuestion = normalizeForMatch(question);
-        if (normalizedQuestion.isBlank()) {
-            return false;
-        }
-
-        boolean asksForRealProject = normalizedQuestion.contains("du an thuc te")
-                || normalizedQuestion.contains("dự án thực tế")
-                || normalizedQuestion.contains("project thuc te")
-                || normalizedQuestion.contains("real project")
-                || normalizedQuestion.contains("project hoan chinh")
-                || normalizedQuestion.contains("dự án hoàn chỉnh")
-                || normalizedQuestion.contains("full project")
-                || normalizedQuestion.contains("bai lam hoan chinh")
-                || normalizedQuestion.contains("bài làm hoàn chỉnh")
-                || normalizedQuestion.contains("dap an hoan chinh")
-                || normalizedQuestion.contains("đáp án hoàn chỉnh");
-        if (!asksForRealProject) {
-            return false;
-        }
-
-        String normalizedContext = normalizeForMatch(context);
-        int supportSignals = 0;
-        if (normalizedContext.contains("du an thuc te")
-                || normalizedContext.contains("dự án thực tế")
-                || normalizedContext.contains("real project")) {
-            supportSignals++;
-        }
-        if (normalizedContext.contains("yeu cau du an")
-                || normalizedContext.contains("yêu cầu dự án")
-                || normalizedContext.contains("project requirement")) {
-            supportSignals++;
-        }
-        if (normalizedContext.contains("rubric")
-                || normalizedContext.contains("tieu chi cham")
-                || normalizedContext.contains("tiêu chí chấm")) {
-            supportSignals++;
-        }
-        return supportSignals < 2;
-    }
-
     private CourseRagAnswer safeConversationAnswer(String answer) {
         return CourseRagAnswer.builder()
                 .answer(answer)

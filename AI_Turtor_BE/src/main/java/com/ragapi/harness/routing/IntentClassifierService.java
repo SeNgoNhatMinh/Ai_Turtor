@@ -74,16 +74,6 @@ public class IntentClassifierService {
         }
         final String resolvedDomain = domain;
 
-        if (looksLikeEscalation(text)) {
-            return base(MODE_ESCALATE,
-                    "Teacher/mentor confirmation is required for this question",
-                    0.88,
-                    "TEACHER_POLICY",
-                    domain,
-                    "Create escalation. Do not answer from AI.",
-                    false, "RULE");
-        }
-
         if (StudentChatIntentDetector.isLessonDeepPath(message)) {
             return base(MODE_RAG,
                     "Student wants deeper angles of the current numbered lesson",
@@ -281,15 +271,6 @@ public class IntentClassifierService {
                 .requiresCourseMaterial(requiresCourseMaterial)
                 .routingStrategy(routingStrategy)
                 .build();
-    }
-
-    private boolean looksLikeEscalation(String text) {
-        return containsAnyWholePhrase(text,
-                "tru diem", "diem danh", "diem so", "cham diem", "grading", "grade",
-                "nop tre", "late submit", "deadline", "submit sau", "assignment policy",
-                "quy dinh cua thay", "quy dinh cua co", "thay co tru", "co tru diem",
-                "rubric cua thay", "co duoc nop lai", "mentor phu trach", "giao vien phu trach",
-                "thay co cho phep", "co co cho phep", "lich thi", "thi lai", "phuc khao");
     }
 
 

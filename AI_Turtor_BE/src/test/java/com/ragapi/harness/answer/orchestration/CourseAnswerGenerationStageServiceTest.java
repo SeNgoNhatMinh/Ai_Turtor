@@ -91,7 +91,7 @@ class CourseAnswerGenerationStageServiceTest {
 
         when(generationService.generateWorker1GroundedAnswer(
                 anyString(), eq(request.question()), eq("EXPLAIN_CONCEPT"), anyString(), eq(null), anyBoolean()))
-                .thenReturn("Tài liệu hiện có không đủ nội dung để trả lời.");
+                .thenReturn("[[NOT_IN_MATERIAL]]");
         when(generationService.generateGroundedQualityFallbackAnswer(
                 anyString(), eq(request.question()), eq("EXPLAIN_CONCEPT"), anyString(), eq(null), anyBoolean()))
                 .thenReturn("Lệnh continue bỏ qua phần còn lại của lần lặp hiện tại và chuyển sang lần lặp kế tiếp.");

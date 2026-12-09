@@ -1,6 +1,5 @@
 package com.ragapi.harness.answer.orchestration;
 
-import com.ragapi.harness.answer.policy.CourseAnswerRequestPolicyService;
 import com.ragapi.harness.model.CourseAnswerRequest;
 import com.ragapi.harness.model.RetrievedCourseChunk;
 import org.junit.jupiter.api.Test;
@@ -14,29 +13,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CourseAnswerResultServiceTest {
 
     private final CourseAnswerResultService service =
-            new CourseAnswerResultService(new CourseAnswerRequestPolicyService());
+            new CourseAnswerResultService();
 
     @Test
-    void finishedWorkReviewStillGradesWhenTheExcerptOmitsAMethod() {
-        String question = """
-                Học sinh đã nộp cả bài tập có hướng dẫn và quiz. Hãy sửa bài.
-                doPost()
-                getParameterValues()
-                getParameterMap()
-                """;
-
-        assertTrue(service.validateGrounding(preparation(question, "doGet reads one query parameter.")).isEmpty());
+    void retrievedMaterialGoesToTheTutorModelWhichDecidesCoverage() {
+        // Word overlap no longer blocks: the excerpt omits the method, the grounded model decides.
+        assertTrue(service.validateGrounding(preparation(
+                "getParameterMap() trả về gì?", "doGet reads one query parameter.")).isEmpty());
     }
 
     @Test
-    void ordinaryQuestionIsBlockedWhenTheExcerptOmitsTheCalledMethod() {
-        var blocked = service.validateGrounding(preparation(
-                "getParameterMap() trả về gì?",
-                "doGet reads one query parameter."
-        ));
+    void noRetrievedMaterialIsHandedToTheTeacher() {
+        var blocked = service.validateGrounding(preparation("Servlet là gì?", null));
 
         assertFalse(blocked.isEmpty());
-        assertTrue(blocked.orElseThrow().getAnswer().contains("getparametermap()"));
+        assertTrue(Boolean.TRUE.equals(blocked.orElseThrow().getEscalationRecommended()));
     }
 
     private CourseAnswerPreparation preparation(String question, String context) {
@@ -46,7 +37,7 @@ class CourseAnswerResultServiceTest {
                 question,
                 "PRJ301",
                 question,
-                List.of(new RetrievedCourseChunk(
+                context == null ? List.of() : List.of(new RetrievedCourseChunk(
                         context, 0.9, "material-1", "PRJ301", null, null, null, null, null,
                         null, null, null, null, null, null, null, null, null
                 )),

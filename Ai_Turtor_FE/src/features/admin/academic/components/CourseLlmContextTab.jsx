@@ -15,6 +15,7 @@ const VERDICT_META = {
   GREETING: { color: 'blue', label: 'Lời chào · AI mở phần giới thiệu môn' },
   SOCIAL: { color: 'cyan', label: 'Trò chuyện · AI đáp lời rồi mời hỏi bài' },
   UNCLEAR: { color: 'orange', label: 'Chưa rõ ý · AI hỏi lại sinh viên' },
+  TEACHER_MATTER: { color: 'purple', label: 'Việc của giảng viên · chuyển giảng viên' },
   UNKNOWN: { color: 'default', label: 'Chưa xác định (AI tạm thời không khả dụng)' },
 };
 

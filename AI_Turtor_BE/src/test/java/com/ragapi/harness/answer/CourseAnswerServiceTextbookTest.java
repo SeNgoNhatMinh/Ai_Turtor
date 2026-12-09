@@ -115,7 +115,7 @@ class CourseAnswerServiceTextbookTest {
         );
         AiWorkerTraceService workerTraceService = org.mockito.Mockito.mock(AiWorkerTraceService.class);
         CourseAnswerEvidenceService evidenceService = new CourseAnswerEvidenceService(sourceService, evidenceSelector);
-        CourseAnswerResultService resultService = new CourseAnswerResultService(requestPolicyService);
+        CourseAnswerResultService resultService = new CourseAnswerResultService();
         CourseAnswerPipelineService pipelineService = new CourseAnswerPipelineService(
                 new CourseAnswerPreparationService(
                         contextRetrievalService,
@@ -200,7 +200,7 @@ class CourseAnswerServiceTextbookTest {
         when(contextBudgetService.applyBudget(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(materialRepository.findAllById(any())).thenReturn(List.of());
         when(chatService.generate(anyString(), eq("So sánh hai phương pháp")))
-                .thenReturn("Material không đủ để trả lời câu hỏi.");
+                .thenReturn("[[NOT_IN_MATERIAL]]");
 
         CourseRagAnswer answer = service.askWithConfidenceFromTextbook(
                 "So sánh hai phương pháp", "PFP191", null);
@@ -363,35 +363,6 @@ class CourseAnswerServiceTextbookTest {
         verify(chatService).generate(promptCaptor.capture(), eq("Cache hit và cache miss là gì?"));
         assertTrue(promptCaptor.getValue().contains(definitionChunk.content()));
         assertTrue(promptCaptor.getValue().contains(missChunk.content()));
-    }
-
-    @Test
-    void blocksNamedFunctionWhenRetrievedMaterialDoesNotMentionIt() throws Exception {
-        String question = "Sử dụng isinstance() để kiểm tra kiểu dữ liệu";
-        RetrievedCourseChunk typeChunk = new RetrievedCourseChunk(
-                "Python has int, float and str values. The type() function returns a value's type.",
-                0.95,
-                "python-textbook",
-                "PFP191",
-                null,
-                "teacher-1",
-                "COURSE_SHARED",
-                "PDF"
-        );
-        when(vectorService.searchTextbookWithScores(anyString(), eq("PFP191"), isNull()))
-                .thenReturn(List.of(typeChunk));
-        when(vectorService.searchGoldQaTeachingNotesWithScores(anyString(), eq("PFP191"), isNull(), eq(2)))
-                .thenReturn(List.of());
-        when(approvedKnowledgeRetrievalService.retrieveRelevant(anyString(), eq("PFP191"), isNull()))
-                .thenReturn(List.of());
-        when(contextBudgetService.applyBudget(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        when(materialRepository.findAllById(any())).thenReturn(List.of());
-
-        CourseRagAnswer answer = service.askWithConfidence(question, "PFP191", null);
-
-        assertTrue(answer.getEscalationRecommended());
-        assertTrue(answer.getAnswer().contains("isinstance()"));
-        verifyNoInteractions(chatService);
     }
 
     @Test

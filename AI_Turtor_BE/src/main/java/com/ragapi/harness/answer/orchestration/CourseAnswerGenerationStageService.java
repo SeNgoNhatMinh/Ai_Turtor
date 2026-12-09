@@ -498,15 +498,7 @@ public class CourseAnswerGenerationStageService {
         if (!hasText(value) || value.length() < 350 || StudentFacingMessages.isUnavailableMessage(value)) {
             return false;
         }
-        if (!StudentFacingMessages.isInsufficientMaterialAnswer(value)) {
-            return true;
-        }
-        String lower = value.toLowerCase(Locale.ROOT);
-        return lower.contains("```")
-                || lower.contains(">>>")
-                || lower.contains("list")
-                || lower.contains("tuple")
-                || lower.contains("dict");
+        return !StudentFacingMessages.isInsufficientMaterialAnswer(value);
     }
 
     private int countOccurrences(String value, String needle) {
@@ -594,6 +586,13 @@ public class CourseAnswerGenerationStageService {
 
         return """
                 You are an AI Tutor Platform for university students.
+
+                MATERIAL COVERAGE (decide this first):
+                - Read COURSE MATERIAL CONTEXT and decide, by meaning, whether it lets you teach what the
+                  student asks. Different wording, a translation or a closely related section still counts.
+                - If it does, teach from it. Do not write sentences about what the material lacks.
+                - If it does not, reply with exactly [[NOT_IN_MATERIAL]] and nothing else. The platform then
+                  hands the question to the course teacher. Never answer such a question from outside knowledge.
 
                 LANGUAGE:
                 - Answer in the same language as the student question.

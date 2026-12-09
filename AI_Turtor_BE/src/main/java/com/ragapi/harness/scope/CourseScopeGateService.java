@@ -27,6 +27,7 @@ import java.util.Locale;
  *   <li>GREETING: an opening hello; the tutor shows the course welcome.</li>
  *   <li>SOCIAL: thanks, goodbye, or a question about the tutor itself; the model's reply.</li>
  *   <li>UNCLEAR: too short or vague to act on; the model asks the student back.</li>
+ *   <li>TEACHER_MATTER: only the course teacher can decide it; handed to the teacher.</li>
  *   <li>UNKNOWN: the model was unavailable; the turn keeps its normal route.</li>
  * </ul>
  */
@@ -35,7 +36,7 @@ import java.util.Locale;
 @RequiredArgsConstructor
 public class CourseScopeGateService {
 
-    public enum Verdict { IN_COURSE, OUT_OF_SCOPE, GREETING, SOCIAL, UNCLEAR, UNKNOWN }
+    public enum Verdict { IN_COURSE, OUT_OF_SCOPE, GREETING, SOCIAL, UNCLEAR, TEACHER_MATTER, UNKNOWN }
 
     public record ScopeDecision(Verdict verdict, String interpretedQuestion, String reason, String studentMessage) {
         public ScopeDecision(Verdict verdict, String interpretedQuestion, String reason) {
@@ -67,7 +68,7 @@ public class CourseScopeGateService {
 
     private static final String CACHE = "course-scope-gate";
     /** Bump when the prompt or the cached fields change, so old decisions are not reused. */
-    private static final String PROMPT_VERSION = "v5";
+    private static final String PROMPT_VERSION = "v6";
     private static final Duration CACHE_TTL = Duration.ofHours(6);
     private static final ObjectMapper JSON = new ObjectMapper();
     /** Keeps the whole prompt inside the gateway budget (~10,000 characters). */
@@ -133,6 +134,9 @@ public class CourseScopeGateService {
                    (what you can do, how to use you) with no course question in it.
                    UNCLEAR: too short, broken or vague to know what is asked, even with the
                    recent chat (random letters, a lone word with no reading in the course).
+                   TEACHER_MATTER: only the course teacher can decide it for this student or class
+                   (their grade, a deadline or late submission, attendance, a regrade, an exam date,
+                   a class rule). A question about a concept that merely uses such words is IN_COURSE.
                    A message that also asks something about the course is IN_COURSE.
                 6. OUT_OF_SCOPE only when no reasonable reading connects the message to this
                    course. Do not stretch a link just to answer. The context's out-of-scope
@@ -146,12 +150,13 @@ public class CourseScopeGateService {
                      answer it, invite the student to explain if they meant something in the course,
                      and suggest one or two real topics of this course taken from the context.
                    - GREETING: "" (the app shows the course welcome).
+                   - TEACHER_MATTER: "" (the app hands it to the teacher).
                    - SOCIAL: reply naturally to what the student said, then invite a course question.
                    - UNCLEAR: say what is unclear and ask the student to say the topic or question,
                      suggesting one or two course topics from the context.
 
                 Return ONLY one JSON object:
-                {"verdict":"IN_COURSE|OUT_OF_SCOPE|GREETING|SOCIAL|UNCLEAR","interpretedQuestion":"...","reason":"short, Vietnamese","studentMessage":"..."}
+                {"verdict":"IN_COURSE|OUT_OF_SCOPE|GREETING|SOCIAL|UNCLEAR|TEACHER_MATTER","interpretedQuestion":"...","reason":"short, Vietnamese","studentMessage":"..."}
 
                 <course id="%s">
                 %s
@@ -184,6 +189,7 @@ public class CourseScopeGateService {
                         studentMessage(root));
                 case "OUT_OF_SCOPE", "OFF_TOPIC" -> new ScopeDecision(Verdict.OUT_OF_SCOPE, null, reason, studentMessage(root));
                 case "GREETING" -> new ScopeDecision(Verdict.GREETING, null, reason, null);
+                case "TEACHER_MATTER" -> new ScopeDecision(Verdict.TEACHER_MATTER, null, reason, null);
                 case "SOCIAL", "CONVERSATIONAL" -> new ScopeDecision(Verdict.SOCIAL, null, reason, studentMessage(root));
                 case "UNCLEAR", "INCOMPLETE" -> new ScopeDecision(Verdict.UNCLEAR, null, reason, studentMessage(root));
                 default -> ScopeDecision.unknown("Scope model returned verdict " + verdict);

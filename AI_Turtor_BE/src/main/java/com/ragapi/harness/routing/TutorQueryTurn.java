@@ -669,6 +669,15 @@ class TutorQueryTurn {
                     : replyOrFallback(decision.studentMessage(), state.courseId);
             return;
         }
+        if (decision.verdict() == CourseScopeGateService.Verdict.TEACHER_MATTER) {
+            state.routingMode = IntentClassifierService.MODE_ESCALATE;
+            state.intent.setMode(IntentClassifierService.MODE_ESCALATE);
+            state.intent.setSubIntent("TEACHER_POLICY");
+            state.intent.setRequiresCourseMaterial(false);
+            state.intent.setRoutingStrategy("COURSE_SCOPE_GATE");
+            state.intent.setReason(reason);
+            return;
+        }
         if (decision.verdict() == CourseScopeGateService.Verdict.GREETING) {
             state.routingMode = IntentClassifierService.MODE_CURRICULUM;
             state.intent.setMode(IntentClassifierService.MODE_CURRICULUM);
