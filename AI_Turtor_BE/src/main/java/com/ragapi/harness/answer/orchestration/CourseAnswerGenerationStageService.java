@@ -22,6 +22,7 @@ import com.ragapi.harness.util.LessonExplanationCompleter;
 import com.ragapi.harness.util.StudentAnswerCompletenessGuard;
 import com.ragapi.harness.util.StudentFacingMessages;
 import com.ragapi.harness.util.UnsupportedSentenceRemover;
+import com.ragapi.harness.util.MaterialTermCheck;
 import com.ragapi.harness.aiworker.AiWorkerOrchestrator;
 import com.ragapi.harness.aiworker.AiWorkerTraceService;
 import lombok.RequiredArgsConstructor;
@@ -212,13 +213,17 @@ public class CourseAnswerGenerationStageService {
                 boolean pinned = pinnedLesson(request, prepared);
                 traceService.recordOutput(traceService.currentTraceId(), "grounding-check",
                         "Kiểm tra câu trả lời bám tài liệu", "VERIFY_GROUNDING", verdict.raw(), null);
-                if (!verdict.covered() && !pinned) {
+                // The LLM checker reads only the start of a long material; the whole material is
+                // cross-checked without an LLM before anything is escalated or removed.
+                boolean materialAnswer = MaterialTermCheck.mostlyMaterialTerms(answer, prepared.context());
+                if (!verdict.covered() && !pinned && !materialAnswer) {
                     // The model answered from outside knowledge, or wrote its own "the material
                     // lacks this" sentence instead of the marker: hand it to the teacher instead.
                     log.warn("Grounding check: the material does not cover the question; escalating");
                     return insufficientMaterial(prepared);
                 }
-                var cleaned = UnsupportedSentenceRemover.remove(answer, verdict.unsupported());
+                var cleaned = UnsupportedSentenceRemover.remove(answer,
+                        MaterialTermCheck.stillUnsupported(verdict.unsupported(), prepared.context()));
                 if (cleaned.removed() > 0) {
                     log.warn("Grounding check removed {} sentence(s) the material does not state", cleaned.removed());
                     if (!hasTeachableBody(cleaned.markdown())) {
