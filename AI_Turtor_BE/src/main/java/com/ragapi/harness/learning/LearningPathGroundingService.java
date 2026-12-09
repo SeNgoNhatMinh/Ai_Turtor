@@ -7,7 +7,6 @@ import com.ragapi.dto.cotraining.ChapterOutlineView;
 import com.ragapi.infrastructure.elasticsearch.ElasticsearchCourseSearchAdapter;
 import com.ragapi.harness.util.ChapterHeadingUtils;
 import com.ragapi.harness.util.IndexedChapterTitles;
-import com.ragapi.harness.util.StudentChatIntentDetector;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -90,11 +89,26 @@ public class LearningPathGroundingService {
             List<RagSourceEvidence> retrievedEvidence,
             String supportLevel
     ) {
+        return ground(courseId, studentQuestion, proposedLessons, retrievedEvidence, supportLevel, false);
+    }
+
+    /**
+     * @param topicless the student wants to study but named no topic (decided by the course
+     *                  context layer), so the path starts from the opening lessons.
+     */
+    public List<SuggestionItem> ground(
+            String courseId,
+            String studentQuestion,
+            List<SuggestionItem> proposedLessons,
+            List<RagSourceEvidence> retrievedEvidence,
+            String supportLevel,
+            boolean topicless
+    ) {
         if (courseId == null || courseId.isBlank()) {
             return List.of();
         }
         int lessonCount = lessonCountForSupportLevel(supportLevel);
-        if (StudentChatIntentDetector.isTopiclessStudyRequest(studentQuestion)) {
+        if (topicless) {
             return openingLessons(courseId, lessonCount);
         }
         List<ChapterOutlineView> available = chapterOutlineService.suggestChapters(courseId).stream()
@@ -107,10 +121,7 @@ public class LearningPathGroundingService {
             if (!evidenceLessons.isEmpty()) {
                 return evidenceLessons;
             }
-            if (StudentChatIntentDetector.isTopicStudyStart(studentQuestion)) {
-                return openingLessons(courseId, lessonCount);
-            }
-            return List.of();
+            return openingLessons(courseId, lessonCount);
         }
 
         Set<String> focusTokens = tokens(studentQuestion);

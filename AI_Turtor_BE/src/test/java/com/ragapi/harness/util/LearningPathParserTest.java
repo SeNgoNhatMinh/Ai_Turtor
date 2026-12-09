@@ -41,19 +41,10 @@ class LearningPathParserTest {
                 "Servlet là gì?",
                 LearningPathParser.retrievalFocus("Bắt đầu bài 1: Servlet là gì?")
         );
-        assertEquals(
-                "Java Servlet",
-                LearningPathParser.retrievalFocus("Nay mình học Java Servlet")
-        );
-        assertEquals(
-                "t\u00ednh \u0111a h\u00ecnh",
-                LearningPathParser.retrievalFocus(
-                        "H\u00f4m nay t\u00f4i mu\u1ed1n h\u1ecdc v\u1ec1 t\u00ednh \u0111a h\u00ecnh")
-        );
     }
 
     @Test
-    void retrievalFocusPrependsSessionTopicForFollowUpsOnly() {
+    void retrievalFocusPrependsTheSessionTopicTheCallerPasses() {
         assertEquals(
                 "Servlet Specification giúp mình hiểu khái niệm của phần này với? có ví dụ ko?",
                 LearningPathParser.retrievalFocus(
@@ -66,12 +57,12 @@ class LearningPathParserTest {
                 LearningPathParser.retrievalFocus("còn response thì sao?", "Java Servlet")
         );
         assertEquals(
-                "JDBC",
-                LearningPathParser.retrievalFocus("Nay mình học JDBC", "Java Servlet")
+                "Servlet là gì?",
+                LearningPathParser.retrievalFocus("Servlet là gì?", "Servlet")
         );
         assertEquals(
                 "Servlet là gì?",
-                LearningPathParser.retrievalFocus("Servlet là gì?", "Java Servlet")
+                LearningPathParser.retrievalFocus("Servlet là gì?", null)
         );
     }
 

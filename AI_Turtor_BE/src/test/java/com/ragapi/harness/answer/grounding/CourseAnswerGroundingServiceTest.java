@@ -14,7 +14,7 @@ class CourseAnswerGroundingServiceTest {
 
     @Test
     void vietnameseMethodComparisonIsGroundedByEnglishMethodCall() {
-        CourseAnswerPreparationService service = new CourseAnswerPreparationService(null, null, null, null, null, null);
+        CourseAnswerPreparationService service = new CourseAnswerPreparationService(null, null, null, null, null);
         RetrievedCourseChunk chunk = new RetrievedCourseChunk(
                 "The append method modifies a list, but the + operator creates a new list: t1.append(3).",
                 0.9,
@@ -38,7 +38,7 @@ class CourseAnswerGroundingServiceTest {
 
     @Test
     void vietnameseRequestToLearnObjectsIsGroundedByTheTextbookChapter() {
-        CourseAnswerPreparationService service = new CourseAnswerPreparationService(null, null, null, null, null, null);
+        CourseAnswerPreparationService service = new CourseAnswerPreparationService(null, null, null, null, null);
         RetrievedCourseChunk chunk = new RetrievedCourseChunk(
                 "Chapter 14 Object-oriented programming. We use the class keyword. class PartyAnimal: an = PartyAnimal()",
                 0.9,
@@ -84,7 +84,7 @@ class CourseAnswerGroundingServiceTest {
 
     @Test
     void samePassageCoversDifferentWordingsWhenRetrievalSelectedIt() {
-        CourseAnswerPreparationService service = new CourseAnswerPreparationService(null, null, null, null, null, null);
+        CourseAnswerPreparationService service = new CourseAnswerPreparationService(null, null, null, null, null);
         RetrievedCourseChunk chunk = new RetrievedCourseChunk(
                 "A pointer stores a memory address.",
                 0.82,

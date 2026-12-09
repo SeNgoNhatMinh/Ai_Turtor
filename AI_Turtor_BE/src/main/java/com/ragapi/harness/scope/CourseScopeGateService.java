@@ -2,6 +2,7 @@ package com.ragapi.harness.scope;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ragapi.harness.routing.LlmIntentClassifierService;
 import com.ragapi.service.cache.SharedRedisCacheService;
 import com.ragapi.service.llm.OpenRouterChatService;
 import lombok.RequiredArgsConstructor;
@@ -38,9 +39,17 @@ public class CourseScopeGateService {
 
     public enum Verdict { IN_COURSE, OUT_OF_SCOPE, GREETING, SOCIAL, UNCLEAR, TEACHER_MATTER, UNKNOWN }
 
-    public record ScopeDecision(Verdict verdict, String interpretedQuestion, String reason, String studentMessage) {
+    /** What a course question asks the tutor to do. */
+    public enum StudyIntent { QUESTION, START_TOPIC, START_NO_TOPIC, WHAT_NEXT, FOLLOW_UP, CODE_HELP }
+
+    public record ScopeDecision(Verdict verdict, String interpretedQuestion, String reason, String studentMessage,
+                                StudyIntent studyIntent, String domain) {
         public ScopeDecision(Verdict verdict, String interpretedQuestion, String reason) {
             this(verdict, interpretedQuestion, reason, null);
+        }
+
+        public ScopeDecision(Verdict verdict, String interpretedQuestion, String reason, String studentMessage) {
+            this(verdict, interpretedQuestion, reason, studentMessage, StudyIntent.QUESTION, null);
         }
 
         public static ScopeDecision unknown(String reason) {
@@ -68,7 +77,7 @@ public class CourseScopeGateService {
 
     private static final String CACHE = "course-scope-gate";
     /** Bump when the prompt or the cached fields change, so old decisions are not reused. */
-    private static final String PROMPT_VERSION = "v6";
+    private static final String PROMPT_VERSION = "v7";
     private static final Duration CACHE_TTL = Duration.ofHours(6);
     private static final ObjectMapper JSON = new ObjectMapper();
     /** Keeps the whole prompt inside the gateway budget (~10,000 characters). */
@@ -138,14 +147,22 @@ public class CourseScopeGateService {
                    (their grade, a deadline or late submission, attendance, a regrade, an exam date,
                    a class rule). A question about a concept that merely uses such words is IN_COURSE.
                    A message that also asks something about the course is IN_COURSE.
-                6. OUT_OF_SCOPE only when no reasonable reading connects the message to this
+                6. For IN_COURSE also give studyIntent:
+                   QUESTION: asks about a concept, a fact or an explanation.
+                   START_TOPIC: wants to start studying a named topic (interpretedQuestion is that topic).
+                   START_NO_TOPIC: wants to study but names no topic yet.
+                   WHAT_NEXT: asks what to study or review next.
+                   FOLLOW_UP: only makes sense with the recent chat (interpretedQuestion is the full question).
+                   CODE_HELP: wants help with their own code, an error, or writing a program.
+                   and domain, one of: DOMAIN_LIST.
+                7. OUT_OF_SCOPE only when no reasonable reading connects the message to this
                    course. Do not stretch a link just to answer. The context's out-of-scope
                    notes win over everything else.
-                7. studentMessage, in Vietnamese, as the course lecturer talking to the student
+                8. studentMessage, in Vietnamese, as the course lecturer talking to the student
                    ("bạn", call yourself "mình"), warm and natural, 1-3 sentences, no fixed template:
                    - IN_COURSE with a different reading than the literal wording: ask back whether
                      the student means that course topic and say briefly why the wording links to it.
-                   - IN_COURSE read literally: "".
+                   - IN_COURSE read literally, or a FOLLOW_UP: "".
                    - OUT_OF_SCOPE: say kindly the question is outside this course so you will not
                      answer it, invite the student to explain if they meant something in the course,
                      and suggest one or two real topics of this course taken from the context.
@@ -156,7 +173,7 @@ public class CourseScopeGateService {
                      suggesting one or two course topics from the context.
 
                 Return ONLY one JSON object:
-                {"verdict":"IN_COURSE|OUT_OF_SCOPE|GREETING|SOCIAL|UNCLEAR|TEACHER_MATTER","interpretedQuestion":"...","reason":"short, Vietnamese","studentMessage":"..."}
+                {"verdict":"IN_COURSE|OUT_OF_SCOPE|GREETING|SOCIAL|UNCLEAR|TEACHER_MATTER","interpretedQuestion":"...","reason":"short, Vietnamese","studentMessage":"...","studyIntent":"QUESTION|START_TOPIC|START_NO_TOPIC|WHAT_NEXT|FOLLOW_UP|CODE_HELP","domain":"..."}
 
                 <course id="%s">
                 %s
@@ -167,7 +184,8 @@ public class CourseScopeGateService {
                 <student_message>
                 %s
                 </student_message>
-                """.formatted(
+                """.replace("DOMAIN_LIST", String.join(", ", new java.util.TreeSet<>(LlmIntentClassifierService.DOMAINS)))
+                .formatted(
                 courseId,
                 cut(context, CONTEXT_CHARS),
                 recentHistory == null || recentHistory.isBlank() ? "(none)" : tail(recentHistory, HISTORY_CHARS),
@@ -186,7 +204,7 @@ public class CourseScopeGateService {
             String reason = root.path("reason").asText("").trim();
             return switch (verdict) {
                 case "IN_COURSE", "IN_SCOPE" -> new ScopeDecision(Verdict.IN_COURSE, interpreted, reason,
-                        studentMessage(root));
+                        studentMessage(root), studyIntent(root), domain(root));
                 case "OUT_OF_SCOPE", "OFF_TOPIC" -> new ScopeDecision(Verdict.OUT_OF_SCOPE, null, reason, studentMessage(root));
                 case "GREETING" -> new ScopeDecision(Verdict.GREETING, null, reason, null);
                 case "TEACHER_MATTER" -> new ScopeDecision(Verdict.TEACHER_MATTER, null, reason, null);
@@ -197,6 +215,19 @@ public class CourseScopeGateService {
         } catch (Exception error) {
             return ScopeDecision.unknown("Scope model JSON unreadable");
         }
+    }
+
+    private static StudyIntent studyIntent(JsonNode root) {
+        String value = root.path("studyIntent").asText("").trim().toUpperCase(Locale.ROOT);
+        for (StudyIntent intent : StudyIntent.values()) {
+            if (intent.name().equals(value)) return intent;
+        }
+        return StudyIntent.QUESTION;
+    }
+
+    private static String domain(JsonNode root) {
+        String value = root.path("domain").asText("").trim().toUpperCase(Locale.ROOT);
+        return LlmIntentClassifierService.DOMAINS.contains(value) ? value : null;
     }
 
     /** The lecturer sentence; older replies named it "clarification". */

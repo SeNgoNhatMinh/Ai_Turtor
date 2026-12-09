@@ -64,7 +64,7 @@ class LearningPathGroundingServiceTest {
                 chapter("objects", "Object-oriented programming", 167, "material-main")
         ));
 
-        List<SuggestionItem> result = service.ground("PFP191", "Hôm nay mình muốn học", List.of());
+        List<SuggestionItem> result = service.ground("PFP191", "Hôm nay mình muốn học", List.of(), List.of(), null, true);
 
         assertThat(result).extracting(SuggestionItem::getChapterTitle)
                 .containsExactly("Variables, expressions, and statements", "Object-oriented programming");

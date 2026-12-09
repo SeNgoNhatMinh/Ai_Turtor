@@ -10,7 +10,7 @@ import com.ragapi.harness.directive.PedagogicalDirectiveService;
 import com.ragapi.service.student.StudentDailyQuestionQuotaService;
 import com.ragapi.service.llm.StudentOwnedLlmService;
 import com.ragapi.service.student.StudentSchoolMaterialContextService;
-import com.ragapi.harness.util.StudentChatIntentDetector;
+import com.ragapi.harness.scope.CourseScopeGateService;
 import com.ragapi.harness.util.StudentFacingMessages;
 import com.ragapi.util.ValidationUtils;
 import lombok.RequiredArgsConstructor;
@@ -47,6 +47,7 @@ public class StudentSchoolAnswerController {
     private final PedagogicalDirectiveService pedagogicalDirectiveService;
     private final LearningPathGroundingService learningPathGroundingService;
     private final StudentLlmCredentialService studentLlmCredentialService;
+    private final CourseScopeGateService courseScopeGateService;
 
     @GetMapping("/student-llm")
     public ResponseEntity<?> studentLlmStatus(Authentication authentication) {
@@ -109,8 +110,9 @@ public class StudentSchoolAnswerController {
                 ));
             }
             schoolMaterialContextService.requireOpenEnrollment(studentId, courseId);
-            if (StudentChatIntentDetector.isTopicStudyStart(question)
-                    || StudentChatIntentDetector.isTopiclessStudyRequest(question)) {
+            CourseScopeGateService.StudyIntent studyIntent = courseScopeGateService.assess(courseId, question, null).studyIntent();
+            boolean topicless = studyIntent == CourseScopeGateService.StudyIntent.START_NO_TOPIC;
+            if (topicless || studyIntent == CourseScopeGateService.StudyIntent.START_TOPIC) {
                 String supportLevel = pedagogicalDirectiveService
                         .resolveTutorGuidance(studentId, courseId, request.getClassId())
                         .supportLevel();
@@ -119,7 +121,8 @@ public class StudentSchoolAnswerController {
                         question,
                         List.of(),
                         List.of(),
-                        supportLevel
+                        supportLevel,
+                        topicless
                 );
                 if (lessons.isEmpty()) {
                     return ResponseEntity.ok(Map.of(

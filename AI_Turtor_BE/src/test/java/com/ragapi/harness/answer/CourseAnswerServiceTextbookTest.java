@@ -120,7 +120,6 @@ class CourseAnswerServiceTextbookTest {
                 new CourseAnswerPreparationService(
                         contextRetrievalService,
                         requestPolicyService,
-                        new LearningPathGroundingService(chapterOutlineService, null),
                         lessonContextService,
                         evidenceService,
                         org.mockito.Mockito.mock(com.ragapi.harness.aiworker.PromptGuardService.class)

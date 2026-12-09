@@ -25,7 +25,6 @@ import com.ragapi.harness.entity.QuestionEscalation;
 import com.ragapi.harness.entity.TutorSession;
 import com.ragapi.harness.learning.LearningPathGroundingService;
 import com.ragapi.harness.util.ChapterHeadingUtils;
-import com.ragapi.harness.util.ConversationFocus;
 import com.ragapi.harness.util.HarnessRouting;
 import com.ragapi.harness.util.LearningPathParser;
 import com.ragapi.harness.answer.policy.CourseAnswerRequestPolicyService;
@@ -687,14 +686,41 @@ class TutorQueryTurn {
             state.intent.setReason(reason);
             return;
         }
-        // IN_COURSE: a course question goes to course RAG, even when an earlier step guessed otherwise.
-        if (!IntentClassifierService.MODE_RAG.equals(state.routingMode)) {
-            state.routingMode = IntentClassifierService.MODE_RAG;
-            state.intent.setMode(IntentClassifierService.MODE_RAG);
-            state.intent.setSubIntent("EXPLAIN_CONCEPT");
-            state.intent.setRequiresCourseMaterial(true);
+        // IN_COURSE: the scope model also says what the student wants the tutor to do.
+        CourseScopeGateService.StudyIntent studyIntent = decision.studyIntent() == null
+                ? CourseScopeGateService.StudyIntent.QUESTION : decision.studyIntent();
+        if (decision.domain() != null) {
+            state.intent.setDomain(decision.domain());
+        }
+        if (studyIntent == CourseScopeGateService.StudyIntent.CODE_HELP) {
+            state.routingMode = IntentClassifierService.MODE_CODE;
+            state.intent.setMode(IntentClassifierService.MODE_CODE);
+            state.intent.setSubIntent("CODE_HELP");
+            state.intent.setRequiresCourseMaterial(false);
             state.intent.setRoutingStrategy("COURSE_SCOPE_GATE");
             state.intent.setReason(reason);
+            state.intent.setAnswerPolicy("Guide only: explain, hint, review, debug, or suggest next steps. Do not complete homework/full solutions.");
+            return;
+        }
+        state.routingMode = IntentClassifierService.MODE_RAG;
+        state.intent.setMode(IntentClassifierService.MODE_RAG);
+        state.intent.setRequiresCourseMaterial(true);
+        state.intent.setRoutingStrategy("COURSE_SCOPE_GATE");
+        state.intent.setReason(reason);
+        state.followUp = studyIntent == CourseScopeGateService.StudyIntent.FOLLOW_UP;
+        state.topiclessStudyStart = studyIntent == CourseScopeGateService.StudyIntent.START_NO_TOPIC;
+        switch (studyIntent) {
+            case START_TOPIC, START_NO_TOPIC -> {
+                state.intent.setSubIntent("LEARNING_PATH");
+                state.intent.setAnswerPolicy("Propose a numbered lesson path from course material. Do not dump a full definition yet.");
+            }
+            case WHAT_NEXT -> {
+                state.intent.setSubIntent("EXPLAIN_CONCEPT");
+                state.intent.setAnswerPolicy("Suggest related review or the next concept for the current question. Do not start a numbered Bài 1-2-3 path.");
+            }
+            case FOLLOW_UP -> state.intent.setSubIntent(
+                    state.sessionTopic != null && !state.sessionTopic.isBlank() ? "LESSON_TEACH" : "EXPLAIN_CONCEPT");
+            default -> state.intent.setSubIntent("EXPLAIN_CONCEPT");
         }
         state.scopedQuestion = decision.rewrittenQuestion(state.question);
         if (state.scopedQuestion != null && decision.studentMessage() != null
@@ -784,7 +810,7 @@ class TutorQueryTurn {
                     || "OFF_TOPIC".equals(state.intent.getSubIntent())));
             String teachingMode = state.persistTurn ? state.intent.getSubIntent() : "EXPLAIN_CONCEPT";
             boolean learningPathOnly = "LEARNING_PATH".equalsIgnoreCase(teachingMode)
-                    || StudentChatIntentDetector.isTopiclessStudyRequest(state.question);
+                    || state.topiclessStudyStart;
             // A standalone question from a student with no teacher directive is answered from the
             // course material alone, so the answer is safe to cache and reuse for classmates.
             boolean sharedAnswer = isSharedStandaloneQuestion(state, request, refuseWorker, learningPathOnly, teachingMode);
@@ -860,21 +886,9 @@ class TutorQueryTurn {
                         ? pathContext
                         : pathContext + "\n" + learnerContext;
             }
-            String lastStudentQuestion = ConversationFocus.lastSubstantiveStudentQuestion(state.recentHistoryContext);
-            String retrievalHint = null;
-            if (StudentChatIntentDetector.isDependentFollowUp(state.question)) {
-                retrievalHint = (lastStudentQuestion == null || lastStudentQuestion.isBlank())
-                        ? state.sessionTopic
-                        : lastStudentQuestion;
-                if (!lastStudentQuestion.isBlank()) {
-                    String followUpHint = "- The student is following up on their previous state.question. Stay on that topic; "
-                            + "do not jump to a different chapter (for example Servlet Specification → JSP). "
-                            + "Previous state.question: " + lastStudentQuestion;
-                    learnerContext = learnerContext.isBlank()
-                            ? followUpHint
-                            : learnerContext + "\n" + followUpHint;
-                }
-            }
+            // A follow-up arrives already rewritten by the scope model into the full question;
+            // only when it kept the student's words does retrieval lean on the session topic.
+            String retrievalHint = state.followUp && state.scopedQuestion == null ? state.sessionTopic : null;
             // The question the answer is built for: the course reading when the scope gate made one.
             String askQuestion = state.scopedQuestion == null ? state.question : state.scopedQuestion;
             if (state.scopedQuestion != null) {
@@ -923,8 +937,17 @@ class TutorQueryTurn {
                 state.ragAnswer = queries.courseAnswerService.askWithImprovePlanContext(
                         askQuestion, state.courseId, state.classId, state.pedagogicalContext, learnerContext,
                         state.provenanceIntent, teachingPlan);
-            } else if ("LEARNING_PATH".equalsIgnoreCase(teachingMode)
-                    || StudentChatIntentDetector.isTopiclessStudyRequest(state.question)) {
+            } else if (state.topiclessStudyStart) {
+                // "I want to study" with no topic: offer the opening lessons, no retrieval, no escalation.
+                state.ragAnswer = CourseRagAnswer.builder()
+                        .answer(queries.learningPathGroundingService.guidanceAnswer(state.courseId))
+                        .confidence(1.0)
+                        .sources(List.of())
+                        .sourceEvidence(List.of())
+                        .groundingType("NONE")
+                        .escalationRecommended(false)
+                        .build();
+            } else if ("LEARNING_PATH".equalsIgnoreCase(teachingMode)) {
                 state.ragAnswer = queries.courseAnswerService.retrieveLearningPath(
                         askQuestion, state.courseId, state.classId, state.pedagogicalContext, learnerContext, retrievalHint);
             } else if (teachingPlan != null || !state.pedagogicalContext.isBlank() || !learnerContext.isBlank()) {
@@ -944,13 +967,14 @@ class TutorQueryTurn {
                     : LearningPathParser.parseLessonSuggestions(state.answer);
             if (!courseGreeting
                     && ("LEARNING_PATH".equalsIgnoreCase(state.intent.getSubIntent())
-                    || StudentChatIntentDetector.isTopiclessStudyRequest(state.question))) {
+                    || state.topiclessStudyStart)) {
                 state.lessonSuggestions = queries.learningPathGroundingService.ground(
                         state.courseId,
-                        state.question,
+                        state.scopedQuestion == null ? state.question : state.scopedQuestion,
                         state.lessonSuggestions,
                         state.ragAnswer.getSourceEvidence(),
-                        state.sessionSupportLevel
+                        state.sessionSupportLevel,
+                        state.topiclessStudyStart
                 );
                 applyGroundedLearningPath(state.ragAnswer, state.lessonSuggestions, state.sessionSupportLevel);
                 state.answer = state.ragAnswer.getAnswer();
@@ -1088,7 +1112,7 @@ class TutorQueryTurn {
             }
             if (!state.lessonSuggestions.isEmpty()
                     && ("LEARNING_PATH".equalsIgnoreCase(state.intent.getSubIntent())
-                    || StudentChatIntentDetector.isTopiclessStudyRequest(state.question))) {
+                    || state.topiclessStudyStart)) {
                 response.setNextImproveSuggestions(state.lessonSuggestions);
             }
             if (tutorSessionState != null && tutorSessionState.getSuggestedTopics() != null) {
@@ -1121,7 +1145,7 @@ class TutorQueryTurn {
                 && (directive == null || directive.isBlank())
                 && !queries.isUnderstandingRemediation(state.question)
                 && !CourseAnswerRequestPolicyService.isFinishedWorkReview(state.question)
-                && !StudentChatIntentDetector.isDependentFollowUp(state.question);
+                && !state.followUp;
     }
 
     private boolean shouldChooseStrategy(TurnState state, boolean refuseWorker, boolean learningPathOnly) {
@@ -1190,6 +1214,10 @@ class TutorQueryTurn {
         String scopeReply;
         /** The course reading of the question when it differs. */
         String scopedQuestion;
+        /** The scope model read the message as a follow-up of the recent chat. */
+        boolean followUp;
+        /** The student wants to study but named no topic yet. */
+        boolean topiclessStudyStart;
         /** Lecturer-style sentence that checks the course reading, shown above the answer. */
         String scopeClarification;
     }

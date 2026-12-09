@@ -102,13 +102,6 @@ public class CourseAnswerRequestPolicyService {
                 || "LESSON_DEEP_PATH".equalsIgnoreCase(teachingMode);
     }
 
-    public CourseRagAnswer buildStudyStartGuidance(String answer) {
-        if (answer == null || answer.isBlank()) {
-            return null;
-        }
-        return safeConversationAnswer(answer);
-    }
-
     public CourseRagAnswer buildCasualRedirect(String courseId) {
         return safeConversationAnswer(
                 "Tôi chỉ nhận câu hỏi học thuật của môn " + courseId

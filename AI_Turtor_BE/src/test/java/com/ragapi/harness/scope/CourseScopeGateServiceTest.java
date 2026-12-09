@@ -70,6 +70,32 @@ class CourseScopeGateServiceTest {
     }
 
     @Test
+    void studyIntentAndDomainComeFromTheModelReading() {
+        when(contextService.promptContext("PRJ301")).thenReturn("# PRJ301 — Java Web");
+        when(chatService.generateUtility(anyString())).thenReturn("""
+                {"verdict":"IN_COURSE","interpretedQuestion":"Học về Java Servlet","reason":"","studentMessage":"","studyIntent":"start_topic","domain":"web"}
+                """);
+
+        var decision = gate.assess("PRJ301", "nay mình học servlet", "");
+
+        assertThat(decision.studyIntent()).isEqualTo(CourseScopeGateService.StudyIntent.START_TOPIC);
+        assertThat(decision.domain()).isEqualTo("WEB");
+    }
+
+    @Test
+    void unknownStudyIntentAndDomainFallBackSafely() {
+        when(contextService.promptContext("PRJ301")).thenReturn("# PRJ301 — Java Web");
+        when(chatService.generateUtility(anyString())).thenReturn("""
+                {"verdict":"IN_COURSE","interpretedQuestion":"Servlet là gì?","reason":"","studyIntent":"SOMETHING","domain":"ASTROLOGY"}
+                """);
+
+        var decision = gate.assess("PRJ301", "Servlet là gì?", "");
+
+        assertThat(decision.studyIntent()).isEqualTo(CourseScopeGateService.StudyIntent.QUESTION);
+        assertThat(decision.domain()).isNull();
+    }
+
+    @Test
     void modelOutageKeepsTheNormalRouteAndIsNotCached() {
         when(contextService.promptContext("PRJ301")).thenReturn("# PRJ301");
         when(chatService.generateUtility(anyString())).thenReturn(null);

@@ -12,13 +12,11 @@ import com.ragapi.harness.answer.grounding.CourseAnswerEvidenceService;
 import com.ragapi.harness.model.CourseGroundingAssessment;
 import com.ragapi.util.TextSanitizer;
 import com.ragapi.harness.aiworker.PromptGuardService;
-import com.ragapi.harness.learning.LearningPathGroundingService;
 import com.ragapi.harness.answer.policy.CourseAnswerRequestPolicyService;
 import com.ragapi.harness.model.CourseAnswerRequest;
 import com.ragapi.harness.model.CourseContextRetrievalResult;
 import com.ragapi.harness.model.RetrievedCourseChunk;
 import com.ragapi.harness.retrieval.CourseContextRetrievalService;
-import com.ragapi.harness.util.StudentChatIntentDetector;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -40,7 +38,6 @@ public class CourseAnswerPreparationService {
 
     private final CourseContextRetrievalService contextRetrievalService;
     private final CourseAnswerRequestPolicyService requestPolicyService;
-    private final LearningPathGroundingService learningPathGroundingService;
     private final CourseLessonContextService lessonContextService;
     private final CourseAnswerEvidenceService evidenceService;
     private final PromptGuardService promptGuardService;
@@ -63,14 +60,9 @@ public class CourseAnswerPreparationService {
                 || guidedLessonMode
                 || understandingRemediation
                 || request.ragQueryIntent() != null
-                || StudentChatIntentDetector.isDependentFollowUp(safeQuestion);
+                || hasText(request.retrievalHint()); // a follow-up depends on the earlier turn
 
         CourseRagAnswer immediateAnswer = requestPolicyService.buildSensitiveInternalAnswer(safeQuestion);
-        if (immediateAnswer == null && StudentChatIntentDetector.isTopiclessStudyRequest(safeQuestion)) {
-            immediateAnswer = requestPolicyService.buildStudyStartGuidance(
-                    learningPathGroundingService.guidanceAnswer(safeCourseId));
-            log.info("Guided a topicless study start without mentor escalation (courseId={})", safeCourseId);
-        }
         if (immediateAnswer != null) {
             return emptyPreparation(
                     request,

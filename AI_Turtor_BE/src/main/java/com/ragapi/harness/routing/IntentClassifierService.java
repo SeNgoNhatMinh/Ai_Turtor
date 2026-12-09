@@ -3,9 +3,6 @@ package com.ragapi.harness.routing;
 import com.ragapi.harness.answer.policy.CourseAnswerRequestPolicyService;
 import static com.ragapi.harness.util.TechnicalIntentDetector.containsCodeSyntax;
 import static com.ragapi.harness.util.TechnicalIntentDetector.hasText;
-import static com.ragapi.harness.util.TechnicalIntentDetector.looksLikeCodeOrMentorGuidance;
-import static com.ragapi.harness.util.TechnicalIntentDetector.looksLikeGuideSolution;
-import static com.ragapi.harness.util.TechnicalIntentDetector.mentionsStudentCode;
 import static com.ragapi.harness.util.TechnicalIntentDetector.normalize;
 import com.ragapi.service.cache.SharedRedisCacheService;
 
@@ -21,7 +18,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.HexFormat;
-import java.util.regex.Pattern;
 
 
 @Service
@@ -68,10 +64,7 @@ public class IntentClassifierService {
         TutorIntentContext context = intentContext == null ? TutorIntentContext.none() : intentContext;
         String original = safe(message) + "\n" + safe(codeSnippet);
         String text = normalize(original);
-        String domain = detectDomain(text);
-        if ("GENERAL_STUDY".equals(domain) && context.sessionTopic() != null && !context.sessionTopic().isBlank()) {
-            domain = detectDomain(normalize(context.sessionTopic()));
-        }
+        String domain = "GENERAL_STUDY"; // the course context layer sets the real domain
         final String resolvedDomain = domain;
 
         if (StudentChatIntentDetector.isLessonDeepPath(message)) {
@@ -97,26 +90,6 @@ public class IntentClassifierService {
                     true, "RULE");
         }
 
-        if (StudentChatIntentDetector.isTopicStudyStart(message)) {
-            return base(MODE_RAG,
-                    "Student wants to start studying a topic",
-                    0.95,
-                    "LEARNING_PATH",
-                    domain,
-                    "Propose a numbered lesson path from course material. Do not dump a full definition yet.",
-                    true, "RULE");
-        }
-
-        if (StudentChatIntentDetector.isStudyPlanningInteraction(message)) {
-            return base(MODE_RAG,
-                    "Student asked what to study or review next on the current topic",
-                    0.93,
-                    "EXPLAIN_CONCEPT",
-                    domain,
-                    "Suggest related review or the next concept for the current question. Do not start a numbered Bài 1-2-3 path.",
-                    true, "RULE");
-        }
-
         // Hidden grading / re-teach turns quote the student's filled exercise inside a code fence.
         // They grade a course concept and must never be taken for pasted source (Code Mentor).
         if (CourseAnswerRequestPolicyService.isFinishedWorkReview(message)
@@ -130,35 +103,11 @@ public class IntentClassifierService {
                     true, "RULE");
         }
 
-        if (context.hasTeachContext()
-                && StudentChatIntentDetector.isDependentFollowUp(message)
-                && !hasText(codeSnippet)
-                && !containsCodeSyntax(text)
-                && !mentionsStudentCode(text)) {
-            return base(MODE_RAG,
-                    "In-lesson follow-up; continue the current topic from chat history",
-                    0.94,
-                    "LESSON_TEACH",
-                    domain,
-                    "Teach the follow-up as a continuation of the current lesson, grounded in course material.",
-                    true, "RULE");
-        }
-
-        if (hasText(codeSnippet) || containsCodeSyntax(text) || mentionsStudentCode(text)) {
+        if (hasText(codeSnippet) || containsCodeSyntax(text)) {
             return base(MODE_CODE,
                     "Explicit code or executable syntax was provided",
                     0.98,
-                    detectCodeMentorSubIntent(text, codeSnippet),
-                    domain,
-                    "Guide only: explain, hint, review, debug, or suggest next steps. Do not complete homework/full solutions.",
-                    false, "RULE");
-        }
-
-        if (looksLikeCodeOrMentorGuidance(text, codeSnippet)) {
-            return base(MODE_CODE,
-                    "Explicit technical mentoring request",
-                    0.90,
-                    detectCodeMentorSubIntent(text, codeSnippet),
+                    "CODE_HELP",
                     domain,
                     "Guide only: explain, hint, review, debug, or suggest next steps. Do not complete homework/full solutions.",
                     false, "RULE");
@@ -274,37 +223,6 @@ public class IntentClassifierService {
     }
 
 
-    private String detectCodeMentorSubIntent(String text, String codeSnippet) {
-        if (hasText(codeSnippet) || containsAny(text, "loi code", "debug", "bug", "exception", "stack trace", "crash", "nullpointer")) {
-            return "DEBUG_CODE";
-        }
-        if (containsAny(text, "compiler", "compile", "runtime", "loi nay", "giai thich loi")) {
-            return "EXPLAIN_ERROR";
-        }
-        if (containsAny(text, "review code", "code review", "danh gia code", "code nay co on")) {
-            return "CODE_REVIEW";
-        }
-        if (containsAny(text, "thuat toan", "algorithm", "big-o", "big o", "toi uu")) {
-            return "ALGORITHM_HINT";
-        }
-        if (containsAny(text, "array", "linked list", "stack", "queue", "hash map", "hashmap", "tree", "graph", "cau truc du lieu")) {
-            return "DATA_STRUCTURE_ADVICE";
-        }
-        if (containsAny(text, "sql", "join", "query", "database", "index", "normalization", "chuan hoa")) {
-            return "SQL_REVIEW";
-        }
-        if (containsAny(text, "kien truc", "architecture", "solid", "design pattern", "module", "capstone", "do an")) {
-            return "ARCHITECTURE_REVIEW";
-        }
-        if (containsAny(text, "dung chua", "huong cua em", "logic dung", "bo sot dieu kien", "truong hop bien")) {
-            return "REVIEW_LOGIC";
-        }
-        if (looksLikeGuideSolution(text)) {
-            return "GUIDE_SOLUTION";
-        }
-        return "TECHNICAL_MENTORING";
-    }
-
     private String detectRagSubIntent(String text) {
         if (StudentChatIntentDetector.isLessonDeepPath(text)) {
             return "LESSON_DEEP_PATH";
@@ -312,55 +230,7 @@ public class IntentClassifierService {
         if (StudentChatIntentDetector.isLessonDeepTeach(text) || StudentChatIntentDetector.isLessonStart(text)) {
             return "LESSON_TEACH";
         }
-        if (StudentChatIntentDetector.isTopicStudyStart(text)) {
-            return "LEARNING_PATH";
-        }
-        if (containsAny(text, "hoi em", "dat cau hoi", "on tap", "kiem tra kien thuc", "tu de den kho")) {
-            return "EXAM_PRACTICE";
-        }
-        if (containsAny(text, "khac nhau", "so sanh", "difference", "compare")) {
-            return "COMPARE_CONCEPTS";
-        }
-        if (containsAny(text, "khi nao nen", "khi nao khong", "dung de lam gi", "vi du thuc te")) {
-            return "CONCEPT_APPLICATION";
-        }
         return "EXPLAIN_CONCEPT";
-    }
-
-    private String detectDomain(String text) {
-        if (containsAny(text, "oop", "object oriented", "class", "object", "interface", "abstract", "inheritance", "polymorphism", "encapsulation", "solid")) return "OOP";
-        if (containsAny(text, "jsp", "servlet", "spring", "mvc", "rest", "api", "frontend", "backend", "web")) return "WEB";
-        if (containsAny(text, "sql", "database", "join", "table", "index", "normalization", "jpa", "hibernate")) return "DATABASE";
-        if (containsAny(text, "array", "linked list", "stack", "queue", "hash", "tree", "graph")) return "DATA_STRUCTURE";
-        if (containsAny(text, "algorithm", "thuat toan", "big-o", "sort", "search", "dynamic programming")) return "ALGORITHM";
-        if (containsAny(text, "thread", "process", "deadlock", "cpu", "memory", "os", "operating system")) return "OPERATING_SYSTEM";
-        if (containsAny(text, "network", "packet", "protocol", "tcp", "udp", "http", "dns")) return "NETWORK";
-        if (containsAny(text, "security", "bao mat", "vulnerability", "xss", "csrf", "sql injection")) return "SECURITY";
-        if (containsAny(text, "machine learning", "overfitting", "ai model", "ml model", "feature", "dataset")) return "AI_ML";
-        if (containsAny(text, "mobile", "android", "ios", "flutter", "react native")) return "MOBILE";
-        return "GENERAL_STUDY";
-    }
-
-    private boolean containsAny(String text, String... keywords) {
-        for (String keyword : keywords) {
-            if (text.contains(keyword)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private boolean containsAnyWholePhrase(String text, String... phrases) {
-        for (String phrase : phrases) {
-            Pattern pattern = Pattern.compile(
-                    "(?<![\\p{L}\\p{N}])" + Pattern.quote(phrase) + "(?![\\p{L}\\p{N}])",
-                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
-            );
-            if (pattern.matcher(text).find()) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private IntentClassification getCachedSemanticIntent(String key) {

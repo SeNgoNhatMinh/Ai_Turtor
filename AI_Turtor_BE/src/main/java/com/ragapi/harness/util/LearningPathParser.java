@@ -35,12 +35,6 @@ public final class LearningPathParser {
     private static final Pattern LESSON_FOCUS = Pattern.compile(
             "(?iu)(?:bài|bai)\\s+\\d+\\s*[:：.\\-]\\s*(.+)"
     );
-    private static final Pattern TOPIC_STUDY_FOCUS = Pattern.compile(
-            "(?iu)^\\s*(?:(?:(?:hôm|hom)\\s+nay|nay)\\s+)?"
-                    + "(?:(?:mình|minh|em|tôi|toi|tớ|to)\\s+)?"
-                    + "(?:(?:muốn|muon)\\s+)?(?:bắt\\s+đầu\\s+|bat\\s+dau\\s+)?"
-                    + "(?:học|hoc)\\s+(?:(?:về|ve|bài|bai|phần|phan|chương|chuong)\\s+)?"
-    );
     private static final int MAX_LESSONS = 8;
 
     private LearningPathParser() {
@@ -182,8 +176,9 @@ public final class LearningPathParser {
     }
 
     /**
-     * For short in-lesson follow-ups, prepend the session topic so retrieval stays on the lesson.
-     * New topic-study questions never mix in the previous topic.
+     * Narrows a lesson-start protocol message to its lesson title. When the caller passes a
+     * session topic (the course reading marked the turn as a follow-up), it is prepended so
+     * retrieval stays on the current lesson.
      */
     public static String retrievalFocus(String question, String sessionTopic) {
         if (question == null || question.isBlank()) {
@@ -196,24 +191,8 @@ public final class LearningPathParser {
             if (!lessonTitle.isBlank() && !LESSON_START_FRAGMENT.matcher(lessonTitle).matches()) {
                 focus = lessonTitle;
             }
-        } else if (StudentChatIntentDetector.isTopicStudyStart(question)) {
-            Matcher topicMatcher = TOPIC_STUDY_FOCUS.matcher(focus);
-            if (topicMatcher.find()) {
-                String topic = stripMarkdown(focus.substring(topicMatcher.end()))
-                        .replaceFirst("[?!.]+$", "")
-                        .trim();
-                if (!topic.isBlank()) {
-                    focus = topic;
-                }
-            }
         }
         if (sessionTopic == null || sessionTopic.isBlank()) {
-            return focus;
-        }
-        if (StudentChatIntentDetector.isTopicStudyStart(question)) {
-            return focus;
-        }
-        if (!StudentChatIntentDetector.isDependentFollowUp(question)) {
             return focus;
         }
         String topic = sessionTopic.trim();

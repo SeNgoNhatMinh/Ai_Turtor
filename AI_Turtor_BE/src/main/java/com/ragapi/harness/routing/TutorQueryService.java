@@ -34,7 +34,6 @@ import com.ragapi.harness.memory.StudentCourseMemoryService;
 import com.ragapi.harness.session.TutorSessionService;
 import com.ragapi.harness.trace.HarnessLogService;
 import com.ragapi.harness.util.ChapterHeadingUtils;
-import com.ragapi.harness.util.ConversationFocus;
 import com.ragapi.harness.util.HarnessRouting;
 import com.ragapi.harness.util.LearningPathParser;
 import com.ragapi.harness.util.RagStageTimer;

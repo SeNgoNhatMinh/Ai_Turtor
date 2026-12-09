@@ -17,7 +17,6 @@ import com.ragapi.dto.UpdateStudentCourseMemoryRequest;
 import com.ragapi.harness.entity.StudentCourseMemory;
 import com.ragapi.harness.util.NumberedAnswerHeadings;
 import com.ragapi.harness.util.NumberedTitlePrompt;
-import com.ragapi.harness.util.TechnicalIntentDetector;
 import com.ragapi.harness.util.StudentFacingMessages;
 import com.ragapi.util.TextSanitizer;
 import com.ragapi.harness.util.UnderstandingCheckKeyCompleter;
@@ -80,19 +79,6 @@ public class CodeMentorService {
 
         // Earlier turns of this study session, so follow-ups ("câu lúc nãy", "nếu đổi thành...") are understood.
         String sessionHistory = recentSessionHistory(request);
-        if (sessionHistory.isBlank()
-                && !TechnicalIntentDetector.isCodeMentorQuestion(request.getQuestion(), request.getCode())) {
-            return CodeMentorResponse.builder()
-                    .answer("Tôi là người kèm cặp cho câu hỏi kỹ thuật và học tập CNTT. Câu hỏi này chưa đủ thông tin để tôi hướng dẫn an toàn. Bạn hãy gửi rõ môn học, chủ đề, đề bài cần gợi ý, hướng làm hiện tại, hoặc đoạn code/error log cần kiểm tra.")
-                    .mode("CODE")
-                    .assignmentSafetyApplied(false)
-                    .weakTopics(List.of())
-                    .conversationId(null)
-                    .groundingType("AI_GENERAL_KNOWLEDGE")
-                    .sourceDisclosure("Câu trả lời do AI Code Mentor tự phân tích bằng kiến thức lập trình tổng quát; không trích từ tài liệu môn học/RAG.")
-                    .supportLevel(supportLevel)
-                    .build();
-        }
 
         boolean assignmentSafetyApplied = isAssignmentRisk(request);
         List<String> weakTopics = detectWeakTopics(request);
@@ -296,6 +282,8 @@ public class CodeMentorService {
         }
         return """
                 You are a dedicated AI Technical Mentor for university students. You support code, algorithms, data structures, SQL, architecture, debugging, and step-by-step learning guidance.
+                If the message does not give enough to help (no task, topic, code or error), ask the student,
+                in one or two sentences, for exactly what is missing instead of guessing.
 
                 LANGUAGE:
                 - Answer in the same language as the student question.

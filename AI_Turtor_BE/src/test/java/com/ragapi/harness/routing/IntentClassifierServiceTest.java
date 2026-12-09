@@ -32,19 +32,6 @@ class IntentClassifierServiceTest {
     }
 
     @Test
-    void guideToWriteServletJsp_routesToCode() {
-        var result = service.classify(
-                "Huong dan toi viet 1 Servlet ket hop JSP",
-                "",
-                "PRJ301"
-        );
-
-        assertEquals(IntentClassifierService.MODE_CODE, result.getMode());
-        assertEquals("GUIDE_SOLUTION", result.getSubIntent());
-        assertEquals("WEB", result.getDomain());
-    }
-
-    @Test
     void servletLifecycleQuestion_routesToRag() {
         enableContextLayer();
         var result = service.classify(
@@ -55,7 +42,6 @@ class IntentClassifierServiceTest {
 
         assertEquals(IntentClassifierService.MODE_RAG, result.getMode());
         assertEquals("EXPLAIN_CONCEPT", result.getSubIntent());
-        assertEquals("WEB", result.getDomain());
         assertTrue(result.getRequiresCourseMaterial());
         assertEquals("COURSE_CONTEXT_LAYER", result.getRoutingStrategy());
         verifyNoInteractions(llmClassifier);
@@ -67,31 +53,6 @@ class IntentClassifierServiceTest {
 
         assertEquals(IntentClassifierService.MODE_RAG, result.getMode());
         assertEquals("EXPLAIN_CONCEPT", result.getSubIntent());
-        assertEquals("WEB", result.getDomain());
-    }
-
-    @Test
-    void topicStudyStart_routesToLearningPathNotDefinition() {
-        var result = service.classify("Nay mình học Java Servlet", "", "PRJ301");
-
-        assertEquals(IntentClassifierService.MODE_RAG, result.getMode());
-        assertEquals("LEARNING_PATH", result.getSubIntent());
-        assertTrue(result.getRequiresCourseMaterial());
-        assertEquals("RULE", result.getRoutingStrategy());
-    }
-
-    @Test
-    void firstPersonTopicStudyStart_routesToLearningPath() {
-        var result = service.classify(
-                "H\u00f4m nay t\u00f4i mu\u1ed1n h\u1ecdc v\u1ec1 t\u00ednh \u0111a h\u00ecnh",
-                "",
-                "PRO192"
-        );
-
-        assertEquals(IntentClassifierService.MODE_RAG, result.getMode());
-        assertEquals("LEARNING_PATH", result.getSubIntent());
-        assertTrue(result.getRequiresCourseMaterial());
-        assertEquals("RULE", result.getRoutingStrategy());
     }
 
     @Test
@@ -154,14 +115,6 @@ class IntentClassifierServiceTest {
     }
 
     @Test
-    void studentAsksDoanCodeNay_routesToCodeWithoutPaste() {
-        var result = service.classify("đoạn code này của em có đúng ko?", "", "PRJ301");
-
-        assertEquals(IntentClassifierService.MODE_CODE, result.getMode());
-        assertEquals("RULE", result.getRoutingStrategy());
-    }
-
-    @Test
     void singleJspTagConceptQuestion_staysCourseRag() {
         var result = service.classify("Thẻ <jsp:include> dùng khi nào?", "", "PRJ301");
 
@@ -195,7 +148,7 @@ class IntentClassifierServiceTest {
         );
 
         assertEquals(IntentClassifierService.MODE_CODE, result.getMode());
-        assertEquals("DEBUG_CODE", result.getSubIntent());
+        assertEquals("CODE_HELP", result.getSubIntent());
     }
 
     @Test
@@ -270,34 +223,6 @@ class IntentClassifierServiceTest {
     }
 
     @Test
-    void inLessonFollowUp_continuesCurrentLesson() {
-        var result = service.classify("còn response thì sao?", "", "PRJ301", servletLessonContext());
-
-        assertEquals(IntentClassifierService.MODE_RAG, result.getMode());
-        assertEquals("LESSON_TEACH", result.getSubIntent());
-        assertTrue(result.getRequiresCourseMaterial());
-        assertEquals("RULE", result.getRoutingStrategy());
-        assertEquals("WEB", result.getDomain());
-    }
-
-    @Test
-    void inLessonExampleFollowUp_staysOnLesson() {
-        var result = service.classify("ví dụ đi", "", "PRJ301", servletLessonContext());
-
-        assertEquals("LESSON_TEACH", result.getSubIntent());
-        assertEquals(IntentClassifierService.MODE_RAG, result.getMode());
-    }
-
-    @Test
-    void coViDuKo_inLesson_staysOnLesson() {
-        var result = service.classify("có ví dụ ko?", "", "PRJ301", servletLessonContext());
-
-        assertEquals("LESSON_TEACH", result.getSubIntent());
-        assertEquals(IntentClassifierService.MODE_RAG, result.getMode());
-        assertEquals("RULE", result.getRoutingStrategy());
-    }
-
-    @Test
     void exampleFollowUpAfterConceptQuestion_doesNotRestartNumberedLesson() {
         var context = new TutorIntentContext("""
                 - Student: Servlet Specification giúp mình hiểu khái niệm của phần này với?
@@ -310,14 +235,6 @@ class IntentClassifierServiceTest {
         assertEquals("EXPLAIN_CONCEPT", result.getSubIntent());
         assertNotEquals("LESSON_TEACH", result.getSubIntent());
         assertTrue(result.getRequiresCourseMaterial());
-    }
-
-    @Test
-    void newTopicDuringLesson_startsANewLearningPath() {
-        var result = service.classify("Nay mình học JDBC", "", "PRJ301", servletLessonContext());
-
-        assertEquals("LEARNING_PATH", result.getSubIntent());
-        assertEquals("RULE", result.getRoutingStrategy());
     }
 
     @Test

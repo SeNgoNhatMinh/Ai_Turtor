@@ -8,42 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class StudentChatIntentDetectorTest {
 
     @Test
-    void specificationFollowUpIsNotMistakenForOnGiStudyPlanningPhrase() {
-        String question = "Servlet Specification giúp mình hiểu khái niệm của phần này với?";
-
-        assertFalse(StudentChatIntentDetector.isStudyPlanningInteraction(question));
-        assertTrue(StudentChatIntentDetector.isStudyPlanningInteraction("Mình nên ôn gì tiếp?"));
-    }
-
-    @Test
-    void topicStudyStartIsNotADefinitionDump() {
-        assertTrue(StudentChatIntentDetector.isTopicStudyStart("Nay mình học Java Servlet"));
-        assertTrue(StudentChatIntentDetector.isTopicStudyStart("Hôm nay mình học Servlet"));
-        assertTrue(StudentChatIntentDetector.isTopicStudyStart(
-                "H\u00f4m nay t\u00f4i mu\u1ed1n h\u1ecdc v\u1ec1 t\u00ednh \u0111a h\u00ecnh"));
-        assertTrue(StudentChatIntentDetector.isTopicStudyStart("Mình muốn học JSP"));
-        assertTrue(StudentChatIntentDetector.isTopicStudyStart("Nay mình học Alternative execution"));
-        assertTrue(StudentChatIntentDetector.isTopicStudyStart("Học bài lập trình hướng đối tượng"));
-        assertFalse(StudentChatIntentDetector.isTopicStudyStart("Servlet là gì?"));
-        assertFalse(StudentChatIntentDetector.isTopicStudyStart("Hôm nay mình hơi mệt, học chậm với mình nhé"));
-        assertFalse(StudentChatIntentDetector.isTopicStudyStart("mai mấy giờ học"));
-    }
-
-    @Test
-    void topiclessStudyStartAsksForGuidanceInsteadOfASubject() {
-        assertTrue(StudentChatIntentDetector.isTopiclessStudyRequest("Hôm nay mình muốn học"));
-        assertTrue(StudentChatIntentDetector.isTopiclessStudyRequest("Mình muốn học"));
-        assertTrue(StudentChatIntentDetector.isTopiclessStudyRequest("Học đi"));
-        assertTrue(StudentChatIntentDetector.isTopiclessStudyRequest("Ôn bài"));
-        assertTrue(StudentChatIntentDetector.isTopiclessStudyRequest("Dạy mình"));
-        assertFalse(StudentChatIntentDetector.isTopiclessStudyRequest("Tôi muốn học về cách tạo object"));
-        assertFalse(StudentChatIntentDetector.isTopiclessStudyRequest("Mình muốn học JSP"));
-        assertFalse(StudentChatIntentDetector.isTopiclessStudyRequest("Bắt đầu bài 1: Object-oriented programming"));
-        assertFalse(StudentChatIntentDetector.isTopiclessStudyRequest("object là gì?"));
-        assertFalse(StudentChatIntentDetector.isTopiclessStudyRequest("mai mấy giờ học"));
-    }
-
-    @Test
     void lessonStartIsDetectedFromNumberedBai() {
         assertTrue(StudentChatIntentDetector.isLessonStart("Bắt đầu bài 1: Servlet là gì?"));
         assertTrue(StudentChatIntentDetector.isLessonStart("Bài 2: Request và Response"));
@@ -64,8 +28,6 @@ class StudentChatIntentDetectorTest {
                 "Bắt đầu bài 3: Cache"));
         assertFalse(StudentChatIntentDetector.isLessonDeepPath(
                 "Đào sâu bài 3: Cache miss"));
-        assertFalse(StudentChatIntentDetector.isTopicStudyStart(
-                "Gợi ý học chuyên sâu bài 3: Cache"));
     }
 
     @Test
@@ -78,25 +40,4 @@ class StudentChatIntentDetectorTest {
                 "Đào sâu bài 3: Cache miss"));
     }
 
-    @Test
-    void dependentFollowUpMatchesContinuationPhrasesOnly() {
-        assertTrue(StudentChatIntentDetector.isDependentFollowUp("còn response thì sao?"));
-        assertTrue(StudentChatIntentDetector.isDependentFollowUp("ví dụ đi"));
-        assertTrue(StudentChatIntentDetector.isDependentFollowUp("có ví dụ ko?"));
-        assertTrue(StudentChatIntentDetector.isDependentFollowUp("cho ví dụ"));
-        assertTrue(StudentChatIntentDetector.isDependentFollowUp("giải thích thêm"));
-        assertTrue(StudentChatIntentDetector.isDependentFollowUp("chưa hiểu chỗ Tomcat"));
-        assertTrue(StudentChatIntentDetector.isDependentFollowUp(
-                "So sánh ưu điểm, nhược điểm và trường hợp nên sử dụng từng phương pháp."));
-        assertTrue(StudentChatIntentDetector.isDependentFollowUp("Khi nào nên dùng cả hai cách?"));
-        assertFalse(StudentChatIntentDetector.isDependentFollowUp("mai mấy giờ học"));
-        assertFalse(StudentChatIntentDetector.isDependentFollowUp("mai có mưa ko"));
-        assertFalse(StudentChatIntentDetector.isDependentFollowUp("Mày biết tao là ai ko"));
-        assertFalse(StudentChatIntentDetector.isDependentFollowUp("xin chào"));
-        assertFalse(StudentChatIntentDetector.isDependentFollowUp("Nay mình học JDBC"));
-        assertFalse(StudentChatIntentDetector.isDependentFollowUp("Servlet là gì?"));
-        assertFalse(StudentChatIntentDetector.isDependentFollowUp("JSP Document là gì?"));
-        assertFalse(StudentChatIntentDetector.isDependentFollowUp(
-                "Servlet Specification giúp mình hiểu khái niệm của phần này với?"));
-    }
 }
