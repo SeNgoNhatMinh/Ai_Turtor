@@ -152,6 +152,33 @@ class CourseScopeGateServiceTest {
     }
 
     @Test
+    void aRefusalIsOverturnedWhenTheRecheckFindsACourseConcept() {
+        when(contextService.promptContext("OSG202")).thenReturn(OSG_CONTEXT);
+        when(chatService.generateUtility(anyString())).thenReturn(
+                "{\"courseReading\":\"\",\"verdict\":\"OUT_OF_SCOPE\",\"reason\":\"không liên quan\",\"studentMessage\":\"Câu này ngoài môn.\"}",
+                "{\"courseQuestion\":\"Linux là gì?\",\"studentMessage\":\"Có phải bạn muốn hỏi về Linux không?\"}");
+
+        var decision = gate.assess("OSG202", "chim cánh cụt là gì", "SV hỏi: tiến trình là gì");
+
+        assertThat(decision.verdict()).isEqualTo(CourseScopeGateService.Verdict.IN_COURSE);
+        assertThat(decision.rewrittenQuestion("chim cánh cụt là gì")).isEqualTo("Linux là gì?");
+        assertThat(decision.studentMessage()).startsWith("Có phải bạn");
+    }
+
+    @Test
+    void aRefusalStaysWhenTheRecheckFindsNothing() {
+        when(contextService.promptContext("OSG202")).thenReturn(OSG_CONTEXT);
+        when(chatService.generateUtility(anyString())).thenReturn(
+                "{\"verdict\":\"OUT_OF_SCOPE\",\"reason\":\"không liên quan\",\"studentMessage\":\"Câu này ngoài môn.\"}",
+                "{\"courseQuestion\":\"\",\"studentMessage\":\"\"}");
+
+        var decision = gate.assess("OSG202", "cá koi là gì", "");
+
+        assertThat(decision.outOfScope()).isTrue();
+        assertThat(decision.studentMessage()).isEqualTo("Câu này ngoài môn.");
+    }
+
+    @Test
     void echoOfTheStudentMessageIsNotADecision() {
         when(contextService.promptContext("OSG202")).thenReturn(OSG_CONTEXT);
         when(chatService.generateUtility(anyString())).thenReturn("""

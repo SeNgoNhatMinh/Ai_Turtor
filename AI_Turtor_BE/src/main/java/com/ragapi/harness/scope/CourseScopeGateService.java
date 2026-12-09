@@ -77,7 +77,7 @@ public class CourseScopeGateService {
 
     private static final String CACHE = "course-scope-gate";
     /** Bump when the prompt or the cached fields change, so old decisions are not reused. */
-    private static final String PROMPT_VERSION = "v10";
+    private static final String PROMPT_VERSION = "v11";
     private static final Duration CACHE_TTL = Duration.ofHours(6);
     private static final ObjectMapper JSON = new ObjectMapper();
     /** Keeps the whole prompt inside the gateway budget (~10,000 characters). */
@@ -103,12 +103,63 @@ public class CourseScopeGateService {
 
         ScopeDecision decision = rejectEcho(
                 parse(chatService.generateUtility(prompt(courseId, context, question, recentHistory))), question);
+        if (decision.verdict() == Verdict.OUT_OF_SCOPE) {
+            // Refusing a real course question is the costlier mistake for a tutor: look once more.
+            decision = recheckRefusal(decision, courseId, context, question);
+        }
         if (decision.verdict() != Verdict.UNKNOWN) {
             cache.putGrouped(CACHE, key, courseId, decision, CACHE_TTL);
         }
         log.info("Course scope gate: course={}, verdict={}, rewritten={}, reason={}",
                 courseId, decision.verdict(), decision.rewrittenQuestion(question) != null, decision.reason());
         return decision;
+    }
+
+    /**
+     * Second, narrow look at a refusal: can a student of this course mean a course concept by
+     * these words? A concept turns the refusal into a course question with an ask-back; no
+     * concept, or no usable reply, keeps the refusal.
+     */
+    ScopeDecision recheckRefusal(ScopeDecision refusal, String courseId, String context, String question) {
+        String raw = chatService.generateUtility(recheckPrompt(courseId, context, question));
+        try {
+            if (raw == null) return refusal;
+            int start = raw.indexOf('{');
+            int end = raw.lastIndexOf('}');
+            if (start < 0 || end < start) return refusal;
+            JsonNode root = JSON.readTree(raw.substring(start, end + 1));
+            String concept = root.path("courseQuestion").asText("").trim();
+            String askBack = root.path("studentMessage").asText("").trim();
+            if (concept.isEmpty() || comparable(concept).equals(comparable(question))) return refusal;
+            log.info("Course scope gate: refusal overturned on recheck (course={}, reading={})", courseId, concept);
+            return new ScopeDecision(Verdict.IN_COURSE, concept, "Kiểm tra lại: " + concept,
+                    askBack.isEmpty() || comparable(askBack).equals(comparable(question)) ? null : askBack,
+                    StudyIntent.QUESTION, null);
+        } catch (Exception error) {
+            return refusal;
+        }
+    }
+
+    static String recheckPrompt(String courseId, String context, String question) {
+        return """
+                <course id="%s">
+                %s
+                </course>
+                <student_message>
+                %s
+                </student_message>
+
+                A first check judged the student's message above to be outside this course.
+                Check once more, by meaning. Students often name a course concept with an everyday
+                word, a nickname, a mascot or logo, a metaphor or an abbreviation. Could a student
+                of THIS course reasonably mean a concept of the course by this message?
+                - If yes: courseQuestion is the student's question rewritten about that concept, in
+                  the course's own terms (about the concept itself, not its nickname or mascot), and
+                  studentMessage asks back in Vietnamese as the lecturer ("bạn", "mình"), in one or
+                  two sentences, whether the student means that topic and why the wording links to it.
+                - If no reasonable reading exists: both are "". Do not stretch a link just to answer.
+                Return ONLY one JSON object with the keys courseQuestion and studentMessage.
+                """.formatted(courseId, cut(context, CONTEXT_CHARS), cut(question, QUESTION_CHARS));
     }
 
     /** Drops cached decisions of a course after its context changes. */
@@ -194,7 +245,10 @@ public class CourseScopeGateService {
                    - UNCLEAR: say what is unclear and ask the student to say the topic or question,
                      suggesting one or two course topics from the context.
 
-                Return ONLY one JSON object with these keys and your own values:
+                Return ONLY one JSON object with these keys, in this order, and your own values:
+                - courseReading: write this FIRST. The most plausible meaning of the message inside
+                  this course, in course terms (rule 1), or "" when there truly is none. If you
+                  write a reading here, the verdict cannot be OUT_OF_SCOPE.
                 - verdict: one of IN_COURSE, OUT_OF_SCOPE, GREETING, SOCIAL, UNCLEAR, TEACHER_MATTER
                 - interpretedQuestion: rule 2 (empty unless IN_COURSE)
                 - reason: why you chose the verdict, a few Vietnamese words
