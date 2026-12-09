@@ -54,6 +54,31 @@ class CourseLlmContextServiceTest {
     }
 
     @Test
+    void aLongBookIsCoveredToItsLastChapterWithinTheBudget() {
+        List<String> titles = new java.util.ArrayList<>();
+        for (int chapter = 1; chapter <= 10; chapter++) {
+            for (int section = 1; section <= 12; section++) {
+                titles.add(chapter + "." + section + " SECTION TITLE OF CHAPTER " + chapter);
+            }
+        }
+        titles.set(108, "10.1 UNIX AND LINUX");
+
+        String map = CourseLlmContextService.coveringMap(titles, 1_500);
+
+        assertThat(map.length()).isLessThanOrEqualTo(1_500);
+        assertThat(map).contains("1.1 SECTION").contains("10.1 UNIX AND LINUX");
+        assertThat(map.indexOf("1.1 SECTION")).isLessThan(map.indexOf("10.1 UNIX"));
+    }
+
+    @Test
+    void chapterWordsAndNumbersGroupTheSameChapter() {
+        String map = CourseLlmContextService.coveringMap(List.of(
+                "Chapter 3: Writing Your First Servlet", "Chapter:4 Using JSPs", "Errata"), 80);
+
+        assertThat(map).contains("Chapter 3").contains("Chapter:4");
+    }
+
+    @Test
     void withoutLevelsNumberedSubSectionsAreLeftOut() {
         when(chapterOutlineService.suggestChapters("OSG202")).thenReturn(List.of(
                 row("Introduction", 0), row("1.2 History", 0), row("Case Study: Linux", 0)));

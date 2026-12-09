@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -29,9 +30,11 @@ public class CourseLlmContextService {
 
     public static final int MAX_MARKDOWN_LENGTH = 12_000;
     private static final int DRAFT_SYLLABUS_CHARS = 1_500;
-    private static final int DRAFT_CHAPTERS = 15;
     private static final int MATERIAL_MAP_CHARS = 1_500;
     private static final Pattern SUB_SECTION = Pattern.compile("^\\s*\\d+\\.\\d+");
+    /** "10.3 Title", "10 CASE STUDY", "Chapter 3: Title", "Chương 2 - ..." → the chapter number. */
+    private static final Pattern CHAPTER_NUMBER = Pattern.compile(
+            "^\\s*(?:(?:chapter|chương|chuong)\\s*:?\\s*)?(\\d+)(?![\\d])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private final CourseLlmContextRepository repository;
     private final CourseRepository courseRepository;
@@ -112,11 +115,9 @@ public class CourseLlmContextService {
         text.append(hasText(syllabus)
                 ? cut(syllabus.strip(), DRAFT_SYLLABUS_CHARS)
                 : "- (Admin mô tả ngắn phạm vi môn học tại đây)").append("\n\n");
-        List<String> chapters = chapterTitles(courseId);
+        String chapters = materialMap(courseId);
         if (!chapters.isEmpty()) {
-            text.append("## Chủ đề trong tài liệu\n");
-            chapters.forEach(title -> text.append("- ").append(title).append('\n'));
-            text.append('\n');
+            text.append("## Chủ đề trong tài liệu\n").append(chapters).append("\n\n");
         }
         text.append("""
                 ## Cách hiểu từ ngữ trong môn
@@ -129,22 +130,44 @@ public class CourseLlmContextService {
         return text.toString();
     }
 
-    private List<String> chapterTitles(String courseId) {
-        return mainChapterTitles(courseId).stream().limit(DRAFT_CHAPTERS).toList();
-    }
-
     /**
      * The course as the uploaded materials define it: the main chapter titles, generated on
      * every call, so the scope check knows every topic without the admin listing them.
      */
     public String materialMap(String courseId) {
-        List<String> titles = mainChapterTitles(courseId);
-        if (titles.isEmpty()) return "";
-        StringBuilder map = new StringBuilder();
-        for (String title : titles) {
-            if (map.length() + title.length() + 3 > MATERIAL_MAP_CHARS) break;
-            map.append("- ").append(title).append('\n');
+        return coveringMap(mainChapterTitles(courseId), MATERIAL_MAP_CHARS);
+    }
+
+    /**
+     * Fits the titles into the budget while covering the WHOLE book: titles are grouped by
+     * their chapter number ("10.3 ..." belongs to chapter 10) and taken one per chapter in
+     * turn, so a short budget never stops at the first chapters. Kept in book order.
+     */
+    static String coveringMap(List<String> titles, int budget) {
+        if (titles == null || titles.isEmpty()) return "";
+        java.util.LinkedHashMap<String, List<Integer>> chapters = new java.util.LinkedHashMap<>();
+        for (int index = 0; index < titles.size(); index++) {
+            Matcher number = CHAPTER_NUMBER.matcher(titles.get(index));
+            String chapter = number.lookingAt() ? number.group(1) : "#" + index;
+            chapters.computeIfAbsent(chapter, key -> new java.util.ArrayList<>()).add(index);
         }
+        java.util.TreeSet<Integer> chosen = new java.util.TreeSet<>();
+        int used = 0;
+        for (int round = 0; ; round++) {
+            boolean added = false;
+            for (List<Integer> rows : chapters.values()) {
+                if (round >= rows.size()) continue;
+                int row = rows.get(round);
+                int cost = titles.get(row).length() + 3;
+                if (used + cost > budget) continue;
+                chosen.add(row);
+                used += cost;
+                added = true;
+            }
+            if (!added) break;
+        }
+        StringBuilder map = new StringBuilder();
+        for (int row : chosen) map.append("- ").append(titles.get(row)).append('\n');
         return map.toString().strip();
     }
 
