@@ -261,12 +261,13 @@ public class CourseAnswerGenerationService {
                     1. covered: true when the material teaches what the student asks (by meaning, any
                        language). false when it does not, including when the answer only says the
                        material lacks the topic, or teaches the topic from outside knowledge.
-                    2. unsupported: copy, word for word, each sentence of tutor_answer that states a
-                       specific fact the material does not state: a product, framework, tool, version,
-                       number, API, person or claim missing from the material. Do not list headings,
-                       questions to the student, or sentences that only rephrase material facts.
-                       Use [] when every fact is in the material.
-                    Return ONLY one JSON object: {"covered": true|false, "unsupported": ["..."]}
+                    2. unsupported: only when covered is true. Each sentence of tutor_answer that
+                       states a specific fact the material does not state (a product, framework, tool,
+                       version, number, API, person or claim missing from the material). For each, copy
+                       ONLY ITS FIRST 8 WORDS exactly as written, without markdown. At most 8 items.
+                       Do not list headings, questions to the student, or sentences that only rephrase
+                       material facts. Use [] when every fact is in the material or covered is false.
+                    Return ONLY one short JSON object, covered first: {"covered": true|false, "unsupported": ["..."]}
                     """.formatted(
                     clip(courseContext, VERIFY_CONTEXT_CHARS),
                     question == null ? "" : clip(question, 600),
@@ -282,7 +283,7 @@ public class CourseAnswerGenerationService {
         if (raw == null) return GroundingVerdict.unchecked("empty check");
         int start = raw.indexOf('{');
         int end = raw.lastIndexOf('}');
-        if (start < 0 || end <= start) return GroundingVerdict.unchecked(raw);
+        if (start < 0 || end <= start) return salvageGroundingVerdict(raw);
         try {
             var node = JSON.readTree(raw.substring(start, end + 1));
             var coveredNode = node.get("covered");
@@ -296,8 +297,32 @@ public class CourseAnswerGenerationService {
             }
             return new GroundingVerdict(coveredNode.asBoolean(), List.copyOf(unsupported), raw);
         } catch (Exception error) {
-            return GroundingVerdict.unchecked(raw);
+            return salvageGroundingVerdict(raw);
         }
+    }
+
+    private static final java.util.regex.Pattern COVERED_FIELD =
+            java.util.regex.Pattern.compile("\"covered\"\\s*:\\s*(true|false)");
+    private static final java.util.regex.Pattern QUOTED_ITEM =
+            java.util.regex.Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"\\s*[,\\]]");
+
+    /**
+     * A reply cut off by the model's output limit still carries its verdict: "covered" comes
+     * first, and every list item closed before the cut is complete.
+     */
+    private static GroundingVerdict salvageGroundingVerdict(String raw) {
+        var covered = COVERED_FIELD.matcher(raw);
+        if (!covered.find()) return GroundingVerdict.unchecked(raw);
+        List<String> unsupported = new java.util.ArrayList<>();
+        int list = raw.indexOf('[', covered.end());
+        if (list >= 0) {
+            var item = QUOTED_ITEM.matcher(raw.substring(list + 1));
+            while (item.find()) {
+                String text = item.group(1).replace("\\\"", "\"").replace("\\n", " ").strip();
+                if (!text.isBlank()) unsupported.add(text);
+            }
+        }
+        return new GroundingVerdict(Boolean.parseBoolean(covered.group(1)), List.copyOf(unsupported), raw);
     }
 
     private static String clip(String value, int max) {

@@ -30,13 +30,4 @@ class MaterialTermCheckTest {
                 .hasSize(1);
     }
 
-    @Test
-    void anAnswerBuiltFromOutsideNamesIsNotMistakenForMaterial() {
-        String outside = "Microservices dùng Spring Boot, Micronaut, Quarkus, Docker, Kubernetes, gRPC, HTTP/REST, JAR và VM.";
-        String inside = "Trong bài, Printer có model, color. CREATE TABLE Printer dùng PRIMARY KEY. "
-                + "Servlets chạy trong Tomcat; init của filter chạy khi app starts. Exercise 2.3.1 dùng CHAR và INT. Lệnh CREATE TABLE đặt PRIMARY KEY.";
-
-        assertThat(MaterialTermCheck.mostlyMaterialTerms(outside, MATERIAL)).isFalse();
-        assertThat(MaterialTermCheck.mostlyMaterialTerms(inside, MATERIAL)).isTrue();
-    }
 }

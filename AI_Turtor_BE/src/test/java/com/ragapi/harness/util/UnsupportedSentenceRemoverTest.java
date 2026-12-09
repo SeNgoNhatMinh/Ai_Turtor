@@ -28,6 +28,21 @@ class UnsupportedSentenceRemoverTest {
     }
 
     @Test
+    void theFirstWordsOfASentenceFindItThroughBoldAndListMarkers() {
+        String markdown = """
+                Kiến trúc microservices là một phong cách thiết kế phần mềm lớn. Servlet xử lý request.
+                - **Giao tiếp nhẹ**: Sử dụng message broker (Kafka, RabbitMQ) để trao đổi dữ liệu.
+                - **Servlet**: chạy trong web container.""";
+
+        var result = UnsupportedSentenceRemover.remove(markdown, List.of(
+                "Kiến trúc microservices là một phong cách thiết",
+                "Giao tiếp nhẹ: Sử dụng message broker (Kafka,"));
+
+        assertThat(result.removed()).isEqualTo(2);
+        assertThat(result.markdown()).isEqualTo("Servlet xử lý request.\n- **Servlet**: chạy trong web container.");
+    }
+
+    @Test
     void codeHeadingsAndMisquotesAreLeftAlone() {
         String markdown = "## Spring Boot setup here\n```java\nSpring Boot setup here\n```\nText stays as it is.";
 

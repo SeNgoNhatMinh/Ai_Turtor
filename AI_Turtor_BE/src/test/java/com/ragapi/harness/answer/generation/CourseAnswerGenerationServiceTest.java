@@ -178,4 +178,12 @@ class CourseAnswerGenerationServiceTest {
         assertTrue(CourseAnswerGenerationService.parseGroundingVerdict("{\"unsupported\": []}").covered());
         assertTrue(CourseAnswerGenerationService.parseGroundingVerdict(null).covered());
     }
+
+    @org.junit.jupiter.api.Test
+    void aVerdictCutOffByTheOutputLimitIsStillRead() {
+        var verdict = CourseAnswerGenerationService.parseGroundingVerdict(
+                "{\n  \"covered\": false,\n  \"unsupported\": [\n    \"Kiến trúc microservices là một\",\n    \"Tự chịu lỗi: Khi một dịch vụ gặp sự cố, các dịch vụ còn");
+        assertTrue(!verdict.covered());
+        assertTrue(verdict.unsupported().equals(java.util.List.of("Kiến trúc microservices là một")));
+    }
 }

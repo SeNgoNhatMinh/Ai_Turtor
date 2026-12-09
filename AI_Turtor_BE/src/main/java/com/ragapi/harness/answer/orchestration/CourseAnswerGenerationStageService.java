@@ -213,15 +213,16 @@ public class CourseAnswerGenerationStageService {
                 boolean pinned = pinnedLesson(request, prepared);
                 traceService.recordOutput(traceService.currentTraceId(), "grounding-check",
                         "Kiểm tra câu trả lời bám tài liệu", "VERIFY_GROUNDING", verdict.raw(), null);
-                // The LLM checker reads only the start of a long material; the whole material is
-                // cross-checked without an LLM before anything is escalated or removed.
-                boolean materialAnswer = MaterialTermCheck.mostlyMaterialTerms(answer, prepared.context());
-                if (!verdict.covered() && !pinned && !materialAnswer) {
+                // "Not covered" is trusted as the checker says it: shared generic terms (HTTP, REST,
+                // JSON...) made an outside-knowledge answer look like material (PRJ301 microservices).
+                if (!verdict.covered() && !pinned) {
                     // The model answered from outside knowledge, or wrote its own "the material
                     // lacks this" sentence instead of the marker: hand it to the teacher instead.
                     log.warn("Grounding check: the material does not cover the question; escalating");
                     return insufficientMaterial(prepared);
                 }
+                // The checker reads only the start of a long material: a flagged sentence whose
+                // names all appear in the WHOLE material is kept.
                 var cleaned = UnsupportedSentenceRemover.remove(answer,
                         MaterialTermCheck.stillUnsupported(verdict.unsupported(), prepared.context()));
                 if (cleaned.removed() > 0) {

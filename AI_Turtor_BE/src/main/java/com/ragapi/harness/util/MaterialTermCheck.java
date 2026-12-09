@@ -11,15 +11,12 @@ import java.util.regex.Pattern;
  * A non-LLM cross-check for the grounding verdict. The LLM checker reads only part of a long
  * material; this check looks at the WHOLE retrieved material. It compares the specific names
  * in a text (Spring Boot, printer_id, HTTP/2, JSP...) with the material: a sentence whose names
- * all appear in the material is not removed as "unsupported", and an answer made mostly of
- * material names is not escalated as "not covered".
+ * all appear in the material is not removed as "unsupported".
  */
 public final class MaterialTermCheck {
 
     /** Names, identifiers, acronyms, versions: a token with a capital letter, a digit or an underscore. */
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z_][A-Za-z0-9_+#.-]*[A-Za-z0-9_+#]|[A-Za-z]");
-    private static final int MIN_TERMS_FOR_COVERAGE = 8;
-    private static final double COVERED_SHARE = 0.85;
 
     private MaterialTermCheck() {
     }
@@ -52,14 +49,6 @@ public final class MaterialTermCheck {
         return names.stream().allMatch(haystack::contains);
     }
 
-    /** True when the answer names enough things and nearly all of them come from the material. */
-    public static boolean mostlyMaterialTerms(String answer, String material) {
-        Set<String> names = terms(answer);
-        if (names.size() < MIN_TERMS_FOR_COVERAGE || material == null) return false;
-        String haystack = material.toLowerCase(Locale.ROOT);
-        long found = names.stream().filter(haystack::contains).count();
-        return found >= COVERED_SHARE * names.size();
-    }
 
     /** The LLM-flagged sentences that still look unsupported after the whole-material check. */
     public static List<String> stillUnsupported(List<String> flagged, String material) {
