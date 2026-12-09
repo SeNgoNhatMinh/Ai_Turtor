@@ -2,6 +2,7 @@ package com.ragapi.harness.scope;
 
 import com.ragapi.entity.Course;
 import com.ragapi.entity.CourseLlmContext;
+import com.ragapi.dto.cotraining.ChapterOutlineView;
 import com.ragapi.harness.curriculum.ChapterOutlineService;
 import com.ragapi.repository.CourseLlmContextRepository;
 import com.ragapi.repository.CourseRepository;
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * The course context the scope gate gives the LLM. Admins write it as
@@ -28,6 +30,8 @@ public class CourseLlmContextService {
     public static final int MAX_MARKDOWN_LENGTH = 12_000;
     private static final int DRAFT_SYLLABUS_CHARS = 1_500;
     private static final int DRAFT_CHAPTERS = 15;
+    private static final int MATERIAL_MAP_CHARS = 1_500;
+    private static final Pattern SUB_SECTION = Pattern.compile("^\\s*\\d+\\.\\d+");
 
     private final CourseLlmContextRepository repository;
     private final CourseRepository courseRepository;
@@ -120,25 +124,55 @@ public class CourseLlmContextService {
                 - (Ghi các biệt danh, từ lóng, tên viết tắt sinh viên hay dùng và nghĩa của chúng trong môn)
 
                 ## Ngoài phạm vi
-                - Câu hỏi không liên quan tới nội dung môn học (đời sống, giải trí, môn học khác...).
+                - (Chỉ ghi chủ đề cụ thể môn này KHÔNG dạy, ví dụ: "lập trình shell script nâng cao")
                 """);
         return text.toString();
     }
 
     private List<String> chapterTitles(String courseId) {
+        return mainChapterTitles(courseId).stream().limit(DRAFT_CHAPTERS).toList();
+    }
+
+    /**
+     * The course as the uploaded materials define it: the main chapter titles, generated on
+     * every call, so the scope check knows every topic without the admin listing them.
+     */
+    public String materialMap(String courseId) {
+        List<String> titles = mainChapterTitles(courseId);
+        if (titles.isEmpty()) return "";
+        StringBuilder map = new StringBuilder();
+        for (String title : titles) {
+            if (map.length() + title.length() + 3 > MATERIAL_MAP_CHARS) break;
+            map.append("- ").append(title).append('\n');
+        }
+        return map.toString().strip();
+    }
+
+    /**
+     * Top-level chapters only. A long textbook lists dozens of sub-sections of chapter 1 first;
+     * taking the first N outline rows would describe the course as chapter 1.
+     */
+    List<String> mainChapterTitles(String courseId) {
+        List<ChapterOutlineView> outline;
         try {
-            return chapterOutlineService.suggestChapters(courseId).stream()
-                    .map(view -> view.getTitle())
-                    .filter(Objects::nonNull)
-                    .map(String::trim)
-                    .filter(title -> !title.isBlank())
-                    .distinct()
-                    .limit(DRAFT_CHAPTERS)
-                    .toList();
+            outline = chapterOutlineService.suggestChapters(courseId);
         } catch (RuntimeException error) {
             log.debug("Chapter titles unavailable for {}: {}", courseId, error.getMessage());
             return List.of();
         }
+        if (outline == null || outline.isEmpty()) return List.of();
+        int topLevel = outline.stream().mapToInt(ChapterOutlineView::getTocLevel)
+                .filter(level -> level > 0).min().orElse(0);
+        return outline.stream()
+                .filter(view -> topLevel == 0 || view.getTocLevel() == topLevel)
+                .map(ChapterOutlineView::getTitle)
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(title -> !title.isBlank())
+                // Without levels, numbered sub-sections ("1.2", "1.2.3") are not main chapters.
+                .filter(title -> topLevel > 0 || !SUB_SECTION.matcher(title).lookingAt())
+                .distinct()
+                .toList();
     }
 
     private static String requireCourseId(String courseId) {

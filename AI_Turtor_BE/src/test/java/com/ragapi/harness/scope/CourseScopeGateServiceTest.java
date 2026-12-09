@@ -133,6 +133,7 @@ class CourseScopeGateServiceTest {
                 "SV hỏi: tiến trình là gì\n".repeat(300),
                 "chim cánh cụt là gì?");
 
+        assertThat(prompt.length()).as("prompt chars").isLessThanOrEqualTo(10_000);
         assertThat(PromptTokenBudget.fit(prompt, 5000)).isEqualTo(prompt);
         assertThat(prompt).contains("chim cánh cụt là gì?").contains("Return ONLY one JSON object");
     }
@@ -176,6 +177,16 @@ class CourseScopeGateServiceTest {
 
         assertThat(decision.outOfScope()).isTrue();
         assertThat(decision.studentMessage()).isEqualTo("Câu này ngoài môn.");
+    }
+
+    @Test
+    void theChapterListFromTheMaterialsFollowsTheAdminText() {
+        String context = CourseScopeGateService.withMaterialMap("# OSG202\n" + "x".repeat(5000),
+                "- 2 PROCESSES AND THREADS\n- 10 CASE STUDY 1: UNIX, LINUX, AND ANDROID");
+
+        assertThat(context).endsWith("- 10 CASE STUDY 1: UNIX, LINUX, AND ANDROID")
+                .contains("Chapters of the course material");
+        assertThat(context.length()).isLessThan(2_600);
     }
 
     @Test

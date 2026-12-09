@@ -77,12 +77,13 @@ public class CourseScopeGateService {
 
     private static final String CACHE = "course-scope-gate";
     /** Bump when the prompt or the cached fields change, so old decisions are not reused. */
-    private static final String PROMPT_VERSION = "v11";
+    private static final String PROMPT_VERSION = "v12";
     private static final Duration CACHE_TTL = Duration.ofHours(6);
     private static final ObjectMapper JSON = new ObjectMapper();
     /** Keeps the whole prompt inside the gateway budget (~10,000 characters). */
-    private static final int CONTEXT_CHARS = 3_500;
-    private static final int HISTORY_CHARS = 1_000;
+    private static final int ADMIN_CONTEXT_CHARS = 2_400;
+    private static final int CONTEXT_CHARS = 3_900; // admin text + material chapter list
+    private static final int HISTORY_CHARS = 700;
     private static final int QUESTION_CHARS = 800;
 
     private final OpenRouterChatService chatService;
@@ -96,8 +97,8 @@ public class CourseScopeGateService {
         if (!enabled || courseId == null || courseId.isBlank() || question == null || question.isBlank()) {
             return ScopeDecision.unknown("Scope gate skipped");
         }
-        String context = contextService.promptContext(courseId);
-        String key = cacheKey(courseId, contextService.version(courseId), question, recentHistory);
+        String context = withMaterialMap(contextService.promptContext(courseId), contextService.materialMap(courseId));
+        String key =cacheKey(courseId, contextService.version(courseId), question, recentHistory);
         ScopeDecision cached = cache.get(CACHE, key, ScopeDecision.class).orElse(null);
         if (cached != null) return cached;
 
@@ -138,6 +139,18 @@ public class CourseScopeGateService {
         } catch (Exception error) {
             return refusal;
         }
+    }
+
+    /**
+     * The admin's Markdown plus the chapter list generated from the uploaded materials.
+     * The chapter list goes last, so a shortened prompt drops admin text before it.
+     */
+    static String withMaterialMap(String adminContext, String materialMap) {
+        String admin = cut(adminContext == null ? "" : adminContext.strip(), ADMIN_CONTEXT_CHARS);
+        if (materialMap == null || materialMap.isBlank()) return admin;
+        return (admin.isEmpty() ? "" : admin + "\n\n")
+                + "## Chapters of the course material (generated from the uploaded files)\n"
+                + materialMap.strip();
     }
 
     static String recheckPrompt(String courseId, String context, String question) {
@@ -229,8 +242,10 @@ public class CourseScopeGateService {
                    CODE_HELP: wants help with their own code, an error, or writing a program.
                    and domain, one of: DOMAIN_LIST.
                 7. OUT_OF_SCOPE only when no reasonable reading connects the message to this
-                   course. Do not stretch a link just to answer. The context's out-of-scope
-                   notes win over everything else.
+                   course. Do not stretch a link just to answer. The course is every chapter in
+                   "Chapters of the course material", not only the topics the admin text lists.
+                   A specific topic the context names as out of scope wins; a broad category
+                   there (daily life, entertainment, ...) never blocks a reasonable course reading.
                 8. studentMessage, in Vietnamese, as the course lecturer talking to the student
                    ("bạn", call yourself "mình"), warm and natural, 1-3 sentences, no fixed template:
                    - IN_COURSE with a different reading than the literal wording: ask back whether

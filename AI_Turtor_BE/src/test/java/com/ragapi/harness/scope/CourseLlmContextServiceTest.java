@@ -34,6 +34,33 @@ class CourseLlmContextServiceTest {
                 .description("Servlet, JSP, MVC and session management.").build();
     }
 
+    private static com.ragapi.dto.cotraining.ChapterOutlineView row(String title, int level) {
+        return com.ragapi.dto.cotraining.ChapterOutlineView.builder().title(title).tocLevel(level).build();
+    }
+
+    @Test
+    void materialMapListsEveryMainChapterNotTheFirstSubSections() {
+        when(chapterOutlineService.suggestChapters("OSG202")).thenReturn(List.of(
+                row("1 INTRODUCTION", 1),
+                row("1.1 WHAT IS AN OPERATING SYSTEM?", 2),
+                row("1.1.1 The Operating System as an Extended Machine", 3),
+                row("2 PROCESSES AND THREADS", 1),
+                row("10 CASE STUDY 1: UNIX, LINUX, AND ANDROID", 1)));
+
+        String map = service.materialMap("OSG202");
+
+        assertThat(map).contains("2 PROCESSES AND THREADS").contains("10 CASE STUDY 1: UNIX, LINUX, AND ANDROID")
+                .doesNotContain("1.1 WHAT IS");
+    }
+
+    @Test
+    void withoutLevelsNumberedSubSectionsAreLeftOut() {
+        when(chapterOutlineService.suggestChapters("OSG202")).thenReturn(List.of(
+                row("Introduction", 0), row("1.2 History", 0), row("Case Study: Linux", 0)));
+
+        assertThat(service.materialMap("OSG202")).contains("Case Study: Linux").doesNotContain("1.2 History");
+    }
+
     @Test
     void draftComesFromTheSyllabusUntilTheAdminSavesOne() {
         when(courseRepository.findByCourseId("PRJ301")).thenReturn(Optional.of(course()));
