@@ -34,7 +34,11 @@ public class CourseScopeGateService {
 
     public enum Verdict { IN_COURSE, OUT_OF_SCOPE, UNKNOWN }
 
-    public record ScopeDecision(Verdict verdict, String interpretedQuestion, String reason) {
+    public record ScopeDecision(Verdict verdict, String interpretedQuestion, String reason, String clarification) {
+        public ScopeDecision(Verdict verdict, String interpretedQuestion, String reason) {
+            this(verdict, interpretedQuestion, reason, null);
+        }
+
         public static ScopeDecision unknown(String reason) {
             return new ScopeDecision(Verdict.UNKNOWN, null, reason);
         }
@@ -54,6 +58,8 @@ public class CourseScopeGateService {
     }
 
     private static final String CACHE = "course-scope-gate";
+    /** Bump when the prompt or the cached fields change, so old decisions are not reused. */
+    private static final String PROMPT_VERSION = "v2";
     private static final Duration CACHE_TTL = Duration.ofHours(6);
     private static final ObjectMapper JSON = new ObjectMapper();
     /** Keeps the whole prompt inside the gateway budget (~10,000 characters). */
@@ -113,9 +119,15 @@ public class CourseScopeGateService {
                    to the course, personal chat. Do not stretch: "cá koi là gì" in a Java web
                    course is OUT_OF_SCOPE.
                 5. Follow the course context below; its "out of scope" notes win.
+                6. clarification: only when interpretedQuestion reads the wording differently from
+                   what the student literally typed (a nickname, metaphor or vague wording). Write
+                   ONE or TWO warm Vietnamese sentences, as the course lecturer talking to the
+                   student ("bạn"), that check the reading and name the link, e.g. "Có phải bạn đang
+                   muốn hỏi về hệ điều hành Linux không? Chú chim cánh cụt Tux chính là biểu tượng
+                   của Linux, nên trong môn này mình sẽ hiểu câu hỏi theo hướng đó nhé." Otherwise "".
 
                 Return ONLY one JSON object:
-                {"verdict":"IN_COURSE|OUT_OF_SCOPE","interpretedQuestion":"the question in course terms, Vietnamese","reason":"short, Vietnamese"}
+                {"verdict":"IN_COURSE|OUT_OF_SCOPE","interpretedQuestion":"the question in course terms, Vietnamese","reason":"short, Vietnamese","clarification":"see rule 6"}
 
                 <course id="%s">
                 %s
@@ -144,7 +156,8 @@ public class CourseScopeGateService {
             String interpreted = root.path("interpretedQuestion").asText("").trim();
             String reason = root.path("reason").asText("").trim();
             return switch (verdict) {
-                case "IN_COURSE", "IN_SCOPE" -> new ScopeDecision(Verdict.IN_COURSE, interpreted, reason);
+                case "IN_COURSE", "IN_SCOPE" -> new ScopeDecision(Verdict.IN_COURSE, interpreted, reason,
+                        root.path("clarification").asText("").trim());
                 case "OUT_OF_SCOPE", "OFF_TOPIC" -> new ScopeDecision(Verdict.OUT_OF_SCOPE, null, reason);
                 default -> ScopeDecision.unknown("Scope model returned verdict " + verdict);
             };
@@ -154,7 +167,7 @@ public class CourseScopeGateService {
     }
 
     private static String cacheKey(String courseId, String version, String question, String history) {
-        String input = courseId + '\u0000' + version + '\u0000' + question.strip().toLowerCase(Locale.ROOT)
+        String input = PROMPT_VERSION + "|" + courseId + '\u0000' + version + '\u0000' + question.strip().toLowerCase(Locale.ROOT)
                 + '\u0000' + (history == null ? "" : tail(history, HISTORY_CHARS));
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")

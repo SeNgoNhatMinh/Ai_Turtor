@@ -126,8 +126,8 @@ class CodeMentorServiceTest {
                     if (p == null) return;
                 }
                 ```
-                ## 3. Em thử trace tiếp
-                Em ghi tiếp bảng call stack.
+                ## 3. Bạn thử trace tiếp
+                Bạn ghi tiếp bảng call stack.
                 ## 4. Chủ đề nên ôn lại
                 Đệ quy.
                 ## Kiểm tra hiểu

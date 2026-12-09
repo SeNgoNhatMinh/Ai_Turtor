@@ -46,13 +46,14 @@ class CourseScopeGateServiceTest {
     void courseNicknameIsReadInCourseTerms() {
         when(contextService.promptContext("OSG202")).thenReturn(OSG_CONTEXT);
         when(chatService.generateUtility(anyString())).thenReturn("""
-                {"verdict":"IN_COURSE","interpretedQuestion":"Linux (linh vật chim cánh cụt Tux) là gì?","reason":"Biệt danh của Linux"}
+                {"verdict":"IN_COURSE","interpretedQuestion":"Linux (linh vật chim cánh cụt Tux) là gì?","reason":"Biệt danh của Linux","clarification":"Có phải bạn đang muốn hỏi về hệ điều hành Linux không?"}
                 """);
 
         var decision = gate.assess("OSG202", "chim cánh cụt là gì?", "");
 
         assertThat(decision.outOfScope()).isFalse();
         assertThat(decision.rewrittenQuestion("chim cánh cụt là gì?")).contains("Linux");
+        assertThat(decision.clarification()).startsWith("Có phải bạn");
         verify(cache).putGrouped(eq("course-scope-gate"), anyString(), eq("OSG202"), eq(decision), any());
     }
 

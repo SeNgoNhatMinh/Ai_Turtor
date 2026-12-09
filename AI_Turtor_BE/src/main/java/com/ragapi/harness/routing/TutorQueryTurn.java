@@ -661,13 +661,35 @@ class TutorQueryTurn {
             return;
         }
         state.scopedQuestion = decision.rewrittenQuestion(state.question);
+        if (state.scopedQuestion != null) {
+            state.scopeClarification = clarificationLine(decision.clarification(), state.scopedQuestion, state.courseId);
+        }
     }
 
     static String outOfScopeMessage(String courseId) {
-        return "Câu hỏi này nằm ngoài phạm vi môn " + courseId + ", nên mình không trả lời để tránh "
-                + "đưa thông tin không có trong tài liệu môn học.\n\n"
-                + "Mình chỉ hỗ trợ nội dung của môn " + courseId
-                + ": khái niệm, bài học, bài tập và lỗi code trong môn. Em hãy đặt câu hỏi liên quan tới môn học nhé.";
+        return "Câu hỏi này nằm ngoài phạm vi môn " + courseId + " nên mình xin phép không trả lời, "
+                + "để tránh đưa cho bạn thông tin không có trong tài liệu môn học.\n\n"
+                + "Nếu bạn đang liên hệ câu hỏi này với một nội dung nào đó của môn " + courseId
+                + ", bạn nói rõ thêm giúp mình để mình hiểu đúng ý nhé. Còn không, bạn có thể hỏi mình về "
+                + "khái niệm, bài học, bài tập hoặc lỗi code trong môn.";
+    }
+
+    /**
+     * The lecturer-style opening that checks the course reading of the student's wording
+     * ("Có phải bạn đang muốn hỏi về Linux không?") before the answer itself.
+     */
+    static String clarificationLine(String generated, String scopedQuestion, String courseId) {
+        String line = generated == null ? "" : generated.strip();
+        if (!line.isBlank()) return line;
+        return "Có phải bạn đang muốn hỏi: **" + scopedQuestion.strip() + "**? Trong môn " + courseId
+                + ", mình sẽ hiểu câu hỏi theo hướng này nhé. Nếu bạn muốn hỏi ý khác, bạn nói thêm giúp mình.";
+    }
+
+    /** Puts the clarification above the answer, once. */
+    static String withClarification(String answer, String clarification) {
+        if (clarification == null || clarification.isBlank() || answer == null || answer.isBlank()) return answer;
+        if (answer.contains(clarification)) return answer;
+        return "> " + clarification.replace("\n", " ").strip() + "\n\n" + answer.stripLeading();
     }
 
     private void chooseAnswer(TurnState state, AiQueryRequest request) throws IOException {
@@ -822,8 +844,9 @@ class TutorQueryTurn {
             String askQuestion = state.scopedQuestion == null ? state.question : state.scopedQuestion;
             if (state.scopedQuestion != null) {
                 String scopeHint = "- Course reading of the student's wording: \"" + state.question
-                        + "\" means \"" + state.scopedQuestion + "\" in this course. Answer that, "
-                        + "and say the link in one short sentence first.";
+                        + "\" means \"" + state.scopedQuestion + "\" in this course. Answer that. "
+                        + "The reply already opens with a sentence that checks this reading with the student; "
+                        + "do not repeat it, start with the lesson content.";
                 learnerContext = learnerContext.isBlank() ? scopeHint : scopeHint + "\n" + learnerContext;
             }
             boolean courseGreeting = IntentClassifierService.MODE_CURRICULUM.equals(state.routingMode);
@@ -874,6 +897,9 @@ class TutorQueryTurn {
             } else {
                 state.ragAnswer = queries.courseAnswerService.askWithConfidence(
                         askQuestion, state.courseId, state.classId, teachingMode, retrievalHint);
+            }
+            if (state.scopeClarification != null && state.ragAnswer != null) {
+                state.ragAnswer.setAnswer(withClarification(state.ragAnswer.getAnswer(), state.scopeClarification));
             }
             state.answer = state.ragAnswer.getAnswer();
             state.lessonSuggestions = courseGreeting
@@ -1127,5 +1153,7 @@ class TutorQueryTurn {
         String scopeRefusal;
         /** The course reading of the question ("chim cánh cụt" → Linux) when it differs. */
         String scopedQuestion;
+        /** Lecturer-style sentence that checks the course reading, shown above the answer. */
+        String scopeClarification;
     }
 }

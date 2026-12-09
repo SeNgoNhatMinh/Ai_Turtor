@@ -83,7 +83,7 @@ public class CodeMentorService {
         if (sessionHistory.isBlank()
                 && !TechnicalIntentDetector.isCodeMentorQuestion(request.getQuestion(), request.getCode())) {
             return CodeMentorResponse.builder()
-                    .answer("Tôi là người kèm cặp cho câu hỏi kỹ thuật và học tập CNTT. Câu hỏi này chưa đủ thông tin để tôi hướng dẫn an toàn. Em hãy gửi rõ môn học, chủ đề, đề bài cần gợi ý, hướng làm hiện tại, hoặc đoạn code/error log cần kiểm tra.")
+                    .answer("Tôi là người kèm cặp cho câu hỏi kỹ thuật và học tập CNTT. Câu hỏi này chưa đủ thông tin để tôi hướng dẫn an toàn. Bạn hãy gửi rõ môn học, chủ đề, đề bài cần gợi ý, hướng làm hiện tại, hoặc đoạn code/error log cần kiểm tra.")
                     .mode("CODE")
                     .assignmentSafetyApplied(false)
                     .weakTopics(List.of())
@@ -418,7 +418,7 @@ public class CodeMentorService {
                     ## 2. Cách trace từng bước
                     (The technique: e.g. a call-stack table for recursion or a variable table for loops.
                     Work through ONLY the first one or two steps together with the student, then stop.)
-                    ## 3. Em thử trace tiếp
+                    ## 3. Bạn thử trace tiếp
                     (Tell the student which next step to do themselves and what to write down. Do not finish it.)
                     ## 4. Ví dụ tương tự (giải mẫu)
                     (A different small snippet in the same pattern, traced to the end WITH its output.)

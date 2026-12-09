@@ -97,7 +97,7 @@ public class CourseAnswerPreparationService {
             log.warn("Prompt Guard blocked a likely prompt-injection attempt (courseId={})", safeCourseId);
             CourseRagAnswer blockedAnswer = CourseRagAnswer.builder()
                     .answer("Câu hỏi có dấu hiệu cố gắng ghi đè hướng dẫn hoặc vượt qua cơ chế an toàn nên tôi chưa thể xử lý. "
-                            + "Em hãy gửi câu hỏi học tập cụ thể trong phạm vi môn học nhé.")
+                            + "Bạn hãy gửi câu hỏi học tập cụ thể trong phạm vi môn học nhé.")
                     .confidence(0.0)
                     .sources(List.of())
                     .sourceEvidence(List.of())

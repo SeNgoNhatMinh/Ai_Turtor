@@ -240,6 +240,9 @@ export default function CourseLlmContextTab({ courses, triggerToast }) {
             {testResult.interpretedQuestion ? (
               <p><span>AI hiểu là</span>{testResult.interpretedQuestion}</p>
             ) : null}
+            {testResult.clarification ? (
+              <p><span>AI mở đầu câu trả lời</span>{testResult.clarification}</p>
+            ) : null}
             {testResult.reason ? <p><span>Lý do</span>{testResult.reason}</p> : null}
           </div>
         ) : null}

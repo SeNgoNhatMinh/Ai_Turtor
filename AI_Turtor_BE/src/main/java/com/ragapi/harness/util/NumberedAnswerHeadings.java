@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 public final class NumberedAnswerHeadings {
 
     private static final Pattern FENCE = Pattern.compile("^\\s*```");
-    private static final Pattern HEADING = Pattern.compile("^(#{2,3})[ \\t]+(?:\\d+\\.\\s+)?(.+?)\\s*$");
+    private static final Pattern HEADING = Pattern.compile("^(#{2,3})[ \\t]+(?:\\d+(?:\\.\\d+)*\\.\\s+)*(.+?)\\s*$");
     private static final Set<String> UNNUMBERED = Set.of(
             "kiem tra hieu",
             "understanding check",

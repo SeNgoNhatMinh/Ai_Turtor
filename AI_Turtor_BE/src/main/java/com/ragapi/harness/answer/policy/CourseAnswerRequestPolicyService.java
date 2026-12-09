@@ -56,7 +56,7 @@ public class CourseAnswerRequestPolicyService {
 
         return safeConversationAnswer(
                 "Tôi không thể cung cấp mã nguồn, API key, token, cấu hình nội bộ hoặc thông tin nhạy cảm của hệ thống. "
-                        + "Nếu em cần hỗ trợ học tập, em hãy hỏi về nội dung môn học hoặc gửi đoạn code/lỗi cần được hướng dẫn debug."
+                        + "Nếu bạn cần hỗ trợ học tập, bạn hãy hỏi về nội dung môn học hoặc gửi đoạn code/lỗi cần được hướng dẫn debug."
         );
     }
 
@@ -124,8 +124,8 @@ public class CourseAnswerRequestPolicyService {
         }
         if (StudentChatIntentDetector.isIncompleteOrMeaningless(question)) {
             return safeConversationAnswer(
-                    "Câu hỏi của em chưa hoàn chỉnh hoặc chưa có nội dung học tập cụ thể. "
-                            + "Em hãy nhập đầy đủ chủ đề hoặc câu hỏi trong môn " + courseId
+                    "Câu hỏi của bạn chưa hoàn chỉnh hoặc chưa có nội dung học tập cụ thể. "
+                            + "Bạn hãy nhập đầy đủ chủ đề hoặc câu hỏi trong môn " + courseId
                             + ", ví dụ: \"Giải thích khái niệm ...\" hoặc \"... hoạt động như thế nào?\""
             );
         }
@@ -135,7 +135,7 @@ public class CourseAnswerRequestPolicyService {
         return safeConversationAnswer(
                 "Tôi là người kèm cặp môn " + courseId + ", chỉ hỗ trợ câu hỏi học thuật và nội dung tài liệu môn học. "
                         + "Tôi không trả lời câu hỏi ngoài phạm vi học tập. "
-                        + "Với lịch học, phòng học, điểm số hoặc thông tin lớp, em hãy xem trên hệ thống lớp hoặc hỏi giáo viên/mentor phụ trách."
+                        + "Với lịch học, phòng học, điểm số hoặc thông tin lớp, bạn hãy xem trên hệ thống lớp hoặc hỏi giáo viên/mentor phụ trách."
         );
     }
 
