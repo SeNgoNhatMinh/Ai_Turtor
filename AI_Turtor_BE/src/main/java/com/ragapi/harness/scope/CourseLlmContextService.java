@@ -12,7 +12,6 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -31,7 +30,11 @@ public class CourseLlmContextService {
     public static final int MAX_MARKDOWN_LENGTH = 12_000;
     private static final int DRAFT_SYLLABUS_CHARS = 1_500;
     private static final int MATERIAL_MAP_CHARS = 1_500;
-    private static final Pattern SUB_SECTION = Pattern.compile("^\\s*\\d+\\.\\d+");
+    private static final Pattern DEEP_SECTION = Pattern.compile("^\\s*\\d+\\.\\d+\\.\\d+");
+    /** Where the book itself starts: "1 INTRODUCTION", "Chapter 1.", "Part 1:", "Chương 1", "Bài 1". */
+    private static final Pattern NUMBERED_UNIT = Pattern.compile(
+            "^\\s*(?:(?:chapter|part|unit|lesson|module|chương|chuong|phần|phan|bài|bai)\\s*:?\\s*)?\\d+(?![\\d])",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     /** "10.3 Title", "10 CASE STUDY", "Chapter 3: Title", "Chương 2 - ..." → the chapter number. */
     private static final Pattern CHAPTER_NUMBER = Pattern.compile(
             "^\\s*(?:(?:chapter|chương|chuong)\\s*:?\\s*)?(\\d+)(?![\\d])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
@@ -184,18 +187,32 @@ public class CourseLlmContextService {
             return List.of();
         }
         if (outline == null || outline.isEmpty()) return List.of();
-        int topLevel = outline.stream().mapToInt(ChapterOutlineView::getTocLevel)
-                .filter(level -> level > 0).min().orElse(0);
-        return outline.stream()
-                .filter(view -> topLevel == 0 || view.getTocLevel() == topLevel)
-                .map(ChapterOutlineView::getTitle)
-                .filter(Objects::nonNull)
-                .map(String::trim)
+        return outlineTitles(outline);
+    }
+
+    /**
+     * Front matter (cover, copyright, preface, "who this book is for"...) is everything before
+     * the first numbered chapter or part. Of the rest, the top two TOC levels are kept:
+     * chapters, plus their sections or, in a book split into parts, the chapters of each part.
+     */
+    static List<String> outlineTitles(List<ChapterOutlineView> outline) {
+        int first = 0;
+        while (first < outline.size() && !NUMBERED_UNIT.matcher(safeTitle(outline.get(first))).lookingAt()) first++;
+        List<ChapterOutlineView> body = first < outline.size() ? outline.subList(first, outline.size()) : outline;
+        int topLevel = body.stream().mapToInt(ChapterOutlineView::getTocLevel).min().orElse(0);
+        boolean leveled = body.stream().anyMatch(view -> view.getTocLevel() != topLevel);
+        return body.stream()
+                .filter(view -> view.getTocLevel() <= topLevel + 1)
+                .map(CourseLlmContextService::safeTitle)
                 .filter(title -> !title.isBlank())
-                // Without levels, numbered sub-sections ("1.2", "1.2.3") are not main chapters.
-                .filter(title -> topLevel > 0 || !SUB_SECTION.matcher(title).lookingAt())
+                // Without levels, only the deepest numbering ("1.2.3") is left out.
+                .filter(title -> leveled || !DEEP_SECTION.matcher(title).lookingAt())
                 .distinct()
                 .toList();
+    }
+
+    private static String safeTitle(ChapterOutlineView view) {
+        return view == null || view.getTitle() == null ? "" : view.getTitle().trim();
     }
 
     private static String requireCourseId(String courseId) {

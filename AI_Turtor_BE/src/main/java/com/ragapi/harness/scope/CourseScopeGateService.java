@@ -77,7 +77,7 @@ public class CourseScopeGateService {
 
     private static final String CACHE = "course-scope-gate";
     /** Bump when the prompt or the cached fields change, so old decisions are not reused. */
-    private static final String PROMPT_VERSION = "v12";
+    private static final String PROMPT_VERSION = "v13";
     private static final Duration CACHE_TTL = Duration.ofHours(6);
     private static final ObjectMapper JSON = new ObjectMapper();
     /** Keeps the whole prompt inside the gateway budget (~10,000 characters). */

@@ -41,16 +41,44 @@ class CourseLlmContextServiceTest {
     @Test
     void materialMapListsEveryMainChapterNotTheFirstSubSections() {
         when(chapterOutlineService.suggestChapters("OSG202")).thenReturn(List.of(
-                row("1 INTRODUCTION", 1),
-                row("1.1 WHAT IS AN OPERATING SYSTEM?", 2),
-                row("1.1.1 The Operating System as an Extended Machine", 3),
-                row("2 PROCESSES AND THREADS", 1),
-                row("10 CASE STUDY 1: UNIX, LINUX, AND ANDROID", 1)));
+                row("Cover", 0),
+                row("PREFACE", 0),
+                row("1 INTRODUCTION", 0),
+                row("1.1 WHAT IS AN OPERATING SYSTEM?", 1),
+                row("1.1.1 The Operating System as an Extended Machine", 2),
+                row("2 PROCESSES AND THREADS", 0),
+                row("10 CASE STUDY 1: UNIX, LINUX, AND ANDROID", 0)));
 
         String map = service.materialMap("OSG202");
 
         assertThat(map).contains("2 PROCESSES AND THREADS").contains("10 CASE STUDY 1: UNIX, LINUX, AND ANDROID")
-                .doesNotContain("1.1 WHAT IS");
+                .doesNotContain("1.1.1 The Operating").doesNotContain("Cover").doesNotContain("PREFACE");
+    }
+
+    @Test
+    void chaptersAtTheTopLevelAreKeptNotOnlyTheDeepestRow() {
+        List<String> titles = CourseLlmContextService.outlineTitles(List.of(
+                row("The Java Language Specification", 0),
+                row("Table of Contents", 0),
+                row("Chapter 1. Introduction", 0),
+                row("Chapter 8. Classes", 0),
+                row("Bibliography", 2)));
+
+        assertThat(titles).containsExactly("Chapter 1. Introduction", "Chapter 8. Classes");
+    }
+
+    @Test
+    void aBookSplitIntoPartsListsTheChaptersOfEachPart() {
+        List<String> titles = CourseLlmContextService.outlineTitles(List.of(
+                row("Copyright", 0),
+                row("Introduction", 0),
+                row("Who This Book Is For", 1),
+                row("Part 1: Creating Enterprise Applications", 0),
+                row("Chapter 3: Writing Your First Servlet", 1),
+                row("Creating a Servlet Class", 2)));
+
+        assertThat(titles).containsExactly("Part 1: Creating Enterprise Applications",
+                "Chapter 3: Writing Your First Servlet");
     }
 
     @Test
@@ -81,9 +109,9 @@ class CourseLlmContextServiceTest {
     @Test
     void withoutLevelsNumberedSubSectionsAreLeftOut() {
         when(chapterOutlineService.suggestChapters("OSG202")).thenReturn(List.of(
-                row("Introduction", 0), row("1.2 History", 0), row("Case Study: Linux", 0)));
+                row("1 Introduction", 0), row("1.2.3 History", 0), row("2 Case Study: Linux", 0)));
 
-        assertThat(service.materialMap("OSG202")).contains("Case Study: Linux").doesNotContain("1.2 History");
+        assertThat(service.materialMap("OSG202")).contains("2 Case Study: Linux").doesNotContain("1.2.3 History");
     }
 
     @Test
