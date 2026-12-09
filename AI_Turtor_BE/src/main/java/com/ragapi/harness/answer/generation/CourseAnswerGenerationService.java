@@ -217,6 +217,89 @@ public class CourseAnswerGenerationService {
         }
     }
 
+    /**
+     * What the grounding check found. {@code covered=false}: the material does not teach what was
+     * asked (the answer came from outside knowledge or only says the material lacks it).
+     * {@code unsupported}: sentences of the answer whose facts the material does not state.
+     */
+    public record GroundingVerdict(boolean covered, List<String> unsupported, String raw) {
+        public static GroundingVerdict unchecked(String reason) {
+            return new GroundingVerdict(true, List.of(), reason);
+        }
+    }
+
+    private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
+    private static final int VERIFY_CONTEXT_CHARS = 5_000;
+    private static final int VERIFY_ANSWER_CHARS = 3_000;
+
+    /**
+     * Post-generation check (claim-by-claim verification against the retrieved material): a
+     * second, narrow model call reads the lesson against COURSE MATERIAL CONTEXT. Data comes
+     * first and the instructions last, because the prompt budget trims from the start.
+     * Fails open: an unreadable or failed check changes nothing.
+     */
+    public GroundingVerdict verifyGrounding(String answer, String question, String courseContext) {
+        if (answer == null || answer.isBlank() || courseContext == null || courseContext.isBlank()) {
+            return GroundingVerdict.unchecked("nothing to check");
+        }
+        String raw;
+        try {
+            raw = chatService.generateUtility("""
+                    <course_material>
+                    %s
+                    </course_material>
+                    <student_question>
+                    %s
+                    </student_question>
+                    <tutor_answer>
+                    %s
+                    </tutor_answer>
+
+                    You check a course tutor's answer against the course material above. The tutor may
+                    only teach what the material states; translation into Vietnamese, paraphrase and
+                    simple explanations of material facts are fine.
+                    1. covered: true when the material teaches what the student asks (by meaning, any
+                       language). false when it does not, including when the answer only says the
+                       material lacks the topic, or teaches the topic from outside knowledge.
+                    2. unsupported: copy, word for word, each sentence of tutor_answer that states a
+                       specific fact the material does not state: a product, framework, tool, version,
+                       number, API, person or claim missing from the material. Do not list headings,
+                       questions to the student, or sentences that only rephrase material facts.
+                       Use [] when every fact is in the material.
+                    Return ONLY one JSON object: {"covered": true|false, "unsupported": ["..."]}
+                    """.formatted(
+                    clip(courseContext, VERIFY_CONTEXT_CHARS),
+                    question == null ? "" : clip(question, 600),
+                    clip(answer, VERIFY_ANSWER_CHARS)));
+        } catch (RuntimeException error) {
+            log.warn("Grounding check failed; answer kept unchanged: {}", error.getMessage());
+            return GroundingVerdict.unchecked("check failed: " + error.getMessage());
+        }
+        return parseGroundingVerdict(raw);
+    }
+
+    static GroundingVerdict parseGroundingVerdict(String raw) {
+        if (raw == null) return GroundingVerdict.unchecked("empty check");
+        int start = raw.indexOf('{');
+        int end = raw.lastIndexOf('}');
+        if (start < 0 || end <= start) return GroundingVerdict.unchecked(raw);
+        try {
+            var node = JSON.readTree(raw.substring(start, end + 1));
+            var coveredNode = node.get("covered");
+            if (coveredNode == null || !coveredNode.isBoolean()) return GroundingVerdict.unchecked(raw);
+            List<String> unsupported = new java.util.ArrayList<>();
+            var list = node.get("unsupported");
+            if (list != null && list.isArray()) {
+                list.forEach(item -> {
+                    if (item.isTextual() && !item.asText().isBlank()) unsupported.add(item.asText().strip());
+                });
+            }
+            return new GroundingVerdict(coveredNode.asBoolean(), List.copyOf(unsupported), raw);
+        } catch (Exception error) {
+            return GroundingVerdict.unchecked(raw);
+        }
+    }
+
     private static String clip(String value, int max) {
         if (value == null || value.isBlank()) return "(none)";
         String trimmed = value.strip();

@@ -21,6 +21,7 @@ import com.ragapi.harness.util.NumberedAnswerHeadings;
 import com.ragapi.harness.util.LessonExplanationCompleter;
 import com.ragapi.harness.util.StudentAnswerCompletenessGuard;
 import com.ragapi.harness.util.StudentFacingMessages;
+import com.ragapi.harness.util.UnsupportedSentenceRemover;
 import com.ragapi.harness.aiworker.AiWorkerOrchestrator;
 import com.ragapi.harness.aiworker.AiWorkerTraceService;
 import lombok.RequiredArgsConstructor;
@@ -50,6 +51,10 @@ public class CourseAnswerGenerationStageService {
 
     @Value("${rag.generation.quality-fallback-enabled:false}")
     private boolean qualityFallbackEnabled;
+
+    /** Post-generation check of the answer against the retrieved material (no outside facts). */
+    @Value("${rag.generation.grounding-check-enabled:true}")
+    private boolean groundingCheckEnabled = true;
 
     public CourseRagAnswer generate(CourseAnswerPreparation prepared) {
         CourseAnswerRequest request = prepared.request();
@@ -199,6 +204,29 @@ public class CourseAnswerGenerationStageService {
                     && !(pinnedLesson(request, prepared) && hasTeachableLesson(answer))) {
                 log.warn("Grounded tutor generation ended with an incomplete student answer");
                 return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY, prepared.sourceLabels());
+            }
+            var verdict = groundingCheckEnabled && !workReview
+                    ? generationService.verifyGrounding(answer, prepared.question(), prepared.context())
+                    : null;
+            if (verdict != null) {
+                boolean pinned = pinnedLesson(request, prepared);
+                traceService.recordOutput(traceService.currentTraceId(), "grounding-check",
+                        "Kiểm tra câu trả lời bám tài liệu", "VERIFY_GROUNDING", verdict.raw(), null);
+                if (!verdict.covered() && !pinned) {
+                    // The model answered from outside knowledge, or wrote its own "the material
+                    // lacks this" sentence instead of the marker: hand it to the teacher instead.
+                    log.warn("Grounding check: the material does not cover the question; escalating");
+                    return insufficientMaterial(prepared);
+                }
+                var cleaned = UnsupportedSentenceRemover.remove(answer, verdict.unsupported());
+                if (cleaned.removed() > 0) {
+                    log.warn("Grounding check removed {} sentence(s) the material does not state", cleaned.removed());
+                    if (!hasTeachableBody(cleaned.markdown())) {
+                        if (!pinned) return insufficientMaterial(prepared);
+                    } else {
+                        answer = cleaned.markdown();
+                    }
+                }
             }
             // Apply answer-only guards before appending independent optional worker outputs.
             // Worker 2 owns quizzes and Worker 3 owns deep-study titles — strip W1 copies first.

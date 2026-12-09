@@ -223,6 +223,68 @@ class CourseAnswerGenerationStageServiceTest {
     }
 
     @Test
+    void anAnswerTheMaterialDoesNotCoverGoesToTheTeacherWithoutPracticeOrQuiz() {
+        CourseAnswerGenerationService generationService = mock(CourseAnswerGenerationService.class);
+        CourseAnswerEvidenceService evidenceService = mock(CourseAnswerEvidenceService.class);
+        CourseAnswerResultService resultService = mock(CourseAnswerResultService.class);
+        CourseAnswerGenerationStageService service = new CourseAnswerGenerationStageService(
+                generationService, new CourseAnswerPromptSections(), evidenceService,
+                mock(CanonicalTutorAnswerCacheService.class), resultService, mock(AiWorkerTraceService.class),
+                inlineWorkerOrchestrator());
+        CourseAnswerRequest request = CourseAnswerRequest.builder()
+                .question("microservices là gì").courseId("PRJ301").classId("PRJ301-01")
+                .teachingMode("LESSON_TEACH").build();
+        CourseAnswerPreparation prepared = new CourseAnswerPreparation(request, System.nanoTime(),
+                request.question(), request.courseId(), request.question(), List.of(),
+                "A filter's init method is called when the application starts.", Map.of(), "COURSE_MATERIAL",
+                List.of("PRJ301 material"), 0.9, true, false, false, null);
+        when(generationService.generateWorker1GroundedAnswer(
+                anyString(), eq(request.question()), eq("LESSON_TEACH"), anyString(), eq(null), anyBoolean()))
+                .thenReturn("## Microservices\nMicroservices are built with Spring Boot, Micronaut or Quarkus.");
+        when(generationService.verifyGrounding(anyString(), anyString(), anyString()))
+                .thenReturn(new CourseAnswerGenerationService.GroundingVerdict(false, List.of(), "{}"));
+
+        service.generate(prepared);
+
+        verify(resultService).blocked(contains("chưa đủ nội dung"), eq(0.0), eq(List.of()), anyString());
+        verify(generationService, never()).writeGuidedPractice(anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void sentencesTheMaterialDoesNotStateAreRemoved() {
+        CourseAnswerGenerationService generationService = mock(CourseAnswerGenerationService.class);
+        CourseAnswerEvidenceService evidenceService = mock(CourseAnswerEvidenceService.class);
+        CourseAnswerGenerationStageService service = new CourseAnswerGenerationStageService(
+                generationService, new CourseAnswerPromptSections(), evidenceService,
+                mock(CanonicalTutorAnswerCacheService.class), mock(CourseAnswerResultService.class),
+                mock(AiWorkerTraceService.class), inlineWorkerOrchestrator());
+        CourseAnswerRequest request = CourseAnswerRequest.builder()
+                .question("Start lesson 3").courseId("PRJ301").classId("PRJ301-01")
+                .teachingMode("LESSON_TEACH").build();
+        CourseAnswerPreparation prepared = new CourseAnswerPreparation(request, System.nanoTime(),
+                request.question(), request.courseId(), request.question(), List.of(),
+                "Expression Language replaces scriptlet expressions in JSP pages.", Map.of(), "COURSE_MATERIAL",
+                List.of("PRJ301 material"), 0.9, true, false, false, null);
+        when(generationService.generateWorker1GroundedAnswer(
+                anyString(), eq(request.question()), eq("LESSON_TEACH"), anyString(), eq(null), anyBoolean()))
+                .thenReturn("## Explanation\nExpression Language reads scoped values without embedding Java code. "
+                        + "It was invented by Oracle in 1999 for Quarkus.");
+        when(generationService.verifyGrounding(anyString(), anyString(), anyString()))
+                .thenReturn(new CourseAnswerGenerationService.GroundingVerdict(true,
+                        List.of("It was invented by Oracle in 1999 for Quarkus."), "{}"));
+        when(evidenceService.selectAnswerEvidenceChunks(eq(List.of()), eq(request.question()), anyString()))
+                .thenReturn(List.of());
+        when(evidenceService.buildSourceLabels(eq(List.of()), eq(Map.of()))).thenReturn(List.of());
+        when(evidenceService.buildSourceEvidence(eq(List.of()), eq("PRJ301"), eq(Map.of()), anyString()))
+                .thenReturn(List.of());
+
+        CourseRagAnswer result = service.generate(prepared);
+
+        assertTrue(result.getAnswer().contains("Expression Language reads scoped values"));
+        assertTrue(!result.getAnswer().contains("Quarkus"));
+    }
+
+    @Test
     void highSupportKeepsOneTextbookExampleWithoutAnotherProviderChain() {
         CourseAnswerGenerationService generationService = mock(CourseAnswerGenerationService.class);
         CourseAnswerEvidenceService evidenceService = mock(CourseAnswerEvidenceService.class);

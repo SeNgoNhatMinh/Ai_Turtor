@@ -166,4 +166,16 @@ class CourseAnswerGenerationServiceTest {
         assertTrue(answer.contains("Muốn sort giảm dần theo value"));
         assertTrue(answer.contains("Đáp án: B"));
     }
+
+    @org.junit.jupiter.api.Test
+    void groundingVerdictIsReadFromTheModelJsonAndFailsOpen() {
+        var verdict = CourseAnswerGenerationService.parseGroundingVerdict(
+                "Here: {\"covered\": false, \"unsupported\": [\"Quarkus is fast.\", \"\"]}");
+        assertTrue(!verdict.covered());
+        assertTrue(verdict.unsupported().equals(java.util.List.of("Quarkus is fast.")));
+
+        assertTrue(CourseAnswerGenerationService.parseGroundingVerdict("no json").covered());
+        assertTrue(CourseAnswerGenerationService.parseGroundingVerdict("{\"unsupported\": []}").covered());
+        assertTrue(CourseAnswerGenerationService.parseGroundingVerdict(null).covered());
+    }
 }
