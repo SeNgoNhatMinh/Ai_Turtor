@@ -77,12 +77,12 @@ public class CourseScopeGateService {
 
     private static final String CACHE = "course-scope-gate";
     /** Bump when the prompt or the cached fields change, so old decisions are not reused. */
-    private static final String PROMPT_VERSION = "v13";
+    private static final String PROMPT_VERSION = "v14";
     private static final Duration CACHE_TTL = Duration.ofHours(6);
     private static final ObjectMapper JSON = new ObjectMapper();
     /** Keeps the whole prompt inside the gateway budget (~10,000 characters). */
     private static final int ADMIN_CONTEXT_CHARS = 2_400;
-    private static final int CONTEXT_CHARS = 3_900; // admin text + material chapter list
+    private static final int CONTEXT_CHARS = 3_750; // admin text + material chapter list
     private static final int HISTORY_CHARS = 700;
     private static final int QUESTION_CHARS = 800;
 
@@ -164,7 +164,9 @@ public class CourseScopeGateService {
 
                 A first check judged the student's message above to be outside this course.
                 Check once more, by meaning. Students often name a course concept with an everyday
-                word, a nickname, a mascot or logo, a metaphor or an abbreviation. Could a student
+                word, a nickname, a mascot or logo, a metaphor, an abbreviation, or the translated
+                name of the course's own language, tool or product (the course title names it;
+                translate the word back to English and compare). Could a student
                 of THIS course reasonably mean a concept of the course by this message?
                 - If yes: courseQuestion is the student's question rewritten about that concept, in
                   the course's own terms (about the concept itself, not its nickname or mascot), and
@@ -207,8 +209,10 @@ public class CourseScopeGateService {
                 1. Read the message the way a student OF THIS COURSE would mean it. Everyday
                    words, metaphors, nicknames, mascots and abbreviations can name a course
                    concept. Use the course context (its term notes first, then your general
-                   knowledge of the course field) to find such a reading. If a reasonable
-                   reading exists, the verdict is IN_COURSE.
+                   knowledge of the course field) to find such a reading. A word may also be
+                   the translated name of the course's own language, tool or product (the
+                   course title names it), so translate it back before judging. If a
+                   reasonable reading exists, the verdict is IN_COURSE.
                 2. interpretedQuestion is what the course search runs on. Write it in the
                    course's own terms only; do not keep the everyday word the student used.
                    When a nickname, mascot, logo or metaphor stands for a course concept, ask

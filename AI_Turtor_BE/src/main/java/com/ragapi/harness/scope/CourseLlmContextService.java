@@ -212,7 +212,9 @@ public class CourseLlmContextService {
     }
 
     private static String safeTitle(ChapterOutlineView view) {
-        return view == null || view.getTitle() == null ? "" : view.getTitle().trim();
+        if (view == null || view.getTitle() == null) return "";
+        // PDF bookmarks often carry no-break or zero-width spaces (PRO192: "Chapter", NBSP, "1."), which a regex space misses.
+        return view.getTitle().replaceAll("[\\u00A0\\u2007\\u202F\\u200B\\uFEFF]", " ").trim();
     }
 
     private static String requireCourseId(String courseId) {

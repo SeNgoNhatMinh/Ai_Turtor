@@ -60,8 +60,8 @@ class CourseLlmContextServiceTest {
         List<String> titles = CourseLlmContextService.outlineTitles(List.of(
                 row("The Java Language Specification", 0),
                 row("Table of Contents", 0),
-                row("Chapter 1. Introduction", 0),
-                row("Chapter 8. Classes", 0),
+                row("Chapter 1. Introduction", 0),
+                row("Chapter 8. Classes", 0),
                 row("Bibliography", 2)));
 
         assertThat(titles).containsExactly("Chapter 1. Introduction", "Chapter 8. Classes");
