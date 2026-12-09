@@ -288,6 +288,12 @@ public class AiTraceQueryService {
         row.put("durationMs", doc.get("durationMs"));
         row.put("detail", doc.getString("detail"));
         row.put("outputPreview", doc.getString("outputPreview"));
+        // Events written before the full output was stored only have the 1200-character preview.
+        String fullOutput = doc.getString("output");
+        row.put("output", fullOutput != null ? fullOutput : doc.getString("outputPreview"));
+        row.put("outputTruncated", fullOutput != null
+                ? Boolean.TRUE.equals(doc.getBoolean("outputTruncated"))
+                : doc.getString("outputPreview") != null && doc.getString("outputPreview").endsWith("[truncated]"));
         row.put("createdAt", iso(doc.getDate("createdAt")));
         return row;
     }

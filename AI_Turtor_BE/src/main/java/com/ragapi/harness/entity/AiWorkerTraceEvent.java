@@ -26,5 +26,9 @@ public class AiWorkerTraceEvent {
     private Long durationMs;
     private String detail;
     private String outputPreview;
+    /** Full generated text (redacted, capped) for the admin trace detail; older events only have the preview. */
+    private String output;
+    /** True when {@link #output} was cut at the storage cap. */
+    private Boolean outputTruncated;
     private LocalDateTime createdAt;
 }

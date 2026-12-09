@@ -3,7 +3,10 @@ import { useQuery } from '@tanstack/react-query';
 import { Alert, Descriptions, Drawer, Skeleton, Tag, Typography } from 'antd';
 import { adminAiLogsApi } from '../../../services/adminAiLogsApi';
 import TraceId from './TraceId';
+import TraceOutput from './TraceOutput';
 import {
+  CONTENT_RECORD_IDS,
+  contentRecord,
   formatClock,
   formatDay,
   formatDuration,
@@ -69,7 +72,10 @@ function buildTimeline(trace) {
     status: event.status,
     detail: event.detail,
     durationMs: String(event.status || '').toUpperCase() === 'STARTED' ? null : event.durationMs,
-    output: event.outputPreview,
+    // The question and the final answer are read in "Hỏi & đáp"; the timeline only marks when they happened.
+    output: ['request', 'final-answer'].includes(event.workerId) ? null : (event.output || event.outputPreview),
+    outputTruncated: Boolean(event.outputTruncated),
+    contentRecord: CONTENT_RECORD_IDS.includes(event.workerId),
   }));
   const harnessItems = (trace.harnessLogs || []).map((log) => ({
     key: `h-${log.id}`,
@@ -101,6 +107,8 @@ export default function TraceDetailDrawer({ traceId, onClose }) {
   const trace = query.data;
   const spans = useMemo(() => workerSpans(trace?.events || [], trace?.startedAt), [trace]);
   const timeline = useMemo(() => (trace ? buildTimeline(trace) : []), [trace]);
+  const question = useMemo(() => contentRecord(trace?.events, 'request'), [trace]);
+  const finalAnswer = useMemo(() => contentRecord(trace?.events, 'final-answer'), [trace]);
   const problems = timeline.filter((item) => ['FAILED', 'ERROR', 'REJECTED', 'TIMED_OUT'].includes(String(item.status || '').toUpperCase()));
 
   return (
@@ -170,6 +178,37 @@ export default function TraceDetailDrawer({ traceId, onClose }) {
             )}
           </Descriptions>
 
+          <section>
+            <Title level={5} className="trace-drawer__heading">Hỏi &amp; đáp</Title>
+            {question || finalAnswer ? (
+              <div className="trace-qa">
+                {question && (
+                  <div className="trace-qa__question">
+                    <Text type="secondary">Câu hỏi đưa vào tutor</Text>
+                    <p>{question.text}</p>
+                  </div>
+                )}
+                {finalAnswer ? (
+                  <div>
+                    <Text type="secondary">Câu trả lời gửi sinh viên</Text>
+                    <TraceOutput text={finalAnswer.text} truncated={finalAnswer.truncated} />
+                  </div>
+                ) : (
+                  <Alert
+                    type="info"
+                    showIcon
+                    message="Không có câu trả lời bài giảng"
+                    description="Yêu cầu này dừng trước khi ghép câu trả lời: bị từ chối, lấy từ cache, chuyển mentor hoặc lỗi. Xem dòng sự kiện bên dưới."
+                  />
+                )}
+              </div>
+            ) : (
+              <Text type="secondary">
+                Trace này ghi trước khi hệ thống lưu câu hỏi và câu trả lời cuối. Output thô của từng worker vẫn có ở dòng sự kiện.
+              </Text>
+            )}
+          </section>
+
           {spans.length > 0 && (
             <section>
               <Title level={5} className="trace-drawer__heading">Worker</Title>
@@ -196,8 +235,12 @@ export default function TraceDetailDrawer({ traceId, onClose }) {
                       {item.detail && <Text type="secondary" className="trace-timeline__detail">{item.detail}</Text>}
                       {item.output && (
                         <details className="trace-timeline__output">
-                          <summary>Xem output đã sinh</summary>
-                          <pre>{item.output}</pre>
+                          <summary>
+                            {item.contentRecord ? 'Xem nội dung' : 'Xem output thô của worker'}
+                            <span className="trace-num"> · {item.output.length.toLocaleString('vi-VN')} ký tự</span>
+                            {item.outputTruncated && <Tag color="warning" className="trace-timeline__cut">bị cắt</Tag>}
+                          </summary>
+                          <TraceOutput text={item.output} truncated={item.outputTruncated} defaultView="raw" />
                         </details>
                       )}
                     </div>

@@ -50,11 +50,13 @@ public class AiWorkerTraceService {
         }
     }
 
-    /** Persist a bounded output excerpt so admins can inspect what each worker generated. */
+    /** Persist what a worker generated so admins can read it in full from the trace detail. */
     public void recordOutput(String traceId, String workerId, String workerName, String stage,
                              String output, Long durationMs) {
         if (traceId == null || traceId.isBlank() || output == null || output.isBlank()) return;
         try {
+            String redacted = redact(output);
+            boolean truncated = redacted.length() > OUTPUT_MAX_CHARS;
             mongoTemplate.save(AiWorkerTraceEvent.builder()
                     .traceId(traceId)
                     .workerId(workerId)
@@ -63,19 +65,27 @@ public class AiWorkerTraceService {
                     .status("OUTPUT")
                     .model("active-provider-chain")
                     .durationMs(durationMs)
-                    .detail("Generated output excerpt; truncated for admin observability")
-                    .outputPreview(safeOutputPreview(output))
+                    .detail(truncated ? "Generated output; cut at " + OUTPUT_MAX_CHARS + " characters" : null)
+                    .outputPreview(cut(redacted, PREVIEW_MAX_CHARS))
+                    .output(truncated ? redacted.substring(0, OUTPUT_MAX_CHARS) : redacted)
+                    .outputTruncated(truncated)
                     .createdAt(LocalDateTime.now())
                     .build());
         } catch (Exception exception) {
-            log.warn("Could not persist AI worker output preview (worker={}, type={})",
+            log.warn("Could not persist AI worker output (worker={}, type={})",
                     workerId, exception.getClass().getSimpleName());
         }
     }
 
-    private String safeOutputPreview(String output) {
-        String normalized = output.replaceAll("(?i)(api[_ -]?key|authorization|bearer)\\s*[:=]?\\s*\\S+", "$1=[REDACTED]");
-        return normalized.length() > 1200 ? normalized.substring(0, 1200) + "… [truncated]" : normalized;
+    private static final int PREVIEW_MAX_CHARS = 1200;
+    private static final int OUTPUT_MAX_CHARS = 20_000;
+
+    private static String redact(String text) {
+        return text.replaceAll("(?i)(api[_ -]?key|authorization|bearer)\\s*[:=]?\\s*\\S+", "$1=[REDACTED]");
+    }
+
+    private static String cut(String text, int max) {
+        return text.length() > max ? text.substring(0, max) + "… [truncated]" : text;
     }
     public List<AiWorkerTraceEvent> recent(int limit) {
         Query query = new Query().with(Sort.by(Sort.Direction.DESC, "createdAt"))
