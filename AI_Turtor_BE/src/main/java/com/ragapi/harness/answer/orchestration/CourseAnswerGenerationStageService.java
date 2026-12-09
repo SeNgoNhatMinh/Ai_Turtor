@@ -7,6 +7,7 @@ import com.ragapi.service.chat.ChatGenerationGate;
 import com.ragapi.harness.answer.generation.CourseAnswerGenerationService;
 import com.ragapi.harness.answer.policy.CourseAnswerRequestPolicyService;
 import com.ragapi.harness.answer.generation.CourseAnswerPromptSections;
+import com.ragapi.harness.util.AnswerSourceSection;
 import com.ragapi.harness.util.NumberedTitlePrompt;
 import com.ragapi.harness.util.TutorAddress;
 import com.ragapi.harness.answer.generation.SupportLevelPrompt;
@@ -203,6 +204,8 @@ public class CourseAnswerGenerationStageService {
             answerBody = stripSection(answerBody, "kiểm tra hiểu");
             answerBody = stripSection(answerBody, "understanding check");
             answerBody = stripSection(answerBody, "quiz tự luyện");
+            // Citations come from retrieval, not from the model: an invented source is never shown.
+            answerBody = AnswerSourceSection.replace(answerBody, prepared.sourceLabels());
             if (!hasTeachableBody(answerBody)) {
                 // Never deliver a quiz-only answer: Worker 1 produced no lesson to check.
                 log.warn("Worker 1 produced headings without a teachable body; refusing to deliver a quiz-only answer");

@@ -897,7 +897,8 @@ class TutorQueryTurn {
                 String scopeHint = "- The student's question, in course terms, is: \"" + state.scopedQuestion
                         + "\". Teach exactly that from the course material. A sentence above the answer "
                         + "already links the student's own wording to this topic: do not repeat it, do not "
-                        + "discuss the student's original wording, and never say the material lacks it.";
+                        + "discuss the student's original wording. Every fact must come from COURSE MATERIAL CONTEXT; "
+                        + "when the material cannot teach it, follow MATERIAL COVERAGE instead of using outside knowledge.";
                 learnerContext = learnerContext.isBlank() ? scopeHint : scopeHint + "\n" + learnerContext;
             }
             boolean courseGreeting = IntentClassifierService.MODE_CURRICULUM.equals(state.routingMode);

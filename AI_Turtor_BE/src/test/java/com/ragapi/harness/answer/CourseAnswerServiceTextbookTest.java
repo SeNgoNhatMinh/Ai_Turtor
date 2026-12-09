@@ -175,7 +175,8 @@ class CourseAnswerServiceTextbookTest {
 
         CourseRagAnswer answer = service.askWithConfidenceFromTextbook("PRO la gi?", "PRJ301", null);
 
-        assertEquals("Theo giao trinh, PRO la he dieu hanh thoi gian thuc.", answer.getAnswer());
+        assertTrue(answer.getAnswer().startsWith("Theo giao trinh, PRO la he dieu hanh thoi gian thuc.\n"));
+        assertTrue(answer.getAnswer().contains("## Nguồn tài liệu đã dùng"));
         assertFalse(answer.getEscalationRecommended());
         verify(vectorService).searchTextbookWithScores(anyString(), eq("PRJ301"), isNull());
         verify(vectorService, never()).searchWithScores(anyString(), anyString(), any());

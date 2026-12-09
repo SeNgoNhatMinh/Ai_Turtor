@@ -77,7 +77,7 @@ public class CourseScopeGateService {
 
     private static final String CACHE = "course-scope-gate";
     /** Bump when the prompt or the cached fields change, so old decisions are not reused. */
-    private static final String PROMPT_VERSION = "v7";
+    private static final String PROMPT_VERSION = "v8";
     private static final Duration CACHE_TTL = Duration.ofHours(6);
     private static final ObjectMapper JSON = new ObjectMapper();
     /** Keeps the whole prompt inside the gateway budget (~10,000 characters). */
@@ -132,7 +132,10 @@ public class CourseScopeGateService {
                    reading exists, the verdict is IN_COURSE.
                 2. interpretedQuestion is what the course search runs on. Write it in the
                    course's own terms only; do not keep the everyday word the student used.
-                   When the message is already in course terms, repeat it unchanged.
+                   When a nickname, mascot, logo or metaphor stands for a course concept, ask
+                   about the concept itself (what the course teaches), never about the
+                   nickname, mascot or logo. When the message is already in course terms,
+                   repeat it unchanged.
                 3. Follow-ups of the recent chat are IN_COURSE when the chat is about the course;
                    interpretedQuestion then states the full question the follow-up asks.
                 4. Questions on the course topics, its tools, its exercises or its exam

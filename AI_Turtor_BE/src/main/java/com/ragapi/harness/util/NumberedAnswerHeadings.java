@@ -15,7 +15,9 @@ import java.util.regex.Pattern;
 public final class NumberedAnswerHeadings {
 
     private static final Pattern FENCE = Pattern.compile("^\\s*```");
-    private static final Pattern HEADING = Pattern.compile("^(#{2,3})[ \\t]+(?:\\d+(?:\\.\\d+)*\\.\\s+)*(.+?)\\s*$");
+    private static final Pattern HEADING = Pattern.compile("^(#{2,3})[ \\t]+(.+?)\\s*$");
+    private static final Pattern WRAPPED = Pattern.compile("^(\\*\\*|__|\\*|_)(.+)\\1$");
+    private static final Pattern LEADING_NUMBER = Pattern.compile("^\\d+(?:\\.\\d+)*[.)]\\s+");
     private static final Set<String> UNNUMBERED = Set.of(
             "kiem tra hieu",
             "understanding check",
@@ -55,9 +57,15 @@ public final class NumberedAnswerHeadings {
             if (FENCE.matcher(line).find()) inFence = !inFence;
             if (!inFence) {
                 Matcher heading = HEADING.matcher(line);
-                if (heading.matches() && !unnumbered(heading.group(2))) {
-                    index++;
-                    line = heading.group(1) + " " + index + ". " + heading.group(2).trim();
+                if (heading.matches()) {
+                    // The model's own numbers (also inside **bold**) are dropped; the count is ours.
+                    String title = title(heading.group(2));
+                    if (unnumbered(title)) {
+                        line = heading.group(1) + " " + title;
+                    } else {
+                        index++;
+                        line = heading.group(1) + " " + index + ". " + title;
+                    }
                 }
             }
             if (lineIndex > 0) out.append('\n');
@@ -87,10 +95,29 @@ public final class NumberedAnswerHeadings {
     }
 
     private static boolean unnumbered(String title) {
-        String key = TextSanitizer.normalizeAccentInsensitive(title)
+        return UNNUMBERED.contains(key(title));
+    }
+
+    /** Heading text without wrapping bold/italic markers and without leading "1." / "2.1." / "3)" numbers. */
+    public static String title(String raw) {
+        String title = raw == null ? "" : raw.trim();
+        String previous;
+        do {
+            previous = title;
+            Matcher wrapped = WRAPPED.matcher(title);
+            if (wrapped.matches()) title = wrapped.group(2).trim();
+            title = LEADING_NUMBER.matcher(title).replaceFirst("").trim();
+        } while (!title.equals(previous));
+        return title;
+    }
+
+    /** Accent-free, lower-case form of a heading title, for comparing section names. */
+    public static String key(String title) {
+        return TextSanitizer.normalizeAccentInsensitive(title(title))
+                .replace('đ', 'd')
                 .toLowerCase(Locale.ROOT)
                 .replaceAll("\\s+", " ")
+                .replaceAll("[:：]\\s*$", "")
                 .trim();
-        return UNNUMBERED.contains(key);
     }
 }
