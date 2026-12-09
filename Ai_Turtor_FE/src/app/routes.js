@@ -68,6 +68,7 @@ export const appRoutes = [
   { role: 'admin', tab: 'admin-academic-import', path: '/admin/academic/import', navigationPath: true },
   { role: 'admin', tab: 'admin-academic-materials', path: '/admin/academic/materials', navigationPath: true },
   { role: 'admin', tab: 'admin-academic-curriculum', path: '/admin/academic/curriculum', navigationPath: true },
+  { role: 'admin', tab: 'admin-academic-ai-context', path: '/admin/academic/ai-context', navigationPath: true },
   { role: 'admin', tab: 'admin-ai-logs-providers', path: '/admin/ai-logs/providers', navigationPath: true },
   { role: 'admin', tab: 'admin-ai-logs-stats', path: '/admin/ai-logs/runtime', navigationPath: true },
   { role: 'admin', tab: 'admin-ai-logs-history', path: '/admin/ai-logs/history', navigationPath: true },

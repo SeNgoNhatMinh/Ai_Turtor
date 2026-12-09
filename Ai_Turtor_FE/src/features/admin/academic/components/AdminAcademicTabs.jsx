@@ -4,6 +4,7 @@ import AsyncState from '../../../../components/common/AsyncState';
 const ClassSectionsTab = lazy(() => import('./ClassSectionsTab'));
 const CourseMaterialsTab = lazy(() => import('./CourseMaterialsTab'));
 const CurriculumGuideTab = lazy(() => import('./CurriculumGuideTab'));
+const CourseLlmContextTab = lazy(() => import('./CourseLlmContextTab'));
 const CoursesTab = lazy(() => import('./CoursesTab'));
 const StudentEnrollmentsTab = lazy(() => import('./StudentEnrollmentsTab'));
 const StudentImportTab = lazy(() => import('./StudentImportTab'));
@@ -19,6 +20,7 @@ const SECTION_ITEM_KEY = {
   import: 'student-import',
   materials: 'materials',
   curriculum: 'curriculum-guide',
+  'ai-context': 'ai-context',
 };
 
 export default function AdminAcademicTabs({
@@ -154,6 +156,15 @@ export default function AdminAcademicTabs({
       children: (
         <Suspense fallback={<TabFallback />}>
           <CurriculumGuideTab courses={academic.courses} triggerToast={triggerToast} />
+        </Suspense>
+      ),
+    },
+    {
+      key: 'ai-context',
+      label: 'Ngữ cảnh AI theo môn',
+      children: (
+        <Suspense fallback={<TabFallback />}>
+          <CourseLlmContextTab courses={academic.courses} triggerToast={triggerToast} />
         </Suspense>
       ),
     },

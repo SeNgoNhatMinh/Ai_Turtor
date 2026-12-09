@@ -1,0 +1,80 @@
+package com.ragapi.harness.scope;
+
+import com.ragapi.entity.Course;
+import com.ragapi.entity.CourseLlmContext;
+import com.ragapi.harness.curriculum.ChapterOutlineService;
+import com.ragapi.repository.CourseLlmContextRepository;
+import com.ragapi.repository.CourseRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class CourseLlmContextServiceTest {
+
+    @Mock CourseLlmContextRepository repository;
+    @Mock CourseRepository courseRepository;
+    @Mock ChapterOutlineService chapterOutlineService;
+    @InjectMocks CourseLlmContextService service;
+
+    private static Course course() {
+        return Course.builder().courseId("PRJ301").courseName("Java Web Application Development")
+                .description("Servlet, JSP, MVC and session management.").build();
+    }
+
+    @Test
+    void draftComesFromTheSyllabusUntilTheAdminSavesOne() {
+        when(courseRepository.findByCourseId("PRJ301")).thenReturn(Optional.of(course()));
+        when(repository.findByCourseId("PRJ301")).thenReturn(Optional.empty());
+        when(chapterOutlineService.suggestChapters("PRJ301")).thenReturn(List.of());
+
+        var view = service.view("PRJ301");
+
+        assertThat(view.saved()).isFalse();
+        assertThat(view.markdown())
+                .contains("PRJ301 — Java Web Application Development")
+                .contains("Servlet, JSP, MVC")
+                .contains("## Ngoài phạm vi");
+    }
+
+    @Test
+    void savedMarkdownWinsOverTheDraft() {
+        when(courseRepository.findByCourseId("PRJ301")).thenReturn(Optional.of(course()));
+        when(repository.findByCourseId("PRJ301")).thenReturn(Optional.of(
+                CourseLlmContext.builder().courseId("PRJ301").markdown("# Ngữ cảnh do admin viết").build()));
+
+        var view = service.view("PRJ301");
+
+        assertThat(view.saved()).isTrue();
+        assertThat(view.markdown()).isEqualTo("# Ngữ cảnh do admin viết");
+    }
+
+    @Test
+    void emptyOrUnknownCourseIsRejected() {
+        assertThatThrownBy(() -> service.save("PRJ301", "   ", "admin"))
+                .isInstanceOf(IllegalArgumentException.class);
+        when(courseRepository.findByCourseId("NOPE")).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.save("NOPE", "# x", "admin"))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void tooLongMarkdownIsRejected() {
+        String text = "x".repeat(CourseLlmContextService.MAX_MARKDOWN_LENGTH + 1);
+        assertThatThrownBy(() -> service.save("PRJ301", text, "admin"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+}

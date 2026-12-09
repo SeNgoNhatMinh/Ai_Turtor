@@ -89,6 +89,14 @@ public class TutorQueryService {
     /** Optional: picks the primary teaching strategy per student from measured evidence. */
     com.ragapi.harness.behavior.StrategyExperimentService strategyExperiments;
 
+    /** Optional: the course-context layer that keeps off-course questions away from RAG. */
+    com.ragapi.harness.scope.CourseScopeGateService courseScopeGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setCourseScopeGate(com.ragapi.harness.scope.CourseScopeGateService courseScopeGate) {
+        this.courseScopeGate = courseScopeGate;
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setStrategyExperiments(com.ragapi.harness.behavior.StrategyExperimentService strategyExperiments) {
         this.strategyExperiments = strategyExperiments;

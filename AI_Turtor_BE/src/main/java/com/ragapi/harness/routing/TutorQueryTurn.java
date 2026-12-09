@@ -30,6 +30,8 @@ import com.ragapi.harness.util.HarnessRouting;
 import com.ragapi.harness.util.LearningPathParser;
 import com.ragapi.harness.answer.policy.CourseAnswerRequestPolicyService;
 import com.ragapi.harness.util.StudentChatIntentDetector;
+import com.ragapi.harness.util.HarnessRoutePolicy;
+import com.ragapi.harness.scope.CourseScopeGateService;
 import com.ragapi.harness.util.StudentFacingMessages;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
@@ -600,6 +602,7 @@ class TutorQueryTurn {
                     state.intent.setRoutingStrategy("GUIDED_LESSON");
                 }
             }
+            applyCourseScope(state, finishedWorkReview);
             log.info("Tutor routing decision: worker={}, harnessMode={}, subIntent={}, strategy={}, confidence={}, improvePlanId={}, planItemId={}",
                     state.routingMode, request.getHarnessMode(), state.intent.getSubIntent(),
                     state.intent.getRoutingStrategy(), state.intent.getConfidence(),
@@ -617,6 +620,54 @@ class TutorQueryTurn {
             }
 
         return null;
+    }
+
+    /**
+     * Context layer: the LLM reads the admin-written course context and decides
+     * by meaning whether a student question belongs to this course. Off-course
+     * questions are refused here, before retrieval and before any mentor ticket;
+     * course questions keep their course reading for retrieval and the answer.
+     * Lesson flows, quiz grading and app-sent prompts are already course-bound.
+     */
+    private void applyCourseScope(TurnState state, boolean finishedWorkReview) {
+        if (queries.courseScopeGate == null
+                || !IntentClassifierService.MODE_RAG.equals(state.routingMode)
+                || state.intent == null
+                || !state.persistTurn
+                || state.guidedLesson
+                || state.provenanceIntent != null
+                || finishedWorkReview
+                || queries.isUnderstandingRemediation(state.question)
+                || StudentChatIntentDetector.isLessonStart(state.question)
+                || StudentChatIntentDetector.isLessonDeepPath(state.question)
+                || StudentChatIntentDetector.isLessonDeepTeach(state.question)
+                || com.ragapi.harness.memory.LearningMemoryText.isAppGeneratedPrompt(state.question)) {
+            return;
+        }
+        CourseScopeGateService.ScopeDecision decision;
+        try {
+            decision = queries.courseScopeGate.assess(state.courseId, state.question, state.recentHistoryContext);
+        } catch (RuntimeException error) {
+            log.warn("Course scope gate failed; keeping the normal route: {}", error.getMessage());
+            return;
+        }
+        if (decision.outOfScope()) {
+            HarnessRoutePolicy.forceRefuse(state.intent);
+            state.intent.setRoutingStrategy("COURSE_SCOPE_GATE");
+            state.intent.setReason(decision.reason() == null || decision.reason().isBlank()
+                    ? "Outside the course scope" : decision.reason());
+            state.routingMode = IntentClassifierService.MODE_REFUSE;
+            state.scopeRefusal = outOfScopeMessage(state.courseId);
+            return;
+        }
+        state.scopedQuestion = decision.rewrittenQuestion(state.question);
+    }
+
+    static String outOfScopeMessage(String courseId) {
+        return "Câu hỏi này nằm ngoài phạm vi môn " + courseId + ", nên mình không trả lời để tránh "
+                + "đưa thông tin không có trong tài liệu môn học.\n\n"
+                + "Mình chỉ hỗ trợ nội dung của môn " + courseId
+                + ": khái niệm, bài học, bài tập và lỗi code trong môn. Em hãy đặt câu hỏi liên quan tới môn học nhé.";
     }
 
     private void chooseAnswer(TurnState state, AiQueryRequest request) throws IOException {
@@ -767,8 +818,25 @@ class TutorQueryTurn {
                             : learnerContext + "\n" + followUpHint;
                 }
             }
+            // The question the answer is built for: the course reading when the scope gate made one.
+            String askQuestion = state.scopedQuestion == null ? state.question : state.scopedQuestion;
+            if (state.scopedQuestion != null) {
+                String scopeHint = "- Course reading of the student's wording: \"" + state.question
+                        + "\" means \"" + state.scopedQuestion + "\" in this course. Answer that, "
+                        + "and say the link in one short sentence first.";
+                learnerContext = learnerContext.isBlank() ? scopeHint : scopeHint + "\n" + learnerContext;
+            }
             boolean courseGreeting = IntentClassifierService.MODE_CURRICULUM.equals(state.routingMode);
-            if (courseGreeting) {
+            if (state.scopeRefusal != null) {
+                state.ragAnswer = CourseRagAnswer.builder()
+                        .answer(state.scopeRefusal)
+                        .confidence(1.0)
+                        .sources(List.of())
+                        .sourceEvidence(List.of())
+                        .groundingType("NONE")
+                        .escalationRecommended(false)
+                        .build();
+            } else if (courseGreeting) {
                 state.intent.setMode(IntentClassifierService.MODE_CURRICULUM);
                 state.intent.setSubIntent(IntentClassifierService.MODE_CURRICULUM);
                 state.intent.setRequiresCourseMaterial(false);
@@ -782,30 +850,30 @@ class TutorQueryTurn {
                         .build();
             } else if (refuseWorker) {
                 state.ragAnswer = queries.courseAnswerService.answerTutorInteraction(
-                        state.question, state.courseId, state.intent.getSubIntent(),
+                        askQuestion, state.courseId, state.intent.getSubIntent(),
                         state.pedagogicalContext, learnerContext, state.recentHistoryContext);
             } else if (sharedAnswer) {
                 state.ragAnswer = state.strategyChoice == null
                         ? queries.courseAnswerService.askWithConfidence(
-                                state.question, state.courseId, state.classId, teachingMode, null)
+                                askQuestion, state.courseId, state.classId, teachingMode, null)
                         : queries.courseAnswerService.askSharedWithStrategy(
-                                state.question, state.courseId, state.classId, teachingMode,
+                                askQuestion, state.courseId, state.classId, teachingMode,
                                 state.strategyChoice.code(), primaryStrategyBlock(state.strategyChoice));
             } else if (state.provenanceIntent != null) {
                 state.ragAnswer = queries.courseAnswerService.askWithImprovePlanContext(
-                        state.question, state.courseId, state.classId, state.pedagogicalContext, learnerContext,
+                        askQuestion, state.courseId, state.classId, state.pedagogicalContext, learnerContext,
                         state.provenanceIntent, teachingPlan);
             } else if ("LEARNING_PATH".equalsIgnoreCase(teachingMode)
                     || StudentChatIntentDetector.isTopiclessStudyRequest(state.question)) {
                 state.ragAnswer = queries.courseAnswerService.retrieveLearningPath(
-                        state.question, state.courseId, state.classId, state.pedagogicalContext, learnerContext, retrievalHint);
+                        askQuestion, state.courseId, state.classId, state.pedagogicalContext, learnerContext, retrievalHint);
             } else if (teachingPlan != null || !state.pedagogicalContext.isBlank() || !learnerContext.isBlank()) {
                 state.ragAnswer = queries.courseAnswerService.askWithPersonalizedTutorContext(
-                        state.question, state.courseId, state.classId, state.pedagogicalContext, learnerContext,
+                        askQuestion, state.courseId, state.classId, state.pedagogicalContext, learnerContext,
                         teachingMode, retrievalHint, teachingPlan);
             } else {
                 state.ragAnswer = queries.courseAnswerService.askWithConfidence(
-                        state.question, state.courseId, state.classId, teachingMode, retrievalHint);
+                        askQuestion, state.courseId, state.classId, teachingMode, retrievalHint);
             }
             state.answer = state.ragAnswer.getAnswer();
             state.lessonSuggestions = courseGreeting
@@ -1055,5 +1123,9 @@ class TutorQueryTurn {
         String answer;
         List<SuggestionItem> lessonSuggestions;
         CourseRagAnswer ragAnswer;
+        /** Set when the course scope gate refused the question as off-course. */
+        String scopeRefusal;
+        /** The course reading of the question ("chim cánh cụt" → Linux) when it differs. */
+        String scopedQuestion;
     }
 }

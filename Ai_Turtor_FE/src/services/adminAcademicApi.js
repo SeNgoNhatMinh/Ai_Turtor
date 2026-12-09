@@ -170,6 +170,32 @@ export const adminAcademicApi = {
     });
   },
 
+  async getCourseLlmContext(courseId) {
+    return request(`${API_BASE_URL}/admin/courses/${encodePath(courseId)}/llm-context`);
+  },
+
+  async saveCourseLlmContext(courseId, markdown) {
+    return request(`${API_BASE_URL}/admin/courses/${encodePath(courseId)}/llm-context`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ markdown }),
+    });
+  },
+
+  async resetCourseLlmContext(courseId) {
+    return request(`${API_BASE_URL}/admin/courses/${encodePath(courseId)}/llm-context`, {
+      method: 'DELETE',
+    });
+  },
+
+  async testCourseScope(courseId, question) {
+    return request(`${API_BASE_URL}/admin/courses/${encodePath(courseId)}/llm-context/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question }),
+    });
+  },
+
   async downloadStudentImportTemplate() {
     return blobRequest(`${API_BASE_URL}/admin/class-sections/students/import/template.xlsx`);
   },

@@ -1,0 +1,25 @@
+.course-llm-context { display: grid; gap: 16px; }
+.course-llm-context__intro { margin: 0 0 14px; color: #475569; font-size: .86rem; line-height: 1.6; }
+.course-llm-context__alert { margin-bottom: 12px; }
+.course-llm-context__status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.course-llm-context__status .ant-tag { margin: 0; }
+.course-llm-context__count { margin-left: auto; color: #94a3b8; font-size: .76rem; }
+.course-llm-context__mode { display: inline-flex; align-items: center; gap: 5px; }
+.course-llm-context__preview {
+  min-height: 320px; max-height: 560px; overflow: auto; padding: 14px 18px;
+  border: 1px solid #e2e8f0; border-radius: 10px; background: #fff;
+}
+.course-llm-context__actions { margin-top: 12px; }
+.course-llm-context__test-input { display: flex; width: 100%; }
+.course-llm-context__test-input .ant-input { flex: 1; }
+.course-llm-context__samples { margin-top: 10px; }
+.course-llm-context__hint { margin: 10px 0 0; color: #a16207; font-size: .78rem; }
+.course-llm-context__result { display: grid; gap: 6px; margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: #f8fafc; }
+.course-llm-context__result .ant-tag { justify-self: start; margin: 0; }
+.course-llm-context__result p { margin: 0; color: #334155; font-size: .84rem; line-height: 1.55; }
+.course-llm-context__result p > span { display: block; color: #94a3b8; font-size: .7rem; font-weight: 700; }
+
+:is(.app-container.dark, body.theme-dark) .course-llm-context__intro,
+:is(.app-container.dark, body.theme-dark) .course-llm-context__result p { color: #cbd5e1; }
+:is(.app-container.dark, body.theme-dark) .course-llm-context__preview { border-color: #344054; background: #111827; }
+:is(.app-container.dark, body.theme-dark) .course-llm-context__result { background: #182131; }

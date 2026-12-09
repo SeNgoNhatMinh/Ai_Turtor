@@ -1,0 +1,120 @@
+package com.ragapi.harness.scope;
+
+import com.ragapi.harness.util.PromptTokenBudget;
+import com.ragapi.service.cache.SharedRedisCacheService;
+import com.ragapi.service.llm.OpenRouterChatService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class CourseScopeGateServiceTest {
+
+    @Mock OpenRouterChatService chatService;
+    @Mock CourseLlmContextService contextService;
+    @Mock SharedRedisCacheService cache;
+    @InjectMocks CourseScopeGateService gate;
+
+    private static final String OSG_CONTEXT = """
+            # Ngữ cảnh môn OSG202 — Hệ điều hành
+            ## Cách hiểu từ ngữ trong môn
+            - "chim cánh cụt" = Tux, linh vật của Linux
+            """;
+
+    @BeforeEach
+    void setUp() {
+        lenient().when(contextService.version(anyString())).thenReturn("v1");
+        lenient().when(cache.get(anyString(), anyString(), eq(CourseScopeGateService.ScopeDecision.class)))
+                .thenReturn(Optional.empty());
+    }
+
+    @Test
+    void courseNicknameIsReadInCourseTerms() {
+        when(contextService.promptContext("OSG202")).thenReturn(OSG_CONTEXT);
+        when(chatService.generateUtility(anyString())).thenReturn("""
+                {"verdict":"IN_COURSE","interpretedQuestion":"Linux (linh vật chim cánh cụt Tux) là gì?","reason":"Biệt danh của Linux"}
+                """);
+
+        var decision = gate.assess("OSG202", "chim cánh cụt là gì?", "");
+
+        assertThat(decision.outOfScope()).isFalse();
+        assertThat(decision.rewrittenQuestion("chim cánh cụt là gì?")).contains("Linux");
+        verify(cache).putGrouped(eq("course-scope-gate"), anyString(), eq("OSG202"), eq(decision), any());
+    }
+
+    @Test
+    void unrelatedQuestionIsOutOfScopeWithoutRewrite() {
+        when(contextService.promptContext("PRJ301")).thenReturn("# PRJ301 — Java Web");
+        when(chatService.generateUtility(anyString())).thenReturn(
+                "```json\n{\"verdict\":\"OUT_OF_SCOPE\",\"interpretedQuestion\":\"\",\"reason\":\"Không liên quan Java Web\"}\n```");
+
+        var decision = gate.assess("PRJ301", "cá koi là gì", "");
+
+        assertThat(decision.outOfScope()).isTrue();
+        assertThat(decision.rewrittenQuestion("cá koi là gì")).isNull();
+    }
+
+    @Test
+    void modelOutageKeepsTheNormalRouteAndIsNotCached() {
+        when(contextService.promptContext("PRJ301")).thenReturn("# PRJ301");
+        when(chatService.generateUtility(anyString())).thenReturn(null);
+
+        var decision = gate.assess("PRJ301", "Servlet là gì?", "");
+
+        assertThat(decision.verdict()).isEqualTo(CourseScopeGateService.Verdict.UNKNOWN);
+        assertThat(decision.outOfScope()).isFalse();
+        verify(cache, never()).putGrouped(anyString(), anyString(), anyString(), any(), any());
+    }
+
+    @Test
+    void cachedDecisionSkipsTheModel() {
+        var cached = new CourseScopeGateService.ScopeDecision(
+                CourseScopeGateService.Verdict.OUT_OF_SCOPE, null, "cached");
+        when(contextService.promptContext("PRJ301")).thenReturn("# PRJ301");
+        when(cache.get(anyString(), anyString(), eq(CourseScopeGateService.ScopeDecision.class)))
+                .thenReturn(Optional.of(cached));
+
+        assertThat(gate.assess("PRJ301", "cá koi là gì", "")).isEqualTo(cached);
+        verify(chatService, never()).generateUtility(anyString());
+    }
+
+    @Test
+    void sameWordingIsNotTreatedAsARewrite() {
+        var decision = new CourseScopeGateService.ScopeDecision(
+                CourseScopeGateService.Verdict.IN_COURSE, "Servlet là gì?", "");
+        assertThat(decision.rewrittenQuestion("  servlet là gì?  ")).isNull();
+    }
+
+    @Test
+    void promptFitsTheGatewayBudgetWithALongContextAndHistory() {
+        String prompt = CourseScopeGateService.prompt("OSG202",
+                OSG_CONTEXT + "- dòng mô tả dài\n".repeat(800),
+                "SV hỏi: tiến trình là gì\n".repeat(300),
+                "chim cánh cụt là gì?");
+
+        assertThat(PromptTokenBudget.fit(prompt, 5000)).isEqualTo(prompt);
+        assertThat(prompt).contains("chim cánh cụt là gì?").contains("Return ONLY one JSON object");
+    }
+
+    @Test
+    void unknownVerdictIsNotTrusted() {
+        assertThat(CourseScopeGateService.parse("{\"verdict\":\"MAYBE\"}").verdict())
+                .isEqualTo(CourseScopeGateService.Verdict.UNKNOWN);
+        assertThat(CourseScopeGateService.parse("no json here").verdict())
+                .isEqualTo(CourseScopeGateService.Verdict.UNKNOWN);
+    }
+}

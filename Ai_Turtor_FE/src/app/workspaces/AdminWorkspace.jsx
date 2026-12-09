@@ -60,6 +60,7 @@ export default function AdminWorkspace({
     'admin-academic-import': 'import',
     'admin-academic-materials': 'materials',
     'admin-academic-curriculum': 'curriculum',
+    'admin-academic-ai-context': 'ai-context',
   }[activeTab];
 
   return (

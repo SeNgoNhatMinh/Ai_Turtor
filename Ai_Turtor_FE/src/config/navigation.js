@@ -17,6 +17,7 @@ import {
   Database,
   MessageSquareHeart,
   Activity,
+  ScanSearch,
 } from 'lucide-react';
 import { ACCOUNT_ROLES, getWorkspaceRole, normalizeAccountRole } from '../constants/roles';
 
@@ -225,6 +226,14 @@ const navigationItems = [
     label: 'Curriculum AI',
     description: 'Chỉnh curriculum guide cho AI Tutor.',
     icon: BrainCircuit,
+  },
+  {
+    key: 'admin-academic-ai-context',
+    workspace: 'admin',
+    group: 'Học vụ',
+    label: 'Ngữ cảnh AI',
+    description: 'Markdown ngữ cảnh môn học: AI hiểu câu hỏi theo môn và từ chối câu ngoài phạm vi.',
+    icon: ScanSearch,
   },
   {
     key: 'admin-reindex',
