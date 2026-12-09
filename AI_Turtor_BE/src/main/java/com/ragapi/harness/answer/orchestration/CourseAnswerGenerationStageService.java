@@ -207,8 +207,14 @@ public class CourseAnswerGenerationStageService {
                 log.warn("Grounded tutor generation ended with an incomplete student answer");
                 return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY, prepared.sourceLabels());
             }
-            var verdict = groundingCheckEnabled && !workReview
-                    ? generationService.verifyGrounding(answer, prepared.question(), checkerMaterial(prepared, answer))
+            String groundingMaterial = groundingCheckEnabled && !workReview ? checkerMaterial(prepared, answer) : null;
+            if (groundingMaterial != null) {
+                traceService.recordOutput(traceService.currentTraceId(), "grounding-material",
+                        "Tài liệu dùng để kiểm tra (" + (prepared.chunks() == null ? 0 : prepared.chunks().size())
+                                + " đoạn truy xuất)", "VERIFY_GROUNDING", groundingMaterial, null);
+            }
+            var verdict = groundingMaterial != null
+                    ? generationService.verifyGrounding(answer, prepared.question(), groundingMaterial)
                     : null;
             if (verdict != null) {
                 boolean pinned = pinnedLesson(request, prepared);
