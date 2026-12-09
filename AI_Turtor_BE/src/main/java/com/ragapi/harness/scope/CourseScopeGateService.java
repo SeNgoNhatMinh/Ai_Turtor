@@ -77,7 +77,7 @@ public class CourseScopeGateService {
 
     private static final String CACHE = "course-scope-gate";
     /** Bump when the prompt or the cached fields change, so old decisions are not reused. */
-    private static final String PROMPT_VERSION = "v9";
+    private static final String PROMPT_VERSION = "v10";
     private static final Duration CACHE_TTL = Duration.ofHours(6);
     private static final ObjectMapper JSON = new ObjectMapper();
     /** Keeps the whole prompt inside the gateway budget (~10,000 characters). */
@@ -153,6 +153,10 @@ public class CourseScopeGateService {
                    repeat it unchanged.
                 3. Follow-ups of the recent chat are IN_COURSE when the chat is about the course;
                    interpretedQuestion then states the full question the follow-up asks.
+                   Judge every new message against the WHOLE course, not only the topic of the
+                   recent chat: switching to another topic of this course (also through a
+                   nickname or everyday word) is IN_COURSE. The recent chat only helps read
+                   follow-ups; it never makes a message OUT_OF_SCOPE.
                 4. Questions on the course topics, its tools, its exercises or its exam
                    preparation are IN_COURSE even if the material may lack the exact detail
                    (a later step checks the material).

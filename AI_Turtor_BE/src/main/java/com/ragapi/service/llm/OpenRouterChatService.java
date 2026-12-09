@@ -100,6 +100,9 @@ public class OpenRouterChatService {
     @Value("${llm.max-output-tokens:2048}")
     private int maxOutputTokens;
 
+    @Value("${llm.temperature:0.2}")
+    private double cloudTemperature;
+
     /** Preferred models for Worker 1 (main answer), in order, before the rest of the chain. */
     @Value("${ai.worker.worker-1.models:openai/gpt-oss-120b,nvidia/nemotron-3-ultra-550b-a55b:free}")
     private String worker1ModelNames;
@@ -435,6 +438,7 @@ public class OpenRouterChatService {
                     .baseUrl(slot.baseUrl())
                     .modelName(slot.model())
                     .timeout(Duration.ofSeconds(Math.max(5, timeoutSeconds)))
+                    .temperature(cloudTemperature)
                     .maxTokens(Math.max(128, maxOutputTokens))
                     .maxRetries(slot.maxRetries())
                     .build();
@@ -443,6 +447,7 @@ public class OpenRouterChatService {
                     .baseUrl(slot.baseUrl())
                     .modelName(slot.model())
                     .timeout(Duration.ofSeconds(Math.max(5, timeoutSeconds)))
+                    .temperature(cloudTemperature)
                     .maxTokens(Math.max(128, maxOutputTokens))
                     .build();
             int providerTimeoutSeconds = Math.max(5, timeoutSeconds);

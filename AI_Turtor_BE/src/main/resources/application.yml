@@ -144,6 +144,8 @@ llm:
   # limit. The input budget leaves room for a full lesson, not a stub.
   max-input-tokens: ${LLM_MAX_INPUT_TOKENS:5000}
   max-output-tokens: ${LLM_MAX_OUTPUT_TOKENS:2048}
+  # Low randomness for cloud models: steadier course-scope decisions and fewer details beyond the material.
+  temperature: ${LLM_TEMPERATURE:0.2}
   # Stops further cloud providers. The local Ollama fallback is still called after this.
   generation-deadline-seconds: ${LLM_GENERATION_DEADLINE_SECONDS:180}
   groq:
