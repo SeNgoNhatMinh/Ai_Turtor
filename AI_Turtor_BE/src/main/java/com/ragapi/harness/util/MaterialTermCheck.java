@@ -50,9 +50,17 @@ public final class MaterialTermCheck {
     }
 
 
-    /** The LLM-flagged sentences that still look unsupported after the whole-material check. */
+    /**
+     * The LLM-flagged sentences that are removed: only those naming something (a framework,
+     * product, identifier...) that appears nowhere in the whole material. A sentence without such
+     * a name is an explanation the small checker model often misjudges (DBI202: the definition of
+     * a foreign key was flagged), so it stays.
+     */
     public static List<String> stillUnsupported(List<String> flagged, String material) {
         if (flagged == null) return List.of();
-        return flagged.stream().filter(sentence -> !namesOnlyMaterialTerms(sentence, material)).toList();
+        String haystack = material == null ? "" : material.toLowerCase(Locale.ROOT);
+        return flagged.stream()
+                .filter(sentence -> terms(sentence).stream().anyMatch(name -> !haystack.contains(name)))
+                .toList();
     }
 }

@@ -103,7 +103,10 @@ public class CourseRetrievalCandidateService {
         if (chapterExcerptCache == null || query == null || !chapterExcerptCache.isLoaded(courseId)) {
             return null;
         }
-        CourseChapterExcerptCache.ChapterExcerpt excerpt = chapterExcerptCache.match(courseId, query.focus()).orElse(null);
+        // Skipping the search is only right when the question names the whole chapter; a
+        // question that shares a word with a title still needs the search for its passages.
+        CourseChapterExcerptCache.ChapterExcerpt excerpt =
+                chapterExcerptCache.matchWholeTitle(courseId, query.focus()).orElse(null);
         if (excerpt == null || excerpt.text() == null || excerpt.text().isBlank()) {
             return null;
         }

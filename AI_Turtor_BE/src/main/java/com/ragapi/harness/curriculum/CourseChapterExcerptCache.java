@@ -191,14 +191,31 @@ public class CourseChapterExcerptCache {
         if (title.length() >= 4 && foldedQuestion.contains(title)) {
             return 1_000 + title.length();
         }
+        // One shared word is not a chapter: "Interface trong Java" is not "The Java Language
+        // Specification", and "Servlet là gì" is not only "Writing Your First Servlet".
+        // At least half of the title's own words must be in the question.
+        Set<String> titleWords = new java.util.LinkedHashSet<>(words(title));
+        titleWords.removeAll(UNIT_WORDS);
         int overlap = 0;
-        for (String word : words(title)) {
+        for (String word : titleWords) {
             if (questionWords.contains(word)) {
                 overlap++;
             }
         }
-        return overlap;
+        return overlap > 0 && overlap * 2 >= titleWords.size() ? overlap : 0;
     }
+
+    /** The chapter whose whole title the question names ("Bài 3: Algorithm Analysis"). */
+    public Optional<ChapterExcerpt> matchWholeTitle(String courseId, String question) {
+        return match(courseId, question)
+                .filter(chapter -> {
+                    String title = fold(chapter.title());
+                    return title.length() >= 4 && fold(question).contains(title);
+                });
+    }
+
+    private static final Set<String> UNIT_WORDS = Set.of(
+            "chapter", "part", "unit", "lesson", "module", "chuong", "phan", "the");
 
     private static Set<String> words(String folded) {
         if (folded == null || folded.isBlank()) {

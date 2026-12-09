@@ -25,9 +25,9 @@ class MaterialTermCheckTest {
     }
 
     @Test
-    void aSentenceWithoutNamesStaysFlagged() {
-        assertThat(MaterialTermCheck.stillUnsupported(List.of("nó rất nhanh và phổ biến."), MATERIAL))
-                .hasSize(1);
+    void aSentenceWithoutNamesIsNotRemoved() {
+        assertThat(MaterialTermCheck.stillUnsupported(List.of("Khóa ngoại (foreign key) là một tập thuộc tính"), MATERIAL))
+                .isEmpty();
     }
 
 }

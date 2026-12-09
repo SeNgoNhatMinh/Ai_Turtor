@@ -17,6 +17,26 @@ import static org.mockito.Mockito.when;
 class CourseChapterExcerptCacheTest {
 
     @Test
+    void oneSharedWordDoesNotPickAChapter() {
+        CourseChapterOutlineRepository repository = mock(CourseChapterOutlineRepository.class);
+        when(repository.findByCourseIdOrderByTitleAsc("PRO192")).thenReturn(List.of(
+                CourseChapterOutline.builder().courseId("PRO192").chapterKey("cover")
+                        .title("The Java® Language Specification").mentorExcerpt("Copyright Oracle").build(),
+                CourseChapterOutline.builder().courseId("PRO192").chapterKey("ch3")
+                        .title("Chapter 3: Writing Your First Servlet").mentorExcerpt("Servlet intro").build(),
+                CourseChapterOutline.builder().courseId("PRO192").chapterKey("ch9")
+                        .title("Chapter 9. Interfaces").mentorExcerpt("An interface declaration").build()));
+        CourseChapterExcerptCache cache = new CourseChapterExcerptCache(repository);
+        cache.loadCourse("PRO192");
+
+        assertFalse(cache.match("PRO192", "Interface trong Java là gì?").isPresent());
+        assertFalse(cache.match("PRO192", "Servlet là gì?").isPresent());
+        assertEquals("ch9", cache.match("PRO192", "Interfaces trong Java là gì?").orElseThrow().chapterKey());
+        assertFalse(cache.matchWholeTitle("PRO192", "Interfaces trong Java là gì?").isPresent());
+        assertEquals("ch9", cache.matchWholeTitle("PRO192", "Học Chapter 9. Interfaces").orElseThrow().chapterKey());
+    }
+
+    @Test
     void oneCourseIsLoadedOnceAndSharedUntilTheMaterialIsReindexed() {
         CourseChapterOutlineRepository repository = mock(CourseChapterOutlineRepository.class);
         when(repository.findByCourseIdOrderByTitleAsc("PRJ301")).thenReturn(List.of(
