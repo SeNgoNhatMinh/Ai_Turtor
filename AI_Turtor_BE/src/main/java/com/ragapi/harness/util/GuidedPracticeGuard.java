@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 public final class GuidedPracticeGuard {
 
     private static final Pattern PRACTICE_HEADING = Pattern.compile(
-            "(?imu)^#{1,6}\\s*(?:\\d+\\.\\s*)?bài tập có hướng dẫn\\s*$");
+            "(?imu)^#{1,6}\\s*(?:\\*\\*|__)?\\s*(?:\\d+[.)]\\s*)?bài tập có hướng dẫn\\s*:?\\s*(?:\\*\\*|__)?\\s*$");
     private static final Pattern ANY_HEADING = Pattern.compile("(?m)^#{1,6}\\s+\\S");
     private static final Pattern SOURCES_HEADING = Pattern.compile(
             "(?imu)^#{1,6}\\s*(?:\\d+\\.\\s*)?nguồn tài liệu(?: đã dùng)?\\s*$");
@@ -41,6 +41,14 @@ public final class GuidedPracticeGuard {
      * level-appropriate fill-in exercise (before the sources heading) when the model wrote none.
      */
     public static String ensure(String markdown, String question, SupportLevelPrompt level) {
+        return ensure(markdown, question, level, null);
+    }
+
+    /**
+     * Same, with an exercise written for this lesson to use when the answer has none; the
+     * generic template is used only when that is missing too.
+     */
+    public static String ensure(String markdown, String question, SupportLevelPrompt level, String writtenPractice) {
         if (markdown == null || markdown.isBlank()) {
             return markdown;
         }
@@ -48,7 +56,8 @@ public final class GuidedPracticeGuard {
         boolean usable = hasUsablePractice(markdown);
         String kept = usable ? firstSection(markdown) : null;
         String body = removeAllSections(markdown);
-        String practice = usable ? kept.trim() : fallback(question, support);
+        String written = hasUsablePractice(writtenPractice) ? firstSection(writtenPractice).trim() : null;
+        String practice = usable ? kept.trim() : written != null ? written : fallback(question, support);
 
         Matcher sources = SOURCES_HEADING.matcher(body);
         if (sources.find()) {

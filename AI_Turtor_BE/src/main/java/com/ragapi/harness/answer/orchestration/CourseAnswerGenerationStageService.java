@@ -220,12 +220,17 @@ public class CourseAnswerGenerationStageService {
             // Every taught answer, at every support level, carries a guided exercise next to the quiz.
             // The client sends the review only after the student finished both.
             if (requiresGuidedPractice(request, prepared, workReview, answerBody)) {
+                var level = CourseAnswerWorkerPipeline.resolveSupportLevel(request);
+                String writtenPractice = null;
                 if (!GuidedPracticeGuard.hasUsablePractice(answerBody)) {
-                    log.warn("Worker 1 omitted the guided practice; inserting a level-appropriate fill-in exercise");
+                    // Written from this lesson by the model; the generic template is only the last resort.
+                    log.warn("Worker 1 omitted the guided practice; writing it from the lesson");
+                    writtenPractice = generationService.writeGuidedPractice(
+                            answerBody, prepared.question(), prepared.context(), level);
                 }
                 answerBody = GuidedPracticeGuard.ensure(answerBody,
                         CourseAnswerRequestPolicyService.reviewConcept(prepared.question()),
-                        CourseAnswerWorkerPipeline.resolveSupportLevel(request));
+                        level, writtenPractice);
             }
             StringBuilder finalContent = new StringBuilder(answerBody.trim());
             // A lesson that passed validation keeps Worker 2's quiz. A phrase such as

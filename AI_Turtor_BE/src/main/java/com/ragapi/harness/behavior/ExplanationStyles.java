@@ -37,7 +37,7 @@ public final class ExplanationStyles {
                 Return 2 to 4 items. Each item is one Vietnamese sentence and MUST
                 start with exactly one of these labels:
                 - "Giải thích khái niệm:" a short plain-language definition before any example.
-                - "Ví dụ thực tế:" one everyday situation that makes the same idea concrete. Do not invent APIs or results.
+                - "Ví dụ thực tế:" one situation from the course material that makes the same idea concrete. Do not invent APIs, products or results.
                 - "Minh họa trực quan:" a short flow of how the idea runs (steps or a small diagram).
                 - "Bảng so sánh:" a table that distinguishes this idea from the nearest related idea.
                 - "Bài tập có hướng dẫn:" a code skeleton with one or more blanks, never the finished solution.
@@ -67,8 +67,10 @@ public final class ExplanationStyles {
                 One or two short paragraphs. Define the idea in plain Vietnamese before any example.
 
                 ## 2. Ví dụ thực tế
-                One everyday situation for the same idea. Do not invent an API, a file, or a result
-                that the course material does not show.
+                One concrete situation for the same idea, taken from COURSE MATERIAL CONTEXT: use only systems,
+                products, tools, numbers and names the material itself mentions. When the material names none,
+                use a plain everyday analogy that names no real product, company, version or figure.
+                Never add a fact the material does not state.
 
                 ## 3. Minh họa trực quan
                 One compact flow of how it runs: a short numbered step list or a small Mermaid flowchart.

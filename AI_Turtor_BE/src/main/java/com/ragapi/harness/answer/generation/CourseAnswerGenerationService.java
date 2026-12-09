@@ -178,6 +178,51 @@ public class CourseAnswerGenerationService {
         }
     }
 
+    /**
+     * Writes the guided exercise from the lesson just taught when the tutor model left it out.
+     * Returns null when no usable exercise came back; the caller then uses its plain fallback.
+     */
+    public String writeGuidedPractice(String lesson, String question, String courseContext, SupportLevelPrompt level) {
+        if (lesson == null || lesson.isBlank()) {
+            return null;
+        }
+        SupportLevelPrompt support = level == null ? SupportLevelPrompt.STANDARD : level;
+        try {
+            String generated = chatService.generateUtility("""
+                    Write ONLY the guided exercise for the lesson below, in Vietnamese.
+                    It practices exactly what LESSON teaches, using only facts from LESSON and
+                    COURSE MATERIAL CONTEXT. Do not ask the student to search the web or use outside sources.
+                    Start with the heading "## Bài tập có hướng dẫn", write no other heading,
+                    no answers, and no quiz.
+
+                    %s
+
+                    STUDENT QUESTION:
+                    %s
+
+                    LESSON:
+                    %s
+
+                    COURSE MATERIAL CONTEXT:
+                    %s
+                    """.formatted(
+                    support.guidedPracticeInstruction(),
+                    question == null ? "" : question.strip(),
+                    clip(lesson, 2_500),
+                    clip(courseContext, 3_000)));
+            return com.ragapi.harness.util.GuidedPracticeGuard.hasUsablePractice(generated) ? generated.strip() : null;
+        } catch (RuntimeException error) {
+            log.warn("Guided practice was not generated from the lesson: {}", error.getMessage());
+            return null;
+        }
+    }
+
+    private static String clip(String value, int max) {
+        if (value == null || value.isBlank()) return "(none)";
+        String trimmed = value.strip();
+        return trimmed.length() <= max ? trimmed : trimmed.substring(0, max);
+    }
+
     /** Utility-model pass used by the answer verification and refinement workers. */
     public String generateWorkerUtilityAnswer(String prompt) {
         return chatService.generateUtility(prompt);
