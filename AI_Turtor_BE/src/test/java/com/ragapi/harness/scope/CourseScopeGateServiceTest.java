@@ -138,6 +138,33 @@ class CourseScopeGateServiceTest {
     }
 
     @Test
+    void aTightProviderBudgetCutsTheContextNeverTheRules() {
+        String prompt = CourseScopeGateService.prompt("OSG202",
+                OSG_CONTEXT + "- dòng mô tả dài\n".repeat(800),
+                "SV hỏi: tiến trình là gì\n".repeat(300),
+                "chim cánh cụt là gì?");
+
+        String fitted = PromptTokenBudget.fit(prompt, 2500);
+
+        assertThat(fitted.length()).isLessThan(prompt.length());
+        assertThat(fitted).contains("Rules:").contains("2. interpretedQuestion")
+                .contains("Return ONLY one JSON object").contains("studentMessage: rule 8");
+    }
+
+    @Test
+    void echoOfTheStudentMessageIsNotADecision() {
+        when(contextService.promptContext("OSG202")).thenReturn(OSG_CONTEXT);
+        when(chatService.generateUtility(anyString())).thenReturn("""
+                {"verdict":"OUT_OF_SCOPE","interpretedQuestion":"","reason":"short, Vietnamese","studentMessage":"chim cánh cụt là gì"}
+                """);
+
+        var decision = gate.assess("OSG202", "chim cánh cụt là gì?", "");
+
+        assertThat(decision.verdict()).isEqualTo(CourseScopeGateService.Verdict.UNKNOWN);
+        verify(cache, never()).putGrouped(anyString(), anyString(), anyString(), any(), any());
+    }
+
+    @Test
     void promptKnowsACourseOnlyThroughTheAdminContext() {
         String prompt = CourseScopeGateService.prompt("PRJ301", "# PRJ301 - Servlet, JSP", "", "câu hỏi");
 
