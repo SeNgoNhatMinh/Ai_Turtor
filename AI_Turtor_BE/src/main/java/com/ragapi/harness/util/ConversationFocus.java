@@ -21,9 +21,7 @@ public final class ConversationFocus {
             }
             String question = line.substring("- Student:".length()).trim();
             if (question.isBlank()
-                    || StudentChatIntentDetector.isDependentFollowUp(question)
-                    || StudentChatIntentDetector.isAllowedInteraction(question)
-                    || StudentChatIntentDetector.isOffTopicNonAcademic(question)) {
+                    || StudentChatIntentDetector.isDependentFollowUp(question)) {
                 continue;
             }
             last = question;

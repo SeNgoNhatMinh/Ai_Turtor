@@ -116,7 +116,7 @@ public class CourseLlmContextService {
         }
         text.append("""
                 ## Cách hiểu từ ngữ trong môn
-                - (Ví dụ cho môn Hệ điều hành: "chim cánh cụt" = Tux, linh vật của Linux → hiểu là hỏi về Linux)
+                - (Mẫu: <cách sinh viên hay gọi> = <thuật ngữ trong môn>)
                 - (Ghi các biệt danh, từ lóng, tên viết tắt sinh viên hay dùng và nghĩa của chúng trong môn)
 
                 ## Ngoài phạm vi

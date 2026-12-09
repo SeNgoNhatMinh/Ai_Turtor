@@ -102,41 +102,11 @@ public class CourseAnswerRequestPolicyService {
                 || "LESSON_DEEP_PATH".equalsIgnoreCase(teachingMode);
     }
 
-    public CourseRagAnswer buildConversationalAnswer(String question, String courseId) {
-        if (!StudentChatIntentDetector.isAllowedInteraction(question)
-                || StudentChatIntentDetector.isGreeting(question)) {
-            return null;
-        }
-
-        return buildCasualRedirect(courseId);
-    }
-
     public CourseRagAnswer buildStudyStartGuidance(String answer) {
         if (answer == null || answer.isBlank()) {
             return null;
         }
         return safeConversationAnswer(answer);
-    }
-
-    public CourseRagAnswer buildOffTopicRedirect(String question, String courseId) {
-        if (!StudentChatIntentDetector.shouldBlockExternalLlm(question)) {
-            return null;
-        }
-        if (StudentChatIntentDetector.isIncompleteOrMeaningless(question)) {
-            return safeConversationAnswer(
-                    "Câu hỏi của bạn chưa hoàn chỉnh hoặc chưa có nội dung học tập cụ thể. "
-                            + "Bạn hãy nhập đầy đủ chủ đề hoặc câu hỏi trong môn " + courseId
-                            + ", ví dụ: \"Giải thích khái niệm ...\" hoặc \"... hoạt động như thế nào?\""
-            );
-        }
-        if (StudentChatIntentDetector.isCasualNonAcademic(question)) {
-            return buildCasualRedirect(courseId);
-        }
-        return safeConversationAnswer(
-                "Tôi là người kèm cặp môn " + courseId + ", chỉ hỗ trợ câu hỏi học thuật và nội dung tài liệu môn học. "
-                        + "Tôi không trả lời câu hỏi ngoài phạm vi học tập. "
-                        + "Với lịch học, phòng học, điểm số hoặc thông tin lớp, bạn hãy xem trên hệ thống lớp hoặc hỏi giáo viên/mentor phụ trách."
-        );
     }
 
     public CourseRagAnswer buildCasualRedirect(String courseId) {

@@ -11,7 +11,7 @@ export const OWN_LLM_REQUIRED_MESSAGE = 'Hết 10 câu của hệ thống cho m�
 export const CHAT_TURN_FAILED_MESSAGE = 'Mình chưa soạn xong lượt này. Thử lại giúp mình nhé.';
 
 // Hidden grading turn built by buildFinishedWorkReviewPrompt; it quotes the lesson title.
-export const isFinishedWorkReviewText = (text) => (
+const isFinishedWorkReviewText = (text) => (
   /^\s*Học sinh đã nộp cả bài tập có hướng dẫn và quiz\./i.test(String(text || ''))
 );
 

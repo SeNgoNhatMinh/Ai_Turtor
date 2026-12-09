@@ -18,12 +18,12 @@ function escapeRegExp(text) {
 }
 
 /** Code the student submitted (first fenced block), or ''. */
-export function submittedPracticeCode(question) {
+function submittedPracticeCode(question) {
   const match = String(question || '').match(FENCE);
   return match ? match[1].replace(/\n$/, '') : '';
 }
 
-export function parseQuizMistakes(question) {
+function parseQuizMistakes(question) {
   const mistakes = [];
   let current = null;
   for (const raw of String(question || '').split(/\r?\n/)) {

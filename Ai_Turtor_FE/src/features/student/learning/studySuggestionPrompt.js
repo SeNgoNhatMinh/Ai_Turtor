@@ -179,7 +179,7 @@ export function parseDeepDiveSuggestionsFromAnswer(answer) {
 const CURRICULUM_STARTER_NOISE = /^(?:bạn có thể bắt đầu|các chương trong tài liệu|các chủ đề trong curriculum|mẹo\b)/i;
 
 /** Book front/back matter and cover titles that should never appear as study chips. */
-export function isCurriculumStarterNoiseTitle(title) {
+function isCurriculumStarterNoiseTitle(title) {
   const raw = String(title || '').trim();
   if (!raw || raw.length < 4) return true;
   const stripped = raw
@@ -219,7 +219,7 @@ export function isCurriculumStarterNoiseTitle(title) {
 const LESSON_SOURCE_SEPARATOR = ' || ';
 
 /** Visible Vietnamese lesson label, plus the original outline heading for retrieval. */
-export function splitLessonChip(line) {
+function splitLessonChip(line) {
   const text = String(line || '').trim();
   const at = text.indexOf(LESSON_SOURCE_SEPARATOR);
   if (at < 0) {

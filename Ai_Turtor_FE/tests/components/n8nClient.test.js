@@ -10,8 +10,6 @@ vi.mock('../../src/config/env', () => ({
     n8nChatTimeoutMs: 180_000,
     n8nQuizTimeoutMs: 240_000,
     n8nQuizEnabled: true,
-    n8nAssignmentGradingEnabled: true,
-    n8nAssignmentGradingTimeoutMs: 300_000,
     n8nTutorV2Enabled: true,
     n8nTutorV2TimeoutMs: 300_000,
   },

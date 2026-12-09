@@ -12,55 +12,10 @@ import java.util.regex.Pattern;
  */
 public final class StudentChatIntentDetector {
 
-    private static final Pattern CLASS_TIME_QUESTION = Pattern.compile(
-            "(?i)(?:\\b(?:may|maay|maays|mays|gio|giow|giowf|giw|time|when|schedule|lich)\\b.{0,30}\\b(?:hoc|class|tiet|period|session)\\b"
-                    + "|\\b(?:lich\\s*hoc|class\\s*schedule|timetable)\\b)"
-    );
-
-    private static final Pattern CLASS_LOGISTICS = Pattern.compile(
-            "(?i)\\b(?:phong\\s*hoc|o\\s*dau\\s*hoc|room\\s*number|which\\s*room|co\\s*hoc\\s*khong|co\\s*di\\s*hoc|nghi\\s*hoc|cancel\\s*class|online\\s*hay\\s*offline)\\b"
-    );
-
-    private static final Pattern ADMIN_OR_PERSONAL = Pattern.compile(
-            "(?i)\\b(?:diem\\s*bao\\s*nhieu|co\\s*diem\\s*chua|ket\\s*qua\\s*thi|diem\\s*cuoi\\s*ky|"
-                    + "thoi\\s*tiet|an\\s*gi|xem\\s*phim|nghe\\s*nhac|bong\\s*da|"
-                    + "nau\\s*an|mon\\s*an|cong\\s*thuc\\s*nau|du\\s*lich|khach\\s*san|"
-                    + "xo\\s*so|ca\\s*cuoc|chung\\s*khoan|gia\\s*vang|gia\\s*coin|"
-                    + "viet\\b.{0,30}\\btho|sang\\s*tac|ke\\s*chuyen|choi\\s*game|"
-                    + "bao\\s*nhieu\\s*tuoi|co\\s*nguoi\\s*yeu|yeu\\s*ai|dat\\s*lich\\s*hen|hen\\s*ho)\\b"
-    );
-
     /**
      * Weather and identity small talk. These must not enter course RAG or create a mentor ticket.
      * Kept separate from class logistics so the reply does not tell the student to ask a teacher.
      */
-    private static final Pattern CASUAL_NON_ACADEMIC = Pattern.compile(
-            "(?i)(?:"
-                    + "thoi\\s*tiet"
-                    + "|troi\\s+co\\s+mua"
-                    + "|troi\\s+(?:mua|nang|ret|nong|lanh|dep|xau|bao)\\b"
-                    + "|\\bco\\s+mua\\b"
-                    + "|\\bmua\\s+(?:khong|ko)\\b"
-                    + "|\\bnang\\s+(?:khong|ko)\\b"
-                    + "|(?:biet|know).{0,30}(?:tao|toi|minh|em)\\s+la\\s+ai"
-                    + "|(?:^|\\s)(?:tao|toi|minh)\\s+la\\s+ai\\b"
-                    + "|who\\s+am\\s+i"
-                    + "|do\\s+you\\s+know\\s+me"
-                    + "|\\bmay\\s+biet\\s+(?:tao|toi|minh|em)\\b"
-                    + ")"
-    );
-
-    private static final Pattern INCOMPLETE_REQUEST = Pattern.compile(
-            "^(?:(?:hom nay|bay gio|luc nay)\\s+)?"
-                    + "(?:(?:minh|em|toi|to)\\s+)?"
-                    + "(?:muon|can|dinh|dang muon|co the)\\s*"
-                    + "(?:nhe|a|ah|thoi|\\.\\.\\.)?$"
-    );
-
-    private static final Pattern OBVIOUS_NOISE = Pattern.compile(
-            "^(?:a+s+d+f+|q+w+e+r+t+y+|x+y+z+|a+b+c+|test|testing|123+|[a-z]?\\d{1,2})$"
-    );
-
     /**
      * "Nay mình học Java Servlet" — start a topic path, not a definition dump.
      * Requires a start phrase plus "học", and must not be a definition question.
@@ -168,18 +123,6 @@ public final class StudentChatIntentDetector {
     private StudentChatIntentDetector() {
     }
 
-    public static boolean isAllowedInteraction(String question) {
-        String normalized = normalize(question);
-        if (normalized.isBlank() || normalized.length() > 160) {
-            return false;
-        }
-        return matchesGreeting(normalized)
-                || isThanks(normalized)
-                || isGoodbye(normalized)
-                || isCapabilityQuestion(normalized)
-                || isHowToUseQuestion(normalized);
-    }
-
     public static boolean isStudyPlanningInteraction(String question) {
         return matchesStudyPlanningPhrase(normalize(question));
     }
@@ -212,8 +155,7 @@ public final class StudentChatIntentDetector {
         if (isLessonStart(normalized)
                 || isLessonDeepPath(normalized)
                 || isLessonDeepTeach(normalized)
-                || hasDefinitionAsk(normalized)
-                || isOffTopicNonAcademic(question)) {
+                || hasDefinitionAsk(normalized)) {
             return false;
         }
         Matcher lead = TOPICLESS_STUDY_LEAD.matcher(normalized);
@@ -266,9 +208,7 @@ public final class StudentChatIntentDetector {
         if (normalized.isBlank() || normalized.length() > 100) {
             return false;
         }
-        if (isOffTopicNonAcademic(question)
-                || isAllowedInteraction(question)
-                || isTopicStudyStart(question)
+        if (isTopicStudyStart(question)
                 || isLessonDeepPath(question)
                 || isLessonDeepTeach(question)
                 || isLessonStart(question)
@@ -305,130 +245,6 @@ public final class StudentChatIntentDetector {
         return true;
     }
 
-    public static boolean isOffTopicNonAcademic(String question) {
-        String normalized = normalize(question);
-        if (normalized.isBlank() || normalized.length() > 220) {
-            return false;
-        }
-        if (isAllowedInteraction(normalized)) {
-            return false;
-        }
-        boolean explicitlyNonAcademic = CLASS_TIME_QUESTION.matcher(normalized).find()
-                || CLASS_LOGISTICS.matcher(normalized).find()
-                || ADMIN_OR_PERSONAL.matcher(normalized).find()
-                || CASUAL_NON_ACADEMIC.matcher(normalized).find()
-                || isLikelyClassScheduleQuestion(normalized);
-        if (explicitlyNonAcademic && !hasTechnicalQualifier(normalized)) {
-            return true;
-        }
-        if (looksLikeAcademicQuestion(normalized)) {
-            return false;
-        }
-        return explicitlyNonAcademic;
-    }
-
-    /**
-     * Rejects input that has no usable learning intent before any hosted LLM is called.
-     * Keep this conservative: short course terms such as "JSP" or "SQL" are valid.
-     */
-    public static boolean isIncompleteOrMeaningless(String question) {
-        String normalized = normalize(question)
-                .replaceAll("[!?.,;:]+$", "")
-                .trim();
-        if (normalized.isBlank()) {
-            return true;
-        }
-        if (INCOMPLETE_REQUEST.matcher(normalized).matches()
-                || OBVIOUS_NOISE.matcher(normalized.replaceAll("\\s+", "")).matches()) {
-            return true;
-        }
-        return normalized.matches(".*([a-z0-9])\\1{5,}.*");
-    }
-
-    public static boolean shouldBlockExternalLlm(String question) {
-        return isIncompleteOrMeaningless(question) || isOffTopicNonAcademic(question);
-    }
-
-    /**
-     * Weather, jokes about identity, and similar chatter. Local reply only:
-     * no retrieval, no quiz, no mentor ticket.
-     */
-    public static boolean isCasualNonAcademic(String question) {
-        String normalized = normalize(question);
-        if (normalized.isBlank() || normalized.length() > 220 || isAllowedInteraction(normalized)) {
-            return false;
-        }
-        if (hasTechnicalQualifier(normalized) || looksLikeAcademicQuestion(normalized)) {
-            return false;
-        }
-        return CASUAL_NON_ACADEMIC.matcher(normalized).find();
-    }
-
-    private static boolean hasTechnicalQualifier(String normalized) {
-        return containsAnyWholePhrase(
-                normalized,
-                "api", "code", "sql", "database", "algorithm", "thuat toan",
-                "java", "javascript", "python", "servlet", "jsp", "http", "json",
-                "machine learning", "du lieu", "data", "lap trinh"
-        );
-    }
-
-    /**
-     * True when the wording is a study question (definition, compare, how-it-works).
-     * A bare topic name is not enough; that case goes to the LLM classifier / RAG fallback.
-     */
-    public static boolean looksLikeAcademicQuestion(String question) {
-        String normalized = normalize(question);
-        if (normalized.isBlank()) {
-            return false;
-        }
-        return containsAny(normalized, QUESTION_SHAPE_MARKERS);
-    }
-
-    private static boolean isLikelyClassScheduleQuestion(String normalized) {
-        boolean mentionsStudySession = containsAnyWholePhrase(
-                normalized, "hoc", "class", "tiet", "session", "period");
-        boolean mentionsTimeOrSchedule = containsAnyWholePhrase(
-                normalized, "gio", "giow", "giowf", "giw", "may", "maay", "maays", "mays",
-                "time", "when", "schedule", "lich", "lich hoc", "timetable");
-        return mentionsStudySession && mentionsTimeOrSchedule;
-    }
-
-    public static boolean isGreeting(String question) {
-        String normalized = normalize(question);
-        return !normalized.isBlank() && normalized.length() <= 160 && matchesGreeting(normalized);
-    }
-
-    private static boolean matchesGreeting(String normalized) {
-        return equalsAny(normalized,
-                "hi", "hello", "hey", "xin chao", "chao", "chao ban", "hi ai", "hello ai");
-    }
-
-    private static boolean isThanks(String normalized) {
-        return equalsAny(normalized,
-                "cam on", "thank", "thanks", "thank you", "ok thanks", "cam on ban", "thanks ban");
-    }
-
-    private static boolean isGoodbye(String normalized) {
-        return equalsAny(normalized, "bye", "goodbye", "tam biet");
-    }
-
-    private static boolean isCapabilityQuestion(String normalized) {
-        return equalsAny(normalized,
-                "ban la ai", "ban lam duoc gi", "ai tutor la gi", "help", "tro giup")
-                || normalized.startsWith("ban co the giup")
-                || normalized.startsWith("ban giup minh duoc khong")
-                || normalized.startsWith("ban giup em duoc khong");
-    }
-
-    private static boolean isHowToUseQuestion(String normalized) {
-        return normalized.contains("hoi nhu the nao")
-                || normalized.contains("cach dung")
-                || normalized.contains("su dung nhu the nao")
-                || normalized.contains("toi nen hoi gi")
-                || normalized.contains("minh nen hoi gi");
-    }
-
     private static boolean hasStudyTopic(String remainder) {
         if (remainder == null || remainder.isBlank()) {
             return false;
@@ -463,29 +279,11 @@ public final class StudentChatIntentDetector {
         ).matcher(text).find();
     }
 
-    private static boolean containsAnyWholePhrase(String text, String... phrases) {
-        for (String phrase : phrases) {
-            if (containsWholePhrase(text, phrase)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     private static String normalize(String question) {
         return TextSanitizer.normalizeAccentInsensitive(question == null ? "" : question.trim())
                 .replace('đ', 'd')
                 .replace('Đ', 'd')
                 .toLowerCase(Locale.ROOT);
-    }
-
-    private static boolean equalsAny(String value, String... candidates) {
-        for (String candidate : candidates) {
-            if (value.equals(candidate)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static boolean containsAny(String text, String... keywords) {

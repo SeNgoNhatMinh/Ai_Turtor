@@ -630,8 +630,11 @@ class TutorQueryTurn {
      * Lesson flows, quiz grading and app-sent prompts are already course-bound.
      */
     private void applyCourseScope(TurnState state, boolean finishedWorkReview) {
+        boolean freeTextRoute = IntentClassifierService.MODE_RAG.equals(state.routingMode)
+                || IntentClassifierService.MODE_REFUSE.equals(state.routingMode)
+                || IntentClassifierService.MODE_CURRICULUM.equals(state.routingMode);
         if (queries.courseScopeGate == null
-                || !IntentClassifierService.MODE_RAG.equals(state.routingMode)
+                || !freeTextRoute
                 || state.intent == null
                 || !state.persistTurn
                 || state.guidedLesson
@@ -651,38 +654,61 @@ class TutorQueryTurn {
             log.warn("Course scope gate failed; keeping the normal route: {}", error.getMessage());
             return;
         }
-        if (decision.outOfScope()) {
-            HarnessRoutePolicy.forceRefuse(state.intent);
-            state.intent.setRoutingStrategy("COURSE_SCOPE_GATE");
-            state.intent.setReason(decision.reason() == null || decision.reason().isBlank()
-                    ? "Outside the course scope" : decision.reason());
-            state.routingMode = IntentClassifierService.MODE_REFUSE;
-            state.scopeRefusal = outOfScopeMessage(state.courseId);
+        if (decision.verdict() == CourseScopeGateService.Verdict.UNKNOWN) {
             return;
         }
-        state.scopedQuestion = decision.rewrittenQuestion(state.question);
-        if (state.scopedQuestion != null) {
-            state.scopeClarification = clarificationLine(decision.clarification(), state.scopedQuestion, state.courseId);
+        String reason = decision.reason() == null || decision.reason().isBlank()
+                ? decision.verdict().name() : decision.reason();
+        if (decision.answeredWithoutRetrieval()) {
+            HarnessRoutePolicy.forceRefuse(state.intent);
+            state.intent.setRoutingStrategy("COURSE_SCOPE_GATE");
+            state.intent.setReason(reason);
+            state.routingMode = IntentClassifierService.MODE_REFUSE;
+            state.scopeReply = decision.outOfScope()
+                    ? refusalMessage(decision.studentMessage(), state.courseId)
+                    : replyOrFallback(decision.studentMessage(), state.courseId);
+            return;
         }
-    }
-
-    static String outOfScopeMessage(String courseId) {
-        return "Câu hỏi này nằm ngoài phạm vi môn " + courseId + " nên mình xin phép không trả lời, "
-                + "để tránh đưa cho bạn thông tin không có trong tài liệu môn học.\n\n"
-                + "Nếu bạn đang liên hệ câu hỏi này với một nội dung nào đó của môn " + courseId
-                + ", bạn nói rõ thêm giúp mình để mình hiểu đúng ý nhé. Còn không, bạn có thể hỏi mình về "
-                + "khái niệm, bài học, bài tập hoặc lỗi code trong môn.";
+        if (decision.verdict() == CourseScopeGateService.Verdict.GREETING) {
+            state.routingMode = IntentClassifierService.MODE_CURRICULUM;
+            state.intent.setMode(IntentClassifierService.MODE_CURRICULUM);
+            state.intent.setSubIntent(IntentClassifierService.MODE_CURRICULUM);
+            state.intent.setRequiresCourseMaterial(false);
+            state.intent.setRoutingStrategy("COURSE_SCOPE_GATE");
+            state.intent.setReason(reason);
+            return;
+        }
+        // IN_COURSE: a course question goes to course RAG, even when an earlier step guessed otherwise.
+        if (!IntentClassifierService.MODE_RAG.equals(state.routingMode)) {
+            state.routingMode = IntentClassifierService.MODE_RAG;
+            state.intent.setMode(IntentClassifierService.MODE_RAG);
+            state.intent.setSubIntent("EXPLAIN_CONCEPT");
+            state.intent.setRequiresCourseMaterial(true);
+            state.intent.setRoutingStrategy("COURSE_SCOPE_GATE");
+            state.intent.setReason(reason);
+        }
+        state.scopedQuestion = decision.rewrittenQuestion(state.question);
+        if (state.scopedQuestion != null && decision.studentMessage() != null
+                && !decision.studentMessage().isBlank()) {
+            // The ask-back is written by the scope model from the course context, per question.
+            state.scopeClarification = decision.studentMessage().strip();
+        }
     }
 
     /**
-     * The lecturer-style opening that checks the course reading of the student's wording
-     * ("Có phải bạn đang muốn hỏi về Linux không?") before the answer itself.
+     * The refusal the scope model wrote from the course context. The fixed sentence is only
+     * a fallback for a model reply without one.
      */
-    static String clarificationLine(String generated, String scopedQuestion, String courseId) {
-        String line = generated == null ? "" : generated.strip();
-        if (!line.isBlank()) return line;
-        return "Có phải bạn đang muốn hỏi: **" + scopedQuestion.strip() + "**? Trong môn " + courseId
-                + ", mình sẽ hiểu câu hỏi theo hướng này nhé. Nếu bạn muốn hỏi ý khác, bạn nói thêm giúp mình.";
+    static String refusalMessage(String generated, String courseId) {
+        if (generated != null && !generated.isBlank()) return generated.strip();
+        return "Câu hỏi này nằm ngoài phạm vi môn " + courseId + " nên mình xin phép không trả lời. "
+                + "Nếu bạn đang liên hệ nó với một nội dung trong môn, bạn nói rõ thêm giúp mình nhé.";
+    }
+
+    /** The model's reply to small talk or an unclear message; the fixed sentence is only a fallback. */
+    static String replyOrFallback(String generated, String courseId) {
+        if (generated != null && !generated.isBlank()) return generated.strip();
+        return "Bạn muốn hỏi phần nào của môn " + courseId + "? Bạn nói rõ chủ đề hoặc câu hỏi giúp mình nhé.";
     }
 
     /** Puts the clarification above the answer, once. */
@@ -843,16 +869,18 @@ class TutorQueryTurn {
             // The question the answer is built for: the course reading when the scope gate made one.
             String askQuestion = state.scopedQuestion == null ? state.question : state.scopedQuestion;
             if (state.scopedQuestion != null) {
-                String scopeHint = "- Course reading of the student's wording: \"" + state.question
-                        + "\" means \"" + state.scopedQuestion + "\" in this course. Answer that. "
-                        + "The reply already opens with a sentence that checks this reading with the student; "
-                        + "do not repeat it, start with the lesson content.";
+                // Only the course reading goes to the tutor: quoting the student's everyday word
+                // made the model report that the material lacks it, which escalated.
+                String scopeHint = "- The student's question, in course terms, is: \"" + state.scopedQuestion
+                        + "\". Teach exactly that from the course material. A sentence above the answer "
+                        + "already links the student's own wording to this topic: do not repeat it, do not "
+                        + "discuss the student's original wording, and never say the material lacks it.";
                 learnerContext = learnerContext.isBlank() ? scopeHint : scopeHint + "\n" + learnerContext;
             }
             boolean courseGreeting = IntentClassifierService.MODE_CURRICULUM.equals(state.routingMode);
-            if (state.scopeRefusal != null) {
+            if (state.scopeReply != null) {
                 state.ragAnswer = CourseRagAnswer.builder()
-                        .answer(state.scopeRefusal)
+                        .answer(state.scopeReply)
                         .confidence(1.0)
                         .sources(List.of())
                         .sourceEvidence(List.of())
@@ -1150,8 +1178,8 @@ class TutorQueryTurn {
         List<SuggestionItem> lessonSuggestions;
         CourseRagAnswer ragAnswer;
         /** Set when the course scope gate refused the question as off-course. */
-        String scopeRefusal;
-        /** The course reading of the question ("chim cánh cụt" → Linux) when it differs. */
+        String scopeReply;
+        /** The course reading of the question when it differs. */
         String scopedQuestion;
         /** Lecturer-style sentence that checks the course reading, shown above the answer. */
         String scopeClarification;

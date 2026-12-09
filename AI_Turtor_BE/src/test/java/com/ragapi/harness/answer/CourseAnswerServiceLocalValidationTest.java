@@ -33,21 +33,6 @@ class CourseAnswerServiceLocalValidationTest {
     }
 
     @Test
-    void incompleteStudentInputReturnsLocalAnswerWithoutHostedLlm() {
-        var answer = service.answerTutorInteraction(
-                "hôm nay tôi muốn...",
-                "DBI202",
-                "OFF_TOPIC",
-                "",
-                "",
-                ""
-        );
-
-        assertTrue(answer.getAnswer().contains("chưa hoàn chỉnh"));
-        verifyNoInteractions(generationService, pipelineService);
-    }
-
-    @Test
     void offTopicInputReturnsLocalAnswerWithoutHostedLlm() {
         var answer = service.answerTutorInteraction(
                 "thời tiết hôm nay như thế nào?",

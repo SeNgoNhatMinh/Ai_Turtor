@@ -8,67 +8,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class StudentChatIntentDetectorTest {
 
     @Test
-    void allowsGreetingAndThanks() {
-        assertTrue(StudentChatIntentDetector.isAllowedInteraction("xin chào"));
-        assertTrue(StudentChatIntentDetector.isAllowedInteraction("cảm ơn bạn"));
-        assertTrue(StudentChatIntentDetector.isAllowedInteraction("bạn là ai"));
-    }
-
-    @Test
-    void blocksClassScheduleQuestionsIncludingTypos() {
-        assertTrue(StudentChatIntentDetector.isOffTopicNonAcademic("mai mấy giờ học"));
-        assertTrue(StudentChatIntentDetector.isOffTopicNonAcademic("mai maays giowf hoc"));
-        assertTrue(StudentChatIntentDetector.isOffTopicNonAcademic("hôm nay có học không"));
-        assertTrue(StudentChatIntentDetector.isOffTopicNonAcademic("lịch học tuần này"));
-        assertTrue(StudentChatIntentDetector.isOffTopicNonAcademic("thời tiết hôm nay như thế nào?"));
-        assertTrue(StudentChatIntentDetector.isOffTopicNonAcademic("bóng đá là gì?"));
-        assertTrue(StudentChatIntentDetector.isOffTopicNonAcademic("viết cho mình một bài thơ"));
-        assertFalse(StudentChatIntentDetector.isOffTopicNonAcademic("Weather API hoạt động như thế nào?"));
-        assertTrue(StudentChatIntentDetector.isCasualNonAcademic("hôm nay trời có mưa ko"));
-        assertTrue(StudentChatIntentDetector.isCasualNonAcademic("mai có mưa ko"));
-        assertTrue(StudentChatIntentDetector.isCasualNonAcademic("Mày biết tao là ai ko"));
-        assertTrue(StudentChatIntentDetector.isOffTopicNonAcademic("hôm nay trời có mưa ko"));
-        assertTrue(StudentChatIntentDetector.isOffTopicNonAcademic("mai có mưa ko"));
-        assertTrue(StudentChatIntentDetector.isOffTopicNonAcademic("Mày biết tao là ai ko"));
-        assertFalse(StudentChatIntentDetector.isCasualNonAcademic("mai có đi học ko"));
-        assertFalse(StudentChatIntentDetector.isCasualNonAcademic("Servlet là gì?"));
-        assertFalse(StudentChatIntentDetector.isCasualNonAcademic("Weather API hoạt động như thế nào?"));
-    }
-
-    @Test
-    void blocksIncompleteAndMeaninglessInputBeforeHostedLlm() {
-        assertTrue(StudentChatIntentDetector.isIncompleteOrMeaningless("hôm nay tôi muốn..."));
-        assertTrue(StudentChatIntentDetector.isIncompleteOrMeaningless("qwerty"));
-        assertTrue(StudentChatIntentDetector.isIncompleteOrMeaningless("aaaaaaa"));
-        assertFalse(StudentChatIntentDetector.isIncompleteOrMeaningless("JSP"));
-        assertFalse(StudentChatIntentDetector.isIncompleteOrMeaningless("Java Servlet"));
-    }
-
-    @Test
-    void keepsAcademicQuestionsOnRagPath() {
-        assertFalse(StudentChatIntentDetector.isOffTopicNonAcademic("what is CEA?"));
-        assertFalse(StudentChatIntentDetector.isOffTopicNonAcademic("short-term scheduler là gì"));
-        assertFalse(StudentChatIntentDetector.isOffTopicNonAcademic("FireWire khác gì Infiniband"));
-    }
-
-    @Test
-    void conversationalQuestionsAreNotMarkedOffTopic() {
-        assertFalse(StudentChatIntentDetector.isOffTopicNonAcademic("xin chào"));
-        assertFalse(StudentChatIntentDetector.isOffTopicNonAcademic("mình nên hỏi gì"));
-        assertFalse(StudentChatIntentDetector.isOffTopicNonAcademic(
-                "Hôm nay mình hơi mệt, học chậm với mình nhé"));
-        assertFalse(StudentChatIntentDetector.isOffTopicNonAcademic(
-                "Ngày mai mình muốn học tiếp phần Servlet"));
-    }
-
-    @Test
     void specificationFollowUpIsNotMistakenForOnGiStudyPlanningPhrase() {
         String question = "Servlet Specification giúp mình hiểu khái niệm của phần này với?";
 
-        assertFalse(StudentChatIntentDetector.isAllowedInteraction(question));
         assertFalse(StudentChatIntentDetector.isStudyPlanningInteraction(question));
         assertTrue(StudentChatIntentDetector.isStudyPlanningInteraction("Mình nên ôn gì tiếp?"));
-        assertFalse(StudentChatIntentDetector.isAllowedInteraction("Mình nên ôn gì tiếp?"));
     }
 
     @Test
@@ -97,18 +41,6 @@ class StudentChatIntentDetectorTest {
         assertFalse(StudentChatIntentDetector.isTopiclessStudyRequest("Bắt đầu bài 1: Object-oriented programming"));
         assertFalse(StudentChatIntentDetector.isTopiclessStudyRequest("object là gì?"));
         assertFalse(StudentChatIntentDetector.isTopiclessStudyRequest("mai mấy giờ học"));
-    }
-
-    @Test
-    void academicDetectionUsesQuestionShapeNotDomainTerms() {
-        assertTrue(StudentChatIntentDetector.looksLikeAcademicQuestion("Servlet là gì?"));
-        assertTrue(StudentChatIntentDetector.looksLikeAcademicQuestion(
-                "Vòng đời của Servlet gồm các hàm nào (init, service, destroy)?"));
-        assertTrue(StudentChatIntentDetector.looksLikeAcademicQuestion(
-                "Servlet Specification giúp mình hiểu khái niệm của phần này với?"));
-        assertFalse(StudentChatIntentDetector.looksLikeAcademicQuestion("Java Servlet"));
-        assertFalse(StudentChatIntentDetector.looksLikeAcademicQuestion("Nay mình học Java Servlet"));
-        assertFalse(StudentChatIntentDetector.isOffTopicNonAcademic("Java Servlet"));
     }
 
     @Test

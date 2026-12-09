@@ -1,15 +1,5 @@
 import { classIdMatches } from '../../../utils/academicIds.js';
 
-export const HEATMAP_CLASS = {
-  high: 'val-high',
-  medium: 'val-med',
-  med: 'val-med',
-  warning: 'val-med',
-  low: 'val-low',
-  none: 'val-none',
-  strong: 'val-none',
-};
-
 // API paths must use ClassSection.classId exactly as stored by the backend.
 // classCode is a display/search alias only (for example SE1833 vs 1833).
 export const getClassOptionValue = (item) => {

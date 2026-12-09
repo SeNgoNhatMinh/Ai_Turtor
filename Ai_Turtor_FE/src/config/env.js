@@ -44,8 +44,6 @@ export const env = {
   n8nChatTimeoutMs: parseNumber(import.meta.env.VITE_N8N_CHAT_TIMEOUT_MS, 21_600_000),
   n8nQuizTimeoutMs: parseNumber(import.meta.env.VITE_N8N_QUIZ_TIMEOUT_MS, 240000),
   n8nQuizEnabled: parseBoolean(import.meta.env.VITE_N8N_QUIZ_ENABLED, false),
-  n8nAssignmentGradingEnabled: parseBoolean(import.meta.env.VITE_N8N_ASSIGNMENT_GRADING_ENABLED, false),
-  n8nAssignmentGradingTimeoutMs: parseNumber(import.meta.env.VITE_N8N_ASSIGNMENT_GRADING_TIMEOUT_MS, 300000),
   n8nTutorV2Enabled: parseBoolean(import.meta.env.VITE_N8N_TUTOR_V2_ENABLED, false),
   n8nTutorV2TimeoutMs: tutorV2TimeoutFallback,
   n8nTutorV2FlowTimeoutMs: parseNumber(

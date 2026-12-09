@@ -46,14 +46,14 @@ class CourseScopeGateServiceTest {
     void courseNicknameIsReadInCourseTerms() {
         when(contextService.promptContext("OSG202")).thenReturn(OSG_CONTEXT);
         when(chatService.generateUtility(anyString())).thenReturn("""
-                {"verdict":"IN_COURSE","interpretedQuestion":"Linux (linh vật chim cánh cụt Tux) là gì?","reason":"Biệt danh của Linux","clarification":"Có phải bạn đang muốn hỏi về hệ điều hành Linux không?"}
+                {"verdict":"IN_COURSE","interpretedQuestion":"Linux (linh vật chim cánh cụt Tux) là gì?","reason":"Biệt danh của Linux","studentMessage":"Có phải bạn đang muốn hỏi về hệ điều hành Linux không?"}
                 """);
 
         var decision = gate.assess("OSG202", "chim cánh cụt là gì?", "");
 
         assertThat(decision.outOfScope()).isFalse();
         assertThat(decision.rewrittenQuestion("chim cánh cụt là gì?")).contains("Linux");
-        assertThat(decision.clarification()).startsWith("Có phải bạn");
+        assertThat(decision.studentMessage()).startsWith("Có phải bạn");
         verify(cache).putGrouped(eq("course-scope-gate"), anyString(), eq("OSG202"), eq(decision), any());
     }
 
@@ -109,6 +109,36 @@ class CourseScopeGateServiceTest {
 
         assertThat(PromptTokenBudget.fit(prompt, 5000)).isEqualTo(prompt);
         assertThat(prompt).contains("chim cánh cụt là gì?").contains("Return ONLY one JSON object");
+    }
+
+    @Test
+    void promptKnowsACourseOnlyThroughTheAdminContext() {
+        String prompt = CourseScopeGateService.prompt("PRJ301", "# PRJ301 - Servlet, JSP", "", "câu hỏi");
+
+        assertThat(prompt).doesNotContain("Linux").doesNotContain("cánh cụt")
+                .doesNotContain("Tomcat").doesNotContain("koi");
+    }
+
+    @Test
+    void outOfScopeKeepsTheRefusalTheModelWrote() {
+        var decision = CourseScopeGateService.parse(
+                "{\"verdict\":\"OUT_OF_SCOPE\",\"reason\":\"x\",\"studentMessage\":\"Câu này ngoài môn.\"}");
+
+        assertThat(decision.outOfScope()).isTrue();
+        assertThat(decision.studentMessage()).isEqualTo("Câu này ngoài môn.");
+    }
+
+    @Test
+    void chatAndUnclearMessagesAreAnsweredByTheModelWithoutRetrieval() {
+        var social = CourseScopeGateService.parse("{\"verdict\":\"SOCIAL\",\"studentMessage\":\"Không có gì nhé!\"}");
+        var unclear = CourseScopeGateService.parse("{\"verdict\":\"UNCLEAR\",\"studentMessage\":\"Bạn muốn hỏi phần nào?\"}");
+        var greeting = CourseScopeGateService.parse("{\"verdict\":\"GREETING\"}");
+
+        assertThat(social.answeredWithoutRetrieval()).isTrue();
+        assertThat(social.studentMessage()).isEqualTo("Không có gì nhé!");
+        assertThat(unclear.answeredWithoutRetrieval()).isTrue();
+        assertThat(greeting.verdict()).isEqualTo(CourseScopeGateService.Verdict.GREETING);
+        assertThat(greeting.answeredWithoutRetrieval()).isFalse();
     }
 
     @Test

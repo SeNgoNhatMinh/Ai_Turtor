@@ -60,24 +60,6 @@ export function writeGuidedPracticeDraft(attemptId, draft) {
   }
 }
 
-export function lockGuidedPracticeDraft(attemptId) {
-  const current = readGuidedPracticeDraft(attemptId);
-  if (!current) return;
-  writeGuidedPracticeDraft(attemptId, { ...current, locked: true });
-}
-
-export function readFirstGuidedPracticeDraft(attemptIds) {
-  const seen = new Set();
-  for (const attemptId of attemptIds || []) {
-    const id = String(attemptId || '').trim();
-    if (!id || seen.has(id)) continue;
-    seen.add(id);
-    const draft = readGuidedPracticeDraft(id);
-    if (draft?.text) return { attemptId: id, draft };
-  }
-  return null;
-}
-
 export function extractGuidedPractice(markdown) {
   const text = String(markdown || '');
   const lines = text.split(/\r?\n/);

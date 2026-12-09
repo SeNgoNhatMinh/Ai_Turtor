@@ -611,32 +611,6 @@ export const normalizeTeacherDashboard = (data) => {
   };
 };
 
-export const normalizeAssignment = (assignment) => ({
-  ...(assignment || {}),
-  id: assignment?.id || assignment?.assignmentId,
-  assignmentId: assignment?.assignmentId || assignment?.id,
-  title: assignment?.title || 'Untitled assignment',
-  assignmentType: String(assignment?.assignmentType || 'ASSIGNMENT').toUpperCase(),
-  maxScore: Number(assignment?.maxScore ?? 10),
-  targetType: String(assignment?.targetType || 'ALL_CLASS').toUpperCase(),
-  targetStudentIds: asArray(assignment?.targetStudentIds),
-  answerKeyUploaded: Boolean(assignment?.answerKeyUploaded),
-  attachmentFileName: assignment?.attachmentFileName || assignment?.fileName || '',
-});
-
-export const normalizeAssignmentSubmission = (submission) => ({
-  ...(submission || {}),
-  id: submission?.id || submission?.submissionId,
-  submissionId: submission?.submissionId || submission?.id,
-  assignmentId: submission?.assignmentId || submission?.assignment?.id || '',
-  status: String(submission?.status || 'SUBMITTED').toUpperCase(),
-  score: submission?.score ?? null,
-  aiGradingStatus: String(submission?.aiGradingStatus || '').toUpperCase(),
-  aiSuggestedScore: submission?.aiSuggestedScore ?? null,
-  aiFeedback: submission?.aiFeedback || '',
-  submittedFileName: submission?.submittedFileName || submission?.fileName || '',
-});
-
 export const normalizeQuizSession = (quiz) => ({
   ...(quiz || {}),
   id: quiz?.id || quiz?.quizSessionId || quiz?.sessionId,

@@ -46,6 +46,7 @@ class IntentClassifierServiceTest {
 
     @Test
     void servletLifecycleQuestion_routesToRag() {
+        enableContextLayer();
         var result = service.classify(
                 "Vòng đời của Servlet gồm các hàm nào (init, service, destroy)?",
                 "",
@@ -56,7 +57,8 @@ class IntentClassifierServiceTest {
         assertEquals("EXPLAIN_CONCEPT", result.getSubIntent());
         assertEquals("WEB", result.getDomain());
         assertTrue(result.getRequiresCourseMaterial());
-        assertEquals("RULE", result.getRoutingStrategy());
+        assertEquals("COURSE_CONTEXT_LAYER", result.getRoutingStrategy());
+        verifyNoInteractions(llmClassifier);
     }
 
     @Test
@@ -197,37 +199,6 @@ class IntentClassifierServiceTest {
     }
 
     @Test
-    void classScheduleQuestion_isMarkedOffTopic() {
-        var result = service.classify("mai mấy giờ học", "", "CEA201");
-
-        assertEquals(IntentClassifierService.MODE_REFUSE, result.getMode());
-        assertEquals("OFF_TOPIC", result.getSubIntent());
-        assertFalse(result.getRequiresCourseMaterial());
-    }
-
-    @Test
-    void greeting_isMarkedConversational() {
-        var result = service.classify("xin chào", "", "CEA201");
-
-        assertEquals(IntentClassifierService.MODE_CURRICULUM, result.getMode());
-        assertEquals(IntentClassifierService.MODE_CURRICULUM, result.getSubIntent());
-        assertFalse(result.getRequiresCourseMaterial());
-        assertEquals("RULE", result.getRoutingStrategy());
-        verifyNoInteractions(llmClassifier);
-    }
-
-    @Test
-    void incompleteInput_isRejectedWithoutCallingHostedLlm() {
-        var result = service.classify("hôm nay tôi muốn...", "", "DBI202");
-
-        assertEquals(IntentClassifierService.MODE_REFUSE, result.getMode());
-        assertEquals("OFF_TOPIC", result.getSubIntent());
-        assertFalse(result.getRequiresCourseMaterial());
-        assertEquals("LOCAL_VALIDATION", result.getRoutingStrategy());
-        verifyNoInteractions(llmClassifier);
-    }
-
-    @Test
     void harnessAgentReadsContextAndKeepsCasualQuestionsLocal() {
         when(llmClassifier.classify(anyString(), anyString(), anyString(), anyString()))
                 .thenReturn(Optional.of(localAgentDecision("OFF_TOPIC")));
@@ -247,55 +218,12 @@ class IntentClassifierServiceTest {
     }
 
     @Test
-    void harnessGuardRejectsAgentRouteThatWouldAnswerCasualQuestionsFromCourseMaterial() {
-        when(llmClassifier.classify(anyString(), anyString(), anyString(), anyString()))
-                .thenReturn(Optional.of(IntentClassification.builder()
-                        .mode(IntentClassifierService.MODE_RAG)
-                        .subIntent("EXPLAIN_CONCEPT")
-                        .requiresCourseMaterial(true)
-                        .routingStrategy("LLM")
-                        .confidence(0.8)
-                        .domain("WEB")
-                        .reason("mistook weather for a lesson")
-                        .answerPolicy("Answer from course material")
-                        .build()));
-
-        var result = service.classify("mai có mưa ko", "", "PRJ301", servletLessonContext());
-
-        assertEquals(IntentClassifierService.MODE_REFUSE, result.getMode());
-        assertEquals("OFF_TOPIC", result.getSubIntent());
-        assertFalse(result.getRequiresCourseMaterial());
-        assertEquals("HARNESS_GUARD", result.getRoutingStrategy());
-    }
-
-    @Test
-    void obviousNonAcademicQuestion_usesLocalReplyWhenAgentIsUnavailable() {
-        var result = service.classify("viết cho mình một bài thơ", "", "DBI202");
-
-        assertEquals(IntentClassifierService.MODE_REFUSE, result.getMode());
-        assertEquals("OFF_TOPIC", result.getSubIntent());
-        assertFalse(result.getRequiresCourseMaterial());
-        assertEquals("RULE", result.getRoutingStrategy());
-        verify(llmClassifier).classify(anyString(), anyString(), anyString(), anyString());
-    }
-
-    @Test
     void ambiguousQuestion_canBeDeferredToTheN8nAgent() {
         var result = service.classify("hôm nay trời có mưa ko", "", "PRJ301", servletLessonContext(), true);
 
         assertEquals("AGENT", result.getMode());
         assertEquals("NEEDS_AGENT", result.getSubIntent());
         assertEquals("NEEDS_AGENT", result.getRoutingStrategy());
-        verifyNoInteractions(llmClassifier);
-    }
-
-    @Test
-    void explicitAcademicQuestion_skipsHarnessAgent() {
-        var result = service.classify("Servlet là gì?", "", "PRJ301");
-
-        assertEquals("EXPLAIN_CONCEPT", result.getSubIntent());
-        assertTrue(result.getRequiresCourseMaterial());
-        assertEquals("RULE", result.getRoutingStrategy());
         verifyNoInteractions(llmClassifier);
     }
 
@@ -385,30 +313,11 @@ class IntentClassifierServiceTest {
     }
 
     @Test
-    void scheduleQuestion_staysOffTopicEvenWithLessonHistory() {
-        var result = service.classify("mai mấy giờ học", "", "CEA201", servletLessonContext());
-
-        assertEquals("OFF_TOPIC", result.getSubIntent());
-        assertFalse(result.getRequiresCourseMaterial());
-    }
-
-    @Test
     void newTopicDuringLesson_startsANewLearningPath() {
         var result = service.classify("Nay mình học JDBC", "", "PRJ301", servletLessonContext());
 
         assertEquals("LEARNING_PATH", result.getSubIntent());
         assertEquals("RULE", result.getRoutingStrategy());
-    }
-
-    @Test
-    void greeting_staysConversationalEvenWithLessonHistory() {
-        var result = service.classify("xin chào", "", "CEA201", servletLessonContext());
-
-        assertEquals(IntentClassifierService.MODE_CURRICULUM, result.getMode());
-        assertEquals(IntentClassifierService.MODE_CURRICULUM, result.getSubIntent());
-        assertFalse(result.getRequiresCourseMaterial());
-        assertEquals("RULE", result.getRoutingStrategy());
-        verifyNoInteractions(llmClassifier);
     }
 
     @Test
@@ -418,5 +327,22 @@ class IntentClassifierServiceTest {
         assertEquals(IntentClassifierService.MODE_RAG, result.getMode());
         assertEquals("SAFE_RAG_FALLBACK", result.getRoutingStrategy());
         assertNotEquals("LESSON_TEACH", result.getSubIntent());
+    }
+
+    @Test
+    void freeTextGoesToTheCourseContextLayerWithoutKeywordRules() {
+        enableContextLayer();
+
+        for (String message : new String[] {"xin chào", "mai mấy giờ học", "cá koi là gì", "hôm nay tôi muốn..."}) {
+            var result = service.classify(message, "", "PRJ301", servletLessonContext());
+
+            assertEquals(IntentClassifierService.MODE_RAG, result.getMode(), message);
+            assertEquals("COURSE_CONTEXT_LAYER", result.getRoutingStrategy(), message);
+        }
+        verifyNoInteractions(llmClassifier);
+    }
+
+    private void enableContextLayer() {
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "contextLayerEnabled", true);
     }
 }

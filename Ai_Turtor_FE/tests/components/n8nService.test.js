@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../../src/services/n8nClient', () => ({
   N8N_CHAT_TIMEOUT_MS: 180_000,
   N8N_QUIZ_TIMEOUT_MS: 240_000,
-  N8N_ASSIGNMENT_GRADING_TIMEOUT_MS: 300_000,
   N8N_TUTOR_V2_FLOW_TIMEOUT_MS: 120_000,
   N8N_TUTOR_V2_APPROVAL_TIMEOUT_MS: 240_000,
   N8N_TUTOR_V2_EVALUATION_TIMEOUT_MS: 300_000,

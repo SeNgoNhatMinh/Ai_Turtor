@@ -42,20 +42,6 @@ export function formatTeacherStudentLabel(record, fallback = 'Sinh viên') {
   return fallback;
 }
 
-export function studentSearchText(record) {
-  return [
-    getPersonDisplayName(record, ''),
-    record?.studentCode,
-    getPersonEmail(record),
-    record?.topic,
-    record?.summaryText,
-    ...(Array.isArray(record?.learnedTopics) ? record.learnedTopics : []),
-    ...(Array.isArray(record?.weakTopics) ? record.weakTopics : []),
-    ...(Array.isArray(record?.studiedTopics) ? record.studiedTopics : []),
-    ...(Array.isArray(record?.recentQuestions) ? record.recentQuestions : []),
-  ].filter(Boolean).join(' ').toLowerCase();
-}
-
 function asTextList(value) {
   return (Array.isArray(value) ? value : [])
     .map((item) => String(item || '').trim())

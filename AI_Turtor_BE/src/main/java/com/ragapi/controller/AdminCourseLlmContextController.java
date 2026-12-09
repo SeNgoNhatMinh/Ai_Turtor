@@ -72,7 +72,7 @@ public class AdminCourseLlmContextController {
         result.put("verdict", decision.verdict().name());
         result.put("interpretedQuestion", decision.interpretedQuestion());
         result.put("reason", decision.reason());
-        result.put("clarification", decision.rewrittenQuestion(question.strip()) == null ? null : decision.clarification());
+        result.put("studentMessage", decision.studentMessage());
         return ResponseEntity.ok(result);
     }
 }

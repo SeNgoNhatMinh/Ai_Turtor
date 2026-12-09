@@ -1,6 +1,6 @@
 // Display helpers shared by the trace list and the trace drawer.
 
-export const TRACE_STATUS = {
+const TRACE_STATUS = {
   SUCCESS: { label: 'Thành công', color: 'success' },
   PARTIAL: { label: 'Timeout một phần', color: 'warning' },
   FAILED: { label: 'Lỗi', color: 'error' },

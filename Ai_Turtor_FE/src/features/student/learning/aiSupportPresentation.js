@@ -1,11 +1,5 @@
 /** Student-friendly labels for how AI currently teaches. */
 
-export const AI_SUPPORT_TITLE = 'Cách AI hỗ trợ bạn học';
-export const AI_SUPPORT_DESCRIPTION =
-  'AI điều chỉnh cách giải thích và bài tập dựa trên quá trình học tập của bạn.';
-export const AI_SUPPORT_TRANSPARENCY =
-  'AI sử dụng kết quả học tập và nhận xét của giảng viên để hỗ trợ bạn tốt hơn.';
-
 export const APPROACH_KEYS = {
   STEP_BY_STEP: 'step_by_step',
   GUIDED_PRACTICE: 'guided_practice',

@@ -74,7 +74,7 @@ export const ROLE_THEMES = Object.freeze({
   }),
 });
 
-export function getRoleTheme(role) {
+function getRoleTheme(role) {
   const normalized = String(role || 'student').trim().toLowerCase().replace('_mentor', '');
   return ROLE_THEMES[normalized] || ROLE_THEMES.student;
 }

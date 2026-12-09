@@ -89,12 +89,6 @@ public class CourseAnswerService implements CourseAnswerGateway {
             String recentHistoryContext
     ) {
         CourseRagAnswer localAnswer = requestPolicyService.buildSensitiveInternalAnswer(question);
-        if (localAnswer == null) {
-            localAnswer = requestPolicyService.buildConversationalAnswer(question, courseId);
-        }
-        if (localAnswer == null) {
-            localAnswer = requestPolicyService.buildOffTopicRedirect(question, courseId);
-        }
         if (localAnswer == null
                 && ("OFF_TOPIC".equalsIgnoreCase(interactionType)
                 || "CONVERSATIONAL".equalsIgnoreCase(interactionType))) {

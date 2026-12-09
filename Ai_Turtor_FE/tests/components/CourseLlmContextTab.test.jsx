@@ -51,17 +51,20 @@ describe('CourseLlmContextTab', () => {
     expect(triggerToast).toHaveBeenCalledWith('Đã lưu ngữ cảnh AI cho môn OSG202.');
   });
 
-  it('shows how the AI reads a sample question', async () => {
+  it('shows how the AI reads a typed question', async () => {
     adminAcademicApi.testCourseScope.mockResolvedValue({
-      verdict: 'IN_COURSE', interpretedQuestion: 'Linux (Tux) là gì?', reason: 'Biệt danh của Linux',
+      verdict: 'IN_COURSE', interpretedQuestion: 'Linux là gì?', reason: 'Biệt danh của Linux',
+      studentMessage: 'Có phải bạn đang muốn hỏi về Linux không?',
     });
     render(<CourseLlmContextTab courses={courses} triggerToast={vi.fn()} />);
     await screen.findByText('Bản nháp tự tạo từ syllabus · chưa lưu');
 
-    fireEvent.click(screen.getByRole('button', { name: 'chim cánh cụt là gì?' }));
+    fireEvent.change(screen.getByLabelText('Câu hỏi thử'), { target: { value: 'chim cánh cụt là gì?' } });
+    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra/ }));
 
     expect(await screen.findByText('Thuộc môn học')).toBeInTheDocument();
-    expect(screen.getByText('Linux (Tux) là gì?')).toBeInTheDocument();
+    expect(screen.getByText('Linux là gì?')).toBeInTheDocument();
+    expect(screen.getByText('Có phải bạn đang muốn hỏi về Linux không?')).toBeInTheDocument();
     expect(adminAcademicApi.testCourseScope).toHaveBeenCalledWith('OSG202', 'chim cánh cụt là gì?');
   });
 
@@ -70,7 +73,8 @@ describe('CourseLlmContextTab', () => {
     render(<CourseLlmContextTab courses={courses} triggerToast={vi.fn()} />);
     await screen.findByText('Bản nháp tự tạo từ syllabus · chưa lưu');
 
-    fireEvent.click(screen.getByRole('button', { name: 'cá koi là gì' }));
+    fireEvent.change(screen.getByLabelText('Câu hỏi thử'), { target: { value: 'cá koi là gì' } });
+    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra/ }));
 
     expect(await screen.findByText('Ngoài phạm vi · AI từ chối ngay')).toBeInTheDocument();
   });

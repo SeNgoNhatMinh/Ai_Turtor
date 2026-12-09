@@ -66,16 +66,6 @@ public class CourseAnswerPreparationService {
                 || StudentChatIntentDetector.isDependentFollowUp(safeQuestion);
 
         CourseRagAnswer immediateAnswer = requestPolicyService.buildSensitiveInternalAnswer(safeQuestion);
-        if (immediateAnswer == null && !guidedLessonMode) {
-            immediateAnswer = requestPolicyService.buildConversationalAnswer(safeQuestion, safeCourseId);
-            if (immediateAnswer == null) {
-                immediateAnswer = requestPolicyService.buildOffTopicRedirect(safeQuestion, safeCourseId);
-                if (immediateAnswer != null) {
-                    log.info("Blocked off-topic non-academic question before RAG (courseId={}): {}",
-                            safeCourseId, safeQuestion);
-                }
-            }
-        }
         if (immediateAnswer == null && StudentChatIntentDetector.isTopiclessStudyRequest(safeQuestion)) {
             immediateAnswer = requestPolicyService.buildStudyStartGuidance(
                     learningPathGroundingService.guidanceAnswer(safeCourseId));

@@ -12,10 +12,11 @@ const MAX_LENGTH = 12000;
 const VERDICT_META = {
   IN_COURSE: { color: 'green', label: 'Thuộc môn học' },
   OUT_OF_SCOPE: { color: 'red', label: 'Ngoài phạm vi · AI từ chối ngay' },
+  GREETING: { color: 'blue', label: 'Lời chào · AI mở phần giới thiệu môn' },
+  SOCIAL: { color: 'cyan', label: 'Trò chuyện · AI đáp lời rồi mời hỏi bài' },
+  UNCLEAR: { color: 'orange', label: 'Chưa rõ ý · AI hỏi lại sinh viên' },
   UNKNOWN: { color: 'default', label: 'Chưa xác định (AI tạm thời không khả dụng)' },
 };
-
-const SAMPLE_QUESTIONS = ['chim cánh cụt là gì?', 'cá koi là gì', 'Servlet là gì?'];
 
 function formatDate(value) {
   if (!value) return '';
@@ -151,7 +152,7 @@ export default function CourseLlmContextTab({ courses, triggerToast }) {
       >
         <p className="course-llm-context__intro">
           Trước khi tìm tài liệu, AI Tutor đọc ngữ cảnh này để hiểu câu hỏi theo đúng môn học:
-          câu thuộc môn (kể cả cách gọi khác, ví dụ “chim cánh cụt” trong môn Hệ điều hành là Linux)
+          câu thuộc môn (kể cả biệt danh, cách gọi đời thường mà admin ghi trong mục “Cách hiểu từ ngữ trong môn”)
           được trả lời từ tài liệu; câu ngoài phạm vi bị từ chối ngay, không chuyển giảng viên.
           Chỉ câu thuộc môn mà tài liệu chưa có mới được chuyển cho giảng viên.
         </p>
@@ -224,13 +225,6 @@ export default function CourseLlmContextTab({ courses, triggerToast }) {
             Kiểm tra
           </Button>
         </Space.Compact>
-        <Space wrap size={6} className="course-llm-context__samples">
-          {SAMPLE_QUESTIONS.map((sample) => (
-            <Button key={sample} size="small" onClick={() => runTest(sample)} disabled={testing || !courseId}>
-              {sample}
-            </Button>
-          ))}
-        </Space>
         {dirty ? (
           <p className="course-llm-context__hint">Bản kiểm tra dùng ngữ cảnh đã lưu; hãy lưu trước để thử nội dung mới.</p>
         ) : null}
@@ -240,8 +234,8 @@ export default function CourseLlmContextTab({ courses, triggerToast }) {
             {testResult.interpretedQuestion ? (
               <p><span>AI hiểu là</span>{testResult.interpretedQuestion}</p>
             ) : null}
-            {testResult.clarification ? (
-              <p><span>AI mở đầu câu trả lời</span>{testResult.clarification}</p>
+            {testResult.studentMessage ? (
+              <p><span>AI nói với sinh viên</span>{testResult.studentMessage}</p>
             ) : null}
             {testResult.reason ? <p><span>Lý do</span>{testResult.reason}</p> : null}
           </div>

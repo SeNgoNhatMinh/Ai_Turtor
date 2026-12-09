@@ -349,7 +349,7 @@ export function buildUnderstandingCheckPrompt(quiz, selected) {
   ].filter(Boolean).join('\n');
 }
 
-export function buildIncorrectAnswerRemediationPrompt(quiz, selected) {
+function buildIncorrectAnswerRemediationPrompt(quiz, selected) {
   const question = String(quiz?.question || '').trim();
   const selectedKey = String(selected?.key || '').trim().toUpperCase();
   const selectedText = String(selected?.text || '').trim();
@@ -370,7 +370,7 @@ export function buildIncorrectAnswerRemediationPrompt(quiz, selected) {
   ].filter(Boolean).join('\n');
 }
 
-export function buildIncorrectAnswersRemediationPrompt(attempts) {
+function buildIncorrectAnswersRemediationPrompt(attempts) {
   const incorrectAttempts = (Array.isArray(attempts) ? attempts : [])
     .filter((attempt) => attempt?.quiz?.question && attempt?.selected?.key)
     .sort((left, right) => Number(left.quizIndex || 0) - Number(right.quizIndex || 0));
@@ -493,7 +493,7 @@ export function composeFinishedQuizPrompt({ incorrectAnswers = [], draftText = '
   ].join('\n\n');
 }
 
-export function buildMissingAnswerKeyRemediationPrompt(quiz, selected) {
+function buildMissingAnswerKeyRemediationPrompt(quiz, selected) {
   const question = String(quiz?.question || '').trim();
   const selectedKey = String(selected?.key || '').trim().toUpperCase();
   const selectedText = String(selected?.text || '').trim();

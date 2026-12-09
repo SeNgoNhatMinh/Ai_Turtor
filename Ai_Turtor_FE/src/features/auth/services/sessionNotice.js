@@ -3,7 +3,7 @@
 // the login screen, which shows why (read once, then cleared).
 const NOTICE_KEY = 'ai-tutor:auth-notice';
 
-export const SESSION_REPLACED_MESSAGE = 'Tài khoản của bạn vừa được đăng nhập trên một thiết bị khác, nên phiên trên máy này đã kết thúc. Mỗi tài khoản chỉ dùng được trên một máy tại một thời điểm.';
+const SESSION_REPLACED_MESSAGE = 'Tài khoản của bạn vừa được đăng nhập trên một thiết bị khác, nên phiên trên máy này đã kết thúc. Mỗi tài khoản chỉ dùng được trên một máy tại một thời điểm.';
 
 export function rememberSessionReplaced() {
   try {

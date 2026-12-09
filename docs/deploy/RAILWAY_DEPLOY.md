@@ -193,8 +193,6 @@ VITE_N8N_TIMEOUT_MS=60000
 VITE_N8N_CHAT_TIMEOUT_MS=180000
 VITE_N8N_QUIZ_TIMEOUT_MS=240000
 VITE_N8N_QUIZ_ENABLED=false
-VITE_N8N_ASSIGNMENT_GRADING_ENABLED=false
-VITE_N8N_ASSIGNMENT_GRADING_TIMEOUT_MS=300000
 VITE_N8N_TUTOR_V2_ENABLED=false
 VITE_N8N_TUTOR_V2_TIMEOUT_MS=300000
 VITE_N8N_TUTOR_V2_FLOW_TIMEOUT_MS=120000
@@ -212,9 +210,8 @@ Sau khi kiểm tra thành công đăng nhập, chat, quiz, material và WebSocke
 2. Đặt `VITE_N8N_ENABLED=true` và redeploy frontend.
 3. Kiểm tra RAG, CODE, ESCALATE, teacher final answer và senior approve/reject.
 4. Chỉ bật quiz sau khi response contract của workflow đã đúng: `VITE_N8N_QUIZ_ENABLED=true`.
-5. Chỉ bật chấm File Assignment sau khi workflow tương ứng đã chạy đúng: `VITE_N8N_ASSIGNMENT_GRADING_ENABLED=true`.
-6. Chỉ bật Tutor V2 sau khi tất cả webhook V2 đã chạy đúng: `VITE_N8N_TUTOR_V2_ENABLED=true`.
-7. Giữ `VITE_N8N_STRICT=false` trong giai đoạn smoke test. Chỉ chuyển sang `true` khi không muốn FE fallback về backend.
+5. Chỉ bật Tutor V2 sau khi tất cả webhook V2 đã chạy đúng: `VITE_N8N_TUTOR_V2_ENABLED=true`.
+6. Giữ `VITE_N8N_STRICT=false` trong giai đoạn smoke test. Chỉ chuyển sang `true` khi không muốn FE fallback về backend.
 
 ## 8. Kiểm tra nhanh sau khi triển khai
 

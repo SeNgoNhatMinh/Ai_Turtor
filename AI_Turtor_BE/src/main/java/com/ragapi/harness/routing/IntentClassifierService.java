@@ -41,6 +41,10 @@ public class IntentClassifierService {
     private final LlmIntentClassifierService llmIntentClassifierService;
     private final SharedRedisCacheService sharedRedisCache;
 
+    /** On: free text goes to the course context layer instead of keyword rules or a second classifier call. */
+    @org.springframework.beans.factory.annotation.Value("${AI_COURSE_SCOPE_GATE_ENABLED:true}")
+    private boolean contextLayerEnabled;
+
     public IntentClassification classify(String message, String codeSnippet, String courseId) {
         return classify(message, codeSnippet, courseId, TutorIntentContext.none());
     }
@@ -123,36 +127,6 @@ public class IntentClassifierService {
                     true, "RULE");
         }
 
-        if (HarnessRoutePolicy.isCurriculumTurn(message)) {
-            return base(MODE_CURRICULUM,
-                    "Greeting opens the official course curriculum",
-                    0.98,
-                    MODE_CURRICULUM,
-                    domain,
-                    "Greet the student and show the official course curriculum, not book headings.",
-                    false, "RULE");
-        }
-
-        if (StudentChatIntentDetector.isAllowedInteraction(message)) {
-            return base(MODE_REFUSE,
-                    "Small talk is outside the academic tutor",
-                    0.97,
-                    "OFF_TOPIC",
-                    domain,
-                    "Refuse non-academic chat. Ask for a course question instead.",
-                    false, "RULE");
-        }
-
-        if (!hasText(codeSnippet) && StudentChatIntentDetector.isIncompleteOrMeaningless(message)) {
-            return base(MODE_REFUSE,
-                    "Incomplete or meaningless student input",
-                    0.99,
-                    "OFF_TOPIC",
-                    domain,
-                    "Ask the student to provide a complete learning question. Do not call an external LLM.",
-                    false, "LOCAL_VALIDATION");
-        }
-
         // Hidden grading / re-teach turns quote the student's filled exercise inside a code fence.
         // They grade a course concept and must never be taken for pasted source (Code Mentor).
         if (CourseAnswerRequestPolicyService.isFinishedWorkReview(message)
@@ -200,26 +174,23 @@ public class IntentClassifierService {
                     false, "RULE");
         }
 
-        if (StudentChatIntentDetector.looksLikeAcademicQuestion(text)) {
+        // Free text: what it means (course question, greeting, small talk, unclear, off-course)
+        // is decided by the course context layer, which reads the admin-written course context.
+        if (contextLayerEnabled) {
             return base(MODE_RAG,
-                    "Explicit academic concept or explanation request",
-                    0.97,
+                    "Free-text message; the course context layer decides how to answer",
+                    0.80,
                     detectRagSubIntent(text),
                     domain,
-                    "Answer only from course material. Translate/explain naturally for Vietnamese students. Escalate if material is missing.",
-                    true, "RULE");
+                    "Course context layer reads the message first; course questions are answered from material.",
+                    true, "COURSE_CONTEXT_LAYER");
         }
 
         String cacheKey = semanticCacheKey(message, codeSnippet, courseId, context.recentHistory(), context.sessionTopic());
         IntentClassification cached = getCachedSemanticIntent(cacheKey);
         if (cached != null) {
             refuseSmallTalkDecision(cached);
-            if (MODE_CURRICULUM.equals(cached.getMode()) && !HarnessRoutePolicy.isCurriculumTurn(message)) {
-                cached.setMode(MODE_RAG);
-                cached.setSubIntent("EXPLAIN_CONCEPT");
-                cached.setRequiresCourseMaterial(true);
-            }
-            return guardNonAcademicRoute(message, cached, resolvedDomain);
+            return cached;
         }
 
         if (deferAgent) {
@@ -260,16 +231,7 @@ public class IntentClassifierService {
                 agentDecision.setRoutingStrategy("HARNESS_AGENT");
             }
             refuseSmallTalkDecision(agentDecision);
-            if (MODE_CURRICULUM.equals(agentDecision.getMode())
-                    && !HarnessRoutePolicy.isCurriculumTurn(message)) {
-                agentDecision.setMode(MODE_RAG);
-                agentDecision.setSubIntent("EXPLAIN_CONCEPT");
-                agentDecision.setRequiresCourseMaterial(true);
-            }
-        }
-        IntentClassification routed = guardNonAcademicRoute(message, agentDecision, resolvedDomain);
-        if (routed != null) {
-            return routed;
+            return agentDecision;
         }
         log.info("Harness agent unavailable; using safe course-RAG fallback");
         return base(MODE_RAG,
@@ -289,38 +251,9 @@ public class IntentClassifierService {
                 || MODE_CURRICULUM.equals(mode);
     }
 
-    /**
-     * The harness agent chooses the worker for turns that are not already an obvious
-     * lesson, code, or academic question. A clear non-academic question cannot be
-     * sent to course RAG or a mentor ticket, even if the agent mislabels it.
-     */
-    private IntentClassification guardNonAcademicRoute(
-            String message,
-            IntentClassification agentDecision,
-            String domain
-    ) {
-        if (!HarnessRoutePolicy.mustStayOffCourseMaterial(message)) {
-            return agentDecision;
-        }
-        if (agentDecision != null && HarnessRoutePolicy.isRefuseDecision(agentDecision)) {
-            String strategy = agentDecision.getRoutingStrategy();
-            HarnessRoutePolicy.forceRefuse(agentDecision);
-            agentDecision.setRoutingStrategy(strategy);
-            return agentDecision;
-        }
-        log.info("Harness guard kept a non-academic question off course RAG and mentor escalation");
-        return base(MODE_REFUSE,
-                "Non-academic question kept on the refuse worker",
-                0.93,
-                "OFF_TOPIC",
-                domain,
-                "Politely redirect without course-material RAG.",
-                false,
-                agentDecision == null ? "RULE" : "HARNESS_GUARD");
-    }
-
+    /** The classifier itself labelled the turn as chat or off-topic: send it to the refuse worker. */
     private void refuseSmallTalkDecision(IntentClassification intent) {
-        if (intent == null || !"CONVERSATIONAL".equals(intent.getSubIntent())) {
+        if (intent == null || !HarnessRoutePolicy.isRefuseDecision(intent)) {
             return;
         }
         String strategy = intent.getRoutingStrategy();
