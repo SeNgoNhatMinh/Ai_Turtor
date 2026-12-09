@@ -23,6 +23,7 @@ import com.ragapi.harness.util.StudentAnswerCompletenessGuard;
 import com.ragapi.harness.util.StudentFacingMessages;
 import com.ragapi.harness.util.UnsupportedSentenceRemover;
 import com.ragapi.harness.util.MaterialTermCheck;
+import com.ragapi.harness.util.CheckerMaterialSelector;
 import com.ragapi.harness.aiworker.AiWorkerOrchestrator;
 import com.ragapi.harness.aiworker.AiWorkerTraceService;
 import lombok.RequiredArgsConstructor;
@@ -207,7 +208,7 @@ public class CourseAnswerGenerationStageService {
                 return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY, prepared.sourceLabels());
             }
             var verdict = groundingCheckEnabled && !workReview
-                    ? generationService.verifyGrounding(answer, prepared.question(), prepared.context())
+                    ? generationService.verifyGrounding(answer, prepared.question(), checkerMaterial(prepared, answer))
                     : null;
             if (verdict != null) {
                 boolean pinned = pinnedLesson(request, prepared);
@@ -533,6 +534,24 @@ public class CourseAnswerGenerationStageService {
         return hasText(value)
                 && !StudentFacingMessages.isUnavailableMessage(value)
                 && !(StudentFacingMessages.isInsufficientMaterialAnswer(value) && !hasTeachableLesson(value));
+    }
+
+    /**
+     * The passages the grounding checker reads: the retrieved passages (or the context's
+     * paragraphs) that share the most words with the answer, within the checker's budget.
+     */
+    private static String checkerMaterial(CourseAnswerPreparation prepared, String answer) {
+        List<String> passages = prepared.chunks() == null ? List.of() : prepared.chunks().stream()
+                .map(RetrievedCourseChunk::content)
+                .filter(text -> text != null && !text.isBlank())
+                .distinct()
+                .toList();
+        if (passages.isEmpty() && prepared.context() != null) {
+            passages = List.of(prepared.context().split("\\n\\s*\\n"));
+        }
+        String selected = CheckerMaterialSelector.select(passages, answer, prepared.question(),
+                CourseAnswerGenerationService.VERIFY_CONTEXT_CHARS);
+        return selected.isBlank() ? prepared.context() : selected;
     }
 
     private boolean pinnedLesson(CourseAnswerRequest request, CourseAnswerPreparation prepared) {

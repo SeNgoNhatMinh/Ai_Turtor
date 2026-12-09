@@ -229,7 +229,7 @@ public class CourseAnswerGenerationService {
     }
 
     private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
-    private static final int VERIFY_CONTEXT_CHARS = 5_000;
+    public static final int VERIFY_CONTEXT_CHARS = 5_000;
     private static final int VERIFY_ANSWER_CHARS = 3_000;
 
     /**
