@@ -367,7 +367,7 @@ public class CourseAnswerPreparationService {
         return false;
     }
 
-    private List<String> significantTokens(String text) {
+    private static List<String> significantTokens(String text) {
         String normalized = normalize(text);
         List<String> tokens = new ArrayList<>();
         for (String raw : normalized.split("\\s+")) {
@@ -379,8 +379,23 @@ public class CourseAnswerPreparationService {
         return tokens;
     }
 
-    private String normalize(String value) {
+    private static String normalize(String value) {
         return TextSanitizer.normalizeAccentInsensitive(value);
+    }
+
+    /**
+     * True when the retrieved material names what the question is about: its most specific
+     * (longest) word, or at least half of its words. "servlet là gì" against a PRJ301 context full
+     * of Servlet text is true; "microservices là gì vậy" against the same book is false.
+     */
+    static boolean topicInMaterial(String question, String context) {
+        if (question == null || context == null || context.isBlank()) return false;
+        List<String> tokens = significantTokens(question);
+        if (tokens.isEmpty()) return false;
+        String material = normalize(context);
+        String longest = tokens.stream().max(java.util.Comparator.comparingInt(String::length)).orElse("");
+        long found = tokens.stream().filter(material::contains).count();
+        return (longest.length() >= 5 && material.contains(longest)) || found * 2 >= tokens.size() && found > 0;
     }
 
 }

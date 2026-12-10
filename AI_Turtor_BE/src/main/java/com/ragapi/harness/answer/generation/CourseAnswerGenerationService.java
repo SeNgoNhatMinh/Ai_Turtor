@@ -261,12 +261,12 @@ public class CourseAnswerGenerationService {
                     1. covered: true when the material teaches what the student asks (by meaning, any
                        language). false when it does not, including when the answer only says the
                        material lacks the topic, or teaches the topic from outside knowledge.
-                    2. unsupported: only when covered is true. Each sentence of tutor_answer that
+                    2. unsupported: each sentence of tutor_answer that
                        states a specific fact the material does not state (a product, framework, tool,
                        version, number, API, person or claim missing from the material). For each, copy
                        ONLY ITS FIRST 8 WORDS exactly as written, without markdown. At most 8 items.
                        Do not list headings, questions to the student, or sentences that only rephrase
-                       material facts. Use [] when every fact is in the material or covered is false.
+                       material facts. Use [] when every fact is in the material.
                     Return ONLY one short JSON object, covered first: {"covered": true|false, "unsupported": ["..."]}
                     """.formatted(
                     clip(courseContext, VERIFY_CONTEXT_CHARS),

@@ -251,6 +251,47 @@ class CourseAnswerGenerationStageServiceTest {
     }
 
     @Test
+    void aNotCoveredVerdictIsOverruledWhenTheMaterialNamesTheTopic() {
+        CourseAnswerGenerationService generationService = mock(CourseAnswerGenerationService.class);
+        CourseAnswerEvidenceService evidenceService = mock(CourseAnswerEvidenceService.class);
+        CourseAnswerResultService resultService = mock(CourseAnswerResultService.class);
+        CourseAnswerGenerationStageService service = new CourseAnswerGenerationStageService(
+                generationService, new CourseAnswerPromptSections(), evidenceService,
+                mock(CanonicalTutorAnswerCacheService.class), resultService, mock(AiWorkerTraceService.class),
+                inlineWorkerOrchestrator());
+        CourseAnswerRequest request = CourseAnswerRequest.builder()
+                .question("servlet là gì").courseId("PRJ301").classId("PRJ301-01")
+                .teachingMode("EXPLAIN_CONCEPT").build();
+        CourseAnswerPreparation prepared = new CourseAnswerPreparation(request, System.nanoTime(),
+                request.question(), request.courseId(), request.question(), List.of(),
+                "Servlets inherit from javax.servlet.GenericServlet; HttpServlet responds to HTTP requests.",
+                Map.of(), "COURSE_MATERIAL", List.of("PRJ301 material"), 0.9, true, false, false, null);
+        when(generationService.generateWorker1GroundedAnswer(
+                anyString(), eq(request.question()), eq("EXPLAIN_CONCEPT"), anyString(), eq(null), anyBoolean()))
+                .thenReturn("## Servlet\nServlet kế thừa GenericServlet; HttpServlet xử lý yêu cầu HTTP từ trình duyệt.");
+        when(generationService.verifyGrounding(anyString(), anyString(), anyString()))
+                .thenReturn(new CourseAnswerGenerationService.GroundingVerdict(false, List.of(), "{}"));
+        when(evidenceService.selectAnswerEvidenceChunks(eq(List.of()), eq(request.question()), anyString()))
+                .thenReturn(List.of());
+        when(evidenceService.buildSourceLabels(eq(List.of()), eq(Map.of()))).thenReturn(List.of());
+        when(evidenceService.buildSourceEvidence(eq(List.of()), eq("PRJ301"), eq(Map.of()), anyString()))
+                .thenReturn(List.of());
+
+        CourseRagAnswer result = service.generate(prepared);
+
+        verify(resultService, never()).blocked(contains("chưa đủ nội dung"), eq(0.0), eq(List.of()), anyString());
+        assertTrue(result.getAnswer().contains("GenericServlet"));
+    }
+
+    @Test
+    void theTopicOfAQuestionIsFoundInTheMaterial() {
+        String book = "Servlets inherit from javax.servlet.GenericServlet. JSP pages compile to Servlets.";
+        assertTrue(CourseAnswerPreparationService.topicInMaterial("servlet là gì vậy?", book));
+        assertTrue(!CourseAnswerPreparationService.topicInMaterial("microservices là gì vậy", book));
+        assertTrue(!CourseAnswerPreparationService.topicInMaterial("Kiến trúc microservices là gì", book));
+    }
+
+    @Test
     void sentencesTheMaterialDoesNotStateAreRemoved() {
         CourseAnswerGenerationService generationService = mock(CourseAnswerGenerationService.class);
         CourseAnswerEvidenceService evidenceService = mock(CourseAnswerEvidenceService.class);
