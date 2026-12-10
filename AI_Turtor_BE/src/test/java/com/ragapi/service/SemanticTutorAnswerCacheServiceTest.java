@@ -71,6 +71,7 @@ class SemanticTutorAnswerCacheServiceTest {
     @Test
     void lookupRagAnswer_usesSemanticHitWhenAcademicGatesPass() {
         CanonicalTutorAnswer cached = CanonicalTutorAnswer.builder()
+                .createdAt(java.time.LocalDateTime.now())
                 .id("cached-id")
                 .courseId("CEA201")
                 .classId("")
@@ -106,6 +107,7 @@ class SemanticTutorAnswerCacheServiceTest {
     @Test
     void lookupEarlySemanticRagAnswer_requiresStrictSimilarityKeywordsAndEvidence() {
         CanonicalTutorAnswer cached = CanonicalTutorAnswer.builder()
+                .createdAt(java.time.LocalDateTime.now())
                 .id("early-cache-id")
                 .courseId("CEA201")
                 .classId("CEA201-01")
@@ -139,6 +141,7 @@ class SemanticTutorAnswerCacheServiceTest {
     @Test
     void lookupRagAnswer_rejectsSemanticHitWhenSourcesDoNotOverlap() {
         CanonicalTutorAnswer cached = CanonicalTutorAnswer.builder()
+                .createdAt(java.time.LocalDateTime.now())
                 .id("cached-id")
                 .courseId("CEA201")
                 .classId("")

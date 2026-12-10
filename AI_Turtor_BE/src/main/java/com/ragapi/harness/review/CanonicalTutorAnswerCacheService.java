@@ -41,7 +41,8 @@ public class CanonicalTutorAnswerCacheService {
 
     static final double MIN_STORE_CONFIDENCE = 0.6;
     private static final String COURSE_MATERIAL = "COURSE_MATERIAL";
-    private static final String EXACT_RAG_CACHE = "tutor-answer-exact";
+    // v2: entries cached before the grounding check are not reused (see checkedForGrounding).
+    private static final String EXACT_RAG_CACHE = "tutor-answer-exact-v2";
 
     final CanonicalTutorAnswerRepository repository;
     private final EmbeddingService embeddingService;
@@ -50,6 +51,25 @@ public class CanonicalTutorAnswerCacheService {
 
     @Value("${app.tutor-answer-cache.enabled:true}")
     private boolean enabled;
+
+    /**
+     * Answers cached before the grounding check (2026-12-10) may teach from outside knowledge;
+     * they are not reused unless a senior reviewed them.
+     */
+    @Value("${app.tutor-answer-cache.grounded-since:2026-12-10T00:00:00}")
+    private String groundedSince = "2026-12-10T00:00:00";
+
+    boolean checkedForGrounding(CanonicalTutorAnswer entry) {
+        if (entry == null) return false;
+        if (TutorAnswerCacheSeniorService.isSeniorReviewed(entry)) return true;
+        LocalDateTime since;
+        try {
+            since = LocalDateTime.parse(groundedSince);
+        } catch (RuntimeException error) {
+            return true;
+        }
+        return entry.getCreatedAt() != null && !entry.getCreatedAt().isBefore(since);
+    }
 
     @Value("${app.tutor-answer-cache.ttl-hours:168}")
     private int ttlHours;
@@ -89,6 +109,7 @@ public class CanonicalTutorAnswerCacheService {
                     repository.findTop2000ByModeAndExpiresAtAfterOrderByCreatedAtDesc("RAG", now);
             entries.stream()
                     .filter(TutorAnswerCacheSeniorService::isUsableForStudents)
+                    .filter(this::checkedForGrounding)
                     .filter(entry -> !StudentFacingMessages.isUnavailableMessage(entry.getAnswer()))
                     .filter(entry -> !StudentFacingMessages.isInsufficientMaterialAnswer(entry.getAnswer()))
                     .filter(entry -> !TextSanitizer.isSystemFailureOrEscalationAnswer(entry.getAnswer()))
@@ -288,6 +309,7 @@ public class CanonicalTutorAnswerCacheService {
         Optional<CanonicalTutorAnswer> best = candidates.stream()
                 .filter(entry -> sameStrategy(entry, teachingStrategy))
                 .filter(TutorAnswerCacheSeniorService::isUsableForStudents)
+                .filter(this::checkedForGrounding)
                 .filter(entry -> isAcademicRagCacheCandidate(entry, question, queryEmbedding, currentConfidence, currentSources))
                 .max(Comparator.comparingDouble(entry -> EmbeddingSimilarityUtil.cosineSimilarity(
                         queryEmbedding,
@@ -338,6 +360,7 @@ public class CanonicalTutorAnswerCacheService {
         Optional<CanonicalTutorAnswer> best = loadSemanticCandidates(courseId, classId, "RAG").stream()
                 .filter(entry -> sameStrategy(entry, teachingStrategy))
                 .filter(TutorAnswerCacheSeniorService::isUsableForStudents)
+                .filter(this::checkedForGrounding)
                 .filter(entry -> !StudentFacingMessages.isInsufficientMaterialAnswer(entry.getAnswer()))
                 .filter(entry -> isEarlyAcademicRagCacheCandidate(entry, courseId, classId, question, queryEmbedding))
                 .max(Comparator.comparingDouble(entry -> EmbeddingSimilarityUtil.cosineSimilarity(
@@ -438,6 +461,7 @@ public class CanonicalTutorAnswerCacheService {
                 .filter(entry -> TutorAnswerCacheSeniorService.isSeniorReviewed(entry)
                         || entry.getExpiresAt() == null || entry.getExpiresAt().isAfter(LocalDateTime.now()))
                 .filter(TutorAnswerCacheSeniorService::isUsableForStudents)
+                .filter(this::checkedForGrounding)
                 .filter(entry -> !StudentFacingMessages.isUnavailableMessage(entry.getAnswer()))
                 .filter(entry -> !StudentFacingMessages.isInsufficientMaterialAnswer(entry.getAnswer()))
                 .filter(entry -> !TextSanitizer.isSystemFailureOrEscalationAnswer(entry.getAnswer()));
@@ -669,6 +693,7 @@ public class CanonicalTutorAnswerCacheService {
         List<CanonicalTutorAnswer> candidates = loadSemanticCandidates(courseId, classId, "CODE");
         Optional<CanonicalTutorAnswer> best = candidates.stream()
                 .filter(TutorAnswerCacheSeniorService::isUsableForStudents)
+                .filter(this::checkedForGrounding)
                 .filter(entry -> entry.getQuestionEmbedding() != null && !entry.getQuestionEmbedding().isEmpty())
                 .filter(entry -> EmbeddingSimilarityUtil.cosineSimilarity(queryEmbedding, entry.getQuestionEmbedding())
                         >= semanticMinSimilarity)
