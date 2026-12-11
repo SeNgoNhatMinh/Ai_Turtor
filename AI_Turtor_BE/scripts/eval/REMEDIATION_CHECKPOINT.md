@@ -192,3 +192,81 @@ Chạy trên stack Docker local: MongoDB offline, key provider cloud thật, m�
 - Railway cần cập nhật `NVIDIA_NIM_MODELS` tương tự; env production chưa được kiểm tra.
 
 **Test:** thêm 6 test (mã trạng thái trong số lớn hơn, lỗi mạng, thứ tự cắt prompt ở 3 ký tự/token với 4 trường hợp, tài liệu của bộ kiểm tra, kích thước prompt kiểm tra, dấu "…"). Thêm `NimChatModelTest` (3 test). Toàn bộ backend: 832 test, 0 lỗi, 3 bỏ qua.
+
+## Giai đoạn 3.1, WP A: kiểm chứng bám tài liệu fail-closed (2026-12-11)
+
+Nhánh `fix/phase3-grounded-generation`, gốc `fc86d665`. Thay đổi **chưa commit**, chờ duyệt.
+
+**Nguyên nhân gốc (đã tái hiện trước khi sửa; 5/5 test tái hiện thất bại trên code cũ):**
+
+| Lỗ hổng | Vị trí cũ |
+|---|---|
+| Phản hồi cụt `{"covered": true, "unsupported": [` được đọc thành "bao phủ, không có câu sai" | `CourseAnswerGenerationService.salvageGroundingVerdict` (regex) |
+| Thiếu `unsupported` hoặc sai kiểu được coi là danh sách rỗng | `parseGroundingVerdict` |
+| Câu bị đánh dấu nhưng không tìm thấy trong bài chỉ được ghi log, bài vẫn được giao | `GroundingReview.reviewLesson` với `UnsupportedSentenceRemover` |
+| Khớp từ (`MaterialTermCheck.stillUnsupported`) có thể giữ lại câu bộ kiểm tra đã đánh dấu | `GroundingReview.check` |
+| Code block, bảng và tiêu đề không bao giờ bị xoá | `UnsupportedSentenceRemover` bỏ qua các dòng này |
+| Prompt kiểm tra quá ngân sách bị cắt im lặng (cắt phần đầu, tức là tài liệu) | `PromptTokenBudget.fitChars` → `keepLesson`; cả `shrinkToReportedLimit` |
+| Bài dài được cắt ở dòng trống, có thể cắt đôi code block | `GroundingReview.parts` |
+
+**Thiết kế mới** (gói `harness/answer/grounding/verification`):
+- `ContentSegmenter` và `SegmentedContent`: tách nội dung thành đơn vị có id C1..Cn do ứng dụng sinh, không cần gọi LLM. Mỗi câu là một đơn vị. Code block, công thức `$$` và mỗi dòng bảng là một đơn vị trọn vẹn. Dòng bảng được gửi kèm dòng tiêu đề. Mỗi câu quiz là một đơn vị; bài tập viết riêng là một đơn vị. Đơn vị bị loại được xoá theo id. Câu dẫn ("Ví dụ:") bị xoá theo khi mọi thứ nó dẫn đều bị xoá. Tiêu đề và tiêu đề bảng không còn nội dung cũng bị xoá. Không xoá gì thì giữ nguyên văn bản gốc.
+- `EvidenceSnapshot`: tài liệu chia thành đoạn E1..Em (≤ 900 ký tự, không mất dòng nào), kèm SHA-256 rút gọn ghi vào trace.
+- `GroundingVerdictParser` đọc nghiêm ngặt định dạng `{"covered":true,"units":{"C1":"S E2","C2":"U","C3":"N"}}`. Không có salvage hay regex. Bị từ chối khi: JSON không trọn vẹn, có chữ ngoài object, thiếu hoặc sai kiểu `covered`/`units`, kết quả sai định dạng, thiếu đơn vị, id trùng, id lạ, id bằng chứng không được đưa vào, hoặc "S" không dẫn bằng chứng.
+- "N" (không khẳng định gì) chỉ được chấp nhận cho câu thường và bài tập. Code, công thức, dòng bảng và câu quiz phải là "S".
+- `VerificationPrompt` và `GroundingPromptRules.VERIFIER_INSTRUCTIONS` (POLICY_REVISION 4, cache cũ hết hiệu lực). Tên bảng, cột, khoá, package và import phải khớp nguyên văn tài liệu (javax khác jakarta). Đơn vị suy ra từ một đơn vị U cũng là U. Câu nói "tài liệu không đề cập X" là N.
+- `CourseAnswerGenerationService.verifyUnits` thử lại tối đa 1 lần. Vẫn không hợp lệ thì `GroundingReview` trả `CHECK_FAILED`: sinh viên nhận `GENERATION_BUSY`, không lưu cache.
+- `GroundingReview` chia đơn vị thành các phần ≤ 3.000 ký tự và không bao giờ cắt đôi một đơn vị. Đơn vị dài hơn mức đó bị loại mà không gửi. Chỉ phần đầu được hỏi `covered`. Mỗi phần phải có verdict hợp lệ.
+- `PromptTokenBudget`: prompt kiểm tra (có `VERIFIER_MARKER`) không bao giờ bị rút gọn; nếu quá ngân sách thì ném `PromptBudgetExceededException`, chain chuyển sang provider khác hoặc kết quả là FAILED.
+- Đã xoá `MaterialTermCheck`, `UnsupportedSentenceRemover` và test của chúng.
+- Stage service bỏ phần "Nguồn tài liệu đã dùng" của Worker 1 trước khi kiểm tra, vì phần này được dựng lại từ kết quả truy xuất.
+
+**javax/jakarta:** tài liệu PRJ301 trong Mongo local có 1 tài liệu chứa `javax.servlet`, 0 tài liệu chứa `jakarta.servlet`. Prompt không yêu cầu hiện đại hoá. Code dùng `jakarta.*` khi tài liệu dùng `javax.*` giờ là U và bị xoá.
+
+**Test (kết quả thật):**
+- Mới:
+  - `GroundingVerdictParserTest` (13)
+  - `ContentSegmenterTest` (11)
+  - `EvidenceSnapshotTest` (3)
+  - `GroundingReviewTest` (26, chạy qua service thật và parser, chỉ giả lập phản hồi model; đủ 16 ca của §12)
+  - `PromptTokenBudgetTest.aVerificationPromptIsNeverShortened`
+- Sửa:
+  - `CourseAnswerGenerationServiceTest`: `aVerdictCutOffByTheOutputLimitIsStillRead` được thay bằng `aVerdictCutOffByTheOutputLimitIsRejected`. Lý do: test cũ khẳng định hành vi fail-open, còn chính sách mới đòi verdict trọn vẹn.
+  - `CourseAnswerGenerationStageServiceTest`, `CourseAnswerServiceTextbookTest`: dùng stub verdict theo id.
+  - `BaselineReproductionProbeTest`: bỏ probe H6 vì `MaterialTermCheck` đã bị xoá; thêm probe `verification-overhead`.
+- Toàn bộ backend: 867 test, 0 lỗi, 3 bỏ qua (probe). Sau kiểm tra bổ sung: 874 test, 0 lỗi, 3 bỏ qua.
+
+**Kiểm tra bổ sung trước commit (đã duyệt WP A có điều kiện):**
+
+| Ca biên | Kết quả trên code trước khi sửa | Xử lý |
+|---|---|---|
+| Câu có dữ kiện bị bộ kiểm tra gán "N" | Fail-open: câu vẫn được giao | "N" chỉ được chấp nhận khi đơn vị không chứa số, code inline hay tên dạng code (CamelCase, tên có dấu chấm, `_`, `#`). Số thứ tự và tiêu đề trong bài tập không tính. Câu thuần chữ bị gán sai "N" vẫn lọt: đây là giới hạn ngữ nghĩa của bộ kiểm tra |
+| Câu kết luận ("Vì vậy", "Do đó", "Điều này", "Therefore"...) đứng ngay sau đơn vị bị xoá trong cùng đoạn | Fail-open: câu vẫn được giữ khi bộ kiểm tra cho là S | Câu này bị xoá theo, lan truyền theo chuỗi; dòng trống hoặc tiêu đề kết thúc đoạn |
+| `PrivacySanitizer` che hai IP khác nhau thành cùng `[IP_ADDRESS]` | Fail-open: IP sai vẫn được giao | Giá trị bị che chỉ được giao khi xuất hiện nguyên văn trong tài liệu bộ kiểm tra đã đọc (`PrivacySanitizer.maskedValues`) |
+| Đơn vị quá dài cho một lần kiểm tra | Đã đúng: bị loại mà không gửi; nội dung chỉ gồm một đơn vị như vậy thì `CHECK_FAILED` mà không gọi model | Thêm test |
+| Khoá JSON trùng, thiếu đơn vị | Đã đúng | Đã có test |
+| S dẫn bằng chứng có cùng thuật ngữ nhưng không chứng minh câu | Kiểm tra cấu trúc không phát hiện được (đây là lỗi ngữ nghĩa của bộ kiểm tra) | Đo bằng smoke test thật |
+| Nội dung thêm sau kiểm tra | Tiêu đề "Học chuyên sâu" của Worker 3 chưa được kiểm tra. Các bước khác chỉ xoá chữ, đánh số tiêu đề, hoặc dựng mẫu từ bài đã kiểm tra | Để WP C §17 xử lý |
+
+**Chi phí token (probe, tài liệu 8.000 ký tự):**
+
+| Bài | Prompt kiểm tra phần đầu: cũ → mới | Phản hồi khi mọi đơn vị đều đúng: cũ → mới |
+|---|---|---|
+| 739 ký tự, 10 đơn vị | 9.932 → 10.783 ký tự | 36 → 147 ký tự |
+| 1.849 ký tự, 25 đơn vị | 11.042 → 12.058 ký tự | 36 → 342 ký tự |
+| 3.699 ký tự, 50 đơn vị, 2 phần | 12.193 → 13.078 ký tự | 36 → 498 ký tự |
+
+Mỗi lần kiểm tra tốn thêm khoảng +280–340 token đầu vào và +40–155 token đầu ra. Số lệnh gọi trên đường bình thường không đổi. Chưa đo độ trễ thật vì chưa chạy API.
+
+**Còn mở:**
+- Chưa chạy với model thật. Model cần tuân định dạng mới; nếu không, tỉ lệ thông báo bận sẽ tăng. Cần ngân sách để chạy thử.
+- Tiêu đề "Học chuyên sâu" (Worker 3) vẫn được thêm vào sau khi kiểm tra mà không được kiểm tra (WP C §17). Phần chấm của `work review` cũng vậy.
+- Sau kiểm tra còn có các bước biến đổi định dạng: đánh số tiêu đề, `StudentVoiceFilter`, mẫu bài tập dựng từ bài đã kiểm tra.
+- `PrivacySanitizer` che IP, email và số 12 chữ số ở cả tài liệu lẫn bài trong prompt kiểm tra, nên bộ kiểm tra không phân biệt được hai giá trị đã bị che.
+- Khi ngữ cảnh lớn hơn 8.000 ký tự, `CheckerMaterialSelector` chọn và cắt đoạn (mỗi đoạn tối đa 1.800 ký tự). Đơn vị thiếu bằng chứng sẽ là U và bị xoá (fail-closed), không bị cho qua.
+- Câu bị xuống dòng cứng giữa chừng thành hai đơn vị.
+- **Yêu cầu bắt buộc cho WP B:** provenance bằng chứng từ lúc sinh đến lúc kiểm tra còn thiếu. Hệ thống chưa biết đoạn tài liệu nào Worker 1 thực sự nhận sau `fitPrompt` (hiện chỉ log số ký tự); bộ kiểm tra đọc toàn bộ tài liệu truy xuất. SHA-256 trong trace chỉ cho biết bộ kiểm tra đã đọc gì. Nó không chứng minh nội dung đúng hay trích dẫn hợp lệ.
+
+**Rollback:** `git restore` các file đã sửa và `git restore` 4 file bị xoá; xoá 2 thư mục `grounding/verification` (main và test). Không có migration. POLICY_REVISION quay về 3 thì cache cũ dùng lại được.
+
+**Bước tiếp theo:** nhóm duyệt WP A. Nếu được duyệt: commit và (khi được phép) push lên `fix/phase3-grounded-generation`, sau đó chạy thử thật ở local với ngân sách nhỏ được duyệt (5 câu như lần thử trước), rồi mới bắt đầu WP B.

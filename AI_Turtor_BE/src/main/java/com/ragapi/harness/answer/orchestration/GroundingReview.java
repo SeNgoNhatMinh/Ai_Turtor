@@ -2,35 +2,43 @@ package com.ragapi.harness.answer.orchestration;
 
 import com.ragapi.harness.aiworker.AiWorkerTraceService;
 import com.ragapi.harness.answer.generation.CourseAnswerGenerationService;
-import com.ragapi.harness.answer.generation.CourseAnswerGenerationService.GroundingStatus;
-import com.ragapi.harness.answer.generation.CourseAnswerGenerationService.GroundingVerdict;
+import com.ragapi.harness.answer.grounding.verification.ContentSegmenter;
+import com.ragapi.harness.answer.grounding.verification.EvidenceSnapshot;
+import com.ragapi.harness.answer.grounding.verification.SegmentedContent;
+import com.ragapi.harness.answer.grounding.verification.UnitVerdict;
+import com.ragapi.harness.answer.grounding.verification.VerificationRequest;
+import com.ragapi.harness.answer.grounding.verification.VerificationUnit;
 import com.ragapi.harness.model.RetrievedCourseChunk;
 import com.ragapi.harness.util.CheckerMaterialSelector;
-import com.ragapi.harness.util.MaterialTermCheck;
-import com.ragapi.harness.util.UnsupportedSentenceRemover;
+import com.ragapi.service.llm.PrivacySanitizer;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * Checks what the student will read against the retrieved course material, and fails closed:
- * content that could not be checked is not delivered. The lesson is checked first, before a
- * guided exercise is written; Worker 2's quiz and a separately written exercise are checked
- * together afterwards. Content longer than one check reads is checked in parts.
+ * Checks what the student will read against the retrieved course material, and fails closed.
+ * The content is split into units (sentences, code blocks, table rows, quiz items...) with ids the
+ * application assigns; the checker must judge every unit, and only units it accepted are
+ * delivered. A unit it did not accept is removed by its id, together with a sentence that only
+ * introduced it; a check without a complete, valid verdict delivers nothing. The lesson is checked
+ * before a guided exercise is written; Worker 2's quiz and a separately written exercise are
+ * checked together afterwards. Content longer than one check reads is checked in parts.
  */
 @Slf4j
 final class GroundingReview {
 
     enum Outcome {
-        /** Deliver {@link Lesson#markdown()}: covered, with unsupported sentences removed. */
+        /** Deliver {@link Lesson#markdown()}: covered, with every unit the check did not accept removed. */
         DELIVER,
         /** The material does not teach what was asked. */
         NOT_COVERED,
-        /** Removing the unsupported sentences left no lesson to teach. */
+        /** Removing the units the check did not accept left no lesson to teach. */
         NO_TEACHABLE_BODY,
-        /** The check gave no usable verdict, even after its retry. */
+        /** The check gave no complete, valid verdict, even after its retry. */
         CHECK_FAILED
     }
 
@@ -41,7 +49,13 @@ final class GroundingReview {
     record Supplement(String practice, String quiz) {
     }
 
-    private record Checked(GroundingStatus status, List<String> flagged) {
+    private enum Status { CHECKED, NOT_COVERED, FAILED }
+
+    /** What the checks of one piece of content concluded; {@code rejected}: units not to deliver. */
+    private record Verification(Status status, Set<String> rejected) {
+        static Verification of(Status status) {
+            return new Verification(status, Set.of());
+        }
     }
 
     private final CourseAnswerGenerationService generationService;
@@ -53,28 +67,31 @@ final class GroundingReview {
     }
 
     Lesson reviewLesson(String lesson, CourseAnswerPreparation prepared, Predicate<String> teachable) {
-        Checked checked = check(lesson, prepared, "grounding-check", "Kiểm tra câu trả lời bám tài liệu");
-        if (checked.status() == GroundingStatus.FAILED) {
+        SegmentedContent content = new ContentSegmenter().lesson(lesson);
+        Verification verification = verify(content.units(), prepared, true,
+                "grounding-check", "Kiểm tra câu trả lời bám tài liệu");
+        if (verification.status() == Status.FAILED) {
             return new Lesson(Outcome.CHECK_FAILED, lesson, 0);
         }
-        if (checked.status() == GroundingStatus.NOT_COVERED) {
+        if (verification.status() == Status.NOT_COVERED) {
             return new Lesson(Outcome.NOT_COVERED, lesson, 0);
         }
-        var cleaned = UnsupportedSentenceRemover.remove(lesson, checked.flagged());
-        if (cleaned.removed() < checked.flagged().size()) {
-            log.warn("Grounding check flagged {} sentence(s); {} could not be located in the answer",
-                    checked.flagged().size(), checked.flagged().size() - cleaned.removed());
+        Set<String> removed = content.withDependents(verification.rejected());
+        if (removed.isEmpty()) {
+            return new Lesson(Outcome.DELIVER, lesson, 0);
         }
-        if (cleaned.removed() > 0 && !teachable.test(cleaned.markdown())) {
-            return new Lesson(Outcome.NO_TEACHABLE_BODY, cleaned.markdown(), cleaned.removed());
+        String kept = content.without(removed);
+        log.warn("Grounding check removed {} of {} unit(s): {}", removed.size(), content.units().size(), removed);
+        if (!teachable.test(kept)) {
+            return new Lesson(Outcome.NO_TEACHABLE_BODY, kept, removed.size());
         }
-        return new Lesson(Outcome.DELIVER, cleaned.markdown(), cleaned.removed());
+        return new Lesson(Outcome.DELIVER, kept, removed.size());
     }
 
     /**
-     * A part with a flagged sentence is dropped whole: a quiz or exercise with a sentence cut out
-     * no longer works. A flag that matches neither part, or a check without a usable verdict,
-     * drops both. The caller then uses the exercise template built from the checked lesson.
+     * A part with a unit the check did not accept is dropped whole: a quiz or exercise with a
+     * piece cut out no longer works. A check without a valid verdict drops both. The caller then
+     * uses the exercise template built from the checked lesson.
      */
     Supplement reviewSupplement(String practice, String quiz, CourseAnswerPreparation prepared) {
         boolean hasPractice = hasText(practice);
@@ -82,96 +99,129 @@ final class GroundingReview {
         if (!hasPractice && !hasQuiz) {
             return new Supplement(practice, quiz);
         }
-        String content = ((hasPractice ? practice.strip() : "")
-                + (hasPractice && hasQuiz ? "\n\n" : "")
-                + (hasQuiz ? "## Kiểm tra hiểu\n\n" + quiz.strip() : "")).strip();
-        Checked checked = check(content, prepared, "grounding-check-supplement",
-                "Kiểm tra quiz và bài tập bám tài liệu");
-        if (checked.status() != GroundingStatus.COVERED) {
-            log.warn("Quiz/exercise grounding check ended {}; dropping both", checked.status());
+        ContentSegmenter segmenter = new ContentSegmenter();
+        VerificationUnit exercise = hasPractice ? segmenter.exercise(practice) : null;
+        List<VerificationUnit> quizItems = hasQuiz ? segmenter.quizItems(quiz) : List.of();
+        List<VerificationUnit> units = new ArrayList<>();
+        if (exercise != null) {
+            units.add(exercise);
+        }
+        units.addAll(quizItems);
+        Verification verification = verify(units, prepared, false,
+                "grounding-check-supplement", "Kiểm tra quiz và bài tập bám tài liệu");
+        if (verification.status() != Status.CHECKED) {
+            log.warn("Quiz/exercise grounding check ended {}; dropping both", verification.status());
             return new Supplement(null, null);
         }
-        boolean dropPractice = false;
-        boolean dropQuiz = false;
-        for (String quote : checked.flagged()) {
-            boolean inPractice = hasPractice
-                    && UnsupportedSentenceRemover.remove(practice, List.of(quote)).removed() > 0;
-            boolean inQuiz = hasQuiz && UnsupportedSentenceRemover.remove(quiz, List.of(quote)).removed() > 0;
-            if (!inPractice && !inQuiz) {
-                dropPractice = hasPractice;
-                dropQuiz = hasQuiz;
-                break;
-            }
-            dropPractice |= inPractice;
-            dropQuiz |= inQuiz;
-        }
+        boolean dropPractice = exercise != null && verification.rejected().contains(exercise.id());
+        boolean dropQuiz = quizItems.stream().anyMatch(item -> verification.rejected().contains(item.id()));
         if (dropPractice || dropQuiz) {
             log.warn("Grounding check dropped unsupported content: quiz={}, writtenPractice={}", dropQuiz, dropPractice);
         }
         return new Supplement(dropPractice ? null : practice, dropQuiz ? null : quiz);
     }
 
-    /** Coverage comes from the first part; a part without a usable verdict fails the whole check. */
-    private Checked check(String content, CourseAnswerPreparation prepared, String traceKey, String traceLabel) {
-        List<String> parts = parts(content, CourseAnswerGenerationService.VERIFY_ANSWER_CHARS);
-        List<String> flagged = new ArrayList<>();
-        for (int index = 0; index < parts.size(); index++) {
-            String part = parts.get(index);
-            String key = index == 0 ? traceKey : traceKey + "-" + (index + 1);
-            String material = checkerMaterial(prepared, part);
-            traceService.recordOutput(traceService.currentTraceId(), key + "-material",
-                    "Tài liệu dùng để kiểm tra (" + (prepared.chunks() == null ? 0 : prepared.chunks().size())
-                            + " đoạn truy xuất)", "VERIFY_GROUNDING", material, null);
-            GroundingVerdict verdict = generationService.verifyGrounding(part, prepared.question(), material);
-            if (verdict == null || verdict.checkFailed()) {
-                traceService.recordOutput(traceService.currentTraceId(), key, traceLabel, "VERIFY_GROUNDING",
-                        "FAILED: " + (verdict == null ? "no verdict" : verdict.raw()), null);
-                log.warn("Grounding check gave no usable verdict after its retry; nothing unchecked is delivered");
-                return new Checked(GroundingStatus.FAILED, List.of());
+    /**
+     * Checks every unit, in parts that fit one check. Coverage is asked in the first part only;
+     * every part must return a complete, valid verdict, or the whole check fails. A unit too long
+     * for any check is rejected without being sent.
+     */
+    private Verification verify(List<VerificationUnit> units, CourseAnswerPreparation prepared,
+                                boolean assessCoverage, String traceKey, String traceLabel) {
+        Set<String> rejected = new LinkedHashSet<>();
+        List<VerificationUnit> checkable = new ArrayList<>();
+        for (VerificationUnit unit : units) {
+            if (unit.render().length() > CourseAnswerGenerationService.VERIFY_ANSWER_CHARS) {
+                log.warn("Unit {} ({} chars) is too long for one grounding check and is not delivered",
+                        unit.id(), unit.text().length());
+                rejected.add(unit.id());
+            } else {
+                checkable.add(unit);
             }
-            traceService.recordOutput(traceService.currentTraceId(), key, traceLabel, "VERIFY_GROUNDING",
-                    verdict.raw(), null);
-            if (index == 0 && !verdict.covered()) {
-                return new Checked(GroundingStatus.NOT_COVERED, List.of());
-            }
-            flagged.addAll(MaterialTermCheck.stillUnsupported(verdict.unsupported(), material, prepared.context()));
         }
-        return new Checked(GroundingStatus.COVERED, flagged);
+        List<List<VerificationUnit>> parts = parts(checkable, CourseAnswerGenerationService.VERIFY_ANSWER_CHARS);
+        if (parts.isEmpty()) {
+            log.warn("Grounding check had no unit it could check; nothing unchecked is delivered");
+            return Verification.of(Status.FAILED);
+        }
+        for (int index = 0; index < parts.size(); index++) {
+            String key = index == 0 ? traceKey : traceKey + "-" + (index + 1);
+            VerificationRequest request = request(parts.get(index), prepared, assessCoverage && index == 0);
+            recordEvidence(key, request.evidence(), prepared);
+            UnitVerdict verdict = generationService.verifyUnits(request);
+            if (verdict == null || !verdict.valid()) {
+                recordVerdict(key, traceLabel, request, "FAILED: " + (verdict == null ? "no verdict" : verdict.problem())
+                        + "\n" + (verdict == null || verdict.raw() == null ? "" : verdict.raw()));
+                log.warn("Grounding check gave no complete, valid verdict after its retry; nothing unchecked is delivered");
+                return Verification.of(Status.FAILED);
+            }
+            recordVerdict(key, traceLabel, request, verdict.raw());
+            if (request.assessCoverage() && verdict.coverage() == UnitVerdict.Coverage.NOT_COVERED) {
+                return Verification.of(Status.NOT_COVERED);
+            }
+            for (VerificationUnit unit : request.units()) {
+                if (!verdict.accepts(unit) || !maskedValuesInMaterial(unit, request.evidence())) {
+                    rejected.add(unit.id());
+                }
+            }
+        }
+        return new Verification(Status.CHECKED, rejected);
     }
 
-    /** Splits at blank lines into parts of at most {@code max} characters; a longer paragraph is cut. */
-    static List<String> parts(String content, int max) {
-        List<String> parts = new ArrayList<>();
-        if (content == null || content.isBlank()) {
-            return parts;
+    /**
+     * The check prompt is privacy-sanitized, so the checker saw an IP address, e-mail or ID only as
+     * a placeholder and could not tell two of them apart. Such a value is accepted only when it
+     * appears exactly in the material the check read.
+     */
+    private static boolean maskedValuesInMaterial(VerificationUnit unit, EvidenceSnapshot evidence) {
+        for (String value : PrivacySanitizer.maskedValues(unit.text())) {
+            if (!evidence.contains(value)) {
+                log.warn("Unit {} names a value the check saw only masked and the material does not contain",
+                        unit.id());
+                return false;
+            }
         }
-        StringBuilder current = new StringBuilder();
-        for (String paragraph : content.strip().split("\\n\\s*\\n")) {
-            String block = paragraph.strip();
-            while (block.length() > max) {
-                if (!current.isEmpty()) {
-                    parts.add(current.toString());
-                    current.setLength(0);
-                }
-                int cut = block.lastIndexOf('\n', max);
-                cut = cut > max / 2 ? cut : max;
-                parts.add(block.substring(0, cut).strip());
-                block = block.substring(cut).strip();
+        return true;
+    }
+
+    private static VerificationRequest request(List<VerificationUnit> part, CourseAnswerPreparation prepared,
+                                               boolean assessCoverage) {
+        EvidenceSnapshot evidence = EvidenceSnapshot.of(checkerMaterial(prepared, VerificationRequest.render(part)));
+        return new VerificationRequest(prepared.question(), evidence, part, assessCoverage);
+    }
+
+    /** Which material, by fingerprint, the check read, so the trace shows what the verdict cites. */
+    private void recordEvidence(String key, EvidenceSnapshot evidence, CourseAnswerPreparation prepared) {
+        traceService.recordOutput(traceService.currentTraceId(), key + "-material",
+                "Tài liệu dùng để kiểm tra (" + (prepared.chunks() == null ? 0 : prepared.chunks().size())
+                        + " đoạn truy xuất; " + evidence.passages().size() + " đoạn bằng chứng E1–E"
+                        + evidence.passages().size() + "; sha256 " + evidence.fingerprint() + ")",
+                "VERIFY_GROUNDING", evidence.render(), null);
+    }
+
+    private void recordVerdict(String key, String label, VerificationRequest request, String outcome) {
+        traceService.recordOutput(traceService.currentTraceId(), key, label, "VERIFY_GROUNDING",
+                request.renderUnits() + "\n\n--- verdict (evidence sha256 " + request.evidence().fingerprint()
+                        + ") ---\n" + outcome, null);
+    }
+
+    /** Consecutive units grouped into parts of at most {@code max} rendered characters; a unit is never split. */
+    static List<List<VerificationUnit>> parts(List<VerificationUnit> units, int max) {
+        List<List<VerificationUnit>> parts = new ArrayList<>();
+        List<VerificationUnit> current = new ArrayList<>();
+        int length = 0;
+        for (VerificationUnit unit : units) {
+            int size = unit.render().length() + 1;
+            if (!current.isEmpty() && length + size > max) {
+                parts.add(current);
+                current = new ArrayList<>();
+                length = 0;
             }
-            if (block.isEmpty()) {
-                continue;
-            }
-            if (!current.isEmpty() && current.length() + 2 + block.length() > max) {
-                parts.add(current.toString());
-                current.setLength(0);
-            }
-            if (!current.isEmpty()) {
-                current.append("\n\n");
-            }
-            current.append(block);
+            current.add(unit);
+            length += size;
         }
         if (!current.isEmpty()) {
-            parts.add(current.toString());
+            parts.add(current);
         }
         return parts;
     }

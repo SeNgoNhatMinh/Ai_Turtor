@@ -5,6 +5,7 @@ import com.ragapi.harness.review.CanonicalTutorAnswerCacheService;
 import com.ragapi.harness.answer.generation.CourseAnswerGenerationService;
 import com.ragapi.harness.answer.generation.CourseAnswerPromptSections;
 import com.ragapi.harness.answer.grounding.CourseAnswerEvidenceService;
+import com.ragapi.harness.answer.grounding.verification.VerdictStubs;
 import com.ragapi.harness.aiworker.AiWorkerTraceService;
 import com.ragapi.harness.aiworker.AiWorkerOrchestrator;
 import com.ragapi.harness.aiworker.AiWorkerResult;
@@ -56,8 +57,8 @@ class CourseAnswerGenerationStageServiceTest {
 
     /** Every grounding check finds the content covered and fully supported. */
     private static void passesGroundingCheck(CourseAnswerGenerationService generationService) {
-        when(generationService.verifyGrounding(anyString(), anyString(), anyString()))
-                .thenReturn(new CourseAnswerGenerationService.GroundingVerdict(true, List.of(), "{}"));
+        when(generationService.verifyUnits(org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(VerdictStubs.supportedExcept());
     }
 
     @Test
@@ -113,7 +114,7 @@ class CourseAnswerGenerationStageServiceTest {
         verify(resultService).blocked(contains("chưa đủ nội dung"), eq(0.0), eq(List.of()), anyString());
         verify(generationService, never()).generateGroundedQualityFallbackAnswer(
                 anyString(), anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.any(), anyBoolean());
-        verify(generationService, never()).verifyGrounding(anyString(), anyString(), anyString());
+        verify(generationService, never()).verifyUnits(org.mockito.ArgumentMatchers.any());
         // No quiz or deep-study titles are written for a turn that goes to the teacher.
         verify(generationService, never()).generateWorkerUtilityAnswer(anyString());
         org.mockito.Mockito.verifyNoInteractions(cacheService);
@@ -275,8 +276,8 @@ class CourseAnswerGenerationStageServiceTest {
         when(generationService.generateWorker1GroundedAnswer(
                 anyString(), eq(request.question()), eq("LESSON_TEACH"), anyString(), eq(null), anyBoolean()))
                 .thenReturn("## Microservices\nMicroservices are built with Spring Boot, Micronaut or Quarkus.");
-        when(generationService.verifyGrounding(anyString(), anyString(), anyString()))
-                .thenReturn(new CourseAnswerGenerationService.GroundingVerdict(false, List.of(), "{}"));
+        when(generationService.verifyUnits(org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(VerdictStubs.notCovered());
 
         service.generate(prepared);
 
@@ -304,8 +305,8 @@ class CourseAnswerGenerationStageServiceTest {
         when(generationService.generateWorker1GroundedAnswer(
                 anyString(), eq(request.question()), eq("EXPLAIN_CONCEPT"), anyString(), eq(null), anyBoolean()))
                 .thenReturn("## Servlet\nServlet kế thừa GenericServlet; HttpServlet xử lý yêu cầu HTTP từ trình duyệt.");
-        when(generationService.verifyGrounding(anyString(), anyString(), anyString()))
-                .thenReturn(new CourseAnswerGenerationService.GroundingVerdict(false, List.of(), "{}"));
+        when(generationService.verifyUnits(org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(VerdictStubs.notCovered());
         when(evidenceService.selectAnswerEvidenceChunks(eq(List.of()), eq(request.question()), anyString()))
                 .thenReturn(List.of());
         when(evidenceService.buildSourceLabels(eq(List.of()), eq(Map.of()))).thenReturn(List.of());
@@ -338,9 +339,8 @@ class CourseAnswerGenerationStageServiceTest {
                 anyString(), eq(request.question()), eq("LESSON_TEACH"), anyString(), eq(null), anyBoolean()))
                 .thenReturn("## Explanation\nExpression Language reads scoped values without embedding Java code. "
                         + "It was invented by Oracle in 1999 for Quarkus.");
-        when(generationService.verifyGrounding(anyString(), anyString(), anyString()))
-                .thenReturn(new CourseAnswerGenerationService.GroundingVerdict(true,
-                        List.of("It was invented by Oracle in 1999 for Quarkus."), "{}"));
+        when(generationService.verifyUnits(org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(VerdictStubs.supportedExcept("It was invented by Oracle in 1999 for Quarkus."));
         when(evidenceService.selectAnswerEvidenceChunks(eq(List.of()), eq(request.question()), anyString()))
                 .thenReturn(List.of());
         when(evidenceService.buildSourceLabels(eq(List.of()), eq(Map.of()))).thenReturn(List.of());
@@ -841,8 +841,8 @@ class CourseAnswerGenerationStageServiceTest {
         CourseRagAnswer busy = CourseRagAnswer.builder().answer(StudentFacingMessages.GENERATION_BUSY).build();
         when(h.generation().generateWorker1GroundedAnswer(anyString(), anyString(), anyString(), anyString(),
                 org.mockito.ArgumentMatchers.any(), anyBoolean())).thenReturn(SERVLET_LESSON);
-        when(h.generation().verifyGrounding(anyString(), anyString(), anyString()))
-                .thenReturn(CourseAnswerGenerationService.GroundingVerdict.failed("provider timeout"));
+        when(h.generation().verifyUnits(org.mockito.ArgumentMatchers.any()))
+                .thenReturn(VerdictStubs.failed("provider timeout"));
         when(h.results().softUnavailable(StudentFacingMessages.GENERATION_BUSY, List.of("PRJ301 material"))).thenReturn(busy);
 
         assertSame(busy, h.service().generate(prepared));
@@ -857,8 +857,8 @@ class CourseAnswerGenerationStageServiceTest {
         CourseRagAnswer busy = CourseRagAnswer.builder().answer(StudentFacingMessages.GENERATION_BUSY).build();
         when(h.generation().generateWorker1GroundedAnswer(anyString(), anyString(), anyString(), anyString(),
                 org.mockito.ArgumentMatchers.any(), anyBoolean())).thenReturn(SERVLET_LESSON);
-        when(h.generation().verifyGrounding(anyString(), anyString(), anyString()))
-                .thenReturn(new CourseAnswerGenerationService.GroundingVerdict(false, List.of(), "{}"));
+        when(h.generation().verifyUnits(org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(VerdictStubs.notCovered());
         when(h.results().softUnavailable(StudentFacingMessages.GENERATION_BUSY, List.of("PRJ301 material"))).thenReturn(busy);
 
         assertSame(busy, h.service().generate(prepared));
@@ -873,10 +873,10 @@ class CourseAnswerGenerationStageServiceTest {
         CourseRagAnswer busy = CourseRagAnswer.builder().answer(StudentFacingMessages.GENERATION_BUSY).build();
         when(h.generation().generateWorker1GroundedAnswer(anyString(), anyString(), anyString(), anyString(),
                 org.mockito.ArgumentMatchers.any(), anyBoolean())).thenReturn(SERVLET_LESSON);
-        when(h.generation().verifyGrounding(anyString(), anyString(), anyString()))
-                .thenReturn(new CourseAnswerGenerationService.GroundingVerdict(true, List.of(
+        when(h.generation().verifyUnits(org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(VerdictStubs.supportedExcept(
                         "Servlet kế thừa GenericServlet; HttpServlet xử lý yêu cầu",
-                        "Container gọi init một lần, gọi service cho"), "{}"));
+                        "Container gọi init một lần, gọi service cho"));
         when(h.results().softUnavailable(StudentFacingMessages.GENERATION_BUSY, List.of("PRJ301 material"))).thenReturn(busy);
 
         assertSame(busy, h.service().generate(prepared));
@@ -916,9 +916,8 @@ class CourseAnswerGenerationStageServiceTest {
                 Đáp án đúng: B
                 Giải thích: Servlet ra đời năm 1997.
                 """);
-        when(h.generation().verifyGrounding(contains("## Kiểm tra hiểu"), anyString(), anyString()))
-                .thenReturn(new CourseAnswerGenerationService.GroundingVerdict(true,
-                        List.of("Servlet được Sun công bố vào năm nào?"), "{}"));
+        when(h.generation().verifyUnits(org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(VerdictStubs.supportedExcept("Servlet được Sun công bố vào năm nào?"));
 
         CourseRagAnswer result = h.service().generate(servletQuestion("EXPLAIN_CONCEPT", SERVLET_BOOK));
 
@@ -935,8 +934,8 @@ class CourseAnswerGenerationStageServiceTest {
                 org.mockito.ArgumentMatchers.any(), anyBoolean())).thenReturn(SERVLET_LESSON);
         when(h.generation().writeGuidedPractice(anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.any()))
                 .thenReturn("## Bài tập có hướng dẫn\n\n1. Viết servlet dùng Spring Boot WebFlux: ____\n");
-        when(h.generation().verifyGrounding(contains("Spring Boot WebFlux"), anyString(), anyString()))
-                .thenReturn(CourseAnswerGenerationService.GroundingVerdict.failed("unreadable"));
+        when(h.generation().verifyUnits(org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(VerdictStubs.failingWhen("Spring Boot WebFlux"));
 
         CourseRagAnswer result = h.service().generate(servletQuestion("EXPLAIN_CONCEPT", SERVLET_BOOK));
 

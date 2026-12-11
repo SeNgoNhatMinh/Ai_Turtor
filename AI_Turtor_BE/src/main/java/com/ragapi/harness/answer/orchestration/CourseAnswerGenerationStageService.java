@@ -193,6 +193,8 @@ public class CourseAnswerGenerationStageService {
             answerBody = stripSection(answerBody, "kiểm tra hiểu");
             answerBody = stripSection(answerBody, "understanding check");
             answerBody = stripSection(answerBody, "quiz tự luyện");
+            // Worker 1's own sources section is replaced from retrieval below, so it is not checked.
+            answerBody = AnswerSourceSection.remove(answerBody);
             // Fail-closed grounding check of Worker 1's lesson (its own quiz copies are already gone),
             // before any exercise is written for it.
             boolean checkGrounding = groundingCheckEnabled && !workReview;
@@ -209,15 +211,10 @@ public class CourseAnswerGenerationStageService {
                         return cannotTeachFromMaterial(request, prepared);
                     }
                     case NO_TEACHABLE_BODY -> {
-                        log.warn("Grounding check removed {} sentence(s) and no lesson is left", lesson.removed());
+                        log.warn("Grounding check removed {} unit(s) and no lesson is left", lesson.removed());
                         return cannotTeachFromMaterial(request, prepared);
                     }
-                    case DELIVER -> {
-                        if (lesson.removed() > 0) {
-                            log.warn("Grounding check removed {} sentence(s) the material does not state", lesson.removed());
-                        }
-                        answerBody = lesson.markdown();
-                    }
+                    case DELIVER -> answerBody = lesson.markdown();
                 }
             }
             // Citations come from retrieval, not from the model: an invented source is never shown.

@@ -1,8 +1,12 @@
 package com.ragapi.harness.answer.orchestration;
 
 import com.ragapi.harness.answer.generation.CourseAnswerGenerationService;
+import com.ragapi.harness.answer.grounding.verification.ContentSegmenter;
+import com.ragapi.harness.answer.grounding.verification.EvidenceSnapshot;
+import com.ragapi.harness.answer.grounding.verification.UnitVerdict;
+import com.ragapi.harness.answer.grounding.verification.VerificationPrompt;
+import com.ragapi.harness.answer.grounding.verification.VerificationRequest;
 import com.ragapi.harness.gateway.CourseAnswerModelGateway;
-import com.ragapi.harness.util.MaterialTermCheck;
 import com.ragapi.harness.util.PromptTokenBudget;
 import com.ragapi.harness.util.VietnameseOutputEnforcer;
 import org.junit.jupiter.api.Test;
@@ -76,41 +80,52 @@ class BaselineReproductionProbeTest {
         write("prompt-budget.tsv", rows);
     }
 
-    /** H7 (fixed in phase 3): a failing or unreadable check, after its retry, is FAILED, never covered. */
+    /** H7 (fixed in phase 3, strict since 3.1): a failing or unreadable check, after its retry, is invalid. */
     @Test
     void groundingCheckFailureIsReadAsFailed() throws IOException {
         CourseAnswerModelGateway failing = mock(CourseAnswerModelGateway.class);
         when(failing.generateGroundedUtility(anyString())).thenThrow(new IllegalStateException("provider timeout"));
         CourseAnswerModelGateway malformed = mock(CourseAnswerModelGateway.class);
         when(malformed.generateGroundedUtility(anyString())).thenReturn("I think the answer is mostly fine.");
+        CourseAnswerModelGateway truncated = mock(CourseAnswerModelGateway.class);
+        when(truncated.generateGroundedUtility(anyString())).thenReturn("{\"covered\": true, \"units\": {");
 
-        var failed = new CourseAnswerGenerationService(failing)
-                .verifyGrounding("Servlet do Oracle phát hành năm 2001.", "servlet là gì", "A servlet is a Java class.");
-        var unreadable = new CourseAnswerGenerationService(malformed)
-                .verifyGrounding("Servlet do Oracle phát hành năm 2001.", "servlet là gì", "A servlet is a Java class.");
-        write("verifier-failure.tsv", List.of(
-                "case\tstatus\tcovered\tunsupported_count\traw",
-                "provider_exception\t" + failed.status() + "\t" + failed.covered() + "\t" + failed.unsupported().size() + "\t" + oneLine(failed.raw()),
-                "unparseable_reply\t" + unreadable.status() + "\t" + unreadable.covered() + "\t" + unreadable.unsupported().size() + "\t" + oneLine(unreadable.raw())));
+        List<String> rows = new ArrayList<>();
+        rows.add("case\tvalid\tproblem");
+        for (var entry : Map.of("provider_exception", failing, "unparseable_reply", malformed,
+                "truncated_reply", truncated).entrySet()) {
+            UnitVerdict verdict = new CourseAnswerGenerationService(entry.getValue()).verifyUnits(servletCheck());
+            rows.add(entry.getKey() + "\t" + verdict.valid() + "\t" + oneLine(verdict.problem()));
+        }
+        write("verifier-failure.tsv", rows);
     }
 
-    /** H6 (fixed in phase 3): flagged sentences the lexical cross-check still removes when the checker read the whole material. */
+    /**
+     * Phase 3.1 verification overhead: prompt and reply size of the unit-id check for lessons of
+     * growing length against the largest material one check reads. H6 (the lexical cross-check
+     * that kept flagged sentences) was removed in phase 3.1, so its probe is gone.
+     */
     @Test
-    void flaggedSentencesKeptByTheLexicalCrossCheck() throws IOException {
-        String material = "A servlet is a Java class that runs inside a web container such as Tomcat. "
-                + "The container calls init, service and destroy. Web applications are packaged as WAR files "
-                + "and described by the deployment descriptor web.xml.";
-        List<String> flagged = List.of(
-                "Servlet được Sun Microsystems công bố năm 1997",
-                "Servlet nhanh hơn CGI khoảng ba lần",
-                "Mỗi servlet được tạo mới cho từng request",
-                "Spring Boot tự động đăng ký servlet",
-                "Container Tomcat hỗ trợ HTTP/3 mặc định");
-        List<String> removed = MaterialTermCheck.stillUnsupported(flagged, material, material);
+    void unitVerificationPromptSize() throws IOException {
+        String material = WorkerOnePromptFixture.material(CourseAnswerGenerationService.VERIFY_CONTEXT_CHARS);
         List<String> rows = new ArrayList<>();
-        rows.add("flagged_sentence\tremoved");
-        flagged.forEach(sentence -> rows.add(sentence + "\t" + removed.contains(sentence)));
-        write("lexical-cross-check.tsv", rows);
+        rows.add("lesson_chars\tunits\tparts\tprompt_chars_first_part\tall_supported_reply_chars");
+        for (int sentences : List.of(10, 25, 50)) {
+            String lesson = "Servlet kế thừa HttpServlet và ghi đè doGet hoặc doPost để xử lý yêu cầu. ".repeat(sentences).strip();
+            var units = new ContentSegmenter().lesson(lesson).units();
+            var parts = GroundingReview.parts(units, CourseAnswerGenerationService.VERIFY_ANSWER_CHARS);
+            var request = new VerificationRequest("servlet là gì", EvidenceSnapshot.of(material), parts.get(0), true);
+            String prompt = VerificationPrompt.build(request);
+            String reply = com.ragapi.harness.answer.grounding.verification.VerdictStubs.allSupportedJson(prompt);
+            rows.add(lesson.length() + "\t" + units.size() + "\t" + parts.size() + "\t" + prompt.length()
+                    + "\t" + reply.length());
+        }
+        write("verification-overhead.tsv", rows);
+    }
+
+    private static VerificationRequest servletCheck() {
+        return new VerificationRequest("servlet là gì", EvidenceSnapshot.of("A servlet is a Java class."),
+                new ContentSegmenter().lesson("Servlet do Oracle phát hành năm 2001.").units(), true);
     }
 
     private static String oneLine(String value) {

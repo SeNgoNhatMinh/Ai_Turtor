@@ -16,6 +16,10 @@ import java.util.regex.Pattern;
  * a floor each), then course material down to a floor, then to a minimum. The grounding rules, the student
  * question and everything after it are never shortened; when they do not fit, the request is refused
  * with {@link PromptBudgetExceededException} rather than sent without them.
+ *
+ * A grounding verification prompt (one that carries {@link GroundingPromptRules#VERIFIER_MARKER}) is
+ * never shortened at all: a check that read only part of the material, the content or its
+ * instructions could pass what it never saw, so one that does not fit is refused.
  */
 @Slf4j
 public final class PromptTokenBudget {
@@ -107,6 +111,11 @@ public final class PromptTokenBudget {
         return prompt != null && prompt.contains(GroundingPromptRules.HEADER);
     }
 
+    /** True for a grounding verification prompt, which is sent whole or not at all. */
+    public static boolean isVerificationPrompt(String prompt) {
+        return prompt != null && prompt.contains(GroundingPromptRules.VERIFIER_MARKER);
+    }
+
     /**
      * True when the provider rejected the request because the input itself is
      * larger than its token limit. Output-token limits are a different failure.
@@ -155,6 +164,11 @@ public final class PromptTokenBudget {
     static String fitChars(String prompt, int maxChars) {
         if (prompt.length() <= maxChars) {
             return prompt;
+        }
+        if (isVerificationPrompt(prompt)) {
+            log.warn("Grounding verification prompt does not fit the input budget ({} > {} chars); not sending it shortened",
+                    prompt.length(), maxChars);
+            throw new PromptBudgetExceededException(prompt.length(), prompt.length(), maxChars);
         }
         if (isGroundedPrompt(prompt)) {
             return fitGrounded(prompt, maxChars);

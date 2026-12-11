@@ -2,72 +2,331 @@ package com.ragapi.harness.answer.orchestration;
 
 import com.ragapi.harness.aiworker.AiWorkerTraceService;
 import com.ragapi.harness.answer.generation.CourseAnswerGenerationService;
-import com.ragapi.harness.answer.generation.CourseAnswerGenerationService.GroundingVerdict;
+import com.ragapi.harness.gateway.CourseAnswerModelGateway;
 import com.ragapi.harness.model.CourseAnswerRequest;
 import com.ragapi.harness.model.RetrievedCourseChunk;
+import com.ragapi.harness.util.GroundingPromptRules;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * The grounding review end to end with the real check and its strict reader; only the model
+ * reply is stubbed. Every unit must be judged and accepted, or it is not delivered.
+ */
 class GroundingReviewTest {
 
-    private static final String BOOK = "Servlets inherit from GenericServlet. The container calls init, service and destroy.";
+    /** English course material (the textbook's movie schema). */
+    private static final String BOOK = """
+            The relation MovieStar(name, address, gender, birthdate) describes movie stars.
+            The relation MovieExec(name, address, cert#, netWorth) describes movie executives.
+            StarsIn(movieTitle, movieYear, starName) connects movies with the stars that appear in them.
+            Movies(title, year, length, genre, studioName, producerC#) has the key (title, year);
+            producerC# refers to the cert# of a MovieExec.
+            Servlets extend javax.servlet.http.HttpServlet and override doGet or doPost.
+            Tomcat listens on 127.0.0.1 port 8080 by default.""";
 
-    private final CourseAnswerGenerationService generation = mock(CourseAnswerGenerationService.class);
-    private final GroundingReview review = new GroundingReview(generation, mock(AiWorkerTraceService.class));
+    /**
+     * C1, C2: the two sentences of the first paragraph (C2 is the reported foreign-key invention);
+     * C3: the sentence introducing the table; C4, C5: its rows.
+     */
+    private static final String SCHEMA_LESSON = """
+            ## 1. Lược đồ Movies
+
+            Bảng MovieStar lưu tên, địa chỉ, giới tính và ngày sinh của diễn viên. MovieExec có title và year làm khóa ngoại tham chiếu Movies.
+
+            Ví dụ các bảng:
+
+            | Bảng | Cột |
+            |---|---|
+            | MovieStar | name, address, gender, birthdate |
+            | MovieExec | name, address, cert#, netWorth, title, year |""";
+
+    private final CourseAnswerModelGateway model = mock(CourseAnswerModelGateway.class);
+    private final GroundingReview review = new GroundingReview(
+            new CourseAnswerGenerationService(model), mock(AiWorkerTraceService.class));
 
     private static CourseAnswerPreparation prepared() {
         CourseAnswerRequest request = CourseAnswerRequest.builder()
-                .question("servlet là gì").courseId("PRJ301").teachingMode("EXPLAIN_CONCEPT").build();
-        return new CourseAnswerPreparation(request, System.nanoTime(), request.question(), "PRJ301",
-                request.question(), List.of(), BOOK, Map.of(), "COURSE_MATERIAL", List.of("PRJ301"),
+                .question("lược đồ movies gồm những bảng nào").courseId("DBI202").teachingMode("EXPLAIN_CONCEPT").build();
+        return new CourseAnswerPreparation(request, System.nanoTime(), request.question(), "DBI202",
+                request.question(), List.of(), BOOK, Map.of(), "COURSE_MATERIAL", List.of("DBI202"),
                 0.9, true, false, false, null);
     }
 
-    @Test
-    void contentIsSplitAtBlankLinesWithinTheLimit() {
-        String paragraph = "Servlet xử lý yêu cầu HTTP. ".repeat(20).strip();
-        String content = String.join("\n\n", paragraph, paragraph, paragraph, paragraph, paragraph);
+    private GroundingReview.Lesson reviewSchemaLessonWith(String reply) {
+        when(model.generateGroundedUtility(anyString())).thenReturn(reply);
+        return review.reviewLesson(SCHEMA_LESSON, prepared(), text -> true);
+    }
 
-        List<String> parts = GroundingReview.parts(content, 1_200);
-
-        assertThat(parts).hasSizeGreaterThan(1).allMatch(part -> part.length() <= 1_200);
-        assertThat(String.join("\n\n", parts)).isEqualTo(content);
-        assertThat(GroundingReview.parts("x".repeat(2_500), 1_000)).hasSize(3).allMatch(part -> part.length() <= 1_000);
+    private void assertRejectedAfterOneRetry(String reply) {
+        GroundingReview.Lesson result = reviewSchemaLessonWith(reply);
+        assertThat(result.outcome()).as(String.valueOf(reply)).isEqualTo(GroundingReview.Outcome.CHECK_FAILED);
+        verify(model, times(2)).generateGroundedUtility(anyString());
     }
 
     @Test
-    void everyPartOfALongLessonIsCheckedAndOneFailedPartFailsTheLesson() {
-        String paragraph = "Servlet kế thừa GenericServlet và được container gọi init. ".repeat(25).strip();
-        String lesson = "## 1. Servlet\n\n" + paragraph + "\n\n" + paragraph.replace("init", "destroy");
-        when(generation.verifyGrounding(anyString(), anyString(), anyString()))
-                .thenReturn(new GroundingVerdict(true, List.of(), "{}"));
-        when(generation.verifyGrounding(contains("destroy"), anyString(), anyString()))
-                .thenReturn(GroundingVerdict.failed("timeout"));
+    void aTruncatedVerdictIsRejected() {
+        assertRejectedAfterOneRetry("{\"covered\": true, \"units\": {\"C1\": \"S E1\", ");
+    }
+
+    /** The old schema's reply, whose empty list once passed everything: "units" is required. */
+    @Test
+    void aVerdictWithoutItsUnitsIsRejected() {
+        assertRejectedAfterOneRetry("{\"covered\": true, \"unsupported\": []}");
+    }
+
+    @Test
+    void aVerdictWithAWrongFieldTypeIsRejected() {
+        assertRejectedAfterOneRetry("{\"covered\": \"yes\", \"units\": {\"C1\": \"S E1\", \"C2\": \"S E1\", "
+                + "\"C3\": \"N\", \"C4\": \"S E1\", \"C5\": \"S E1\"}}");
+    }
+
+    @Test
+    void aVerdictMissingAUnitIsRejected() {
+        assertRejectedAfterOneRetry("{\"covered\": true, \"units\": {\"C1\": \"S E1\", \"C2\": \"U\", "
+                + "\"C3\": \"N\", \"C4\": \"S E1\"}}");
+    }
+
+    @Test
+    void aVerdictJudgingAUnitTwiceIsRejected() {
+        assertRejectedAfterOneRetry("{\"covered\": true, \"units\": {\"C1\": \"S E1\", \"C2\": \"S E1\", "
+                + "\"C2\": \"U\", \"C3\": \"N\", \"C4\": \"S E1\", \"C5\": \"S E1\"}}");
+    }
+
+    @Test
+    void aVerdictCitingEvidenceThatWasNotShownIsRejected() {
+        assertRejectedAfterOneRetry("{\"covered\": true, \"units\": {\"C1\": \"S E1\", \"C2\": \"S E7\", "
+                + "\"C3\": \"N\", \"C4\": \"S E1\", \"C5\": \"S E1\"}}");
+    }
+
+    /**
+     * The reported fail-open path: a flag the review could not find in the lesson was logged and
+     * the lesson delivered. A flag now names a unit id; one that names no unit of the lesson, or
+     * a quoted sentence in the old form, leaves the verdict invalid and nothing is delivered.
+     */
+    @Test
+    void anUnsupportedClaimThatCannotBeLocatedIsNotDelivered() {
+        assertRejectedAfterOneRetry("{\"covered\": true, \"units\": {\"C1\": \"S E1\", \"C2\": \"S E1\", "
+                + "\"C3\": \"N\", \"C4\": \"S E1\", \"C5\": \"S E1\", \"C9\": \"U\"}}");
+    }
+
+    @Test
+    void anOldStyleQuotedFlagIsNotDelivered() {
+        assertRejectedAfterOneRetry("{\"covered\": true, \"unsupported\": [\"MovieExec có title và year làm khoá\"]}");
+    }
+
+    /**
+     * The MovieStar/MovieExec foreign-key invention: every name in the Vietnamese sentence and in
+     * the table row appears in the English material, but the checker's "U" stands; no lexical
+     * match overrides it. The supported Vietnamese sentence and row stay.
+     */
+    @Test
+    void anIncorrectSchemaIsRemovedEvenThoughItsNamesAreInTheMaterial() {
+        GroundingReview.Lesson result = reviewSchemaLessonWith("{\"covered\": true, \"units\": {\"C1\": \"S E1\", "
+                + "\"C2\": \"U\", \"C3\": \"N\", \"C4\": \"S E1\", \"C5\": \"U\"}}");
+
+        assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.DELIVER);
+        assertThat(result.removed()).isEqualTo(2);
+        assertThat(result.markdown())
+                .contains("Bảng MovieStar lưu tên, địa chỉ, giới tính và ngày sinh của diễn viên.")
+                .contains("| MovieStar | name, address, gender, birthdate |")
+                .contains("| Bảng | Cột |")
+                .doesNotContain("khóa ngoại")
+                .doesNotContain("cert#, netWorth, title, year");
+    }
+
+    @Test
+    void aSentenceIntroducingOnlyRemovedRowsGoesWithThem() {
+        GroundingReview.Lesson result = reviewSchemaLessonWith("{\"covered\": true, \"units\": {\"C1\": \"S E1\", "
+                + "\"C2\": \"U\", \"C3\": \"N\", \"C4\": \"U\", \"C5\": \"U\"}}");
+
+        assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.DELIVER);
+        assertThat(result.markdown()).isEqualTo("## 1. Lược đồ Movies\n\n"
+                + "Bảng MovieStar lưu tên, địa chỉ, giới tính và ngày sinh của diễn viên.");
+    }
+
+    @Test
+    void anUnsupportedVietnameseSentenceIsRemovedAndTheSupportedOneKept() {
+        String lesson = "Servlet kế thừa HttpServlet và ghi đè doGet hoặc doPost. Servlet do Oracle phát hành năm 2001.";
+        when(model.generateGroundedUtility(anyString()))
+                .thenReturn("{\"covered\": true, \"units\": {\"C1\": \"S E1\", \"C2\": \"U\"}}");
 
         GroundingReview.Lesson result = review.reviewLesson(lesson, prepared(), text -> true);
 
-        assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.CHECK_FAILED);
-        verify(generation, times(2)).verifyGrounding(anyString(), anyString(), anyString());
+        assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.DELIVER);
+        assertThat(result.markdown()).isEqualTo("Servlet kế thừa HttpServlet và ghi đè doGet hoặc doPost.");
+    }
+
+    /** The material uses javax.servlet; a jakarta.servlet example is not the textbook's code. */
+    @Test
+    void anUnsupportedCodeBlockIsRemovedWhole() {
+        String lesson = """
+                Servlet kế thừa HttpServlet và ghi đè doGet hoặc doPost.
+
+                Ví dụ code:
+
+                ```java
+                import jakarta.servlet.http.HttpServlet;
+                public class HelloServlet extends HttpServlet { }
+                ```""";
+        when(model.generateGroundedUtility(anyString()))
+                .thenReturn("{\"covered\": true, \"units\": {\"C1\": \"S E1\", \"C2\": \"N\", \"C3\": \"U\"}}");
+
+        GroundingReview.Lesson result = review.reviewLesson(lesson, prepared(), text -> true);
+
+        assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.DELIVER);
+        assertThat(result.markdown()).isEqualTo("Servlet kế thừa HttpServlet và ghi đè doGet hoặc doPost.");
+    }
+
+    /** Coverage is asked in the first check only; a later part's unsupported unit is still removed. */
+    @Test
+    void aLongLessonHasEveryPartCheckedAndALaterUnsupportedUnitRemoved() {
+        String sentence = "Servlet kế thừa HttpServlet và ghi đè doGet hoặc doPost để xử lý yêu cầu của trình duyệt.";
+        StringBuilder lesson = new StringBuilder("## 1. Servlet\n\n");
+        for (int index = 0; index < 50; index++) {
+            lesson.append("- ").append(sentence).append('\n');
+        }
+        lesson.append("- Servlet chạy nhanh nhất khi dùng Quarkus.\n");
+        ArgumentCaptor<String> prompts = ArgumentCaptor.forClass(String.class);
+        when(model.generateGroundedUtility(prompts.capture()))
+                .thenAnswer(invocation -> reply(invocation.getArgument(0), text -> text.contains("Quarkus") ? "U" : "S E1"));
+
+        GroundingReview.Lesson result = review.reviewLesson(lesson.toString(), prepared(), text -> true);
+
+        assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.DELIVER);
+        assertThat(result.removed()).isEqualTo(1);
+        assertThat(result.markdown()).doesNotContain("Quarkus").contains(sentence);
+        List<String> sent = prompts.getAllValues();
+        assertThat(sent).hasSizeGreaterThan(1);
+        assertThat(sent.get(0)).contains(GroundingPromptRules.COVERAGE_INSTRUCTION);
+        assertThat(sent.subList(1, sent.size())).noneMatch(prompt -> prompt.contains(GroundingPromptRules.COVERAGE_INSTRUCTION));
+        assertThat(sent.get(sent.size() - 1)).contains("Quarkus");
     }
 
     @Test
-    void aFlagThatMatchesNeitherPartDropsBoth() {
-        when(generation.verifyGrounding(anyString(), anyString(), anyString()))
-                .thenReturn(new GroundingVerdict(true, List.of("Câu này không có trong nội dung đã viết"), "{}"));
+    void aCheckThatTimesOutTwiceDeliversNothing() {
+        when(model.generateGroundedUtility(anyString())).thenThrow(new IllegalStateException("Request timed out after 12s"));
+
+        GroundingReview.Lesson result = review.reviewLesson(SCHEMA_LESSON, prepared(), text -> true);
+
+        assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.CHECK_FAILED);
+        verify(model, times(2)).generateGroundedUtility(anyString());
+    }
+
+    @Test
+    void anEmptyReplyIsRejected() {
+        assertRejectedAfterOneRetry("");
+    }
+
+    /** No provider answered: the gateway returns null. */
+    @Test
+    void noReplyIsRejected() {
+        assertRejectedAfterOneRetry(null);
+    }
+
+    /** A reply cut off by the provider's output limit in the middle of the units. */
+    @Test
+    void aReplyCutOffByTheOutputLimitIsRejected() {
+        assertRejectedAfterOneRetry("{\"covered\": true, \"units\": {\"C1\": \"S E1\", \"C2\": \"U\", \"C3\": \"N\", \"C4\": \"S E");
+    }
+
+    @Test
+    void aFullySupportedLessonIsDeliveredUnchanged() {
+        GroundingReview.Lesson result = reviewSchemaLessonWith("{\"covered\": true, \"units\": {\"C1\": \"S E1\", "
+                + "\"C2\": \"S E1\", \"C3\": \"N\", \"C4\": \"S E1\", \"C5\": \"S E1 E1\"}}");
+
+        assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.DELIVER);
+        assertThat(result.removed()).isZero();
+        assertThat(result.markdown()).isSameAs(SCHEMA_LESSON);
+    }
+
+    @Test
+    void materialThatDoesNotTeachTheQuestionIsNotCovered() {
+        GroundingReview.Lesson result = reviewSchemaLessonWith("{\"covered\": false, \"units\": {\"C1\": \"U\", "
+                + "\"C2\": \"U\", \"C3\": \"N\", \"C4\": \"U\", \"C5\": \"U\"}}");
+
+        assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.NOT_COVERED);
+        verify(model, times(1)).generateGroundedUtility(anyString());
+    }
+
+    /** A material-grounded partial refusal: the sentence naming what the material lacks states no fact and stays. */
+    @Test
+    void aSentenceSayingTheMaterialLacksAPartIsKept() {
+        String lesson = "Servlet kế thừa HttpServlet và ghi đè doGet hoặc doPost. Tài liệu không đề cập đến Spring Boot.";
+        when(model.generateGroundedUtility(anyString()))
+                .thenReturn("{\"covered\": true, \"units\": {\"C1\": \"S E1\", \"C2\": \"N\"}}");
+
+        GroundingReview.Lesson result = review.reviewLesson(lesson, prepared(), text -> true);
+
+        assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.DELIVER);
+        assertThat(result.markdown()).isEqualTo(lesson);
+    }
+
+    /** "No claim" is not accepted for code, a table row or a quiz item: they always state something. */
+    @Test
+    void aTableRowJudgedAsStatingNothingIsRemoved() {
+        GroundingReview.Lesson result = reviewSchemaLessonWith("{\"covered\": true, \"units\": {\"C1\": \"S E1\", "
+                + "\"C2\": \"S E1\", \"C3\": \"N\", \"C4\": \"S E1\", \"C5\": \"N\"}}");
+
+        assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.DELIVER);
+        assertThat(result.markdown()).doesNotContain("netWorth, title");
+    }
+
+    @Test
+    void nothingTeachableLeftIsNotDelivered() {
+        when(model.generateGroundedUtility(anyString()))
+                .thenReturn("{\"covered\": true, \"units\": {\"C1\": \"U\", \"C2\": \"U\", \"C3\": \"N\", \"C4\": \"U\", \"C5\": \"U\"}}");
+
+        GroundingReview.Lesson result = review.reviewLesson(SCHEMA_LESSON, prepared(), text -> text.contains("Bảng"));
+
+        assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.NO_TEACHABLE_BODY);
+        assertThat(result.markdown()).doesNotContain("khóa ngoại").doesNotContain("MovieStar");
+    }
+
+    @Test
+    void aQuizWithAnUnsupportedItemIsDroppedAndTheExerciseKept() {
+        String practice = "## Bài tập có hướng dẫn\n\n1. Servlet ghi đè ____ để xử lý yêu cầu GET.";
+        String quiz = """
+                Q1.
+                Servlet kế thừa lớp nào?
+                A. HttpServlet
+                B. Thread
+                Đáp án đúng: A
+                Q2.
+                Servlet ra đời năm nào?
+                A. 1997
+                B. 2001
+                Đáp án đúng: A""";
+        when(model.generateGroundedUtility(anyString()))
+                .thenReturn("{\"units\": {\"C1\": \"S E1\", \"C2\": \"S E1\", \"C3\": \"U\"}}");
+
+        GroundingReview.Supplement result = review.reviewSupplement(practice, quiz, prepared());
+
+        assertThat(result.practice()).isEqualTo(practice);
+        assertThat(result.quiz()).isNull();
+    }
+
+    @Test
+    void aSupplementWithoutAValidVerdictDropsBoth() {
+        when(model.generateGroundedUtility(anyString())).thenReturn("{\"units\": {\"C1\": \"S E1\"");
 
         GroundingReview.Supplement result = review.reviewSupplement(
-                "## Bài tập có hướng dẫn\n\n1. Servlet được container gọi ____ khi khởi tạo.",
-                "Q1.\nContainer gọi phương thức nào trước tiên?\nA. init\nB. destroy\nĐáp án đúng: A", prepared());
+                "## Bài tập có hướng dẫn\n\n1. Servlet ghi đè ____ để xử lý yêu cầu GET.",
+                "Q1.\nServlet kế thừa lớp nào?\nA. HttpServlet\nB. Thread\nĐáp án đúng: A", prepared());
 
         assertThat(result.practice()).isNull();
         assertThat(result.quiz()).isNull();
@@ -75,14 +334,87 @@ class GroundingReviewTest {
 
     @Test
     void aSupportedSupplementIsKept() {
-        when(generation.verifyGrounding(anyString(), anyString(), anyString()))
-                .thenReturn(new GroundingVerdict(true, List.of(), "{}"));
-        String quiz = "Q1.\nContainer gọi phương thức nào trước tiên?\nA. init\nB. destroy\nĐáp án đúng: A";
+        String quiz = "Q1.\nServlet kế thừa lớp nào?\nA. HttpServlet\nB. Thread\nĐáp án đúng: A";
+        when(model.generateGroundedUtility(anyString())).thenReturn("{\"units\": {\"C1\": \"S E1\"}}");
 
         GroundingReview.Supplement result = review.reviewSupplement(null, quiz, prepared());
 
         assertThat(result.quiz()).isEqualTo(quiz);
         assertThat(result.practice()).isNull();
+    }
+
+    /** A checker that calls a dated or named fact "no claim" does not get it delivered. */
+    @Test
+    void aFactualSentenceJudgedAsStatingNothingIsRemoved() {
+        String lesson = "Servlet kế thừa HttpServlet và ghi đè doGet hoặc doPost. Servlet ra đời năm 1997. "
+                + "MovieExec có title và year làm khóa ngoại. Hãy thử viết lại định nghĩa bằng lời của bạn.";
+        when(model.generateGroundedUtility(anyString()))
+                .thenReturn("{\"covered\": true, \"units\": {\"C1\": \"S E1\", \"C2\": \"N\", \"C3\": \"N\", \"C4\": \"N\"}}");
+
+        GroundingReview.Lesson result = review.reviewLesson(lesson, prepared(), text -> true);
+
+        assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.DELIVER);
+        assertThat(result.markdown()).isEqualTo("Servlet kế thừa HttpServlet và ghi đè doGet hoặc doPost. "
+                + "Hãy thử viết lại định nghĩa bằng lời của bạn.");
+    }
+
+    /** A conclusion drawn from a removed sentence goes with it, even when the checker passed it. */
+    @Test
+    void aConclusionFromARemovedSentenceGoesWithIt() {
+        String lesson = "MovieExec có title và year làm khóa ngoại. Vì vậy, có thể nối MovieExec với Movies qua title.\n"
+                + "Do đó, truy vấn phim của một nhà sản xuất chỉ cần một phép nối.\n\n"
+                + "Bảng MovieStar lưu tên, địa chỉ, giới tính và ngày sinh của diễn viên.";
+        when(model.generateGroundedUtility(anyString()))
+                .thenReturn("{\"covered\": true, \"units\": {\"C1\": \"U\", \"C2\": \"S E1\", \"C3\": \"S E1\", \"C4\": \"S E1\"}}");
+
+        GroundingReview.Lesson result = review.reviewLesson(lesson, prepared(), text -> true);
+
+        assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.DELIVER);
+        assertThat(result.markdown()).isEqualTo("Bảng MovieStar lưu tên, địa chỉ, giới tính và ngày sinh của diễn viên.");
+    }
+
+    /**
+     * PrivacySanitizer masks every IP address in the check prompt as [IP_ADDRESS], in the material
+     * and in the content alike, so the checker cannot tell two addresses apart. A masked value
+     * is delivered only when it appears in the material the check read.
+     */
+    @Test
+    void aValueTheCheckerSawOnlyMaskedMustAppearInTheMaterial() {
+        var sanitizer = new com.ragapi.service.llm.PrivacySanitizer(true);
+        assertThat(sanitizer.sanitize("192.168.1.10")).isEqualTo(sanitizer.sanitize("127.0.0.1"));
+        String lesson = "Tomcat lắng nghe tại 127.0.0.1 cổng 8080. Tomcat cũng nhận kết nối tại 192.168.1.10.";
+        when(model.generateGroundedUtility(anyString()))
+                .thenReturn("{\"covered\": true, \"units\": {\"C1\": \"S E1\", \"C2\": \"S E1\"}}");
+
+        GroundingReview.Lesson result = review.reviewLesson(lesson, prepared(), text -> true);
+
+        assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.DELIVER);
+        assertThat(result.markdown()).isEqualTo("Tomcat lắng nghe tại 127.0.0.1 cổng 8080.");
+    }
+
+    @Test
+    void aUnitTooLongForOneCheckIsRemovedWithoutBeingSent() {
+        String code = "```java\n" + "out.println(\"<p>Servlet</p>\");\n".repeat(120) + "```";
+        String lesson = "Servlet kế thừa HttpServlet và ghi đè doGet hoặc doPost.\n\nVí dụ:\n\n" + code;
+        ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
+        when(model.generateGroundedUtility(prompt.capture()))
+                .thenReturn("{\"covered\": true, \"units\": {\"C1\": \"S E1\", \"C2\": \"N\"}}");
+
+        GroundingReview.Lesson result = review.reviewLesson(lesson, prepared(), text -> true);
+
+        assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.DELIVER);
+        assertThat(result.markdown()).isEqualTo("Servlet kế thừa HttpServlet và ghi đè doGet hoặc doPost.");
+        assertThat(prompt.getValue()).doesNotContain("out.println").endsWith("Unit ids: C1, C2");
+    }
+
+    @Test
+    void contentThatIsOnlyOneOversizedUnitIsNotCheckedOrDelivered() {
+        String code = "```java\n" + "out.println(\"<p>Servlet</p>\");\n".repeat(120) + "```";
+
+        GroundingReview.Lesson result = review.reviewLesson(code, prepared(), text -> true);
+
+        assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.CHECK_FAILED);
+        verify(model, times(0)).generateGroundedUtility(anyString());
     }
 
     @Test
@@ -101,6 +433,20 @@ class GroundingReviewTest {
                 "Servlet là một lớp Java xử lý yêu cầu HTTP bên trong web container.");
 
         assertThat(material).isEqualTo(context);
+    }
+
+    private static final Pattern UNIT_LINE = Pattern.compile("(?m)^\\[(C\\d+)] (.*)$");
+
+    /** A checker reply that judges each unit of the prompt with {@code judge}. */
+    private static String reply(String prompt, Function<String, String> judge) {
+        String content = prompt.substring(prompt.indexOf("<tutor_content>"), prompt.indexOf("</tutor_content>"));
+        List<String> results = new ArrayList<>();
+        Matcher unit = UNIT_LINE.matcher(content);
+        while (unit.find()) {
+            results.add("\"" + unit.group(1) + "\":\"" + judge.apply(unit.group(2)) + "\"");
+        }
+        String covered = prompt.contains(GroundingPromptRules.COVERAGE_INSTRUCTION) ? "\"covered\":true," : "";
+        return "{" + covered + "\"units\":{" + String.join(",", results) + "}}";
     }
 
     private static RetrievedCourseChunk chunk(String content) {

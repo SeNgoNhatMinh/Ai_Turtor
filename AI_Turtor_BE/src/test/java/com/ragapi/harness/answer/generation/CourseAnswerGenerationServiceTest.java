@@ -167,19 +167,12 @@ class CourseAnswerGenerationServiceTest {
         assertTrue(answer.contains("Đáp án: B"));
     }
 
-    @org.junit.jupiter.api.Test
-    void groundingVerdictIsReadFromTheModelJsonAndFailsClosed() {
-        var verdict = CourseAnswerGenerationService.parseGroundingVerdict(
-                "Here: {\"covered\": false, \"unsupported\": [\"Quarkus is fast.\", \"\"]}");
-        assertTrue(!verdict.covered());
-        assertTrue(!verdict.checkFailed());
-        assertTrue(verdict.unsupported().equals(java.util.List.of("Quarkus is fast.")));
-
-        for (String unreadable : new String[]{"no json", "{\"unsupported\": []}", null}) {
-            var failed = CourseAnswerGenerationService.parseGroundingVerdict(unreadable);
-            assertTrue(failed.checkFailed());
-            assertTrue(!failed.covered());
-        }
+    private static com.ragapi.harness.answer.grounding.verification.VerificationRequest servletCheck() {
+        var units = new com.ragapi.harness.answer.grounding.verification.ContentSegmenter()
+                .lesson("Servlet chạy trong Tomcat.").units();
+        return new com.ragapi.harness.answer.grounding.verification.VerificationRequest("servlet là gì",
+                com.ragapi.harness.answer.grounding.verification.EvidenceSnapshot.of("Servlets run in Tomcat."),
+                units, true);
     }
 
     @org.junit.jupiter.api.Test
@@ -187,60 +180,85 @@ class CourseAnswerGenerationServiceTest {
         CourseAnswerModelGateway model = mock(CourseAnswerModelGateway.class);
         when(model.generateGroundedUtility(org.mockito.ArgumentMatchers.anyString()))
                 .thenReturn(null)
-                .thenReturn("{\"covered\": true, \"unsupported\": []}");
+                .thenReturn("{\"covered\": true, \"units\": {\"C1\": \"S E1\"}}");
 
-        var verdict = new CourseAnswerGenerationService(model)
-                .verifyGrounding("Servlet chạy trong Tomcat.", "servlet là gì", "Servlets run in Tomcat.");
+        var verdict = new CourseAnswerGenerationService(model).verifyUnits(servletCheck());
 
-        assertTrue(verdict.covered());
+        assertTrue(verdict.valid());
+        assertTrue(verdict.coverage() == com.ragapi.harness.answer.grounding.verification.UnitVerdict.Coverage.COVERED);
         verify(model, org.mockito.Mockito.times(2)).generateGroundedUtility(org.mockito.ArgumentMatchers.anyString());
         verify(model, never()).generateUtility(org.mockito.ArgumentMatchers.anyString());
     }
 
     @org.junit.jupiter.api.Test
-    void aGroundingCheckThatFailsTwiceIsFailedNotCovered() {
+    void aGroundingCheckThatFailsTwiceIsInvalidAndNotRetriedAgain() {
         CourseAnswerModelGateway model = mock(CourseAnswerModelGateway.class);
         when(model.generateGroundedUtility(org.mockito.ArgumentMatchers.anyString()))
                 .thenThrow(new IllegalStateException("provider timeout"))
                 .thenReturn("I think it is fine.");
 
-        var verdict = new CourseAnswerGenerationService(model)
-                .verifyGrounding("Servlet chạy trong Tomcat.", "servlet là gì", "Servlets run in Tomcat.");
+        var verdict = new CourseAnswerGenerationService(model).verifyUnits(servletCheck());
 
-        assertTrue(verdict.checkFailed());
-        assertTrue(!verdict.covered());
+        assertTrue(!verdict.valid());
         verify(model, org.mockito.Mockito.times(2)).generateGroundedUtility(org.mockito.ArgumentMatchers.anyString());
     }
 
+    /**
+     * The largest check the review sends (all the material one check reads, a long question and
+     * a full part of content) fits llm.max-input-tokens 5000 at llm.prompt-chars-per-token 3, so
+     * the prompt budget never has to refuse it, and it ends with its complete instructions.
+     */
     @org.junit.jupiter.api.Test
     void theLargestGroundingCheckFitsTheInputBudgetUnchanged() {
         CourseAnswerModelGateway model = mock(CourseAnswerModelGateway.class);
         org.mockito.ArgumentCaptor<String> prompt = org.mockito.ArgumentCaptor.forClass(String.class);
-        when(model.generateGroundedUtility(prompt.capture())).thenReturn("{\"covered\": true, \"unsupported\": []}");
-
-        new CourseAnswerGenerationService(model).verifyGrounding(
-                "Servlet chạy trong Tomcat. ".repeat(400),
+        when(model.generateGroundedUtility(prompt.capture())).thenReturn(null);
+        String material = "Servlets run in Tomcat. ".repeat(1_000).substring(0, CourseAnswerGenerationService.VERIFY_CONTEXT_CHARS);
+        var units = new java.util.ArrayList<com.ragapi.harness.answer.grounding.verification.VerificationUnit>();
+        var segmenter = new com.ragapi.harness.answer.grounding.verification.ContentSegmenter();
+        while (com.ragapi.harness.answer.grounding.verification.VerificationRequest.render(units).length()
+                < CourseAnswerGenerationService.VERIFY_ANSWER_CHARS - 80) {
+            units.addAll(segmenter.lesson("Servlet chạy trong Tomcat và xử lý yêu cầu HTTP của trình duyệt.").units());
+        }
+        var request = new com.ragapi.harness.answer.grounding.verification.VerificationRequest(
                 "servlet là gì ".repeat(100),
-                "Servlets run in Tomcat. ".repeat(800));
+                com.ragapi.harness.answer.grounding.verification.EvidenceSnapshot.of(material), units, true);
+
+        new CourseAnswerGenerationService(model).verifyUnits(request);
 
         String sent = prompt.getValue();
-        // llm.max-input-tokens 5000 at llm.prompt-chars-per-token 3
         assertTrue(sent.length() <= 15_000, "check prompt has " + sent.length() + " chars");
         assertTrue(com.ragapi.harness.util.PromptTokenBudget.fit(sent, 5_000, 3).equals(sent));
-        assertTrue(sent.endsWith(com.ragapi.harness.util.GroundingPromptRules.VERIFIER_INSTRUCTIONS));
+        assertTrue(sent.endsWith("Unit ids: " + String.join(", ", request.unitIds())));
     }
 
     @org.junit.jupiter.api.Test
-    void nothingToCheckIsAFailedCheck() {
-        var service = new CourseAnswerGenerationService(mock(CourseAnswerModelGateway.class));
-        assertTrue(service.verifyGrounding("Servlet chạy trong Tomcat.", "servlet là gì", "  ").checkFailed());
+    void nothingToCheckIsAFailedCheckWithoutAModelCall() {
+        CourseAnswerModelGateway model = mock(CourseAnswerModelGateway.class);
+        var request = new com.ragapi.harness.answer.grounding.verification.VerificationRequest("servlet là gì",
+                com.ragapi.harness.answer.grounding.verification.EvidenceSnapshot.of("  "),
+                servletCheck().units(), true);
+
+        assertTrue(!new CourseAnswerGenerationService(model).verifyUnits(request).valid());
+        verify(model, never()).generateGroundedUtility(org.mockito.ArgumentMatchers.anyString());
     }
 
+    /**
+     * Replaces aVerdictCutOffByTheOutputLimitIsStillRead. That test read "covered" and the list
+     * items closed before an output-limit cut, so a reply cut before its later flags passed the
+     * sentences those flags named (fail-open). Phase 3.1 requires a complete verdict: a cut reply
+     * is retried once and then rejected, and the lesson gets the busy message.
+     */
     @org.junit.jupiter.api.Test
-    void aVerdictCutOffByTheOutputLimitIsStillRead() {
-        var verdict = CourseAnswerGenerationService.parseGroundingVerdict(
-                "{\n  \"covered\": false,\n  \"unsupported\": [\n    \"Kiến trúc microservices là một\",\n    \"Tự chịu lỗi: Khi một dịch vụ gặp sự cố, các dịch vụ còn");
-        assertTrue(!verdict.covered());
-        assertTrue(verdict.unsupported().equals(java.util.List.of("Kiến trúc microservices là một")));
+    void aVerdictCutOffByTheOutputLimitIsRejected() {
+        CourseAnswerModelGateway model = mock(CourseAnswerModelGateway.class);
+        when(model.generateGroundedUtility(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn("{\n  \"covered\": true,\n  \"units\": {\n    \"C1\": \"S E");
+
+        var verdict = new CourseAnswerGenerationService(model).verifyUnits(servletCheck());
+
+        assertTrue(!verdict.valid());
+        assertTrue(verdict.problem().startsWith("incomplete or malformed JSON"), verdict.problem());
+        verify(model, org.mockito.Mockito.times(2)).generateGroundedUtility(org.mockito.ArgumentMatchers.anyString());
     }
 }

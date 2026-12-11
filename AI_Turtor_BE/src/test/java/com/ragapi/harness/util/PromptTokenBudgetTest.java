@@ -135,4 +135,22 @@ class PromptTokenBudgetTest {
         String error = "Request too large for model on tokens per minute (TPM): Limit 100, Requested 9334";
         assertEquals(prompt, PromptTokenBudget.shrinkToReportedLimit(prompt, error));
     }
+
+    /**
+     * A grounding check that read only part of the material, the content or its instructions
+     * could pass what it never saw: it is sent whole or refused, also after a provider's
+     * "request too large" (the chain then tries the next provider).
+     */
+    @Test
+    void aVerificationPromptIsNeverShortened() {
+        String prompt = "<course_material>\n[E1] " + "Servlets run in Tomcat. ".repeat(900)
+                + "\n</course_material>\n<tutor_content>\n[C1] Servlet chạy trong Tomcat.\n</tutor_content>\n\n"
+                + GroundingPromptRules.verifierInstructions(true, java.util.List.of("C1"));
+
+        assertTrue(PromptTokenBudget.isVerificationPrompt(prompt));
+        assertThrows(PromptBudgetExceededException.class, () -> PromptTokenBudget.fit(prompt, 5_000, 3));
+        assertEquals(prompt, PromptTokenBudget.shrinkToReportedLimit(prompt,
+                "Request too large for model: Limit 6000, Requested 9000"));
+        assertEquals(prompt, PromptTokenBudget.fit(prompt, 10_000, 3));
+    }
 }

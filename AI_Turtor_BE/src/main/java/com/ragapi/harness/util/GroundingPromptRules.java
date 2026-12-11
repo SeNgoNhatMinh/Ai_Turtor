@@ -29,38 +29,72 @@ public final class GroundingPromptRules {
             """;
 
     /**
-     * Instructions of the post-generation grounding check. They follow the material, the question
-     * and the content to check, because the prompt budget trims a prompt from its start.
+     * Starts the grounding check's instructions. {@link PromptTokenBudget} never shortens a prompt
+     * that carries it: a check that does not fit is not sent.
      */
-    public static final String VERIFIER_INSTRUCTIONS = """
-            You check a course tutor's content against the course material above. The tutor may
-            only teach what the material states; translation into Vietnamese, paraphrase and
-            simple explanations of material facts are fine.
-            1. covered: true when the material teaches what the student asks (by meaning, any
-               language). false when it does not, including when the content only says the
-               material lacks the topic, or teaches the topic from outside knowledge.
-            2. unsupported: each sentence of tutor_content that
-               states a specific fact the material does not state (a product, framework, tool,
-               version, number, API, person or claim missing from the material). For a quiz item,
-               list its question line when the marked answer or its explanation is not supported.
-               For each, copy ONLY ITS FIRST 8 WORDS exactly as written, without markdown. At most 8 items.
-               Do not list headings or sentences that only rephrase material facts.
-               Use [] when every fact is in the material.
-            Return ONLY one short JSON object, covered first: {"covered": true|false, "unsupported": ["..."]}
+    public static final String VERIFIER_MARKER = "GROUNDING VERIFICATION TASK:";
+
+    /**
+     * Instructions of the post-generation grounding check. They follow the material, the question
+     * and the units to check. The checker judges every unit by its id, so its verdict names
+     * exactly what it judged and nothing has to be found again by quoting.
+     */
+    public static final String VERIFIER_INSTRUCTIONS = VERIFIER_MARKER + """
+
+            You check a course tutor's content against the course material above. Each material
+            passage has an id [E1], [E2], ...; each unit of tutor_content has an id [C1], [C2], ...
+            Judge each unit by meaning, in any language: a Vietnamese translation, a paraphrase or a
+            simple explanation of what a passage states is supported.
+            Give every unit one result:
+            - "S" and the ids of the passages that state it, e.g. "S E2" or "S E2 E5": everything the
+              unit states is stated in, or follows directly from, those passages.
+            - "U": any part of the unit states something the material does not state, or contradicts
+              it: a product, framework, tool, version, number, date, person, API, package, import,
+              class, method, table, column, key, relationship, SQL statement or line of code. Code,
+              schemas, table rows, formulas and examples are S only when every name, type, key and
+              value in them appears in the material unchanged (javax.* and jakarta.* are different
+              packages). A unit that continues, depends on or concludes from a U unit is U too.
+            - "N": the unit states no fact: a transition, a question to the student, an exercise
+              instruction, or a sentence saying the material does not cover something.
+            A quiz item: wrong options are expected; judge its question, marked answer and explanation.
+            An exercise: judge the facts it states or expects as its answer.
             """;
+
+    /** Asked only in the first check of a lesson: does the material teach what was asked? */
+    public static final String COVERAGE_INSTRUCTION = """
+            Also decide "covered": true when the material teaches what the student asks (by meaning,
+            any language). false when it does not, including when tutor_content only says the material
+            lacks the topic, or teaches the topic from outside knowledge.
+            """;
+
+    static final String FORMAT_WITH_COVERAGE =
+            "Return ONLY one JSON object of this form, with a result for every unit id below, each once: "
+                    + "{\"covered\":true,\"units\":{\"C1\":\"S E1\",\"C2\":\"U\",\"C3\":\"N\"}}";
+    static final String FORMAT_WITHOUT_COVERAGE =
+            "Return ONLY one JSON object of this form, with a result for every unit id below, each once: "
+                    + "{\"units\":{\"C1\":\"S E1\",\"C2\":\"U\",\"C3\":\"N\"}}";
+
+    /** The complete instructions of one check; the unit ids it must answer for come last. */
+    public static String verifierInstructions(boolean assessCoverage, java.util.Collection<String> unitIds) {
+        return VERIFIER_INSTRUCTIONS
+                + (assessCoverage ? COVERAGE_INSTRUCTION : "")
+                + (assessCoverage ? FORMAT_WITH_COVERAGE : FORMAT_WITHOUT_COVERAGE)
+                + "\nUnit ids: " + String.join(", ", unitIds);
+    }
 
     /**
      * Bumped when the grounding code changes in a way the prompt texts do not show (for example
      * which answers are checked), so answers cached under the old behaviour stop being reused.
      */
-    private static final int POLICY_REVISION = 3;
+    private static final int POLICY_REVISION = 4;
 
     /**
      * Identifies the grounding policy an answer was checked under: the rules, the checker's
      * instructions and {@link #POLICY_REVISION}. The answer cache reuses only answers stored under
      * the current fingerprint (or reviewed by a senior), so editing these rules retires old answers.
      */
-    public static final String POLICY_FINGERPRINT = fingerprint(BLOCK + "\n" + VERIFIER_INSTRUCTIONS + "\n" + POLICY_REVISION);
+    public static final String POLICY_FINGERPRINT = fingerprint(String.join("\n", BLOCK, VERIFIER_INSTRUCTIONS,
+            COVERAGE_INSTRUCTION, FORMAT_WITH_COVERAGE, FORMAT_WITHOUT_COVERAGE, String.valueOf(POLICY_REVISION)));
 
     private static String fingerprint(String text) {
         try {

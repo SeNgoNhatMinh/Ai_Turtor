@@ -3,7 +3,10 @@ package com.ragapi.harness.answer.generation;
 import com.ragapi.dto.CourseRagAnswer;
 import com.ragapi.harness.gateway.CourseAnswerModelGateway;
 import com.ragapi.service.chat.ChatGenerationGate;
-import com.ragapi.harness.util.GroundingPromptRules;
+import com.ragapi.harness.answer.grounding.verification.GroundingVerdictParser;
+import com.ragapi.harness.answer.grounding.verification.UnitVerdict;
+import com.ragapi.harness.answer.grounding.verification.VerificationPrompt;
+import com.ragapi.harness.answer.grounding.verification.VerificationRequest;
 import com.ragapi.harness.util.LearningPathParser;
 import com.ragapi.harness.util.NumberedAnswerHeadings;
 import com.ragapi.harness.util.NumberedTitlePrompt;
@@ -219,79 +222,31 @@ public class CourseAnswerGenerationService {
         }
     }
 
-    /** What the grounding check concluded. */
-    public enum GroundingStatus {
-        /** The material teaches what was asked; {@code unsupported} may still list sentences. */
-        COVERED,
-        /** The material does not teach what was asked (outside knowledge or only "the material lacks it"). */
-        NOT_COVERED,
-        /** No usable verdict: the provider failed or the reply could not be read. Nothing is delivered. */
-        FAILED
-    }
-
-    /**
-     * What the grounding check found. {@code unsupported}: the first words of each sentence whose
-     * facts the material does not state.
-     */
-    public record GroundingVerdict(GroundingStatus status, List<String> unsupported, String raw) {
-        public GroundingVerdict(boolean covered, List<String> unsupported, String raw) {
-            this(covered ? GroundingStatus.COVERED : GroundingStatus.NOT_COVERED, unsupported, raw);
-        }
-
-        public static GroundingVerdict failed(String reason) {
-            return new GroundingVerdict(GroundingStatus.FAILED, List.of(), reason);
-        }
-
-        public boolean covered() {
-            return status == GroundingStatus.COVERED;
-        }
-
-        public boolean checkFailed() {
-            return status == GroundingStatus.FAILED;
-        }
-    }
-
-    private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
     /**
      * The most material one check reads: the generation context limit (RAG_GENERATION_MAX_CONTEXT_CHARS),
-     * so the checker reads all the material Worker 1 read. At 3 characters per token a check stays
-     * near 13,000 characters.
+     * so the checker reads all the material Worker 1 read.
      */
     public static final int VERIFY_CONTEXT_CHARS = 8_000;
-    /** The most content one check reads; longer content is checked in several parts. */
+    /**
+     * The most labelled tutor content one check reads; longer content is checked in several
+     * parts, and a single unit longer than this cannot be checked and is not delivered.
+     */
     public static final int VERIFY_ANSWER_CHARS = 3_000;
-    /** A failed or unreadable check is retried once. */
+    /** A failed, incomplete or malformed check is retried once. */
     static final int VERIFY_ATTEMPTS = 2;
 
     /**
-     * Post-generation check (claim-by-claim verification against the retrieved material): a
-     * second, narrow model call reads the content against COURSE MATERIAL CONTEXT. Data comes
-     * first and the instructions last, because the prompt budget trims from the start.
-     * Fails closed: a check that fails twice returns {@link GroundingStatus#FAILED}, and the caller
-     * delivers nothing it could not check. Content longer than {@link #VERIFY_ANSWER_CHARS} must be
-     * split by the caller.
+     * Post-generation check: a second, narrow model call judges every unit of tutor content
+     * against the labelled course material. Fails closed: a verdict that is incomplete,
+     * malformed or missing a unit is retried once, then returned invalid, and the caller
+     * delivers nothing it covers.
      */
-    public GroundingVerdict verifyGrounding(String answer, String question, String courseContext) {
-        if (answer == null || answer.isBlank() || courseContext == null || courseContext.isBlank()) {
-            return GroundingVerdict.failed("nothing to check");
+    public UnitVerdict verifyUnits(VerificationRequest request) {
+        if (request == null || request.units().isEmpty() || request.evidence().isEmpty()) {
+            return UnitVerdict.invalid("nothing to check", null);
         }
-        String prompt = """
-                <course_material>
-                %s
-                </course_material>
-                <student_question>
-                %s
-                </student_question>
-                <tutor_content>
-                %s
-                </tutor_content>
-
-                %s""".formatted(
-                clip(courseContext, VERIFY_CONTEXT_CHARS),
-                question == null ? "" : clip(question, 600),
-                clip(answer, VERIFY_ANSWER_CHARS),
-                GroundingPromptRules.VERIFIER_INSTRUCTIONS);
-        GroundingVerdict verdict = GroundingVerdict.failed("not run");
+        String prompt = VerificationPrompt.build(request);
+        UnitVerdict verdict = UnitVerdict.invalid("not run", null);
         for (int attempt = 1; attempt <= VERIFY_ATTEMPTS; attempt++) {
             String raw;
             try {
@@ -302,59 +257,13 @@ public class CourseAnswerGenerationService {
                 log.warn("Grounding check call failed: {}", error.getMessage());
                 raw = null;
             }
-            verdict = parseGroundingVerdict(raw);
-            if (!verdict.checkFailed()) {
+            verdict = GroundingVerdictParser.parse(raw, request);
+            if (verdict.valid()) {
                 return verdict;
             }
-            log.warn("Grounding check attempt {} of {} gave no usable verdict", attempt, VERIFY_ATTEMPTS);
+            log.warn("Grounding check attempt {} of {} was rejected: {}", attempt, VERIFY_ATTEMPTS, verdict.problem());
         }
         return verdict;
-    }
-
-    static GroundingVerdict parseGroundingVerdict(String raw) {
-        if (raw == null) return GroundingVerdict.failed("empty check");
-        int start = raw.indexOf('{');
-        int end = raw.lastIndexOf('}');
-        if (start < 0 || end <= start) return salvageGroundingVerdict(raw);
-        try {
-            var node = JSON.readTree(raw.substring(start, end + 1));
-            var coveredNode = node.get("covered");
-            if (coveredNode == null || !coveredNode.isBoolean()) return GroundingVerdict.failed(raw);
-            List<String> unsupported = new java.util.ArrayList<>();
-            var list = node.get("unsupported");
-            if (list != null && list.isArray()) {
-                list.forEach(item -> {
-                    if (item.isTextual() && !item.asText().isBlank()) unsupported.add(item.asText().strip());
-                });
-            }
-            return new GroundingVerdict(coveredNode.asBoolean(), List.copyOf(unsupported), raw);
-        } catch (Exception error) {
-            return salvageGroundingVerdict(raw);
-        }
-    }
-
-    private static final java.util.regex.Pattern COVERED_FIELD =
-            java.util.regex.Pattern.compile("\"covered\"\\s*:\\s*(true|false)");
-    private static final java.util.regex.Pattern QUOTED_ITEM =
-            java.util.regex.Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"\\s*[,\\]]");
-
-    /**
-     * A reply cut off by the model's output limit still carries its verdict: "covered" comes
-     * first, and every list item closed before the cut is complete.
-     */
-    private static GroundingVerdict salvageGroundingVerdict(String raw) {
-        var covered = COVERED_FIELD.matcher(raw);
-        if (!covered.find()) return GroundingVerdict.failed(raw);
-        List<String> unsupported = new java.util.ArrayList<>();
-        int list = raw.indexOf('[', covered.end());
-        if (list >= 0) {
-            var item = QUOTED_ITEM.matcher(raw.substring(list + 1));
-            while (item.find()) {
-                String text = item.group(1).replace("\\\"", "\"").replace("\\n", " ").strip();
-                if (!text.isBlank()) unsupported.add(text);
-            }
-        }
-        return new GroundingVerdict(Boolean.parseBoolean(covered.group(1)), List.copyOf(unsupported), raw);
     }
 
     private static String clip(String value, int max) {
