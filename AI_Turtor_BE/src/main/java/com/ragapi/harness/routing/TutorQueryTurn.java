@@ -746,6 +746,17 @@ class TutorQueryTurn {
         return "Bạn muốn hỏi phần nào của môn " + courseId + "? Bạn nói rõ chủ đề hoặc câu hỏi giúp mình nhé.";
     }
 
+    /**
+     * True when the turn delivers a lesson. The scope model writes its ask-back before any material
+     * is read ("Môn PRJ301 có đề cập đến phần này, nên mình có thể hỗ trợ bạn"), so above an
+     * escalation or a busy notice it promised help the next line withdrew.
+     */
+    static boolean answerTeaches(CourseRagAnswer answer) {
+        return answer != null
+                && !Boolean.TRUE.equals(answer.getEscalationRecommended())
+                && !StudentFacingMessages.isUnavailableMessage(answer.getAnswer());
+    }
+
     /** Puts the clarification above the answer, once. */
     static String withClarification(String answer, String clarification) {
         if (clarification == null || clarification.isBlank() || answer == null || answer.isBlank()) return answer;
@@ -959,7 +970,7 @@ class TutorQueryTurn {
                 state.ragAnswer = queries.courseAnswerService.askWithConfidence(
                         askQuestion, state.courseId, state.classId, teachingMode, retrievalHint);
             }
-            if (state.scopeClarification != null && state.ragAnswer != null) {
+            if (state.scopeClarification != null && answerTeaches(state.ragAnswer)) {
                 state.ragAnswer.setAnswer(withClarification(state.ragAnswer.getAnswer(), state.scopeClarification));
             }
             state.answer = state.ragAnswer.getAnswer();

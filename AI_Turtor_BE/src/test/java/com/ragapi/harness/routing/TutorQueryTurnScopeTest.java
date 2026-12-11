@@ -16,6 +16,26 @@ class TutorQueryTurnScopeTest {
         assertThat(TutorQueryTurn.withClarification(answer, line)).isEqualTo(answer);
     }
 
+    /** The ask-back says the course covers the topic; it must not sit above "chưa đủ nội dung". */
+    @Test
+    void theAskBackIsOnlyShownAboveALesson() {
+        com.ragapi.dto.CourseRagAnswer escalation = com.ragapi.dto.CourseRagAnswer.builder()
+                .answer("Tài liệu hiện có của môn PRJ301 chưa đủ nội dung để trả lời chắc chắn. "
+                        + "Câu hỏi sẽ được chuyển cho giáo viên/mentor phụ trách.")
+                .escalationRecommended(true).groundingType("NONE").build();
+        com.ragapi.dto.CourseRagAnswer busy = com.ragapi.dto.CourseRagAnswer.builder()
+                .answer("Tôi chưa soạn xong ý này từ tài liệu. Bạn bấm Thử lại giúp tôi, hoặc hỏi gọn hơn một ý nhé.")
+                .escalationRecommended(false).groundingType("NONE").build();
+        com.ragapi.dto.CourseRagAnswer lesson = com.ragapi.dto.CourseRagAnswer.builder()
+                .answer("## 1. Giải thích khái niệm\nServlet là một lớp Java xử lý yêu cầu HTTP.")
+                .escalationRecommended(false).groundingType("COURSE_MATERIAL").build();
+
+        assertThat(TutorQueryTurn.answerTeaches(escalation)).isFalse();
+        assertThat(TutorQueryTurn.answerTeaches(busy)).isFalse();
+        assertThat(TutorQueryTurn.answerTeaches(lesson)).isTrue();
+        assertThat(TutorQueryTurn.answerTeaches(null)).isFalse();
+    }
+
     @Test
     void refusalComesFromTheModelAndFallsBackOnlyWhenItIsMissing() {
         assertThat(TutorQueryTurn.refusalMessage("Câu này không thuộc môn PRJ301, bạn thử hỏi về Servlet nhé.", "PRJ301"))
