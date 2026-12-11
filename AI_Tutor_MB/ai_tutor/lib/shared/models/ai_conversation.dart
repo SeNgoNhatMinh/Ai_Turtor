@@ -1,3 +1,4 @@
+import 'answer_status.dart';
 import 'teaching_strategy.dart';
 import '../../core/utils/json_helpers.dart';
 import '../../features/ai_tutor/data/daily_question_quota.dart';
@@ -115,6 +116,7 @@ class AiMessage {
     this.codeSnippet,
     this.proactive = false,
     this.teachingStrategy,
+    this.answerStatus,
   });
 
   final String id;
@@ -140,6 +142,9 @@ class AiMessage {
   final String? codeSnippet;
   final bool proactive;
   final TeachingStrategyInfo? teachingStrategy;
+
+  /// Null when the answer was not checked against course material, or was saved before it existed.
+  final AnswerStatus? answerStatus;
 
   AiMessage copyWith({
     bool? pinned,
@@ -185,6 +190,7 @@ class AiMessage {
       codeSnippet: codeSnippet ?? this.codeSnippet,
       proactive: proactive ?? this.proactive,
       teachingStrategy: teachingStrategy ?? this.teachingStrategy,
+      answerStatus: answerStatus,
     );
   }
 
@@ -222,6 +228,7 @@ class AiMessage {
         json['confidence'] ?? json['intentConfidence'],
       ),
       groundingType: json['groundingType']?.toString(),
+      answerStatus: parseAnswerStatus(json['answerStatus']),
       sources: _parseSources(json['sources'], json['sourceEvidence']),
       sourceEvidence: RagSourceEvidence.fromAiPayload(json),
       visualEvidence: RagVisualEvidence.fromAiPayload(json),
@@ -348,6 +355,7 @@ class AiAnswer {
     this.sessionPhase,
     this.suggestedTopics = const [],
     this.teachingStrategy,
+    this.answerStatus,
   });
 
   final String answer;
@@ -374,6 +382,9 @@ class AiAnswer {
   final List<String> suggestedTopics;
   final TeachingStrategyInfo? teachingStrategy;
 
+  /// Null when the answer was not checked against course material.
+  final AnswerStatus? answerStatus;
+
   factory AiAnswer.fromJson(Map<String, dynamic> json) {
     final questionEscalationId =
         (json['questionEscalationId'] ?? json['escalationId'])?.toString();
@@ -391,6 +402,7 @@ class AiAnswer {
         json['confidence'] ?? json['intentConfidence'],
       ),
       groundingType: json['groundingType']?.toString(),
+      answerStatus: parseAnswerStatus(json['answerStatus']),
       escalated: escalated,
       conversationId: json['conversationId']?.toString(),
       questionEscalationId: questionEscalationId,
