@@ -72,9 +72,11 @@ function CheckPart({ check, material }) {
               const meta = SUPPORT[unit.support];
               return (
                 <tr key={unit.id}>
-                  <td className="trace-num">{unit.id}</td>
-                  <td>{meta ? <Tag color={meta.color}>{meta.label}</Tag> : <Text type="secondary">—</Text>}</td>
-                  <td className="trace-num">{unit.evidence.join(', ') || '—'}</td>
+                  <td className="trace-num trace-grounding__unit-id">{unit.id}</td>
+                  <td className="trace-grounding__verdict">
+                    {meta ? <Tag color={meta.color}>{meta.label}</Tag> : <Text type="secondary">—</Text>}
+                  </td>
+                  <td className="trace-num trace-grounding__evidence">{unit.evidence.join(', ') || '—'}</td>
                   <td title={unit.text}>{shorten(unit.text)}</td>
                 </tr>
               );

@@ -344,6 +344,22 @@
 .trace-grounding__units th {
   color: var(--color-text-secondary);
   font-weight: 600;
+  white-space: nowrap;
+}
+
+/* A unit id ("C12") and a verdict tag never break mid-word; passage ids wrap only after a comma. */
+.trace-grounding__units .trace-grounding__unit-id,
+.trace-grounding__units .trace-grounding__verdict {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.trace-grounding__units .trace-grounding__verdict .ant-tag {
+  margin-inline-end: 0;
+}
+
+.trace-grounding__units .trace-grounding__evidence {
+  overflow-wrap: normal;
 }
 
 @media (max-width: 640px) {
@@ -363,5 +379,11 @@
 
   .trace-timeline__offset {
     text-align: left;
+  }
+
+  /* On a phone the verdict tag wraps, so the unit's text keeps room to be read. */
+  .trace-grounding__units .trace-grounding__verdict,
+  .trace-grounding__units .trace-grounding__verdict .ant-tag {
+    white-space: normal;
   }
 }
