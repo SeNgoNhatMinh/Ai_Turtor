@@ -94,7 +94,7 @@ Test (`AI_Turtor_BE/src/test/java/com/ragapi/statistics/`):
 
 ## 5. Đã kiểm tra
 
-- Backend: 10 test mới đều đạt. Toàn bộ test backend: chỉ còn 1 test lỗi là `GuidedPracticeAndVoiceTest.keepsTheBlankWhenOnlyItsHintQuotesTheAnswer`, test này **cũng lỗi trên main**, không liên quan.
+- Backend: 10 test mới đều đạt. Toàn bộ test backend (811 test, sau khi gộp phần 11/12): chỉ còn 1 test lỗi là `GuidedPracticeAndVoiceTest.keepsTheBlankWhenOnlyItsHintQuotesTheAnswer`, test này **cũng lỗi trên main**, không liên quan.
 - Frontend: `eslint` sạch, contract test và unit test đạt, `vite build` thành công.
 - Đã chạy app trên máy (database `tutor_team` trên máy, không phải Atlas) để người dùng tự thử.
 
@@ -102,3 +102,48 @@ Test (`AI_Turtor_BE/src/test/java/com/ragapi/statistics/`):
 
 - Mỗi lần mở tab, trang đọc dữ liệu của toàn hệ thống. Dữ liệu lớn thì tải chậm hơn; có thể thêm cache sau nếu cần.
 - Câu chuyển sang mentor ngoài lớp (sau khi môn kết thúc) được tính cho mentor đó, không tính cho giảng viên lớp.
+
+## 7. Phần làm ngày 11/12 (đã đưa vào nhánh này)
+
+Phần này làm ngày 11/12 trong bản `D:/Legaltest/Ai_Turtor_r3code` (nhánh `feat/r3-council-harness`, chưa commit). Ngày 12/12 đã đưa nguyên vào `long/features` trong một commit. Phần này **có sửa một số file của main** (ghi rõ bên dưới), vì các tính năng cần gắn vào header, menu và luồng trả lời.
+
+### 7.1 Hồ sơ sinh viên (trang `/student/profile`)
+
+- Sinh viên bấm vào tên mình trên header thì mở trang hồ sơ đầy đủ (trước đây chỉ có hộp "Hồ sơ & bảo mật" với họ tên và email).
+- Các nhóm thông tin: cá nhân (MSSV, họ tên, ngày sinh, giới tính...), học tập (ngành, khóa, lớp, kỳ...), liên hệ, CMND/CCCD, phụ huynh, bảo hiểm y tế.
+- Ai sửa được gì: sinh viên sửa thông tin cá nhân và liên hệ; trường học tập chỉ ADMIN sửa. Chỉ chính sinh viên đó hoặc ADMIN xem được hồ sơ.
+- Dữ liệu nằm trong collection `student_profiles`. Sinh viên chưa có bản ghi thì các ô trống, và sinh viên tự điền qua nút sửa.
+- API: `GET /api/students/{userId}/profile-details`, `PUT /api/students/{userId}/profile-details`.
+- File: BE `entity/StudentProfile.java`, `dto/UpdateStudentProfileRequest.java`, `repository/StudentProfileRepository.java`, `service/student/StudentProfileService.java`, `controller/StudentProfileController.java`; FE `features/student/profile/*`, `services/studentProfileApi.js`.
+
+### 7.2 Câu hỏi ngoài môn (giảng viên)
+
+- Khi AI từ chối một câu vì ngoài môn, câu đó được lưu vào `harness_off_topic_questions`.
+- Giảng viên có trang "Câu hỏi ngoài môn" (nhóm Hỗ trợ): xem danh sách, đánh dấu đã xem hoặc trả lời câu thuộc môn để làm dữ liệu, xuất CSV.
+- API: `GET /api/teacher/off-topic-questions`, `PATCH /api/teacher/off-topic-questions/{id}`, `GET /api/teacher/off-topic-questions/export` (TEACHER, ADMIN).
+- File: `harness/entity/OffTopicQuestion.java`, `harness/repository/OffTopicQuestionRepository.java`, `harness/scope/OffTopicQuestionService.java`, `controller/OffTopicQuestionController.java`; FE `features/teacher/off-topic/*`.
+
+### 7.3 Guardrail trong file md
+
+- Luật của AI nằm trong `AI_Turtor_BE/src/main/resources/harness/guardrails.md`, gồm 4 phần: System prompt, câu trả lời khi ngoài môn, luật phạm vi môn, luật trả lời.
+- Muốn dùng bản khác mà không build lại: đặt biến `HARNESS_GUARDRAILS_FILE` là đường dẫn file. File đổi thì câu hỏi sau đọc lại, không cần khởi động lại.
+- System prompt chỉ gửi kèm các câu trả lời sinh viên thấy, không gửi cho các bước kiểm tra nội bộ.
+- Admin xem luật đang dùng: `GET /api/admin/guardrails`.
+- File: `harness/scope/HarnessGuardrailsService.java`.
+
+### 7.4 Ba con số trên Dashboard admin
+
+- Dashboard admin có thêm 3 số: số câu hỏi, tỉ lệ trả lời đúng (các câu đã được duyệt), số câu ngoài môn.
+- API: `GET /api/admin/dashboard/harness-summary?days=30&courseId=`.
+- File: `service/admin/HarnessQualitySummaryService.java`, `services/harnessQualityApi.js`, thêm vào `features/admin/dashboard/AdminDashboard.jsx`.
+
+### 7.5 File của main bị sửa
+
+- BE: `SecurityConfig.java` (mở đường dẫn câu hỏi ngoài môn cho TEACHER, ADMIN), `AdminDashboardController.java`, `HarnessCollections.java`, `CourseAnswerPromptSections.java`, `TutorQueryService.java`, `TutorQueryTurn.java`, `CourseScopeGateService.java`, `OpenRouterChatService.java`.
+- FE: `AuthedLayout.jsx`, `queryKeys.js`, `routes.js`, `StudentWorkspace.jsx`, `TeacherWorkspace.jsx`, `Header.jsx`, `navigation.js`, `AdminDashboard.jsx`.
+
+### 7.6 Đã kiểm tra
+
+- Test mới: hồ sơ sinh viên 6, câu ngoài môn 8, guardrail 8, ba con số admin 3. Đều đạt.
+- Frontend sau khi gộp: `eslint` sạch, 262 unit test đạt, `vite build` thành công.
+- Chưa thử với AI thật (không gọi OpenRouter khi kiểm tra).
