@@ -174,6 +174,35 @@ class GroundingReviewTest {
         assertThat(result.markdown()).isEqualTo("Servlet kế thừa HttpServlet và ghi đè doGet hoặc doPost.");
     }
 
+    /** The trace view summarises the check from one recorded outcome event: what was decided and what was removed. */
+    @Test
+    void theOutcomeOfTheLessonCheckIsRecordedForTheTrace() {
+        AiWorkerTraceService trace = mock(AiWorkerTraceService.class);
+        when(trace.currentTraceId()).thenReturn("trace-1");
+        GroundingReview traced = new GroundingReview(new CourseAnswerGenerationService(model), trace);
+        when(model.generateGroundedUtility(anyString()))
+                .thenReturn("{\"covered\": true, \"units\": {\"C1\": \"S E1\", \"C2\": \"U\"}}");
+
+        traced.reviewLesson("Servlet kế thừa HttpServlet và ghi đè doGet hoặc doPost. Servlet do Oracle phát hành năm 2001.",
+                prepared(), text -> true);
+
+        verify(trace).recordOutput("trace-1", "grounding-outcome", "Kết quả kiểm tra bám tài liệu", "VERIFY_GROUNDING",
+                "{\"part\":\"lesson\",\"outcome\":\"DELIVER\",\"units\":2,\"removed\":[\"C2\"]}", null);
+    }
+
+    @Test
+    void aFailedCheckIsRecordedForTheTraceToo() {
+        AiWorkerTraceService trace = mock(AiWorkerTraceService.class);
+        when(trace.currentTraceId()).thenReturn("trace-1");
+        GroundingReview traced = new GroundingReview(new CourseAnswerGenerationService(model), trace);
+        when(model.generateGroundedUtility(anyString())).thenReturn("{\"covered\": true");
+
+        traced.reviewLesson(SCHEMA_LESSON, prepared(), text -> true);
+
+        verify(trace).recordOutput("trace-1", "grounding-outcome", "Kết quả kiểm tra bám tài liệu", "VERIFY_GROUNDING",
+                "{\"part\":\"lesson\",\"outcome\":\"CHECK_FAILED\",\"units\":5,\"removed\":[]}", null);
+    }
+
     /** The material uses javax.servlet; a jakarta.servlet example is not the textbook's code. */
     @Test
     void anUnsupportedCodeBlockIsRemovedWhole() {

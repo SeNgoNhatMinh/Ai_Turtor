@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Alert, Descriptions, Drawer, Skeleton, Tag, Typography } from 'antd';
 import { adminAiLogsApi } from '../../../services/adminAiLogsApi';
 import TraceId from './TraceId';
+import GroundingCheckSection from './GroundingCheckSection';
+import { groundingSummary } from './groundingTrace';
 import {
   formatClock,
   formatDay,
@@ -102,6 +104,7 @@ export default function TraceDetailDrawer({ traceId, onClose }) {
   const trace = query.data;
   const spans = useMemo(() => workerSpans(trace?.events || [], trace?.startedAt), [trace]);
   const timeline = useMemo(() => (trace ? buildTimeline(trace) : []), [trace]);
+  const grounding = useMemo(() => groundingSummary(trace?.events || []), [trace]);
   const problems = timeline.filter((item) => ['FAILED', 'ERROR', 'REJECTED', 'TIMED_OUT'].includes(String(item.status || '').toUpperCase()));
 
   return (
@@ -177,6 +180,8 @@ export default function TraceDetailDrawer({ traceId, onClose }) {
               <Waterfall spans={spans} totalMs={trace.durationMs} />
             </section>
           )}
+
+          <GroundingCheckSection summary={grounding} />
 
           <section>
             <Title level={5} className="trace-drawer__heading">Dòng sự kiện</Title>

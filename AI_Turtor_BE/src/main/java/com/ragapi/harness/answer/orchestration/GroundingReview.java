@@ -113,11 +113,12 @@ final class GroundingReview {
         SegmentedContent content = new ContentSegmenter().lesson(lesson);
         Verification verification = verify(content.units(), prepared, true, true,
                 "grounding-check", "Kiểm tra câu trả lời bám tài liệu");
+        int units = content.units().size();
         if (verification.status() == Status.FAILED) {
-            return new Lesson(Outcome.CHECK_FAILED, lesson, 0);
+            return recordOutcome(new Lesson(Outcome.CHECK_FAILED, lesson, 0), units, Set.of());
         }
         if (verification.status() == Status.NOT_COVERED) {
-            return new Lesson(Outcome.NOT_COVERED, lesson, 0);
+            return recordOutcome(new Lesson(Outcome.NOT_COVERED, lesson, 0), units, Set.of());
         }
         Set<String> removed = content.withDependents(verification.rejected());
         List<String> delivered = content.units().stream()
@@ -126,14 +127,29 @@ final class GroundingReview {
                 .toList();
         List<EvidenceSnapshot.Passage> cited = verification.citedFor(delivered);
         if (removed.isEmpty()) {
-            return new Lesson(Outcome.DELIVER, lesson, 0, cited, verification.fingerprints());
+            return recordOutcome(new Lesson(Outcome.DELIVER, lesson, 0, cited, verification.fingerprints()),
+                    units, removed);
         }
         String kept = content.without(removed);
         log.warn("Grounding check removed {} of {} unit(s): {}", removed.size(), content.units().size(), removed);
         if (!teachable.test(kept)) {
-            return new Lesson(Outcome.NO_TEACHABLE_BODY, kept, removed.size());
+            return recordOutcome(new Lesson(Outcome.NO_TEACHABLE_BODY, kept, removed.size()), units, removed);
         }
-        return new Lesson(Outcome.DELIVER, kept, removed.size(), cited, verification.fingerprints());
+        return recordOutcome(new Lesson(Outcome.DELIVER, kept, removed.size(), cited, verification.fingerprints()),
+                units, removed);
+    }
+
+    /**
+     * What the check decided for the lesson, as one trace event the trace view summarises: the
+     * outcome, how many units were checked, and which were removed (with the units that depend on them).
+     */
+    private Lesson recordOutcome(Lesson lesson, int units, Set<String> removed) {
+        traceService.recordOutput(traceService.currentTraceId(), "grounding-outcome",
+                "Kết quả kiểm tra bám tài liệu", "VERIFY_GROUNDING",
+                "{\"part\":\"lesson\",\"outcome\":\"" + lesson.outcome() + "\",\"units\":" + units
+                        + ",\"removed\":[" + removed.stream().map(id -> "\"" + id + "\"")
+                        .collect(java.util.stream.Collectors.joining(",")) + "]}", null);
+        return lesson;
     }
 
     /**
