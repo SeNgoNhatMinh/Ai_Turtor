@@ -253,6 +253,11 @@ app:
     semantic-early-min-keyword-overlap: ${TUTOR_ANSWER_CACHE_SEMANTIC_EARLY_MIN_KEYWORD_OVERLAP:0.50}
     semantic-early-min-evidence-count: ${TUTOR_ANSWER_CACHE_SEMANTIC_EARLY_MIN_EVIDENCE_COUNT:1}
     semantic-max-candidates: ${TUTOR_ANSWER_CACHE_SEMANTIC_MAX_CANDIDATES:100}
+  # Admin-only routes for scripts/eval (retrieval snapshot, frozen-material answer).
+  # Leave false on any deployment that serves students.
+  eval:
+    endpoints:
+      enabled: ${APP_EVAL_ENDPOINTS_ENABLED:false}
 
 admin:
   account:

@@ -1,0 +1,16 @@
+{
+  "approved_by": "",
+  "approved_at": "",
+  "note": "Copy to eval-data/budget.approved.json, fill every field, and have the team sign it off before any --live run.",
+  "max_cases": 0,
+  "max_logical_calls": 0,
+  "max_estimated_tokens": 0,
+  "deadline_minutes": 0,
+  "min_interval_seconds": 20,
+  "max_provider_attempts_per_call": 8,
+  "per_call_tokens": {"input_expected": 3500, "input_max": 5000, "output_expected": 600, "output_max": 2048},
+  "provider_limits": {
+    "groq-worker-1": {"tpm": 8000, "rpm": 30, "note": "verify on the Groq console for this key and tier"}
+  },
+  "cost_per_million_tokens_usd": {"input": 0, "output": 0}
+}
