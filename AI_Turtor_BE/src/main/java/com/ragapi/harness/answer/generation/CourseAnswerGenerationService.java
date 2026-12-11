@@ -252,7 +252,12 @@ public class CourseAnswerGenerationService {
     }
 
     private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
-    public static final int VERIFY_CONTEXT_CHARS = 5_000;
+    /**
+     * The most material one check reads: the generation context limit (RAG_GENERATION_MAX_CONTEXT_CHARS),
+     * so the checker reads all the material Worker 1 read. At 3 characters per token a check stays
+     * near 13,000 characters.
+     */
+    public static final int VERIFY_CONTEXT_CHARS = 8_000;
     /** The most content one check reads; longer content is checked in several parts. */
     public static final int VERIFY_ANSWER_CHARS = 3_000;
     /** A failed or unreadable check is retried once. */

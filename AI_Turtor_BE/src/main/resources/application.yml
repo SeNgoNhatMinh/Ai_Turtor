@@ -143,9 +143,11 @@ llm:
   # Groq on-demand rejects a single request larger than its 8000 token-per-minute
   # limit. The input budget leaves room for a full lesson, not a stub.
   max-input-tokens: ${LLM_MAX_INPUT_TOKENS:5000}
-  # Characters counted as one token when a prompt is fitted to max-input-tokens. 2 is conservative;
-  # raise it only from measured ratios (log line "LLM token usage": promptChars / inputTokens).
-  prompt-chars-per-token: ${LLM_PROMPT_CHARS_PER_TOKEN:2}
+  # Characters counted as one token when a prompt is fitted to max-input-tokens. Measured on
+  # 2026-12-11 from "LLM token usage" (promptChars / inputTokens, 31 calls, gpt-oss-120b/20b,
+  # qwen3, gemma3): 3.37 to 4.17, median 3.7. 3 stays below the smallest ratio seen; 2 cut the
+  # material to ~3,000 characters and Worker 1 refused core questions ("Servlet là gì?").
+  prompt-chars-per-token: ${LLM_PROMPT_CHARS_PER_TOKEN:3}
   # Never used for course content or its grounding check (Worker 1, recovery retry, quiz, guided
   # practice, verifier): a router that picks a different model on every call. Comma-separated.
   grounded-excluded-models: ${LLM_GROUNDED_EXCLUDED_MODELS:openrouter/free}
@@ -173,7 +175,7 @@ llm:
     enabled: ${NVIDIA_NIM_ENABLED:true}
     api-key: ${NVIDIA_NIM_API_KEY:}
     base-url: ${NVIDIA_NIM_BASE_URL:https://integrate.api.nvidia.com/v1}
-    models: ${NVIDIA_NIM_MODELS:nvidia/nemotron-3-super-120b-a12b}
+    models: ${NVIDIA_NIM_MODELS:nvidia/nemotron-3.5-super-vl-120b-a12b,nvidia/nemotron-3.5-lightning-30b-a3b,nvidia/nemotron-3-ultra-550b-a55b}
     timeout-seconds: ${NVIDIA_NIM_TIMEOUT_SECONDS:15}
 ollama:
   base-url: ${OLLAMA_BASE_URL:http://localhost:11434}

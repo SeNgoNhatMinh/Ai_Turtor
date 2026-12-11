@@ -156,3 +156,39 @@ Test:
 - Toàn bộ backend: 813 test, 0 lỗi, 3 bỏ qua (probe).
 
 **Rollback:** revert commit của nhánh này. Không có migration. Trường `groundingPolicy` mới chỉ được ghi thêm; bản ghi cũ vẫn còn trong Mongo nhưng không được dùng lại.
+
+## Kiểm thử thực tế trên local (2026-12-11, nhánh `fix/phase3-grounded-generation`)
+
+Chạy trên stack Docker local: MongoDB offline, key provider cloud thật, một tài khoản sinh viên thử, `persist=false`. Năm câu hỏi: Servlet là gì (hai lần), Docker deploy, Microservices (PRJ301), Khóa ngoại (DBI202). Đây là thử thủ công, không phải eval có nhãn.
+
+**Lỗi tìm thấy và đã sửa:**
+
+| Lỗi | Hậu quả | Sửa | Vị trí |
+|---|---|---|---|
+| Mã trạng thái được tìm như chuỗi con: "Requested 4011" trong thông báo TPM của Groq khớp "401" | Provider bị coi là sai key và bị khoá 24 giờ | So khớp mã như một số nguyên vẹn | `LlmProviderChain.classifyFailure` |
+| Lỗi mạng ("Network is unreachable") bị coi là `FATAL_REQUEST` | Chain dừng ở provider đầu, không thử provider khác (kể cả ollama local) | Lỗi mạng là `TRANSIENT` | như trên |
+| `llm.prompt-chars-per-token` = 2 | Tài liệu bị cắt từ 7.982 xuống 3.006 ký tự, câu hỏi có trong tài liệu bị chuyển giáo viên | Đặt 3. Số đo thật từ log token: 3,37–4,17 ký tự/token (gpt-oss-120b, gpt-oss-20b, qwen3.8-27b, gemma3:4b) | `application.yml` |
+| Khi prompt quá dài, tài liệu bị cắt trước luật định dạng | Như trên | Rút gọn RESPONSE FORMAT và STRICT COURSE RAG RULES (tối thiểu 400 ký tự) trước, rồi mới cắt tài liệu. Ghi log kích thước tài liệu trước và sau | `PromptTokenBudget.fitGrounded` |
+| Bộ kiểm tra chỉ đọc 5.000 ký tự tài liệu, chọn theo số từ trùng | Với câu Servlet, bộ kiểm tra đọc toàn ghi chú JSPX/JSP, kết luận "không bao phủ" và câu hỏi bị chuyển giáo viên | Bộ kiểm tra đọc toàn bộ tài liệu Worker 1 đã đọc khi tài liệu ≤ 8.000 ký tự. Prompt kiểm tra lớn nhất khoảng 13.000 ký tự, vừa 5.000 token ở 3 ký tự/token | `GroundingReview.checkerMaterial`, `VERIFY_CONTEXT_CHARS` |
+| Bộ xoá câu tách câu ở dấu "…" giữa câu | Xoá nửa đầu câu bị đánh dấu, để lại "cho trình duyệt." ở đầu bài | Chỉ tách câu khi sau dấu câu không phải chữ thường | `UnsupportedSentenceRemover` |
+
+**Kết quả lượt cuối:**
+- Docker deploy, Microservices: Worker 1 trả `[[NOT_IN_MATERIAL]]`, câu hỏi được chuyển giáo viên. Đúng. (Với `persist=false` không tạo bản ghi escalation; hành vi có từ trước.)
+- Servlet là gì: giao bài về vòng đời, `web.xml` và ví dụ. Câu bị đánh dấu được xoá sạch, không còn mảnh câu. Câu định nghĩa mở đầu bị xoá vì tài liệu được truy xuất không chứa câu định nghĩa.
+- Khóa ngoại: giao bài. Ví dụ MovieExec có `title`, `year` làm khóa ngoại là bịa, nhưng vẫn được giao (xem phần còn mở).
+- Quiz và bài tập viết riêng thường bị bỏ; sinh viên nhận bài tập mẫu ("Ý chính của …: ____").
+
+**Còn mở, nhóm cần quyết định:**
+- Khi Groq hết TPM, lệnh kiểm tra (và đôi khi cả Worker 1) rơi xuống ollama `gemma3:4b`. Bộ kiểm tra 4B chép sai câu: 6/8, 7/8, 8/8 câu bị đánh dấu không tìm thấy trong bài, nên không xoá được gì và bài vẫn được giao. Lượt Worker 1 chạy trên gemma trả lời câu Servlet bằng nội dung JSP. Hai hướng: thêm `gemma3:4b` vào `LLM_GROUNDED_EXCLUDED_MODELS`, hoặc coi kết quả kiểm tra có quá nửa câu không tìm thấy là `FAILED` (thử lại một lần, rồi thông báo bận). Cả hai đều làm tăng số thông báo bận.
+- Mỗi lượt hỏi tốn khoảng 20–25 nghìn token đầu vào qua 6–8 lệnh gọi. Với giới hạn 8.000 TPM mỗi mô hình mỗi key Groq, hỏi liên tục vài câu là chạm giới hạn. Cần kiểm tra provider và hạn mức trên production trước khi triển khai.
+- Với câu "Servlet là gì", tài liệu truy xuất chủ yếu là ghi chú JSPX và câu trả lời senior về JSP. Đây là vấn đề xếp hạng truy xuất, nằm ngoài phạm vi giai đoạn 3.
+- Code block không được kiểm tra từng câu (ví dụ `jakarta.servlet` trong khi tài liệu dùng `javax.servlet`).
+
+**Provider trong `.env.deploy` (kiểm tra ngày 2026-12-11):**
+- Chết: `nvidia/nemotron-3-super-120b-a12b` (410, ngừng từ 2026-10-03); cả 4 key OpenRouter (401); `nemotron-3-super-120b-a12b:free`, `llama-nemotron-embed-vl-1b-v2:free` và `llama-nemotron-rerank-vl-1b-v2:free` không còn trên OpenRouter.
+- Còn sống: 5 key Groq, embedding NVIDIA `nemotron-3.5-embed-1b`, ollama. Key Cerebras còn sống nhưng backend không có provider Cerebras.
+- `NVIDIA_NIM_MODELS` đổi thành `nemotron-3.5-super-vl-120b-a12b, nemotron-3.5-lightning-30b-a3b, nemotron-3-ultra-550b-a55b`. Hai model 3.5 mặc định dùng hết token cho phần suy nghĩ và trả nội dung rỗng; `NimChatModel` gửi `chat_template_kwargs.enable_thinking=false` cho các slot NVIDIA (langchain4j 0.32 không gửi được trường này, "/no_think" trong prompt không có tác dụng). Không dùng `z-ai/glm-5.3-flash`: khoảng 10 token/giây và vẫn suy nghĩ khi đã tắt.
+- Sau khi đổi, ba câu hỏi liền nhau không còn lệnh gọi nào rơi xuống `gemma3:4b`: khi Groq hết TPM, `super-vl-120b` nhận phần còn lại (10/10 lệnh gọi thành công, 0,5–5 giây). Bộ kiểm tra chạy trên `super-vl-120b` vẫn bỏ sót một lược đồ bịa (`MovieStar(name, title, year, role)`).
+- Railway cần cập nhật `NVIDIA_NIM_MODELS` tương tự; env production chưa được kiểm tra.
+
+**Test:** thêm 6 test (mã trạng thái trong số lớn hơn, lỗi mạng, thứ tự cắt prompt ở 3 ký tự/token với 4 trường hợp, tài liệu của bộ kiểm tra, kích thước prompt kiểm tra, dấu "…"). Thêm `NimChatModelTest` (3 test). Toàn bộ backend: 832 test, 0 lỗi, 3 bỏ qua.

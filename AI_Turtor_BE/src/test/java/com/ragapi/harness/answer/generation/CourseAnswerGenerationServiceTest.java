@@ -213,6 +213,24 @@ class CourseAnswerGenerationServiceTest {
     }
 
     @org.junit.jupiter.api.Test
+    void theLargestGroundingCheckFitsTheInputBudgetUnchanged() {
+        CourseAnswerModelGateway model = mock(CourseAnswerModelGateway.class);
+        org.mockito.ArgumentCaptor<String> prompt = org.mockito.ArgumentCaptor.forClass(String.class);
+        when(model.generateGroundedUtility(prompt.capture())).thenReturn("{\"covered\": true, \"unsupported\": []}");
+
+        new CourseAnswerGenerationService(model).verifyGrounding(
+                "Servlet chạy trong Tomcat. ".repeat(400),
+                "servlet là gì ".repeat(100),
+                "Servlets run in Tomcat. ".repeat(800));
+
+        String sent = prompt.getValue();
+        // llm.max-input-tokens 5000 at llm.prompt-chars-per-token 3
+        assertTrue(sent.length() <= 15_000, "check prompt has " + sent.length() + " chars");
+        assertTrue(com.ragapi.harness.util.PromptTokenBudget.fit(sent, 5_000, 3).equals(sent));
+        assertTrue(sent.endsWith(com.ragapi.harness.util.GroundingPromptRules.VERIFIER_INSTRUCTIONS));
+    }
+
+    @org.junit.jupiter.api.Test
     void nothingToCheckIsAFailedCheck() {
         var service = new CourseAnswerGenerationService(mock(CourseAnswerModelGateway.class));
         assertTrue(service.verifyGrounding("Servlet chạy trong Tomcat.", "servlet là gì", "  ").checkFailed());

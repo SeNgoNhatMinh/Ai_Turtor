@@ -19,6 +19,17 @@ class UnsupportedSentenceRemoverTest {
     }
 
     @Test
+    void anEllipsisInsideASentenceDoesNotEndIt() {
+        var result = UnsupportedSentenceRemover.remove("""
+                Servlet là một lớp Java. Servlet nhận các yêu cầu HTTP và trả về HTML, JSON, XML, … cho trình duyệt.
+                Các servlet được khai báo trong web.xml.""",
+                List.of("Servlet nhận các yêu cầu HTTP"));
+
+        assertThat(result.removed()).isEqualTo(1);
+        assertThat(result.markdown()).isEqualTo("Servlet là một lớp Java.\nCác servlet được khai báo trong web.xml.");
+    }
+
+    @Test
     void aBulletLeftEmptyIsDropped() {
         var result = UnsupportedSentenceRemover.remove(
                 "Intro line here.\n- Micronaut builds microservices fast.\n- Servlets map URLs.",

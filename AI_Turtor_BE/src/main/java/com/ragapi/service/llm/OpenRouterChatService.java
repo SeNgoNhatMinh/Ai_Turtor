@@ -101,8 +101,8 @@ public class OpenRouterChatService {
     private int maxInputTokens;
 
     /** Characters counted as one token when fitting a prompt; calibrate from the "LLM token usage" log. */
-    @Value("${llm.prompt-chars-per-token:2}")
-    private int promptCharsPerToken = 2;
+    @Value("${llm.prompt-chars-per-token:3}")
+    private int promptCharsPerToken = 3;
 
     @Value("${llm.max-output-tokens:2048}")
     private int maxOutputTokens;
@@ -486,7 +486,12 @@ public class OpenRouterChatService {
             if (hasOllama && cloudFailoverTimeoutSeconds > 0) {
                 timeoutSeconds = Math.min(timeoutSeconds, cloudFailoverTimeoutSeconds);
             }
-            OpenAiChatModel model = OpenAiChatModel.builder()
+            boolean nvidiaNim = "nvidia".equalsIgnoreCase(slot.family());
+            // NVIDIA NIM slots need thinking turned off (see NimChatModel); they answer without streaming.
+            ChatLanguageModel model = nvidiaNim
+                    ? new NimChatModel(slot.baseUrl(), slot.apiKey(), slot.model(),
+                            Duration.ofSeconds(Math.max(5, timeoutSeconds)), cloudTemperature, Math.max(128, maxOutputTokens))
+                    : OpenAiChatModel.builder()
                     .apiKey(slot.apiKey())
                     .baseUrl(slot.baseUrl())
                     .modelName(slot.model())
@@ -495,7 +500,7 @@ public class OpenRouterChatService {
                     .maxTokens(Math.max(128, maxOutputTokens))
                     .maxRetries(slot.maxRetries())
                     .build();
-            OpenAiStreamingChatModel streamingModel = OpenAiStreamingChatModel.builder()
+            OpenAiStreamingChatModel streamingModel = nvidiaNim ? null : OpenAiStreamingChatModel.builder()
                     .apiKey(slot.apiKey())
                     .baseUrl(slot.baseUrl())
                     .modelName(slot.model())

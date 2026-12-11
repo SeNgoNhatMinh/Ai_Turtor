@@ -1,5 +1,7 @@
 package com.ragapi.harness.util;
 
+import lombok.extern.slf4j.Slf4j;
+
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -10,11 +12,12 @@ import java.util.regex.Pattern;
  * tokens-per-minute limit, and the student then receives no lesson.
  *
  * A material-grounded prompt (one that carries {@link GroundingPromptRules#HEADER}) is shortened by
- * priority: teaching-style guidance first, then course material down to a floor, then the lesson-format
- * and detailed material rules, then material down to a minimum. The grounding rules, the student
+ * priority: teaching-style guidance first, then the lesson-format and detailed material rules (down to
+ * a floor each), then course material down to a floor, then to a minimum. The grounding rules, the student
  * question and everything after it are never shortened; when they do not fit, the request is refused
  * with {@link PromptBudgetExceededException} rather than sent without them.
  */
+@Slf4j
 public final class PromptTokenBudget {
 
     /** Conservative for Vietnamese and code: one token per two characters. */
@@ -44,12 +47,12 @@ public final class PromptTokenBudget {
             "STUDENT LEARNING CONTEXT:",
             "ACTIVE PEDAGOGICAL DIRECTIVES:"
     };
-    /** Lesson-format and detailed material rules (P1): shortened once the material is at its floor. */
+    /** Lesson-format and detailed material rules (P1): shortened, only as far as needed, before any material is cut. */
     private static final String[] SHRINKABLE_RULE_SECTIONS = {
             "RESPONSE FORMAT:",
             "STRICT COURSE RAG RULES:"
     };
-    /** Course material kept before the lesson-format rules are shortened. */
+    /** Course material kept before it is cut further, to {@link #CONTEXT_MIN_CHARS}. */
     static final int CONTEXT_FLOOR_CHARS = 3_000;
     /** Less course material than this is not worth a grounded answer: the request is refused instead. */
     static final int CONTEXT_MIN_CHARS = 600;
@@ -170,6 +173,15 @@ public final class PromptTokenBudget {
     }
 
     private static String fitGrounded(String prompt, int maxChars) {
+        String fitted = fitGroundedSteps(prompt, maxChars);
+        if (fitted.length() != prompt.length()) {
+            log.info("Grounded prompt fitted: chars {} -> {} (limit {}), course material chars {} -> {}",
+                    prompt.length(), fitted.length(), maxChars, materialChars(prompt), materialChars(fitted));
+        }
+        return fitted;
+    }
+
+    private static String fitGroundedSteps(String prompt, int maxChars) {
         String fitted = prompt;
         for (String header : TRIMMABLE_SECTIONS) {
             if (fitted.length() <= maxChars) return fitted;
@@ -179,16 +191,26 @@ public final class PromptTokenBudget {
             if (fitted.length() <= maxChars) return fitted;
             fitted = removeSection(fitted, header);
         }
-        if (fitted.length() <= maxChars) return fitted;
-        fitted = shrinkContext(fitted, maxChars, CONTEXT_FLOOR_CHARS);
+        // The material outranks the detailed format rules: without it Worker 1 can only refuse
+        // (measured 2026-12-11: "Servlet là gì?" got 3,006 of 7,982 material characters and refused).
         for (String header : SHRINKABLE_RULE_SECTIONS) {
             if (fitted.length() <= maxChars) return fitted;
             fitted = shrinkSection(fitted, header, maxChars);
         }
         if (fitted.length() <= maxChars) return fitted;
+        fitted = shrinkContext(fitted, maxChars, CONTEXT_FLOOR_CHARS);
+        if (fitted.length() <= maxChars) return fitted;
         fitted = shrinkContext(fitted, maxChars, CONTEXT_MIN_CHARS);
         if (fitted.length() <= maxChars) return fitted;
         throw new PromptBudgetExceededException(prompt.length(), fitted.length(), maxChars);
+    }
+
+    /** Length of the COURSE MATERIAL CONTEXT body (up to the student question). */
+    static int materialChars(String prompt) {
+        int questionAt = questionStart(prompt);
+        int end = questionAt >= 0 ? questionAt : prompt.length();
+        int contextAt = prompt.lastIndexOf(CONTEXT_HEADER, end);
+        return contextAt < 0 ? 0 : end - contextAt - CONTEXT_HEADER.length();
     }
 
     /** Removes one instruction section (header and body) that sits before the course material. */

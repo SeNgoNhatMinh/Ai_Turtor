@@ -39,4 +39,21 @@ class WorkerOnePromptIntegrityTest {
             assertTrue(!sent.contains("PERSONALIZED TUTORING:") && !sent.contains("CHATGPT-LIKE READABILITY:"));
         }
     }
+
+    /**
+     * At the measured 3 characters per token, a full 8,000-character material fits once the
+     * lesson-format rules are shortened; it is not cut while those rules are still long.
+     */
+    @ParameterizedTest(name = "{0}, history={1}")
+    @CsvSource({"EXPLAIN_CONCEPT,false", "EXPLAIN_CONCEPT,true", "LESSON_TEACH,false", "LESSON_TEACH,true"})
+    void theWholeMaterialIsKeptBeforeFormatRulesAtThreeCharactersPerToken(String mode, boolean history) {
+        String prompt = VietnameseOutputEnforcer.wrapPrompt(WorkerOnePromptFixture.build(mode, 8_000, history));
+
+        String fitted = PromptTokenBudget.fit(prompt, 5_000, 3);
+
+        assertTrue(fitted.length() <= 15_000, "fitted prompt has " + fitted.length() + " chars");
+        assertTrue(fitted.contains(GroundingPromptRules.BLOCK));
+        assertTrue(fitted.contains(WorkerOnePromptFixture.material(8_000).strip()),
+                "material was cut while format rules could still be shortened");
+    }
 }

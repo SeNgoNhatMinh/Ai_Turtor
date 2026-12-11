@@ -16,7 +16,12 @@ import java.util.regex.Pattern;
 public final class UnsupportedSentenceRemover {
 
     private static final int MIN_QUOTE_CHARS = 12;
-    private static final Pattern SENTENCE_END = Pattern.compile("(?<=[.!?…])\\s+");
+    /**
+     * A sentence ends at . ! ? or … followed by space, unless a lower-case word follows: "HTML, JSON,
+     * XML, … cho trình duyệt" is one sentence. Splitting it once removed the start of a flagged
+     * sentence and left "cho trình duyệt." behind.
+     */
+    private static final Pattern SENTENCE_END = Pattern.compile("(?<=[.!?…])\\s++(?!\\p{Ll})");
     private static final Pattern LINE_PREFIX = Pattern.compile("^([ \\t]*(?:>[ \\t]*)*(?:[-*+]|\\d+[.)])?[ \\t]*)");
     private static final Pattern MARKUP = Pattern.compile("\\*\\*|__|`|~~|(?<![\\p{L}\\p{N}])[*_](?=\\S)|(?<=\\S)[*_](?![\\p{L}\\p{N}])");
 

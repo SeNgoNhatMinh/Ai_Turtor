@@ -4,6 +4,7 @@ import com.ragapi.harness.aiworker.AiWorkerTraceService;
 import com.ragapi.harness.answer.generation.CourseAnswerGenerationService;
 import com.ragapi.harness.answer.generation.CourseAnswerGenerationService.GroundingVerdict;
 import com.ragapi.harness.model.CourseAnswerRequest;
+import com.ragapi.harness.model.RetrievedCourseChunk;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -82,5 +83,28 @@ class GroundingReviewTest {
 
         assertThat(result.quiz()).isEqualTo(quiz);
         assertThat(result.practice()).isNull();
+    }
+
+    @Test
+    void theCheckerReadsAllTheMaterialWorkerOneReadWhenItFits() {
+        String jspx = "JSPX documents use XML syntax. A JSPX page declares jsp:root and the JSP namespace.";
+        String servlet = "A servlet is a Java class that handles HTTP requests inside a web container.";
+        String context = jspx + "\n\n" + servlet;
+        CourseAnswerRequest request = CourseAnswerRequest.builder()
+                .question("servlet là gì").courseId("PRJ301").teachingMode("EXPLAIN_CONCEPT").build();
+        CourseAnswerPreparation prepared = new CourseAnswerPreparation(request, System.nanoTime(),
+                request.question(), "PRJ301", request.question(),
+                List.of(chunk(jspx), chunk(servlet)), context, Map.of(), "COURSE_MATERIAL",
+                List.of("PRJ301"), 0.9, true, false, false, null);
+
+        String material = GroundingReview.checkerMaterial(prepared,
+                "Servlet là một lớp Java xử lý yêu cầu HTTP bên trong web container.");
+
+        assertThat(material).isEqualTo(context);
+    }
+
+    private static RetrievedCourseChunk chunk(String content) {
+        return new RetrievedCourseChunk(content, 0.9, "m1", "PRJ301", null, null, "COURSE", "TEXTBOOK",
+                "d1", null, null, null, null, "c1", 0, "PARAGRAPH", "en", List.of());
     }
 }

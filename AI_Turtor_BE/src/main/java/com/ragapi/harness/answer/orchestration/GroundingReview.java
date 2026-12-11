@@ -177,10 +177,17 @@ final class GroundingReview {
     }
 
     /**
-     * The passages the grounding checker reads: the retrieved passages (or the context's
-     * paragraphs) that share the most words with the content, within the checker's budget.
+     * The material the grounding checker reads: the whole context Worker 1 was given when it fits
+     * the checker's budget. Only a longer context is reduced to the retrieved passages (or its
+     * paragraphs) that share the most words with the content. Selecting passages for a context that
+     * fits once gave the checker JSPX passages for a Servlet lesson, and it found the lesson "not covered".
      */
     static String checkerMaterial(CourseAnswerPreparation prepared, String content) {
+        String context = prepared.context();
+        if (context != null && !context.isBlank()
+                && context.strip().length() <= CourseAnswerGenerationService.VERIFY_CONTEXT_CHARS) {
+            return context.strip();
+        }
         List<String> passages = prepared.chunks() == null ? List.of() : prepared.chunks().stream()
                 .map(RetrievedCourseChunk::content)
                 .filter(text -> text != null && !text.isBlank())

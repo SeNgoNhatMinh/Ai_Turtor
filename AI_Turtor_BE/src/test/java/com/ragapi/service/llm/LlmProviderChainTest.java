@@ -472,6 +472,39 @@ class LlmProviderChainTest {
                 () -> chain.generateExcluding("q", java.util.Set.of("openrouter/free")));
     }
 
+    /** Groq's TPM message contains "Requested 4011": it is a quota failure, not HTTP 401. */
+    @Test
+    void aRateLimitWhoseNumbersContainAStatusCodeIsAQuotaFailure() throws Exception {
+        LlmProviderChain chain = chain(
+                provider("groq-worker1", prompt -> {
+                    throw new RuntimeException("{\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-120b` "
+                            + "service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 5758, Requested 4011. "
+                            + "Please try again in 13.2675s.\"}}");
+                }),
+                provider("fallback", prompt -> "ok"));
+
+        assertEquals("fallback", chain.generate("q").provider());
+        Map<String, Object> worker1 = chain.snapshot().stream()
+                .filter(row -> "groq-worker1".equals(row.get("provider"))).findFirst().orElseThrow();
+        assertEquals("QUOTA", worker1.get("lastFailureKind"));
+        assertEquals(0L, worker1.get("authFailures"));
+    }
+
+    /** A lost network once stopped the chain at its first provider, as if the request itself were bad. */
+    @Test
+    void aNetworkFailureMovesOnToTheNextProvider() throws Exception {
+        LlmProviderChain chain = chain(
+                provider("groq-1", prompt -> {
+                    throw new RuntimeException(new RuntimeException(new java.net.SocketException("Network is unreachable")));
+                }),
+                provider("ollama", prompt -> "ok"));
+
+        assertEquals("ollama", chain.generate("q").provider());
+        Map<String, Object> groq = chain.snapshot().stream()
+                .filter(row -> "groq-1".equals(row.get("provider"))).findFirst().orElseThrow();
+        assertEquals("TRANSIENT", groq.get("lastFailureKind"));
+    }
+
     private LlmProviderChain.Provider provider(String name, LlmProviderChain.Generator generator) {
         return new LlmProviderChain.Provider(name, name + "-model", generator);
     }

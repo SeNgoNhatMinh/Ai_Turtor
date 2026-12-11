@@ -357,29 +357,47 @@ final class LlmProviderChain {
         return quotaCooldown;
     }
 
+    /**
+     * Status codes are matched as whole numbers: a Groq rate-limit message reads "Used 5758,
+     * Requested 4011", and "4011" must not count as HTTP 401 (that disabled the provider for a day).
+     */
     private static FailureKind classifyFailure(Throwable error) {
         String text = normalizeFailureText(summarize(error));
-        if (containsAny(text, "401", "invalid api key", "authentication", "unauthorized", "permission denied")) {
+        if (containsCode(text, "401")
+                || containsAny(text, "invalid api key", "authentication", "unauthorized", "permission denied")) {
             return FailureKind.AUTH;
         }
-        if (containsAny(text,
-                "429", "402", "rate limit", "rate limited", "too many requests", "quota",
+        if (containsCode(text, "429", "402") || containsAny(text,
+                "rate limit", "rate limited", "too many requests", "quota",
                 "insufficient credits", "otpm", "tpd", "rpd",
                 "tokens per minute", "tokens per day", "output tokens",
                 "request too large for model", "enforced limit")) {
             return FailureKind.QUOTA;
         }
-        if (containsAny(text, "400", "bad request", "content policy", "safety")) {
+        if (containsCode(text, "400") || containsAny(text, "bad request", "content policy", "safety")) {
             return FailureKind.FATAL_REQUEST;
         }
-        if (containsAny(text, "403", "forbidden", "404", "model not found", "no endpoints found", "no endpoint",
-                "invalid model", "unsupported model", "410", "end of life", "access denied", "network settings",
-                "timeout", "timed out", "500", "502", "503", "504",
+        if (containsCode(text, "403", "404", "410", "500", "502", "503", "504")
+                || containsAny(text, "forbidden", "model not found", "no endpoints found", "no endpoint",
+                "invalid model", "unsupported model", "end of life", "access denied", "network settings",
+                "timeout", "timed out",
                 "upstream", "overloaded", "unavailable", "connect", "connection", "reset",
+                // A network failure on this machine is no reason to stop the chain: a local provider may still answer.
+                "socketexception", "unreachable", "unknownhostexception", "no route to host", "broken pipe",
                 "choices() is null", "choices is null", "nullpointerexception", "invalid provider output")) {
             return FailureKind.TRANSIENT;
         }
         return FailureKind.FATAL_REQUEST;
+    }
+
+    /** True when one of the codes appears as a whole number, not inside a longer one. */
+    private static boolean containsCode(String text, String... codes) {
+        for (String code : codes) {
+            if (java.util.regex.Pattern.compile("(?<![0-9])" + code + "(?![0-9])").matcher(text).find()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String normalizeFailureText(String raw) {
