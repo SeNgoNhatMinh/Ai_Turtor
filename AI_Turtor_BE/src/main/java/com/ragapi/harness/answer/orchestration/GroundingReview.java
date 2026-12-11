@@ -16,7 +16,9 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -45,19 +47,49 @@ final class GroundingReview {
         CHECK_FAILED
     }
 
-    record Lesson(Outcome outcome, String markdown, int removed) {
+    /**
+     * {@code cited}: the evidence passages the check cited for the units that are delivered, in
+     * evidence order; {@code evidenceFingerprints}: the material each part of the check read.
+     */
+    record Lesson(Outcome outcome, String markdown, int removed, List<EvidenceSnapshot.Passage> cited,
+                  List<String> evidenceFingerprints) {
+        Lesson(Outcome outcome, String markdown, int removed) {
+            this(outcome, markdown, removed, List.of(), List.of());
+        }
     }
 
-    /** The supplementary parts that passed the check; a part that did not pass is null. */
-    record Supplement(String practice, String quiz) {
+    /**
+     * The supplementary parts that passed the check; a part that did not pass is null.
+     * {@code cited}: the evidence passages the check cited for the parts that are delivered.
+     */
+    record Supplement(String practice, String quiz, List<EvidenceSnapshot.Passage> cited,
+                      List<String> evidenceFingerprints) {
+        Supplement(String practice, String quiz) {
+            this(practice, quiz, List.of(), List.of());
+        }
     }
 
     private enum Status { CHECKED, NOT_COVERED, FAILED }
 
-    /** What the checks of one piece of content concluded; {@code rejected}: units not to deliver. */
-    private record Verification(Status status, Set<String> rejected) {
+    /**
+     * What the checks of one piece of content concluded. {@code rejected}: units not to deliver;
+     * {@code support}: for each accepted unit with a supported claim, the passages it was judged against.
+     */
+    private record Verification(Status status, Set<String> rejected,
+                                Map<String, List<EvidenceSnapshot.Passage>> support, List<String> fingerprints) {
         static Verification of(Status status) {
-            return new Verification(status, Set.of());
+            return new Verification(status, Set.of(), Map.of(), List.of());
+        }
+
+        /** The passages cited for the given units, each once, in the order first cited. */
+        List<EvidenceSnapshot.Passage> citedFor(List<String> unitIds) {
+            Map<String, EvidenceSnapshot.Passage> cited = new LinkedHashMap<>();
+            for (String unitId : unitIds) {
+                for (EvidenceSnapshot.Passage passage : support.getOrDefault(unitId, List.of())) {
+                    cited.putIfAbsent(passage.text(), passage);
+                }
+            }
+            return List.copyOf(cited.values());
         }
     }
 
@@ -88,15 +120,20 @@ final class GroundingReview {
             return new Lesson(Outcome.NOT_COVERED, lesson, 0);
         }
         Set<String> removed = content.withDependents(verification.rejected());
+        List<String> delivered = content.units().stream()
+                .map(VerificationUnit::id)
+                .filter(id -> !removed.contains(id))
+                .toList();
+        List<EvidenceSnapshot.Passage> cited = verification.citedFor(delivered);
         if (removed.isEmpty()) {
-            return new Lesson(Outcome.DELIVER, lesson, 0);
+            return new Lesson(Outcome.DELIVER, lesson, 0, cited, verification.fingerprints());
         }
         String kept = content.without(removed);
         log.warn("Grounding check removed {} of {} unit(s): {}", removed.size(), content.units().size(), removed);
         if (!teachable.test(kept)) {
             return new Lesson(Outcome.NO_TEACHABLE_BODY, kept, removed.size());
         }
-        return new Lesson(Outcome.DELIVER, kept, removed.size());
+        return new Lesson(Outcome.DELIVER, kept, removed.size(), cited, verification.fingerprints());
     }
 
     /**
@@ -129,7 +166,15 @@ final class GroundingReview {
         if (dropPractice || dropQuiz) {
             log.warn("Grounding check dropped unsupported content: quiz={}, writtenPractice={}", dropQuiz, dropPractice);
         }
-        return new Supplement(dropPractice ? null : practice, dropQuiz ? null : quiz);
+        List<String> delivered = new ArrayList<>();
+        if (exercise != null && !dropPractice) {
+            delivered.add(exercise.id());
+        }
+        if (!dropQuiz) {
+            quizItems.forEach(item -> delivered.add(item.id()));
+        }
+        return new Supplement(dropPractice ? null : practice, dropQuiz ? null : quiz,
+                verification.citedFor(delivered), verification.fingerprints());
     }
 
     /**
@@ -141,6 +186,8 @@ final class GroundingReview {
                                 boolean assessCoverage, boolean writtenFromPrompt,
                                 String traceKey, String traceLabel) {
         Set<String> rejected = new LinkedHashSet<>();
+        Map<String, List<EvidenceSnapshot.Passage>> support = new LinkedHashMap<>();
+        List<String> fingerprints = new ArrayList<>();
         List<VerificationUnit> checkable = new ArrayList<>();
         for (VerificationUnit unit : units) {
             if (unit.render().length() > CourseAnswerGenerationService.VERIFY_ANSWER_CHARS) {
@@ -174,13 +221,21 @@ final class GroundingReview {
             if (request.assessCoverage() && verdict.coverage() == UnitVerdict.Coverage.NOT_COVERED) {
                 return Verification.of(Status.NOT_COVERED);
             }
+            fingerprints.add(request.evidence().fingerprint());
             for (VerificationUnit unit : request.units()) {
                 if (!verdict.accepts(unit) || !maskedValuesInMaterial(unit, request.evidence())) {
                     rejected.add(unit.id());
+                    continue;
+                }
+                UnitVerdict.UnitResult result = verdict.results().get(unit.id());
+                if (result != null && result.support() == UnitVerdict.Support.SUPPORTED) {
+                    support.put(unit.id(), request.evidence().passages().stream()
+                            .filter(passage -> result.evidenceIds().contains(passage.id()))
+                            .toList());
                 }
             }
         }
-        return new Verification(Status.CHECKED, rejected);
+        return new Verification(Status.CHECKED, rejected, support, List.copyOf(fingerprints));
     }
 
     /**
@@ -201,7 +256,7 @@ final class GroundingReview {
 
     private static VerificationRequest request(List<VerificationUnit> part, CourseAnswerPreparation prepared,
                                                boolean assessCoverage) {
-        EvidenceSnapshot evidence = EvidenceSnapshot.of(checkerMaterial(prepared, VerificationRequest.render(part)));
+        EvidenceSnapshot evidence = EvidenceSnapshot.ofBlocks(checkerBlocks(prepared, VerificationRequest.render(part)));
         return new VerificationRequest(prepared.question(), evidence, part, assessCoverage);
     }
 
@@ -285,22 +340,50 @@ final class GroundingReview {
      * fits once gave the checker JSPX passages for a Servlet lesson, and it found the lesson "not covered".
      */
     static String checkerMaterial(CourseAnswerPreparation prepared, String content) {
+        return String.join("\n", checkerBlocks(prepared, content));
+    }
+
+    /**
+     * {@link #checkerMaterial} in blocks, one per retrieved chunk (and one for anything placed before
+     * the chunks, such as a teacher's draft note), so that no evidence passage spans two chunks.
+     */
+    static List<String> checkerBlocks(CourseAnswerPreparation prepared, String content) {
         String context = prepared.context();
-        if (context != null && !context.isBlank()
-                && context.strip().length() <= CourseAnswerGenerationService.VERIFY_CONTEXT_CHARS) {
-            return context.strip();
-        }
-        List<String> passages = prepared.chunks() == null ? List.of() : prepared.chunks().stream()
+        List<String> chunkTexts = prepared.chunks() == null ? List.of() : prepared.chunks().stream()
                 .map(RetrievedCourseChunk::content)
-                .filter(text -> text != null && !text.isBlank())
-                .distinct()
+                .filter(GroundingReview::hasText)
                 .toList();
-        if (passages.isEmpty() && prepared.context() != null) {
-            passages = List.of(prepared.context().split("\\n\\s*\\n"));
+        if (hasText(context) && context.strip().length() <= CourseAnswerGenerationService.VERIFY_CONTEXT_CHARS) {
+            return contextBlocks(context, prepared.chunks());
         }
-        String selected = CheckerMaterialSelector.select(passages, content, prepared.question(),
+        List<String> passages = chunkTexts.stream().distinct().toList();
+        if (passages.isEmpty() && context != null) {
+            passages = List.of(context.split("\\n\\s*\\n"));
+        }
+        List<String> selected = CheckerMaterialSelector.selectPassages(passages, content, prepared.question(),
                 CourseAnswerGenerationService.VERIFY_CONTEXT_CHARS);
-        return selected.isBlank() ? prepared.context() : selected;
+        return selected.isEmpty() ? (context == null ? List.of() : List.of(context)) : selected;
+    }
+
+    /**
+     * The context split back into its chunks: it is the chunk texts joined by line breaks, possibly
+     * after a prefix. A context built any other way is kept as one block.
+     */
+    private static List<String> contextBlocks(String context, List<RetrievedCourseChunk> chunks) {
+        if (chunks == null || chunks.isEmpty()) {
+            return List.of(context.strip());
+        }
+        String joined = String.join("\n", chunks.stream().map(RetrievedCourseChunk::content).toList());
+        if (joined.isEmpty() || !context.endsWith(joined)) {
+            return List.of(context.strip());
+        }
+        List<String> blocks = new ArrayList<>();
+        String prefix = context.substring(0, context.length() - joined.length());
+        if (hasText(prefix)) {
+            blocks.add(prefix.strip());
+        }
+        chunks.stream().map(RetrievedCourseChunk::content).filter(GroundingReview::hasText).forEach(blocks::add);
+        return blocks;
     }
 
     private static boolean hasText(String value) {

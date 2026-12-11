@@ -24,13 +24,19 @@ import com.ragapi.harness.util.StudentAnswerCompletenessGuard;
 import com.ragapi.harness.util.StudentFacingMessages;
 import com.ragapi.harness.aiworker.AiWorkerOrchestrator;
 import com.ragapi.harness.aiworker.AiWorkerTraceService;
+import com.ragapi.dto.AnswerProvenance;
 import com.ragapi.harness.answer.grounding.GenerationEvidenceLog;
+import com.ragapi.harness.answer.grounding.evidence.CitedChunks;
+import com.ragapi.harness.answer.grounding.verification.EvidenceSnapshot;
+import com.ragapi.harness.answer.grounding.verification.GenerationEvidence;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.text.Normalizer;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -207,9 +213,10 @@ public class CourseAnswerGenerationStageService {
             // Fail-closed grounding check of Worker 1's lesson (its own quiz copies are already gone),
             // before any exercise is written for it.
             boolean checkGrounding = groundingCheckEnabled && !workReview;
-            GroundingReview review = new GroundingReview(generationService, traceService,
-                    generationEvidenceLog == null ? List.of()
-                            : generationEvidenceLog.forTrace(traceService.currentTraceId()));
+            List<GenerationEvidence> writers = generationEvidenceLog == null ? List.of()
+                    : generationEvidenceLog.forTrace(traceService.currentTraceId());
+            GroundingReview review = new GroundingReview(generationService, traceService, writers);
+            GroundingReview.Lesson checkedLesson = null;
             // A body without a lesson is refused just below; it is not worth a check.
             if (checkGrounding && hasTeachableBody(answerBody)) {
                 GroundingReview.Lesson lesson = review.reviewLesson(answerBody, prepared, this::hasTeachableBody);
@@ -225,11 +232,19 @@ public class CourseAnswerGenerationStageService {
                         log.warn("Grounding check removed {} unit(s) and no lesson is left", lesson.removed());
                         return cannotTeachFromMaterial(request, prepared);
                     }
-                    case DELIVER -> answerBody = lesson.markdown();
+                    case DELIVER -> {
+                        answerBody = lesson.markdown();
+                        checkedLesson = lesson;
+                    }
                 }
             }
-            // Citations come from retrieval, not from the model: an invented source is never shown.
-            answerBody = AnswerSourceSection.replace(answerBody, prepared.sourceLabels());
+            // Citations come from the course material, never from the model. A checked lesson cites
+            // the passages its check cited for what is delivered; an unchecked answer lists retrieval.
+            List<RetrievedCourseChunk> lessonCited = checkedLesson == null ? null
+                    : CitedChunks.of(passageTexts(checkedLesson.cited()), prepared.chunks());
+            answerBody = AnswerSourceSection.replace(answerBody, lessonCited == null
+                    ? prepared.sourceLabels()
+                    : evidenceService.buildSourceLabels(lessonCited, prepared.materialsById()));
             if (!hasTeachableBody(answerBody)) {
                 // Never deliver a quiz-only answer: Worker 1 produced no lesson to check.
                 log.warn("Worker 1 produced headings without a teachable body; refusing to deliver a quiz-only answer");
@@ -253,10 +268,11 @@ public class CourseAnswerGenerationStageService {
                         answerBody, prepared.question(), prepared.context(), level);
             }
             String quiz = workerOutputs.quiz();
+            GroundingReview.Supplement supplement = null;
             if (groundingCheckEnabled) {
                 // Worker 2's quiz and a separately written exercise reach the student too: a part
                 // that fails the check is dropped, and the exercise falls back to the lesson template.
-                GroundingReview.Supplement supplement = review.reviewSupplement(writtenPractice, quiz, prepared);
+                supplement = review.reviewSupplement(writtenPractice, quiz, prepared);
                 writtenPractice = supplement.practice();
                 quiz = supplement.quiz();
             }
@@ -278,8 +294,20 @@ public class CourseAnswerGenerationStageService {
             }
             answer = NumberedAnswerHeadings.number(StudentVoiceFilter.clean(finalContent.toString()));
             log.info("Received grounded answer from AI (length: {})", answer.length());
-            List<RetrievedCourseChunk> alignedChunks = evidenceService.selectAnswerEvidenceChunks(
-                    prepared.chunks(), prepared.question(), answer);
+            List<RetrievedCourseChunk> alignedChunks;
+            List<String> checkFingerprints = new ArrayList<>();
+            if (checkedLesson == null) {
+                alignedChunks = evidenceService.selectAnswerEvidenceChunks(
+                        prepared.chunks(), prepared.question(), answer);
+            } else {
+                List<EvidenceSnapshot.Passage> cited = new ArrayList<>(checkedLesson.cited());
+                checkFingerprints.addAll(checkedLesson.evidenceFingerprints());
+                if (supplement != null) {
+                    cited.addAll(supplement.cited());
+                    checkFingerprints.addAll(supplement.evidenceFingerprints());
+                }
+                alignedChunks = CitedChunks.of(passageTexts(cited), prepared.chunks());
+            }
             List<String> alignedSourceLabels = evidenceService.buildSourceLabels(
                     alignedChunks, prepared.materialsById());
             List<RagSourceEvidence> alignedSourceEvidence = evidenceService.buildSourceEvidence(
@@ -293,6 +321,17 @@ public class CourseAnswerGenerationStageService {
                     .escalationRecommended(false)
                     .escalationReason(null)
                     .build();
+            if (checkedLesson != null) {
+                generated.setProvenance(new AnswerProvenance(
+                        prepared.chunks() == null ? List.of()
+                                : prepared.chunks().stream().map(CitedChunks::key).distinct().toList(),
+                        writers.stream().map(writer -> writer.provider() + "/" + writer.model()).distinct().toList(),
+                        writers.stream().map(GenerationEvidence::fingerprint).toList(),
+                        checkFingerprints,
+                        alignedChunks.stream().map(CitedChunks::key).distinct().toList(),
+                        checkedLesson.removed(),
+                        Instant.now()));
+            }
             // Only an answer whose lesson passed the grounding check is reused for other students.
             if (checkGrounding && !prepared.skipAnswerCache()) {
                 answerCacheService.storeVerifiedRagAnswerAsync(
@@ -311,6 +350,10 @@ public class CourseAnswerGenerationStageService {
         }
     }
 
+
+    private static List<String> passageTexts(List<EvidenceSnapshot.Passage> passages) {
+        return passages.stream().map(EvidenceSnapshot.Passage::text).toList();
+    }
 
     private boolean requiresGuidedPractice(CourseAnswerRequest request, CourseAnswerPreparation prepared,
                                            boolean workReview, String answerBody) {

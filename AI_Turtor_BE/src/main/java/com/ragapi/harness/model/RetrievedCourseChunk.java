@@ -20,6 +20,30 @@ public record RetrievedCourseChunk(
         String language,
         java.util.List<String> technicalTerms
 ) {
+    /** The same chunk with only part of its text, e.g. the passage a grounding check cited. */
+    public RetrievedCourseChunk withContent(String updatedContent) {
+        return new RetrievedCourseChunk(
+                updatedContent,
+                score,
+                materialId,
+                courseId,
+                classId,
+                teacherId,
+                materialScope,
+                sourceType,
+                documentId,
+                chapterId,
+                chapterTitle,
+                sectionId,
+                sectionTitle,
+                chunkId,
+                chunkIndex,
+                nodeType,
+                language,
+                technicalTerms
+        );
+    }
+
     public RetrievedCourseChunk withScore(Double updatedScore) {
         return new RetrievedCourseChunk(
                 content,

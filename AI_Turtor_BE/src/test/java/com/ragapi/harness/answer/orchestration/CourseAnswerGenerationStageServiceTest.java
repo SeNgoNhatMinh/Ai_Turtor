@@ -1,5 +1,6 @@
 package com.ragapi.harness.answer.orchestration;
 
+import com.ragapi.dto.AnswerProvenance;
 import com.ragapi.dto.CourseRagAnswer;
 import com.ragapi.harness.review.CanonicalTutorAnswerCacheService;
 import com.ragapi.harness.answer.generation.CourseAnswerGenerationService;
@@ -10,6 +11,8 @@ import com.ragapi.harness.aiworker.AiWorkerTraceService;
 import com.ragapi.harness.aiworker.AiWorkerOrchestrator;
 import com.ragapi.harness.aiworker.AiWorkerResult;
 import com.ragapi.harness.model.CourseAnswerRequest;
+import com.ragapi.harness.model.RetrievedCourseChunk;
+import org.mockito.ArgumentCaptor;
 import com.ragapi.harness.util.StudentFacingMessages;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -784,7 +787,8 @@ class CourseAnswerGenerationStageServiceTest {
             + "The container calls init once, then service for each request, and destroy at shutdown.\n\n").repeat(3);
 
     private record Harness(CourseAnswerGenerationService generation, CourseAnswerResultService results,
-                           CanonicalTutorAnswerCacheService cache, CourseAnswerGenerationStageService service) {
+                           CanonicalTutorAnswerCacheService cache, CourseAnswerGenerationStageService service,
+                           CourseAnswerEvidenceService evidence) {
     }
 
     private Harness harness() {
@@ -802,7 +806,7 @@ class CourseAnswerGenerationStageServiceTest {
         CourseAnswerGenerationStageService service = new CourseAnswerGenerationStageService(
                 generationService, new CourseAnswerPromptSections(), evidenceService, cacheService, resultService,
                 mock(AiWorkerTraceService.class), inlineWorkerOrchestrator());
-        return new Harness(generationService, resultService, cacheService, service);
+        return new Harness(generationService, resultService, cacheService, service, evidenceService);
     }
 
     private static CourseAnswerPreparation servletQuestion(String mode, String context) {
@@ -899,6 +903,60 @@ class CourseAnswerGenerationStageServiceTest {
         CourseRagAnswer result = unchecked.service().generate(servletQuestion("EXPLAIN_CONCEPT", SERVLET_BOOK));
         assertTrue(result.getAnswer().contains("GenericServlet"));
         org.mockito.Mockito.verifyNoInteractions(unchecked.cache());
+    }
+
+    private static RetrievedCourseChunk bookChunk(String id, String content) {
+        return new RetrievedCourseChunk(content, 0.8, "prj301-book", "PRJ301", null, "teacher-1",
+                "COURSE_SHARED", "PDF", null, null, null, null, null, id, 1, "TEXT");
+    }
+
+    /**
+     * WP B: a checked lesson cites the chunk its check cited (here the second one retrieved), never
+     * a chunk chosen by word overlap, and carries its provenance for the cache.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void aCheckedLessonCitesThePassagesItsCheckCited() {
+        Harness h = harness();
+        RetrievedCourseChunk jspx = bookChunk("c-jspx", "JSPX documents are JSP pages written as well-formed XML.");
+        RetrievedCourseChunk lifecycle = bookChunk("c-lifecycle",
+                "The container calls init once, then service for each request, and destroy at shutdown.");
+        CourseAnswerRequest request = CourseAnswerRequest.builder()
+                .question("servlet là gì").courseId("PRJ301").classId("PRJ301-01").teachingMode("EXPLAIN_CONCEPT").build();
+        CourseAnswerPreparation prepared = new CourseAnswerPreparation(request, System.nanoTime(), request.question(),
+                "PRJ301", request.question(), List.of(jspx, lifecycle), jspx.content() + "\n" + lifecycle.content(),
+                Map.of(), "COURSE_MATERIAL", List.of("PRJ301 material"), 0.9, true, false, false, null);
+        when(h.generation().generateWorker1GroundedAnswer(anyString(), anyString(), anyString(), anyString(),
+                org.mockito.ArgumentMatchers.any(), anyBoolean())).thenReturn("""
+                ## 1. Vòng đời Servlet
+                Container gọi init một lần, gọi service cho từng request và gọi destroy khi shutdown.
+                """);
+
+        CourseRagAnswer result = h.service().generate(prepared);
+
+        verify(h.evidence(), never()).selectAnswerEvidenceChunks(org.mockito.ArgumentMatchers.any(), anyString(), anyString());
+        ArgumentCaptor<List<RetrievedCourseChunk>> cited = ArgumentCaptor.forClass(List.class);
+        verify(h.evidence()).buildSourceEvidence(cited.capture(), eq("PRJ301"), org.mockito.ArgumentMatchers.any(), anyString());
+        assertEquals(List.of("c-lifecycle"), cited.getValue().stream().map(RetrievedCourseChunk::chunkId).toList());
+        AnswerProvenance provenance = result.getProvenance();
+        assertEquals(List.of("c-jspx", "c-lifecycle"), provenance.retrievedChunkIds());
+        assertEquals(List.of("c-lifecycle"), provenance.citedChunkIds());
+        assertEquals(1, provenance.verificationFingerprints().size());
+        assertEquals(0, provenance.removedUnits());
+        assertTrue(provenance.verifiedAt() != null);
+    }
+
+    @Test
+    void anUncheckedAnswerKeepsRetrievalCitationsAndHasNoProvenance() {
+        Harness h = harness();
+        ReflectionTestUtils.setField(h.service(), "groundingCheckEnabled", false);
+        when(h.generation().generateWorker1GroundedAnswer(anyString(), anyString(), anyString(), anyString(),
+                org.mockito.ArgumentMatchers.any(), anyBoolean())).thenReturn(SERVLET_LESSON);
+
+        CourseRagAnswer result = h.service().generate(servletQuestion("EXPLAIN_CONCEPT", SERVLET_BOOK));
+
+        verify(h.evidence()).selectAnswerEvidenceChunks(org.mockito.ArgumentMatchers.any(), anyString(), anyString());
+        assertTrue(result.getProvenance() == null);
     }
 
     @Test

@@ -12,7 +12,9 @@ import java.util.Set;
 /**
  * The course material one grounding check reads, split into passages E1, E2, ... that a verdict
  * cites. Every line of the material is kept: passages are cut at line ends, and a line
- * longer than a passage at a space. The fingerprint identifies exactly what the checker read.
+ * longer than a passage at a space. Material given as blocks (one per retrieved chunk) is split
+ * block by block, so a passage never spans two chunks and a citation points into one chunk.
+ * The fingerprint identifies exactly what the checker read.
  */
 public record EvidenceSnapshot(List<Passage> passages, String fingerprint) {
 
@@ -28,9 +30,17 @@ public record EvidenceSnapshot(List<Passage> passages, String fingerprint) {
     }
 
     public static EvidenceSnapshot of(String material) {
+        return ofBlocks(material == null ? List.of() : List.of(material));
+    }
+
+    /** Material in blocks (one per retrieved chunk); a passage never spans two blocks. */
+    public static EvidenceSnapshot ofBlocks(List<String> blocks) {
         List<Passage> passages = new ArrayList<>();
-        if (material != null && !material.isBlank()) {
-            for (String text : split(material.strip())) {
+        for (String block : blocks) {
+            if (block == null || block.isBlank()) {
+                continue;
+            }
+            for (String text : split(block.strip())) {
                 passages.add(new Passage("E" + (passages.size() + 1), text));
             }
         }

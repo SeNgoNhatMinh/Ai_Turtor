@@ -466,11 +466,20 @@ class GroundingReviewTest {
             "Servlet kế thừa javax.servlet.http.HttpServlet và ghi đè doGet. Tomcat lắng nghe cổng 8080.";
 
     private static CourseAnswerPreparation preparedWith(String context) {
+        return preparedWith(context, List.of());
+    }
+
+    private static CourseAnswerPreparation preparedWith(String context, List<RetrievedCourseChunk> chunks) {
         CourseAnswerRequest request = CourseAnswerRequest.builder()
                 .question("servlet là gì").courseId("PRJ301").teachingMode("EXPLAIN_CONCEPT").build();
         return new CourseAnswerPreparation(request, System.nanoTime(), request.question(), "PRJ301",
-                request.question(), List.of(), context, Map.of(), "COURSE_MATERIAL", List.of("PRJ301"),
+                request.question(), chunks, context, Map.of(), "COURSE_MATERIAL", List.of("PRJ301"),
                 0.9, true, false, false, null);
+    }
+
+    private static RetrievedCourseChunk chunk(String id, String content) {
+        return new RetrievedCourseChunk(content, 0.8, "prj301-book", "PRJ301", null, "teacher-1",
+                "COURSE_SHARED", "PDF", null, null, null, null, null, id, 1, "TEXT");
     }
 
     /**
@@ -521,5 +530,72 @@ class GroundingReviewTest {
         verify(traces).recordOutput(any(), eq("grounding-check"), anyString(), eq("VERIFY_GROUNDING"),
                 verdict.capture(), any());
         assertThat(verdict.getValue()).contains("--- material the lesson was written from ---\nnot recorded");
+    }
+
+    private static final RetrievedCourseChunk SERVLET_CHUNK = chunk("c-servlet",
+            "Servlets extend javax.servlet.http.HttpServlet and override doGet or doPost.");
+    private static final RetrievedCourseChunk TOMCAT_CHUNK = chunk("c-tomcat",
+            "Tomcat listens on 127.0.0.1 port 8080 by default.");
+
+    /** The checker reads one passage per retrieved chunk, so each citation points into one chunk. */
+    @Test
+    void theCheckReadsOnePassagePerRetrievedChunk() {
+        CourseAnswerPreparation prepared = preparedWith(SERVLET_CHUNK.content() + "\n" + TOMCAT_CHUNK.content(),
+                List.of(SERVLET_CHUNK, TOMCAT_CHUNK));
+
+        assertThat(GroundingReview.checkerBlocks(prepared, "lesson"))
+                .containsExactly(SERVLET_CHUNK.content(), TOMCAT_CHUNK.content());
+    }
+
+    @Test
+    void aDraftNoteBeforeTheChunksIsItsOwnBlockAndAnOtherContextStaysWhole() {
+        String note = "Course-material teaching note (PREVIEW for Teacher exam).";
+        CourseAnswerPreparation withNote = preparedWith(note + "\n\n" + SERVLET_CHUNK.content() + "\n"
+                + TOMCAT_CHUNK.content(), List.of(SERVLET_CHUNK, TOMCAT_CHUNK));
+        CourseAnswerPreparation rebuilt = preparedWith(SERVLET_CHUNK.content() + " (summary)", List.of(SERVLET_CHUNK));
+
+        assertThat(GroundingReview.checkerBlocks(withNote, "lesson"))
+                .containsExactly(note, SERVLET_CHUNK.content(), TOMCAT_CHUNK.content());
+        assertThat(GroundingReview.checkerBlocks(rebuilt, "lesson"))
+                .containsExactly(SERVLET_CHUNK.content() + " (summary)");
+    }
+
+    /** A removed unit's citation is not shown: only what the student reads is cited. */
+    @Test
+    void onlyTheUnitsThatAreDeliveredAreCited() {
+        when(model.generateGroundedUtility(anyString()))
+                .thenReturn("{\"covered\": true, \"units\": {\"C1\": \"S E1\", \"C2\": \"U\"}}");
+
+        GroundingReview.Lesson result = review.reviewLesson(TWO_PASSAGE_LESSON,
+                preparedWith(SERVLET_CHUNK.content() + "\n" + TOMCAT_CHUNK.content(), List.of(SERVLET_CHUNK, TOMCAT_CHUNK)),
+                text -> true);
+
+        assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.DELIVER);
+        assertThat(result.removed()).isEqualTo(1);
+        assertThat(result.cited()).extracting(passage -> passage.text()).containsExactly(SERVLET_CHUNK.content());
+        assertThat(result.evidenceFingerprints()).singleElement().asString().matches("[0-9a-f]{12}");
+    }
+
+    @Test
+    void aSupplementCitesOnlyThePartsThatAreKept() {
+        String quiz = """
+                Q1.
+                Tomcat mặc định lắng nghe ở cổng nào?
+                A. 80
+                B. 8080
+                C. 443
+                D. 21
+                Đáp án đúng: B
+                Giải thích: Tomcat lắng nghe cổng 8080.""";
+        String practice = "## Bài tập có hướng dẫn\n\nServlet ghi đè ____ để xử lý GET.";
+        when(model.generateGroundedUtility(anyString()))
+                .thenReturn("{\"units\": {\"C1\": \"U\", \"C2\": \"S E2\"}}");
+
+        GroundingReview.Supplement result = review.reviewSupplement(practice, quiz,
+                preparedWith(SERVLET_CHUNK.content() + "\n" + TOMCAT_CHUNK.content(), List.of(SERVLET_CHUNK, TOMCAT_CHUNK)));
+
+        assertThat(result.practice()).isNull();
+        assertThat(result.quiz()).isEqualTo(quiz);
+        assertThat(result.cited()).extracting(passage -> passage.text()).containsExactly(TOMCAT_CHUNK.content());
     }
 }

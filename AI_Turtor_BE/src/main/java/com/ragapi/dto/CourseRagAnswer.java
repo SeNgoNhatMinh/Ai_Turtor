@@ -20,6 +20,9 @@ public class CourseRagAnswer {
     private String escalationReason;
     @JsonIgnore
     private TutorCacheHitMetadata cacheHitMetadata;
+    /** Set only on an answer whose lesson passed the grounding check; internal, never sent to clients. */
+    @JsonIgnore
+    private AnswerProvenance provenance;
 
     @Builder
     public CourseRagAnswer(
