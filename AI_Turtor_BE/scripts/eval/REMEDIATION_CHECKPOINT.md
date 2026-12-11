@@ -270,3 +270,24 @@ Mỗi lần kiểm tra tốn thêm khoảng +280–340 token đầu vào và +40
 **Rollback:** `git restore` các file đã sửa và `git restore` 4 file bị xoá; xoá 2 thư mục `grounding/verification` (main và test). Không có migration. POLICY_REVISION quay về 3 thì cache cũ dùng lại được.
 
 **Bước tiếp theo:** nhóm duyệt WP A. Nếu được duyệt: commit và (khi được phép) push lên `fix/phase3-grounded-generation`, sau đó chạy thử thật ở local với ngân sách nhỏ được duyệt (5 câu như lần thử trước), rồi mới bắt đầu WP B.
+
+## Giai đoạn 3.1, WP B: provenance bằng chứng và cache (2026-12-11)
+
+Nhánh `fix/phase3-grounded-generation`, gốc `1d129b98` (WP A). Mỗi lát một commit cục bộ; chưa push.
+
+**Quyết định của nhóm (2026-12-11):**
+1. Bộ kiểm chứng vẫn đọc toàn bộ tài liệu truy xuất (như WP A). Phần tài liệu Worker 1 thực sự đọc (sau che dữ liệu riêng tư và cắt prompt) chỉ được ghi vào trace, kèm fingerprint. Trace đánh dấu đoạn bằng chứng Worker 1 không đọc và các đơn vị chỉ được chứng minh bằng những đoạn đó. Lý do: nếu bộ kiểm chứng chỉ đọc phần Worker 1 đã đọc, mỗi lần prompt bị cắt sẽ xoá thêm câu đúng.
+2. Câu trả lời senior đã duyệt không được dùng lại khi tài liệu của môn đã đổi (nhóm chưa trả lời; áp dụng đề xuất an toàn).
+3. Khi câu trả lời bị lược bớt (`PARTIAL`), sinh viên thấy một dòng nhỏ cuối bài và nút hỏi giảng viên sẵn có; không lộ câu nào bị xoá, mã C/E hay JSON của bộ kiểm chứng.
+4. Việc phần hướng dẫn giảng dạy bị bỏ khi prompt bị cắt chuyển sang WP C §18 (xem dưới).
+
+**Phát hiện đưa vào WP C §18:** sau bản sửa `5e0d4df4`, tài liệu không còn bị cắt (log local: 8.001, 8.006 và 7.997 ký tự giữ nguyên), nhưng prompt Worker 1 khoảng 34.000 ký tự bị cắt còn 15.000. Đo offline với 8.000 ký tự tài liệu: luật chống bịa (1.101 ký tự), luật RAG (3.688) và tài liệu được giữ; định dạng bài từ 4.355 còn khoảng 1.950; bị bỏ hẳn: ngôn ngữ (665), phong cách dạy (2.206), cá nhân hoá (2.809), điều chỉnh theo hội thoại (641), chiến lược giảng viên đã duyệt, bối cảnh học của sinh viên và trình bày dễ đọc (1.547). Riêng phần không phải tài liệu đã khoảng 17.300 ký tự, vượt 15.000, nên ngay cả khi tài liệu ít vẫn mất một phần cá nhân hoá. Chưa đo ảnh hưởng lên chất lượng bài giảng. Hướng sửa (giữ giới hạn 5.000 token, không thêm lệnh gọi): ưu tiên giữ phần ngắn và riêng cho từng sinh viên (ngôn ngữ, chiến lược giảng viên, bối cảnh học) trước các đoạn phong cách chung, và viết gọn phần hướng dẫn.
+
+**B1. Tài liệu Worker 1 thực sự đọc:**
+- `LlmProviderChain.Result` có thêm `prompt`: prompt provider trả lời thực sự nhận, kể cả sau khi bị cắt lại theo giới hạn provider báo về.
+- `OpenRouterChatService` báo cho `GenerationObserver` sau mỗi lần sinh câu trả lời (`worker-1-answer`, `answer`, `answer-quality-fallback`). Observer lỗi thì chỉ ghi log, sinh viên vẫn nhận câu trả lời.
+- `GenerationEvidenceLog` giữ, theo trace id (MDC), phần tài liệu trong prompt đã gửi (`PromptTokenBudget.materialBody`), cờ đã cắt và fingerprint. Chỉ giữ prompt có tài liệu, tối đa 4 lệnh gọi mỗi trace và 64 trace gần nhất. Mỗi lần ghi một sự kiện `generation-evidence` vào trace.
+- `GroundingReview` (chỉ với bài chính) ghi thêm vào trace: các đoạn E mà không lệnh gọi viết bài nào đọc đủ, và các đơn vị chỉ được chứng minh bằng những đoạn đó. Không thay đổi nội dung giao cho sinh viên.
+- So sánh theo từng dòng. Giá trị bị che (email, IP) được cắt ra và phần chữ quanh nó phải có trong tài liệu Worker 1 đã đọc; một dòng bị cắt giữa chừng thì đoạn chứa nó tính là chưa đọc.
+- Fingerprint của tài liệu lúc sinh và của bằng chứng lúc kiểm chứng băm hai chuỗi khác nhau, không so sánh trực tiếp được. Cả hai chỉ cho biết đã đọc gì, không chứng minh nội dung đúng.
+- Test: thêm 13 (`GenerationEvidenceTest` 6, `GenerationEvidenceLogTest` 3, `OpenRouterChatServiceTest` 2, `GroundingReviewTest` 2) và một khẳng định trong `LlmProviderChainTest`. Toàn bộ backend: 887 test, 0 lỗi, 3 bỏ qua (probe). Không gọi API thật.

@@ -219,6 +219,22 @@ public final class PromptTokenBudget {
         throw new PromptBudgetExceededException(prompt.length(), fitted.length(), maxChars);
     }
 
+    /** The COURSE MATERIAL CONTEXT body of a prompt (up to the student question), or "" when it has none. */
+    public static String materialBody(String prompt) {
+        if (prompt == null) {
+            return "";
+        }
+        int questionAt = questionStart(prompt);
+        int end = questionAt >= 0 ? questionAt : prompt.length();
+        int contextAt = prompt.lastIndexOf(CONTEXT_HEADER, end);
+        return contextAt < 0 ? "" : prompt.substring(contextAt + CONTEXT_HEADER.length(), end).strip();
+    }
+
+    /** True when the course material in a prompt was shortened to fit a token budget. */
+    public static boolean materialShortened(String prompt) {
+        return materialBody(prompt).endsWith(CUT_MARK.strip());
+    }
+
     /** Length of the COURSE MATERIAL CONTEXT body (up to the student question). */
     static int materialChars(String prompt) {
         int questionAt = questionStart(prompt);

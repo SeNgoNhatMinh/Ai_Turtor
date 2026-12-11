@@ -26,7 +26,8 @@ final class LlmProviderChain {
 
     record Provider(String name, String model, Generator generator) {}
 
-    record Result(String text, String provider, String model) {}
+    /** {@code prompt}: the prompt the answering provider was actually sent, after any shortening. */
+    record Result(String text, String provider, String model, String prompt) {}
 
     private final List<Provider> providers;
     private final Duration cooldown;
@@ -236,7 +237,7 @@ final class LlmProviderChain {
                 providerMetrics.recordLatency(elapsedMs);
                 log.info("LLM provider attempt succeeded: provider={}, model={}, elapsedMs={}",
                         provider.name(), provider.model(), elapsedMs);
-                return new Result(text, provider.name(), provider.model());
+                return new Result(text, provider.name(), provider.model(), activePrompt);
             } catch (ChatGenerationGate.GenerationCancelledException cancelled) {
                 throw cancelled;
             } catch (Exception error) {

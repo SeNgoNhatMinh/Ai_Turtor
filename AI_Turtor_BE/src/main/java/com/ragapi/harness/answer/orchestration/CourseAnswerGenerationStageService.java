@@ -24,6 +24,7 @@ import com.ragapi.harness.util.StudentAnswerCompletenessGuard;
 import com.ragapi.harness.util.StudentFacingMessages;
 import com.ragapi.harness.aiworker.AiWorkerOrchestrator;
 import com.ragapi.harness.aiworker.AiWorkerTraceService;
+import com.ragapi.harness.answer.grounding.GenerationEvidenceLog;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -48,6 +49,14 @@ public class CourseAnswerGenerationStageService {
     private final CourseAnswerResultService resultService;
     private final AiWorkerTraceService traceService;
     private final AiWorkerOrchestrator workerOrchestrator;
+
+    /** What the answer-writing calls read, for the grounding-check trace; absent in plain unit tests. */
+    private GenerationEvidenceLog generationEvidenceLog;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setGenerationEvidenceLog(GenerationEvidenceLog generationEvidenceLog) {
+        this.generationEvidenceLog = generationEvidenceLog;
+    }
 
     @Value("${rag.generation.quality-fallback-enabled:false}")
     private boolean qualityFallbackEnabled;
@@ -198,7 +207,9 @@ public class CourseAnswerGenerationStageService {
             // Fail-closed grounding check of Worker 1's lesson (its own quiz copies are already gone),
             // before any exercise is written for it.
             boolean checkGrounding = groundingCheckEnabled && !workReview;
-            GroundingReview review = new GroundingReview(generationService, traceService);
+            GroundingReview review = new GroundingReview(generationService, traceService,
+                    generationEvidenceLog == null ? List.of()
+                            : generationEvidenceLog.forTrace(traceService.currentTraceId()));
             // A body without a lesson is refused just below; it is not worth a check.
             if (checkGrounding && hasTeachableBody(answerBody)) {
                 GroundingReview.Lesson lesson = review.reviewLesson(answerBody, prepared, this::hasTeachableBody);

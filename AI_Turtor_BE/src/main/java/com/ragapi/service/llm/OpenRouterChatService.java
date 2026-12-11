@@ -42,6 +42,7 @@ public class OpenRouterChatService {
     private final LlmProviderAdminService providerAdminService;
     private final ChatGenerationGate generationGate;
     private AnswerStreamHub answerStreams;
+    private GenerationObserver generationObserver;
 
     /** Set only around a student-facing answer: where its tokens are previewed. */
     private static final ThreadLocal<ChatGenerationGate.Owner> STREAM_TARGET = new ThreadLocal<>();
@@ -59,6 +60,24 @@ public class OpenRouterChatService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setAnswerStreams(AnswerStreamHub answerStreams) {
         this.answerStreams = answerStreams;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setGenerationObserver(GenerationObserver generationObserver) {
+        this.generationObserver = generationObserver;
+    }
+
+    /** Records which prompt an answer came from; observability never breaks the answer. */
+    private void observe(String operation, LlmProviderChain.Result result) {
+        GenerationObserver observer = generationObserver;
+        if (observer == null || result == null) {
+            return;
+        }
+        try {
+            observer.onAnswerGenerated(operation, result.provider(), result.model(), result.prompt());
+        } catch (RuntimeException failed) {
+            log.warn("Generation observer failed: {}", failed.getClass().getSimpleName());
+        }
     }
 
     @Value("${llm.answer-streaming.enabled:false}")
@@ -253,6 +272,7 @@ public class OpenRouterChatService {
                     () -> chain.generatePreferringModels(safePrompt, worker1Models(), groundedExcludedModels()));
             log.info("LLM generation succeeded: operation=worker-1-answer, provider={}, model={}, elapsedMs={}",
                     result.provider(), result.model(), elapsedMillis(startedNanos));
+            observe("worker-1-answer", result);
             String answer = TextSanitizer.cleanForStudentAnswer(result.text());
             answer = enforceVietnameseDiacritics(answer, studentQuestion, result.provider());
             if (StudentFacingMessages.isUnavailableMessage(answer)) {
@@ -301,6 +321,7 @@ public class OpenRouterChatService {
                             qualityFallback ? "answer-quality-fallback" : "answer",
                             qualityFallback
                     ));
+            observe(qualityFallback ? "answer-quality-fallback" : "answer", result);
             if (ollamaOnlyActive) {
                 String raw = result.text() == null ? "" : result.text();
                 log.info("Ollama generation size: promptChars={}, answerChars={}",

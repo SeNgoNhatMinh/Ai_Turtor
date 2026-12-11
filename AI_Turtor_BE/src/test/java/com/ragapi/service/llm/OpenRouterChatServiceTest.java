@@ -1,10 +1,18 @@
 package com.ragapi.service.llm;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OpenRouterChatServiceTest {
 
@@ -70,5 +78,45 @@ class OpenRouterChatServiceTest {
                 0,
                 LlmRuntimeSlot.LlmRuntimeSlotKind.OLLAMA
         );
+    }
+
+    private static final String GROUNDED_PROMPT = "COURSE MATERIAL CONTEXT:\nServlets override doGet. Contact admin@example.com.\n"
+            + "STUDENT QUESTION:\nServlet là gì?";
+
+    private static OpenRouterChatService serviceAnswering(String answer) {
+        OpenRouterChatService service = new OpenRouterChatService(new PrivacySanitizer(true), null, null);
+        ReflectionTestUtils.setField(service, "maxInputTokens", 5000);
+        ReflectionTestUtils.setField(service, "providerChain", new LlmProviderChain(
+                List.of(new LlmProviderChain.Provider("groq-worker1", "openai/gpt-oss-120b", sent -> answer)),
+                Duration.ofSeconds(60), Clock.fixed(Instant.parse("2026-12-11T00:00:00Z"), ZoneOffset.UTC)));
+        return service;
+    }
+
+    @Test
+    void tellsTheObserverWhichPromptWorkerOneWasActuallySent() {
+        OpenRouterChatService service = serviceAnswering("Servlet là lớp Java xử lý yêu cầu HTTP.");
+        List<String> observed = new ArrayList<>();
+        service.setGenerationObserver((operation, provider, model, sentPrompt) ->
+                observed.add(operation + "|" + provider + "|" + model + "|" + sentPrompt));
+
+        service.generateWorker1Answer(GROUNDED_PROMPT, "Servlet là gì?");
+
+        assertEquals(1, observed.size());
+        String seen = observed.get(0);
+        assertTrue(seen.startsWith("worker-1-answer|groq-worker1|openai/gpt-oss-120b|"), seen);
+        assertTrue(seen.contains("Servlets override doGet."), seen);
+        // What the model read is the privacy-masked prompt, not the original.
+        assertFalse(seen.contains("admin@example.com"), seen);
+    }
+
+    @Test
+    void aFailingObserverNeverCostsTheStudentTheAnswer() {
+        OpenRouterChatService service = serviceAnswering("Servlet là lớp Java xử lý yêu cầu HTTP.");
+        service.setGenerationObserver((operation, provider, model, sentPrompt) -> {
+            throw new IllegalStateException("trace store down");
+        });
+
+        assertEquals("Servlet là lớp Java xử lý yêu cầu HTTP.",
+                service.generateWorker1Answer(GROUNDED_PROMPT, "Servlet là gì?"));
     }
 }

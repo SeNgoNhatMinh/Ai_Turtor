@@ -4,6 +4,7 @@ import com.ragapi.harness.aiworker.AiWorkerTraceService;
 import com.ragapi.harness.answer.generation.CourseAnswerGenerationService;
 import com.ragapi.harness.answer.grounding.verification.ContentSegmenter;
 import com.ragapi.harness.answer.grounding.verification.EvidenceSnapshot;
+import com.ragapi.harness.answer.grounding.verification.GenerationEvidence;
 import com.ragapi.harness.answer.grounding.verification.SegmentedContent;
 import com.ragapi.harness.answer.grounding.verification.UnitVerdict;
 import com.ragapi.harness.answer.grounding.verification.VerificationRequest;
@@ -27,6 +28,8 @@ import java.util.function.Predicate;
  * introduced it; a check without a complete, valid verdict delivers nothing. The lesson is checked
  * before a guided exercise is written; Worker 2's quiz and a separately written exercise are
  * checked together afterwards. Content longer than one check reads is checked in parts.
+ * The trace of the lesson check also shows which evidence passages the model that wrote the lesson
+ * never read (its prompt may have been shortened); that note never changes what is delivered.
  */
 @Slf4j
 final class GroundingReview {
@@ -60,15 +63,23 @@ final class GroundingReview {
 
     private final CourseAnswerGenerationService generationService;
     private final AiWorkerTraceService traceService;
+    /** What the calls that wrote the lesson read, for the trace; empty when it was not recorded. */
+    private final List<GenerationEvidence> generations;
 
     GroundingReview(CourseAnswerGenerationService generationService, AiWorkerTraceService traceService) {
+        this(generationService, traceService, List.of());
+    }
+
+    GroundingReview(CourseAnswerGenerationService generationService, AiWorkerTraceService traceService,
+                    List<GenerationEvidence> generations) {
         this.generationService = generationService;
         this.traceService = traceService;
+        this.generations = generations == null ? List.of() : List.copyOf(generations);
     }
 
     Lesson reviewLesson(String lesson, CourseAnswerPreparation prepared, Predicate<String> teachable) {
         SegmentedContent content = new ContentSegmenter().lesson(lesson);
-        Verification verification = verify(content.units(), prepared, true,
+        Verification verification = verify(content.units(), prepared, true, true,
                 "grounding-check", "Kiểm tra câu trả lời bám tài liệu");
         if (verification.status() == Status.FAILED) {
             return new Lesson(Outcome.CHECK_FAILED, lesson, 0);
@@ -107,7 +118,7 @@ final class GroundingReview {
             units.add(exercise);
         }
         units.addAll(quizItems);
-        Verification verification = verify(units, prepared, false,
+        Verification verification = verify(units, prepared, false, false,
                 "grounding-check-supplement", "Kiểm tra quiz và bài tập bám tài liệu");
         if (verification.status() != Status.CHECKED) {
             log.warn("Quiz/exercise grounding check ended {}; dropping both", verification.status());
@@ -127,7 +138,8 @@ final class GroundingReview {
      * for any check is rejected without being sent.
      */
     private Verification verify(List<VerificationUnit> units, CourseAnswerPreparation prepared,
-                                boolean assessCoverage, String traceKey, String traceLabel) {
+                                boolean assessCoverage, boolean writtenFromPrompt,
+                                String traceKey, String traceLabel) {
         Set<String> rejected = new LinkedHashSet<>();
         List<VerificationUnit> checkable = new ArrayList<>();
         for (VerificationUnit unit : units) {
@@ -147,7 +159,9 @@ final class GroundingReview {
         for (int index = 0; index < parts.size(); index++) {
             String key = index == 0 ? traceKey : traceKey + "-" + (index + 1);
             VerificationRequest request = request(parts.get(index), prepared, assessCoverage && index == 0);
-            recordEvidence(key, request.evidence(), prepared);
+            Set<String> unread = writtenFromPrompt && !generations.isEmpty()
+                    ? GenerationEvidence.unread(request.evidence(), generations) : null;
+            recordEvidence(key, request.evidence(), prepared, writtenFromPrompt, unread);
             UnitVerdict verdict = generationService.verifyUnits(request);
             if (verdict == null || !verdict.valid()) {
                 recordVerdict(key, traceLabel, request, "FAILED: " + (verdict == null ? "no verdict" : verdict.problem())
@@ -155,7 +169,8 @@ final class GroundingReview {
                 log.warn("Grounding check gave no complete, valid verdict after its retry; nothing unchecked is delivered");
                 return Verification.of(Status.FAILED);
             }
-            recordVerdict(key, traceLabel, request, verdict.raw());
+            recordVerdict(key, traceLabel, request, verdict.raw()
+                    + (writtenFromPrompt ? writerNote(request, verdict, unread) : ""));
             if (request.assessCoverage() && verdict.coverage() == UnitVerdict.Coverage.NOT_COVERED) {
                 return Verification.of(Status.NOT_COVERED);
             }
@@ -190,13 +205,50 @@ final class GroundingReview {
         return new VerificationRequest(prepared.question(), evidence, part, assessCoverage);
     }
 
-    /** Which material, by fingerprint, the check read, so the trace shows what the verdict cites. */
-    private void recordEvidence(String key, EvidenceSnapshot evidence, CourseAnswerPreparation prepared) {
+    /**
+     * Which material, by fingerprint, the check read, so the trace shows what the verdict cites;
+     * for the lesson, also which of its passages the lesson's writer never read.
+     */
+    private void recordEvidence(String key, EvidenceSnapshot evidence, CourseAnswerPreparation prepared,
+                                boolean writtenFromPrompt, Set<String> unread) {
+        String writer = !writtenFromPrompt ? ""
+                : unread == null ? "; chưa ghi được tài liệu mô hình viết bài đã đọc"
+                : unread.isEmpty() ? "; mô hình viết bài đã đọc mọi đoạn"
+                : "; mô hình viết bài không đọc " + String.join(", ", unread);
         traceService.recordOutput(traceService.currentTraceId(), key + "-material",
                 "Tài liệu dùng để kiểm tra (" + (prepared.chunks() == null ? 0 : prepared.chunks().size())
                         + " đoạn truy xuất; " + evidence.passages().size() + " đoạn bằng chứng E1–E"
-                        + evidence.passages().size() + "; sha256 " + evidence.fingerprint() + ")",
+                        + evidence.passages().size() + "; sha256 " + evidence.fingerprint() + writer + ")",
                 "VERIFY_GROUNDING", evidence.render(), null);
+    }
+
+    /**
+     * The writer's material next to the verdict: a unit supported only by passages the writer never
+     * read was not taken from the material it was given, even though the material does support it.
+     */
+    private String writerNote(VerificationRequest request, UnitVerdict verdict, Set<String> unread) {
+        StringBuilder note = new StringBuilder("\n\n--- material the lesson was written from ---\n");
+        if (unread == null) {
+            return note.append("not recorded").toString();
+        }
+        generations.forEach(generation -> note.append(generation.summary()).append('\n'));
+        note.append("evidence passages the writer did not read: ")
+                .append(unread.isEmpty() ? "none" : String.join(", ", unread));
+        List<String> unreadOnly = new ArrayList<>();
+        for (VerificationUnit unit : request.units()) {
+            UnitVerdict.UnitResult result = verdict.results().get(unit.id());
+            if (result != null && result.support() == UnitVerdict.Support.SUPPORTED
+                    && !result.evidenceIds().isEmpty() && unread.containsAll(result.evidenceIds())) {
+                unreadOnly.add(unit.id() + " (" + String.join(", ", result.evidenceIds()) + ")");
+            }
+        }
+        if (!unreadOnly.isEmpty()) {
+            log.info("Grounding check: {} unit(s) are supported only by passages the writer did not read",
+                    unreadOnly.size());
+            note.append("\nunits supported only by passages the writer did not read: ")
+                    .append(String.join(", ", unreadOnly));
+        }
+        return note.toString();
     }
 
     private void recordVerdict(String key, String label, VerificationRequest request, String outcome) {

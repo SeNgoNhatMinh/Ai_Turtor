@@ -2,6 +2,7 @@ package com.ragapi.harness.answer.orchestration;
 
 import com.ragapi.harness.aiworker.AiWorkerTraceService;
 import com.ragapi.harness.answer.generation.CourseAnswerGenerationService;
+import com.ragapi.harness.answer.grounding.verification.GenerationEvidence;
 import com.ragapi.harness.gateway.CourseAnswerModelGateway;
 import com.ragapi.harness.model.CourseAnswerRequest;
 import com.ragapi.harness.model.RetrievedCourseChunk;
@@ -17,7 +18,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -452,5 +455,71 @@ class GroundingReviewTest {
     private static RetrievedCourseChunk chunk(String content) {
         return new RetrievedCourseChunk(content, 0.9, "m1", "PRJ301", null, null, "COURSE", "TEXTBOOK",
                 "d1", null, null, null, null, "c1", 0, "PARAGRAPH", "en", List.of());
+    }
+
+    /** Two lines too long to share one passage: the check reads them as E1 and E2. */
+    private static final String SERVLET_LINE = "Servlets extend javax.servlet.http.HttpServlet and override doGet or doPost. "
+            + "servlet ".repeat(90).strip();
+    private static final String TOMCAT_LINE = "Tomcat listens on 127.0.0.1 port 8080 by default. "
+            + "tomcat ".repeat(40).strip();
+    private static final String TWO_PASSAGE_LESSON =
+            "Servlet kế thừa javax.servlet.http.HttpServlet và ghi đè doGet. Tomcat lắng nghe cổng 8080.";
+
+    private static CourseAnswerPreparation preparedWith(String context) {
+        CourseAnswerRequest request = CourseAnswerRequest.builder()
+                .question("servlet là gì").courseId("PRJ301").teachingMode("EXPLAIN_CONCEPT").build();
+        return new CourseAnswerPreparation(request, System.nanoTime(), request.question(), "PRJ301",
+                request.question(), List.of(), context, Map.of(), "COURSE_MATERIAL", List.of("PRJ301"),
+                0.9, true, false, false, null);
+    }
+
+    /**
+     * Decision (1) of WP B: the check still reads the whole retrieved material, so a correct
+     * sentence is kept even when the writer's prompt was shortened; the trace says which passages
+     * the writer never read and which units only those passages support.
+     */
+    @Test
+    void theTraceNamesPassagesTheWriterNeverReadWithoutChangingTheLesson() {
+        AiWorkerTraceService traces = mock(AiWorkerTraceService.class);
+        GenerationEvidence shortened = GenerationEvidence.of("worker-1-answer", "groq-worker1", "openai/gpt-oss-120b",
+                GroundingPromptRules.HEADER + "\nrules\n\nCOURSE MATERIAL CONTEXT:\n" + SERVLET_LINE
+                        + "\n[...]\n\nSTUDENT QUESTION:\nservlet là gì");
+        GroundingReview withWriter = new GroundingReview(new CourseAnswerGenerationService(model), traces,
+                List.of(shortened));
+        when(model.generateGroundedUtility(anyString()))
+                .thenReturn("{\"covered\": true, \"units\": {\"C1\": \"S E1\", \"C2\": \"S E2\"}}");
+
+        GroundingReview.Lesson result = withWriter.reviewLesson(TWO_PASSAGE_LESSON,
+                preparedWith(SERVLET_LINE + "\n" + TOMCAT_LINE), text -> true);
+
+        assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.DELIVER);
+        assertThat(result.markdown()).isEqualTo(TWO_PASSAGE_LESSON);
+        ArgumentCaptor<String> label = ArgumentCaptor.forClass(String.class);
+        verify(traces).recordOutput(any(), eq("grounding-check-material"), label.capture(),
+                eq("VERIFY_GROUNDING"), anyString(), any());
+        assertThat(label.getValue()).contains("mô hình viết bài không đọc E2");
+        ArgumentCaptor<String> verdict = ArgumentCaptor.forClass(String.class);
+        verify(traces).recordOutput(any(), eq("grounding-check"), anyString(), eq("VERIFY_GROUNDING"),
+                verdict.capture(), any());
+        assertThat(verdict.getValue())
+                .contains("worker-1-answer: groq-worker1 / openai/gpt-oss-120b",
+                        "(shortened to fit the token budget)",
+                        "evidence passages the writer did not read: E2",
+                        "units supported only by passages the writer did not read: C2 (E2)");
+    }
+
+    @Test
+    void theTraceSaysWhenTheWriterMaterialWasNotRecorded() {
+        AiWorkerTraceService traces = mock(AiWorkerTraceService.class);
+        GroundingReview withoutWriter = new GroundingReview(new CourseAnswerGenerationService(model), traces);
+        when(model.generateGroundedUtility(anyString()))
+                .thenReturn("{\"covered\": true, \"units\": {\"C1\": \"S E1\", \"C2\": \"S E2\"}}");
+
+        withoutWriter.reviewLesson(TWO_PASSAGE_LESSON, preparedWith(SERVLET_LINE + "\n" + TOMCAT_LINE), text -> true);
+
+        ArgumentCaptor<String> verdict = ArgumentCaptor.forClass(String.class);
+        verify(traces).recordOutput(any(), eq("grounding-check"), anyString(), eq("VERIFY_GROUNDING"),
+                verdict.capture(), any());
+        assertThat(verdict.getValue()).contains("--- material the lesson was written from ---\nnot recorded");
     }
 }

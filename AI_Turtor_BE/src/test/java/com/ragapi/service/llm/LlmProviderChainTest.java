@@ -174,6 +174,8 @@ class LlmProviderChainTest {
         assertEquals(2, calls.get());
         assertTrue(retried.get().length() < prompt.length());
         assertTrue(retried.get().contains("Bài 3: Files"));
+        // The result names the prompt the answer actually came from: the shortened one.
+        assertEquals(retried.get(), result.prompt());
         assertTrue(chain.snapshot().stream()
                 .filter(row -> "groq".equals(row.get("provider")))
                 .findFirst().orElseThrow().get("quotaFailures").equals(0L));
