@@ -54,9 +54,16 @@ class CourseAnswerGenerationStageServiceTest {
     }
 
 
+    /** Every grounding check finds the content covered and fully supported. */
+    private static void passesGroundingCheck(CourseAnswerGenerationService generationService) {
+        when(generationService.verifyGrounding(anyString(), anyString(), anyString()))
+                .thenReturn(new CourseAnswerGenerationService.GroundingVerdict(true, List.of(), "{}"));
+    }
+
     @Test
-    void retriesModelInsufficientMaterialClaimAfterGroundingAlreadyPassed() {
+    void aRefusalFromWorkerOneIsKeptAndGoesToTheTeacherWithoutARetry() {
         CourseAnswerGenerationService generationService = mock(CourseAnswerGenerationService.class);
+        passesGroundingCheck(generationService);
         CourseAnswerEvidenceService evidenceService = mock(CourseAnswerEvidenceService.class);
         CanonicalTutorAnswerCacheService cacheService = mock(CanonicalTutorAnswerCacheService.class);
         CourseAnswerResultService resultService = mock(CourseAnswerResultService.class);
@@ -101,21 +108,19 @@ class CourseAnswerGenerationStageServiceTest {
         when(evidenceService.buildSourceEvidence(eq(List.of()), eq("PFP191"), eq(Map.of()), anyString()))
                 .thenReturn(List.of());
 
-        CourseRagAnswer result = service.generate(prepared);
+        service.generate(prepared);
 
-        assertEquals(false, result.getEscalationRecommended());
-        assertTrue(result.getAnswer().startsWith(
-                "Lệnh continue bỏ qua phần còn lại của lần lặp hiện tại và chuyển sang lần lặp kế tiếp.\n"));
-        assertTrue(result.getAnswer().contains("Bài tập có hướng dẫn"));
-        verify(generationService, times(1)).generateWorker1GroundedAnswer(
-                anyString(), eq(request.question()), eq("EXPLAIN_CONCEPT"), anyString(), eq(null), anyBoolean());
-        verify(generationService, times(1)).generateGroundedQualityFallbackAnswer(
-                anyString(), eq(request.question()), eq("EXPLAIN_CONCEPT"), anyString(), eq(null), anyBoolean());
+        verify(resultService).blocked(contains("chưa đủ nội dung"), eq(0.0), eq(List.of()), anyString());
+        verify(generationService, never()).generateGroundedQualityFallbackAnswer(
+                anyString(), anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.any(), anyBoolean());
+        verify(generationService, never()).verifyGrounding(anyString(), anyString(), anyString());
+        org.mockito.Mockito.verifyNoInteractions(cacheService);
     }
 
     @Test
     void lessonTeachRetriesAndDoesNotPersistAResponseWithoutExplanationAndQuiz() {
         CourseAnswerGenerationService generationService = mock(CourseAnswerGenerationService.class);
+        passesGroundingCheck(generationService);
         CourseAnswerEvidenceService evidenceService = mock(CourseAnswerEvidenceService.class);
         CanonicalTutorAnswerCacheService cacheService = mock(CanonicalTutorAnswerCacheService.class);
         CourseAnswerResultService resultService = mock(CourseAnswerResultService.class);
@@ -172,6 +177,7 @@ class CourseAnswerGenerationStageServiceTest {
     @Test
     void singlePassModeReturnsUsableLessonWithoutStartingSecondProviderChain() {
         CourseAnswerGenerationService generationService = mock(CourseAnswerGenerationService.class);
+        passesGroundingCheck(generationService);
         CourseAnswerEvidenceService evidenceService = mock(CourseAnswerEvidenceService.class);
         CanonicalTutorAnswerCacheService cacheService = mock(CanonicalTutorAnswerCacheService.class);
         CourseAnswerResultService resultService = mock(CourseAnswerResultService.class);
@@ -225,6 +231,7 @@ class CourseAnswerGenerationStageServiceTest {
     @Test
     void anAnswerTheMaterialDoesNotCoverGoesToTheTeacherWithoutPracticeOrQuiz() {
         CourseAnswerGenerationService generationService = mock(CourseAnswerGenerationService.class);
+        passesGroundingCheck(generationService);
         CourseAnswerEvidenceService evidenceService = mock(CourseAnswerEvidenceService.class);
         CourseAnswerResultService resultService = mock(CourseAnswerResultService.class);
         CourseAnswerGenerationStageService service = new CourseAnswerGenerationStageService(
@@ -251,8 +258,9 @@ class CourseAnswerGenerationStageServiceTest {
     }
 
     @Test
-    void aNotCoveredVerdictIsOverruledWhenTheMaterialNamesTheTopic() {
+    void aNotCoveredVerdictEscalatesEvenWhenTheMaterialNamesTheTopic() {
         CourseAnswerGenerationService generationService = mock(CourseAnswerGenerationService.class);
+        passesGroundingCheck(generationService);
         CourseAnswerEvidenceService evidenceService = mock(CourseAnswerEvidenceService.class);
         CourseAnswerResultService resultService = mock(CourseAnswerResultService.class);
         CourseAnswerGenerationStageService service = new CourseAnswerGenerationStageService(
@@ -277,23 +285,16 @@ class CourseAnswerGenerationStageServiceTest {
         when(evidenceService.buildSourceEvidence(eq(List.of()), eq("PRJ301"), eq(Map.of()), anyString()))
                 .thenReturn(List.of());
 
-        CourseRagAnswer result = service.generate(prepared);
+        service.generate(prepared);
 
-        verify(resultService, never()).blocked(contains("chưa đủ nội dung"), eq(0.0), eq(List.of()), anyString());
-        assertTrue(result.getAnswer().contains("GenericServlet"));
-    }
-
-    @Test
-    void theTopicOfAQuestionIsFoundInTheMaterial() {
-        String book = "Servlets inherit from javax.servlet.GenericServlet. JSP pages compile to Servlets.";
-        assertTrue(CourseAnswerPreparationService.topicInMaterial("servlet là gì vậy?", book));
-        assertTrue(!CourseAnswerPreparationService.topicInMaterial("microservices là gì vậy", book));
-        assertTrue(!CourseAnswerPreparationService.topicInMaterial("Kiến trúc microservices là gì", book));
+        verify(resultService).blocked(contains("chưa đủ nội dung"), eq(0.0), eq(List.of()), anyString());
+        verify(generationService, never()).writeGuidedPractice(anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.any());
     }
 
     @Test
     void sentencesTheMaterialDoesNotStateAreRemoved() {
         CourseAnswerGenerationService generationService = mock(CourseAnswerGenerationService.class);
+        passesGroundingCheck(generationService);
         CourseAnswerEvidenceService evidenceService = mock(CourseAnswerEvidenceService.class);
         CourseAnswerGenerationStageService service = new CourseAnswerGenerationStageService(
                 generationService, new CourseAnswerPromptSections(), evidenceService,
@@ -328,6 +329,7 @@ class CourseAnswerGenerationStageServiceTest {
     @Test
     void highSupportKeepsOneTextbookExampleWithoutAnotherProviderChain() {
         CourseAnswerGenerationService generationService = mock(CourseAnswerGenerationService.class);
+        passesGroundingCheck(generationService);
         CourseAnswerEvidenceService evidenceService = mock(CourseAnswerEvidenceService.class);
         CanonicalTutorAnswerCacheService cacheService = mock(CanonicalTutorAnswerCacheService.class);
         CourseAnswerResultService resultService = mock(CourseAnswerResultService.class);
@@ -397,6 +399,7 @@ class CourseAnswerGenerationStageServiceTest {
     @Test
     void highSupportKeepsTheFirstLessonWhenTheExampleRetryFails() {
         CourseAnswerGenerationService generationService = mock(CourseAnswerGenerationService.class);
+        passesGroundingCheck(generationService);
         CourseAnswerEvidenceService evidenceService = mock(CourseAnswerEvidenceService.class);
         CanonicalTutorAnswerCacheService cacheService = mock(CanonicalTutorAnswerCacheService.class);
         CourseAnswerResultService resultService = mock(CourseAnswerResultService.class);
@@ -459,6 +462,7 @@ class CourseAnswerGenerationStageServiceTest {
     @Test
     void headingsOnlyWorkerOneAnswerIsRetriedSoStudentDoesNotReceiveQuizOnly() {
         CourseAnswerGenerationService generationService = mock(CourseAnswerGenerationService.class);
+        passesGroundingCheck(generationService);
         CourseAnswerEvidenceService evidenceService = mock(CourseAnswerEvidenceService.class);
         CanonicalTutorAnswerCacheService cacheService = mock(CanonicalTutorAnswerCacheService.class);
         CourseAnswerResultService resultService = mock(CourseAnswerResultService.class);
@@ -533,6 +537,7 @@ class CourseAnswerGenerationStageServiceTest {
     @Test
     void knowledgeCheckRequestIsExplainedBeforeQuiz() {
         CourseAnswerGenerationService generationService = mock(CourseAnswerGenerationService.class);
+        passesGroundingCheck(generationService);
         CourseAnswerEvidenceService evidenceService = mock(CourseAnswerEvidenceService.class);
         CanonicalTutorAnswerCacheService cacheService = mock(CanonicalTutorAnswerCacheService.class);
         CourseAnswerResultService resultService = mock(CourseAnswerResultService.class);
@@ -614,6 +619,7 @@ class CourseAnswerGenerationStageServiceTest {
     @Test
     void headingsOnlyWorkerOneAnswerIsNotDeliveredAsQuizOnlyWhenRetryAlsoFails() {
         CourseAnswerGenerationService generationService = mock(CourseAnswerGenerationService.class);
+        passesGroundingCheck(generationService);
         CourseAnswerEvidenceService evidenceService = mock(CourseAnswerEvidenceService.class);
         CanonicalTutorAnswerCacheService cacheService = mock(CanonicalTutorAnswerCacheService.class);
         CourseAnswerResultService resultService = mock(CourseAnswerResultService.class);
@@ -675,6 +681,7 @@ class CourseAnswerGenerationStageServiceTest {
     @Test
     void workerTwoRetriesUntilTheReplyIsARealQuiz() {
         CourseAnswerGenerationService generationService = mock(CourseAnswerGenerationService.class);
+        passesGroundingCheck(generationService);
         CourseAnswerEvidenceService evidenceService = mock(CourseAnswerEvidenceService.class);
         CanonicalTutorAnswerCacheService cacheService = mock(CanonicalTutorAnswerCacheService.class);
         CourseAnswerResultService resultService = mock(CourseAnswerResultService.class);
@@ -742,6 +749,172 @@ class CourseAnswerGenerationStageServiceTest {
         assertEquals(true, result.getAnswer().contains("## Học chuyên sâu"));
         verify(generationService, times(2)).generateWorkerUtilityAnswer(contains("Worker 2"));
         verify(generationService, times(1)).generateWorkerUtilityAnswer(contains("Worker 3"));
+    }
+
+    /** Longer than 400 characters, so a LESSON_TEACH request on it is a pinned lesson. */
+    private static final String SERVLET_BOOK = ("Servlets inherit from javax.servlet.GenericServlet. "
+            + "HttpServlet responds to HTTP requests with doGet and doPost. "
+            + "The container calls init once, then service for each request, and destroy at shutdown.\n\n").repeat(3);
+
+    private record Harness(CourseAnswerGenerationService generation, CourseAnswerResultService results,
+                           CanonicalTutorAnswerCacheService cache, CourseAnswerGenerationStageService service) {
+    }
+
+    private Harness harness() {
+        CourseAnswerGenerationService generationService = mock(CourseAnswerGenerationService.class);
+        passesGroundingCheck(generationService);
+        CourseAnswerEvidenceService evidenceService = mock(CourseAnswerEvidenceService.class);
+        when(evidenceService.selectAnswerEvidenceChunks(org.mockito.ArgumentMatchers.any(), anyString(), anyString()))
+                .thenReturn(List.of());
+        when(evidenceService.buildSourceLabels(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(List.of());
+        when(evidenceService.buildSourceEvidence(org.mockito.ArgumentMatchers.any(), anyString(),
+                org.mockito.ArgumentMatchers.any(), anyString())).thenReturn(List.of());
+        CourseAnswerResultService resultService = mock(CourseAnswerResultService.class);
+        CanonicalTutorAnswerCacheService cacheService = mock(CanonicalTutorAnswerCacheService.class);
+        CourseAnswerGenerationStageService service = new CourseAnswerGenerationStageService(
+                generationService, new CourseAnswerPromptSections(), evidenceService, cacheService, resultService,
+                mock(AiWorkerTraceService.class), inlineWorkerOrchestrator());
+        return new Harness(generationService, resultService, cacheService, service);
+    }
+
+    private static CourseAnswerPreparation servletQuestion(String mode, String context) {
+        CourseAnswerRequest request = CourseAnswerRequest.builder()
+                .question("servlet là gì").courseId("PRJ301").classId("PRJ301-01").teachingMode(mode).build();
+        return new CourseAnswerPreparation(request, System.nanoTime(), request.question(), request.courseId(),
+                request.question(), List.of(), context, Map.of(), "COURSE_MATERIAL",
+                List.of("PRJ301 material"), 0.9, true, false, false, null);
+    }
+
+    private static final String SERVLET_LESSON = """
+            ## 1. Servlet
+            Servlet kế thừa GenericServlet; HttpServlet xử lý yêu cầu HTTP bằng doGet và doPost.
+            Container gọi init một lần, gọi service cho từng yêu cầu và gọi destroy khi tắt ứng dụng.
+            """;
+
+    @Test
+    void aRefusalInAPinnedLessonGetsTheBusyMessageWithoutARetry() {
+        Harness h = harness();
+        ReflectionTestUtils.setField(h.service(), "qualityFallbackEnabled", true);
+        CourseAnswerPreparation prepared = servletQuestion("LESSON_TEACH", SERVLET_BOOK);
+        CourseRagAnswer busy = CourseRagAnswer.builder().answer(StudentFacingMessages.GENERATION_BUSY).build();
+        when(h.generation().generateWorker1GroundedAnswer(anyString(), anyString(), anyString(), anyString(),
+                org.mockito.ArgumentMatchers.any(), anyBoolean())).thenReturn("[[NOT_IN_MATERIAL]]");
+        when(h.results().softUnavailable(StudentFacingMessages.GENERATION_BUSY, List.of("PRJ301 material"))).thenReturn(busy);
+
+        assertSame(busy, h.service().generate(prepared));
+        verify(h.generation(), never()).generateGroundedQualityFallbackAnswer(anyString(), anyString(), anyString(),
+                anyString(), org.mockito.ArgumentMatchers.any(), anyBoolean());
+    }
+
+    @Test
+    void aFailedGroundingCheckGetsTheBusyMessageAndIsNotCached() {
+        Harness h = harness();
+        CourseAnswerPreparation prepared = servletQuestion("EXPLAIN_CONCEPT", SERVLET_BOOK);
+        CourseRagAnswer busy = CourseRagAnswer.builder().answer(StudentFacingMessages.GENERATION_BUSY).build();
+        when(h.generation().generateWorker1GroundedAnswer(anyString(), anyString(), anyString(), anyString(),
+                org.mockito.ArgumentMatchers.any(), anyBoolean())).thenReturn(SERVLET_LESSON);
+        when(h.generation().verifyGrounding(anyString(), anyString(), anyString()))
+                .thenReturn(CourseAnswerGenerationService.GroundingVerdict.failed("provider timeout"));
+        when(h.results().softUnavailable(StudentFacingMessages.GENERATION_BUSY, List.of("PRJ301 material"))).thenReturn(busy);
+
+        assertSame(busy, h.service().generate(prepared));
+        verify(h.generation(), never()).writeGuidedPractice(anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.any());
+        org.mockito.Mockito.verifyNoInteractions(h.cache());
+    }
+
+    @Test
+    void aPinnedLessonIsNotDeliveredWhenTheMaterialDoesNotCoverIt() {
+        Harness h = harness();
+        CourseAnswerPreparation prepared = servletQuestion("LESSON_TEACH", SERVLET_BOOK);
+        CourseRagAnswer busy = CourseRagAnswer.builder().answer(StudentFacingMessages.GENERATION_BUSY).build();
+        when(h.generation().generateWorker1GroundedAnswer(anyString(), anyString(), anyString(), anyString(),
+                org.mockito.ArgumentMatchers.any(), anyBoolean())).thenReturn(SERVLET_LESSON);
+        when(h.generation().verifyGrounding(anyString(), anyString(), anyString()))
+                .thenReturn(new CourseAnswerGenerationService.GroundingVerdict(false, List.of(), "{}"));
+        when(h.results().softUnavailable(StudentFacingMessages.GENERATION_BUSY, List.of("PRJ301 material"))).thenReturn(busy);
+
+        assertSame(busy, h.service().generate(prepared));
+        org.mockito.Mockito.verifyNoInteractions(h.cache());
+    }
+
+    /** H13: the flagged sentences are never put back, not even in a pinned lesson. */
+    @Test
+    void aPinnedLessonWithNothingLeftAfterRemovalIsNotDeliveredWithItsFlaggedSentences() {
+        Harness h = harness();
+        CourseAnswerPreparation prepared = servletQuestion("LESSON_TEACH", SERVLET_BOOK);
+        CourseRagAnswer busy = CourseRagAnswer.builder().answer(StudentFacingMessages.GENERATION_BUSY).build();
+        when(h.generation().generateWorker1GroundedAnswer(anyString(), anyString(), anyString(), anyString(),
+                org.mockito.ArgumentMatchers.any(), anyBoolean())).thenReturn(SERVLET_LESSON);
+        when(h.generation().verifyGrounding(anyString(), anyString(), anyString()))
+                .thenReturn(new CourseAnswerGenerationService.GroundingVerdict(true, List.of(
+                        "Servlet kế thừa GenericServlet; HttpServlet xử lý yêu cầu",
+                        "Container gọi init một lần, gọi service cho"), "{}"));
+        when(h.results().softUnavailable(StudentFacingMessages.GENERATION_BUSY, List.of("PRJ301 material"))).thenReturn(busy);
+
+        assertSame(busy, h.service().generate(prepared));
+        org.mockito.Mockito.verifyNoInteractions(h.cache());
+    }
+
+    @Test
+    void aCheckedAnswerIsCachedAndAnUncheckedOneIsNot() {
+        Harness checked = harness();
+        when(checked.generation().generateWorker1GroundedAnswer(anyString(), anyString(), anyString(), anyString(),
+                org.mockito.ArgumentMatchers.any(), anyBoolean())).thenReturn(SERVLET_LESSON);
+        checked.service().generate(servletQuestion("EXPLAIN_CONCEPT", SERVLET_BOOK));
+        verify(checked.cache()).storeVerifiedRagAnswerAsync(eq("PRJ301"), eq("PRJ301-01"), eq("servlet là gì"),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+
+        Harness unchecked = harness();
+        ReflectionTestUtils.setField(unchecked.service(), "groundingCheckEnabled", false);
+        when(unchecked.generation().generateWorker1GroundedAnswer(anyString(), anyString(), anyString(), anyString(),
+                org.mockito.ArgumentMatchers.any(), anyBoolean())).thenReturn(SERVLET_LESSON);
+        CourseRagAnswer result = unchecked.service().generate(servletQuestion("EXPLAIN_CONCEPT", SERVLET_BOOK));
+        assertTrue(result.getAnswer().contains("GenericServlet"));
+        org.mockito.Mockito.verifyNoInteractions(unchecked.cache());
+    }
+
+    @Test
+    void aQuizWithAnUnsupportedItemIsDroppedAndTheLessonIsKept() {
+        Harness h = harness();
+        when(h.generation().generateWorker1GroundedAnswer(anyString(), anyString(), anyString(), anyString(),
+                org.mockito.ArgumentMatchers.any(), anyBoolean())).thenReturn(SERVLET_LESSON);
+        when(h.generation().generateWorkerUtilityAnswer(contains("Worker 2"))).thenReturn("""
+                Q1.
+                Servlet được Sun công bố vào năm nào?
+                A. 1995
+                B. 1997
+                C. 2001
+                D. 2005
+                Đáp án đúng: B
+                Giải thích: Servlet ra đời năm 1997.
+                """);
+        when(h.generation().verifyGrounding(contains("## Kiểm tra hiểu"), anyString(), anyString()))
+                .thenReturn(new CourseAnswerGenerationService.GroundingVerdict(true,
+                        List.of("Servlet được Sun công bố vào năm nào?"), "{}"));
+
+        CourseRagAnswer result = h.service().generate(servletQuestion("EXPLAIN_CONCEPT", SERVLET_BOOK));
+
+        assertTrue(result.getAnswer().contains("GenericServlet"));
+        assertTrue(result.getAnswer().contains("Bài tập có hướng dẫn"));
+        assertTrue(!result.getAnswer().contains("Kiểm tra hiểu"));
+        assertTrue(!result.getAnswer().contains("1997"));
+    }
+
+    @Test
+    void aSeparatelyWrittenExerciseThatFailsTheCheckFallsBackToTheTemplate() {
+        Harness h = harness();
+        when(h.generation().generateWorker1GroundedAnswer(anyString(), anyString(), anyString(), anyString(),
+                org.mockito.ArgumentMatchers.any(), anyBoolean())).thenReturn(SERVLET_LESSON);
+        when(h.generation().writeGuidedPractice(anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn("## Bài tập có hướng dẫn\n\n1. Viết servlet dùng Spring Boot WebFlux: ____\n");
+        when(h.generation().verifyGrounding(contains("Spring Boot WebFlux"), anyString(), anyString()))
+                .thenReturn(CourseAnswerGenerationService.GroundingVerdict.failed("unreadable"));
+
+        CourseRagAnswer result = h.service().generate(servletQuestion("EXPLAIN_CONCEPT", SERVLET_BOOK));
+
+        assertTrue(result.getAnswer().contains("Bài tập có hướng dẫn"));
+        assertTrue(!result.getAnswer().contains("WebFlux"));
     }
 
     @org.junit.jupiter.api.Test

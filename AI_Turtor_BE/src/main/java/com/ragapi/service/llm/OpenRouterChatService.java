@@ -114,6 +114,13 @@ public class OpenRouterChatService {
     @Value("${ai.worker.worker-1.models:openai/gpt-oss-120b,nvidia/nemotron-3-ultra-550b-a55b:free}")
     private String worker1ModelNames;
 
+    /**
+     * Models never used for course content or its grounding check (Worker 1, the recovery retry,
+     * quizzes, guided practice and the verifier): routers that pick a different model per call.
+     */
+    @Value("${llm.grounded-excluded-models:openrouter/free}")
+    private String groundedExcludedModelNames = "openrouter/free";
+
     @Value("${ollama.chat.temperature:0.2}")
     private double ollamaTemperature;
 
@@ -243,7 +250,7 @@ public class OpenRouterChatService {
             String safePrompt = fitPrompt(privacySanitizer.sanitize(wrapped));
             long startedNanos = System.nanoTime();
             LlmProviderChain.Result result = withAnswerStream(
-                    () -> chain.generatePreferringModels(safePrompt, worker1Models()));
+                    () -> chain.generatePreferringModels(safePrompt, worker1Models(), groundedExcludedModels()));
             log.info("LLM generation succeeded: operation=worker-1-answer, provider={}, model={}, elapsedMs={}",
                     result.provider(), result.model(), elapsedMillis(startedNanos));
             String answer = TextSanitizer.cleanForStudentAnswer(result.text());
@@ -268,6 +275,16 @@ public class OpenRouterChatService {
                 .map(String::trim)
                 .filter(model -> !model.isEmpty())
                 .toList();
+    }
+
+    java.util.Set<String> groundedExcludedModels() {
+        if (groundedExcludedModelNames == null || groundedExcludedModelNames.isBlank()) {
+            return java.util.Set.of();
+        }
+        return java.util.Arrays.stream(groundedExcludedModelNames.split(","))
+                .map(model -> model.trim().toLowerCase(java.util.Locale.ROOT))
+                .filter(model -> !model.isEmpty())
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
     private String generate(String prompt, String studentQuestion, boolean qualityFallback) {
@@ -313,6 +330,22 @@ public class OpenRouterChatService {
             return answer == null ? null : answer.trim();
         } catch (Exception error) {
             log.warn("Utility generation failed: {}", summarize(error));
+            return null;
+        }
+    }
+
+    /**
+     * A utility call that writes or checks course content (quiz, guided practice, grounding check):
+     * only fixed models, never the excluded routers. Returns null when no provider answered.
+     */
+    public String generateGroundedUtility(String prompt) {
+        try {
+            String answer = generateInternalResult(prompt, "grounded-utility", false, groundedExcludedModels()).text();
+            return answer == null ? null : answer.trim();
+        } catch (ChatGenerationGate.GenerationCancelledException cancelled) {
+            throw cancelled;
+        } catch (Exception error) {
+            log.warn("Grounded utility generation failed: {}", summarize(error));
             return null;
         }
     }
@@ -366,6 +399,17 @@ public class OpenRouterChatService {
             String operation,
             boolean qualityFallback
     ) throws Exception {
+        // The quality fallback is the recovery retry of a course answer: fixed models only.
+        return generateInternalResult(prompt, operation, qualityFallback,
+                qualityFallback ? groundedExcludedModels() : java.util.Set.of());
+    }
+
+    private LlmProviderChain.Result generateInternalResult(
+            String prompt,
+            String operation,
+            boolean qualityFallback,
+            java.util.Set<String> excludedModels
+    ) throws Exception {
         if (generationGate != null) generationGate.checkpoint();
         String safePrompt = fitPrompt(privacySanitizer.sanitize(prompt));
         LlmProviderChain chain = providerChain;
@@ -375,8 +419,8 @@ public class OpenRouterChatService {
         long startedNanos = System.nanoTime();
         try {
             LlmProviderChain.Result result = qualityFallback
-                    ? chain.generateQualityFallback(safePrompt, this::isAcceptableQualityFallback)
-                    : chain.generate(safePrompt);
+                    ? chain.generateQualityFallback(safePrompt, this::isAcceptableQualityFallback, excludedModels)
+                    : excludedModels.isEmpty() ? chain.generate(safePrompt) : chain.generateExcluding(safePrompt, excludedModels);
             log.info("LLM generation succeeded: operation={}, provider={}, model={}, elapsedMs={}",
                     operation, result.provider(), result.model(), elapsedMillis(startedNanos));
             return result;

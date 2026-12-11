@@ -7,17 +7,21 @@ import com.ragapi.harness.review.CanonicalTutorAnswerCacheService;
 import com.ragapi.dto.CourseRagAnswer;
 import com.ragapi.dto.RagSourceEvidence;
 import com.ragapi.harness.entity.CanonicalTutorAnswer;
+import com.ragapi.harness.util.GroundingPromptRules;
 import com.ragapi.harness.repository.CanonicalTutorAnswerRepository;
 import com.ragapi.util.EmbeddingSimilarityUtil;
 import dev.langchain4j.data.embedding.Embedding;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -71,6 +75,7 @@ class SemanticTutorAnswerCacheServiceTest {
     @Test
     void lookupRagAnswer_usesSemanticHitWhenAcademicGatesPass() {
         CanonicalTutorAnswer cached = CanonicalTutorAnswer.builder()
+                .groundingPolicy(GroundingPromptRules.POLICY_FINGERPRINT)
                 .createdAt(java.time.LocalDateTime.now())
                 .id("cached-id")
                 .courseId("CEA201")
@@ -107,6 +112,7 @@ class SemanticTutorAnswerCacheServiceTest {
     @Test
     void lookupEarlySemanticRagAnswer_requiresStrictSimilarityKeywordsAndEvidence() {
         CanonicalTutorAnswer cached = CanonicalTutorAnswer.builder()
+                .groundingPolicy(GroundingPromptRules.POLICY_FINGERPRINT)
                 .createdAt(java.time.LocalDateTime.now())
                 .id("early-cache-id")
                 .courseId("CEA201")
@@ -141,6 +147,7 @@ class SemanticTutorAnswerCacheServiceTest {
     @Test
     void lookupRagAnswer_rejectsSemanticHitWhenSourcesDoNotOverlap() {
         CanonicalTutorAnswer cached = CanonicalTutorAnswer.builder()
+                .groundingPolicy(GroundingPromptRules.POLICY_FINGERPRINT)
                 .createdAt(java.time.LocalDateTime.now())
                 .id("cached-id")
                 .courseId("CEA201")
@@ -181,7 +188,7 @@ class SemanticTutorAnswerCacheServiceTest {
                 .groundingType("COURSE_MATERIAL")
                 .build();
 
-        cacheService.storeRagAnswer("CEA201", null, "Servlet là gì?", answer);
+        cacheService.storeVerifiedRagAnswer("CEA201", null, "Servlet là gì?", answer);
 
         verify(mongoTemplate, never()).upsert(any(), any(), eq(CanonicalTutorAnswer.class));
     }
@@ -197,10 +204,71 @@ class SemanticTutorAnswerCacheServiceTest {
                 .escalationReason("Insufficient material")
                 .build();
 
-        cacheService.storeRagAnswer("CEA201", null, "Servlet là gì?", answer);
+        cacheService.storeVerifiedRagAnswer("CEA201", null, "Servlet là gì?", answer);
 
         verify(mongoTemplate, never()).upsert(any(), any(), eq(CanonicalTutorAnswer.class));
         verify(embeddingService, never()).generateQueryEmbedding(anyString());
+    }
+
+    @Test
+    void anEntryWithoutTheCurrentGroundingPolicyIsNotReused() {
+        for (String policy : new String[]{null, "g2-000000000000"}) {
+            CanonicalTutorAnswer cached = CanonicalTutorAnswer.builder()
+                    .groundingPolicy(policy)
+                    .createdAt(LocalDateTime.now())
+                    .id("unchecked-id")
+                    .courseId("CEA201")
+                    .classId("")
+                    .mode("RAG")
+                    .question("Servlet là gì?")
+                    .answer("Servlet là thành phần xử lý request trên server.")
+                    .confidence(0.82)
+                    .sources(List.of("mat-servlet-1"))
+                    .groundingType("COURSE_MATERIAL")
+                    .questionEmbedding(servletEmbedding)
+                    .expiresAt(LocalDateTime.now().plusHours(24))
+                    .build();
+            when(repository.findById(anyString())).thenReturn(Optional.of(cached));
+            when(repository.findByCourseIdAndClassIdAndModeAndExpiresAtAfterOrderByCreatedAtDesc(
+                    eq("CEA201"), eq(""), eq("RAG"), any(LocalDateTime.class))).thenReturn(List.of(cached));
+            when(embeddingService.generateQueryEmbedding("Giải thích servlet là gì?"))
+                    .thenReturn(new Embedding(new float[]{0.99f, 0.01f, 0.0f}));
+
+            assertThat(cacheService.lookupExactRagAnswer("CEA201", null, "Servlet là gì?")).isEmpty();
+            assertThat(cacheService.lookupRagAnswer("CEA201", null, "Giải thích servlet là gì?", 0.75,
+                    List.of("mat-servlet-1"))).isEmpty();
+        }
+    }
+
+    @Test
+    void aSeniorReviewedEntryIsReusedWithoutAPolicy() {
+        CanonicalTutorAnswer reviewed = CanonicalTutorAnswer.builder()
+                .reviewStatus("SENIOR_APPROVED")
+                .mode("RAG")
+                .build();
+        CanonicalTutorAnswer unchecked = CanonicalTutorAnswer.builder().mode("RAG").build();
+
+        assertThat(cacheService.checkedForGrounding(reviewed)).isTrue();
+        assertThat(cacheService.checkedForGrounding(unchecked)).isFalse();
+    }
+
+    @Test
+    void aVerifiedAnswerIsStoredWithTheCurrentGroundingPolicy() {
+        CourseRagAnswer answer = CourseRagAnswer.builder()
+                .answer("Servlet là thành phần xử lý request trên server.")
+                .confidence(0.9)
+                .sources(List.of("mat-1"))
+                .groundingType("COURSE_MATERIAL")
+                .build();
+        when(embeddingService.generateQueryEmbedding(anyString()))
+                .thenReturn(new Embedding(new float[]{1.0f, 0.0f, 0.0f}));
+
+        cacheService.storeVerifiedRagAnswer("CEA201", null, "Servlet là gì?", answer);
+
+        ArgumentCaptor<Update> update = ArgumentCaptor.forClass(Update.class);
+        verify(mongoTemplate).upsert(any(Query.class), update.capture(), eq(CanonicalTutorAnswer.class));
+        assertThat(update.getValue().getUpdateObject().get("$set", org.bson.Document.class).get("groundingPolicy"))
+                .isEqualTo(GroundingPromptRules.POLICY_FINGERPRINT);
     }
 
     @Test

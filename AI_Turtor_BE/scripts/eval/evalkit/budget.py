@@ -1,22 +1,25 @@
 """API budget: estimate before a live run, enforce during it.
 
-Call counts per case come from reading main ef12181a (see REMEDIATION_CHECKPOINT.md, H9). They are
-logical calls; each one may use up to max_provider_attempts_per_call provider attempts.
-Token figures are planning estimates: the backend does not log provider token usage yet.
+Call counts per case come from reading the code (see REMEDIATION_CHECKPOINT.md, H9 and phase 3).
+They are logical calls; each one may use up to max_provider_attempts_per_call provider attempts.
+Token figures are planning estimates; a run reports the measured ones from the backend's
+"LLM token usage" log lines (phase 2).
 """
 import json
 import time
 
-# Logical LLM calls per case, by evaluation mode.
+# Logical LLM calls per case, by evaluation mode (phase 3 code).
 #   frozen   : Worker 1, Worker 2 quiz (up to 3 attempts), Worker 3 deep study (up to 3), grounding
-#              check; conditional: recovery retry, guided-practice writer, Vietnamese diacritics pass.
+#              check of the lesson (one per 3,000 characters, each retried once when it fails) and of
+#              the quiz/exercise (same rule); conditional: recovery retry, guided-practice writer,
+#              Vietnamese diacritics pass. A [[NOT_IN_MATERIAL]] reply ends the case after Worker 1.
 #   e2e      : frozen + intent classifier, question normalisation, scope gate (+ recheck), query rewrite.
 #   retrieval: query rewrite (plus one embedding request, not counted as generation).
 DEFAULT_CALLS_PER_CASE = {
     "observed": {"expected": 0, "max": 0},
     "retrieval": {"expected": 1, "max": 1},
-    "frozen": {"expected": 4, "max": 11},
-    "e2e": {"expected": 8, "max": 16},
+    "frozen": {"expected": 5, "max": 21},
+    "e2e": {"expected": 9, "max": 26},
 }
 DEFAULT_PER_CALL_TOKENS = {"input_expected": 3500, "input_max": 5000, "output_expected": 600, "output_max": 2048}
 REQUIRED_APPROVAL_FIELDS = ("approved_by", "approved_at")

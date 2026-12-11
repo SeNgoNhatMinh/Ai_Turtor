@@ -9,6 +9,7 @@ import com.ragapi.harness.entity.CanonicalTutorAnswer;
 import com.ragapi.harness.repository.CanonicalTutorAnswerRepository;
 import com.ragapi.util.EmbeddingSimilarityUtil;
 import com.ragapi.harness.util.QuestionOverlapUtil;
+import com.ragapi.harness.util.GroundingPromptRules;
 import com.ragapi.harness.util.StudentFacingMessages;
 import com.ragapi.util.TextSanitizer;
 import dev.langchain4j.data.embedding.Embedding;
@@ -41,8 +42,11 @@ public class CanonicalTutorAnswerCacheService {
 
     static final double MIN_STORE_CONFIDENCE = 0.6;
     private static final String COURSE_MATERIAL = "COURSE_MATERIAL";
-    // v2: entries cached before the grounding check are not reused (see checkedForGrounding).
-    private static final String EXACT_RAG_CACHE = "tutor-answer-exact-v2";
+    /**
+     * The shared Redis cache holds only answers checked under the current grounding policy: its
+     * name carries the policy fingerprint, so a policy change leaves older entries unread.
+     */
+    static final String EXACT_RAG_CACHE = "tutor-answer-exact-" + GroundingPromptRules.POLICY_FINGERPRINT;
 
     final CanonicalTutorAnswerRepository repository;
     private final EmbeddingService embeddingService;
@@ -53,22 +57,14 @@ public class CanonicalTutorAnswerCacheService {
     private boolean enabled;
 
     /**
-     * Answers cached before the grounding check (2026-12-10) may teach from outside knowledge;
-     * they are not reused unless a senior reviewed them.
+     * Reused only when a senior reviewed the answer, or when it passed the grounding check under
+     * the current policy ({@link GroundingPromptRules#POLICY_FINGERPRINT}). An entry without that
+     * provenance (stored before the check failed closed, or under older rules) is skipped.
      */
-    @Value("${app.tutor-answer-cache.grounded-since:2026-12-10T00:00:00}")
-    private String groundedSince = "2026-12-10T00:00:00";
-
-    boolean checkedForGrounding(CanonicalTutorAnswer entry) {
+    public boolean checkedForGrounding(CanonicalTutorAnswer entry) {
         if (entry == null) return false;
         if (TutorAnswerCacheSeniorService.isSeniorReviewed(entry)) return true;
-        LocalDateTime since;
-        try {
-            since = LocalDateTime.parse(groundedSince);
-        } catch (RuntimeException error) {
-            return true;
-        }
-        return entry.getCreatedAt() != null && !entry.getCreatedAt().isBefore(since);
+        return GroundingPromptRules.POLICY_FINGERPRINT.equals(entry.getGroundingPolicy());
     }
 
     @Value("${app.tutor-answer-cache.ttl-hours:168}")
@@ -201,11 +197,17 @@ public class CanonicalTutorAnswerCacheService {
         return lookupSemanticCodeAnswer(courseId, classId, question);
     }
 
-    public void storeRagAnswer(String courseId, String classId, String question, CourseRagAnswer answer) {
-        storeRagAnswer(courseId, classId, question, answer, null);
+    /** Stores an answer whose content passed the grounding check under the current policy. */
+    public void storeVerifiedRagAnswer(String courseId, String classId, String question, CourseRagAnswer answer) {
+        storeVerifiedRagAnswer(courseId, classId, question, answer, null);
     }
 
-    public void storeRagAnswer(
+    /**
+     * Stores an answer whose content passed the grounding check under the current policy; the
+     * entry is stamped with {@link GroundingPromptRules#POLICY_FINGERPRINT}. Never call it for an
+     * answer that was not checked: it would be reused for other students as checked.
+     */
+    public void storeVerifiedRagAnswer(
             String courseId, String classId, String question, CourseRagAnswer answer, String teachingStrategy) {
         if (!shouldStoreRagAnswer(answer)) {
             return;
@@ -233,11 +235,8 @@ public class CanonicalTutorAnswerCacheService {
         );
     }
 
-    public void storeRagAnswerAsync(String courseId, String classId, String question, CourseRagAnswer answer) {
-        storeRagAnswerAsync(courseId, classId, question, answer, null);
-    }
-
-    public void storeRagAnswerAsync(
+    /** {@link #storeVerifiedRagAnswer} without waiting for MongoDB. */
+    public void storeVerifiedRagAnswerAsync(
             String courseId, String classId, String question, CourseRagAnswer answer, String teachingStrategy) {
         if (!shouldStoreRagAnswer(answer)) {
             return;
@@ -251,7 +250,7 @@ public class CanonicalTutorAnswerCacheService {
         );
         CompletableFuture.runAsync(() -> {
             try {
-                storeRagAnswer(courseId, classId, question, answer, teachingStrategy);
+                storeVerifiedRagAnswer(courseId, classId, question, answer, teachingStrategy);
             } catch (Exception error) {
                 log.warn("Cannot persist tutor answer cache asynchronously for courseId={}: {}",
                         courseId, error.getMessage());
@@ -514,6 +513,7 @@ public class CanonicalTutorAnswerCacheService {
                 .set("sourceEvidence", sourceEvidence == null ? List.of() : sourceEvidence)
                 .set("groundingType", groundingType)
                 .set("teachingStrategy", teachingStrategy)
+                .set("groundingPolicy", "RAG".equals(mode) ? GroundingPromptRules.POLICY_FINGERPRINT : null)
                 .set("questionEmbedding",
                         questionEmbedding == null || questionEmbedding.isEmpty() ? null : questionEmbedding)
                 .set("expiresAt", now.plusHours(Math.max(1, ttlHours)))

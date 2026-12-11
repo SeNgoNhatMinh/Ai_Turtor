@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -114,7 +115,39 @@ final class LlmProviderChain {
     }
 
     Result generateQualityFallback(String prompt, Predicate<String> acceptableAnswer) throws Exception {
-        return generate(prompt, 1, acceptableAnswer == null ? ignored -> true : acceptableAnswer);
+        return generateQualityFallback(prompt, acceptableAnswer, Set.of());
+    }
+
+    /** A quality fallback that never tries the excluded models (see {@link #withoutModels}). */
+    Result generateQualityFallback(String prompt, Predicate<String> acceptableAnswer, Set<String> excludedModels)
+            throws Exception {
+        return generateFromOrder(prompt, withoutModels(orderedProviders(clock.instant()), excludedModels), 1,
+                acceptableAnswer == null ? ignored -> true : acceptableAnswer);
+    }
+
+    /** The normal chain order without the excluded models. */
+    Result generateExcluding(String prompt, Set<String> excludedModels) throws Exception {
+        return generateFromOrder(prompt, withoutModels(orderedProviders(clock.instant()), excludedModels), 0,
+                ignored -> true);
+    }
+
+    /**
+     * Drops providers whose model is excluded (for example the {@code openrouter/free} router, which
+     * picks a different model on each call). Course content and its grounding check use only
+     * fixed models; when every provider is excluded the call fails instead of using one.
+     */
+    static List<Provider> withoutModels(List<Provider> order, Set<String> excludedModels) {
+        if (excludedModels == null || excludedModels.isEmpty()) {
+            return order;
+        }
+        List<Provider> allowed = order.stream()
+                .filter(provider -> provider.model() == null
+                        || !excludedModels.contains(provider.model().trim().toLowerCase(Locale.ROOT)))
+                .toList();
+        if (allowed.isEmpty()) {
+            throw new IllegalStateException("No LLM provider with a fixed model is configured");
+        }
+        return allowed;
     }
 
     /**
@@ -123,7 +156,12 @@ final class LlmProviderChain {
      * as a safety net. Used by Worker 1 (main answer generation).
      */
     Result generatePreferringModels(String prompt, List<String> preferredModels) throws Exception {
-        List<Provider> ordered = orderedProviders(clock.instant());
+        return generatePreferringModels(prompt, preferredModels, Set.of());
+    }
+
+    Result generatePreferringModels(String prompt, List<String> preferredModels, Set<String> excludedModels)
+            throws Exception {
+        List<Provider> ordered = withoutModels(orderedProviders(clock.instant()), excludedModels);
         if (preferredModels == null || preferredModels.isEmpty()) {
             return generateFromOrder(prompt, ordered, 0, ignored -> true);
         }

@@ -430,6 +430,48 @@ class LlmProviderChainTest {
         return new LlmProviderChain(List.of(providers), Duration.ofSeconds(60), FIXED_CLOCK);
     }
 
+    @Test
+    void courseContentNeverReachesAnExcludedRouter() throws Exception {
+        AtomicInteger routerCalls = new AtomicInteger();
+        LlmProviderChain chain = new LlmProviderChain(List.of(
+                new LlmProviderChain.Provider("groq", "openai/gpt-oss-120b", prompt -> {
+                    throw new RuntimeException("HTTP 429 rate limit exceeded");
+                }),
+                new LlmProviderChain.Provider("openrouter-free-router", "openrouter/free", prompt -> {
+                    routerCalls.incrementAndGet();
+                    return "router-answer";
+                }),
+                new LlmProviderChain.Provider("nvidia", "nvidia/nemotron-3-super-120b-a12b", prompt -> "fixed-answer")),
+                Duration.ZERO, FIXED_CLOCK);
+        java.util.Set<String> excluded = java.util.Set.of("openrouter/free");
+
+        assertEquals("nvidia", chain.generateExcluding("q", excluded).provider());
+        assertEquals("nvidia", chain.generatePreferringModels("q", List.of("openrouter/free"), excluded).provider());
+        assertEquals(0, routerCalls.get());
+
+        // The quality fallback skips the first provider: without the exclusion it would reach the router.
+        LlmProviderChain fallback = new LlmProviderChain(List.of(
+                new LlmProviderChain.Provider("groq", "openai/gpt-oss-120b", prompt -> "first-answer"),
+                new LlmProviderChain.Provider("openrouter-free-router", "openrouter/free", prompt -> {
+                    routerCalls.incrementAndGet();
+                    return "router-answer";
+                }),
+                new LlmProviderChain.Provider("nvidia", "nvidia/nemotron-3-super-120b-a12b", prompt -> "fixed-answer")),
+                Duration.ZERO, FIXED_CLOCK);
+        assertEquals("nvidia", fallback.generateQualityFallback("q", answer -> true, excluded).provider());
+        assertEquals(0, routerCalls.get());
+    }
+
+    @Test
+    void excludingEveryProviderFailsInsteadOfUsingOne() {
+        LlmProviderChain chain = new LlmProviderChain(List.of(
+                new LlmProviderChain.Provider("openrouter-free-router", "openrouter/free", prompt -> "router-answer")),
+                Duration.ZERO, FIXED_CLOCK);
+
+        assertThrows(IllegalStateException.class,
+                () -> chain.generateExcluding("q", java.util.Set.of("openrouter/free")));
+    }
+
     private LlmProviderChain.Provider provider(String name, LlmProviderChain.Generator generator) {
         return new LlmProviderChain.Provider(name, name + "-model", generator);
     }

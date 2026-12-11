@@ -158,8 +158,8 @@ public class CourseAnswerPipelineService {
                 .escalationReason(null)
                 .cacheHitMetadata(hit.getCacheHitMetadata())
                 .build();
-        answerCacheService.storeRagAnswerAsync(
-                prepared.courseId(), classId, prepared.question(), enrichedHit, strategy);
+        // A hit is not stored again: a semantic hit would become an exact entry for a question that
+        // was never checked, and its expiry would keep moving forward.
         return Optional.of(cacheHitAuditService.completeHit(enrichedHit, prepared.backendStartedNanos()));
     }
 

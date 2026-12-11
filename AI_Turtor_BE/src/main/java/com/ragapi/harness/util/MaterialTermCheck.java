@@ -9,9 +9,8 @@ import java.util.regex.Pattern;
 
 /**
  * A non-LLM cross-check for the grounding verdict. The LLM checker reads only part of a long
- * material; this check looks at the WHOLE retrieved material. It compares the specific names
- * in a text (Spring Boot, printer_id, HTTP/2, JSP...) with the material: a sentence whose names
- * all appear in the material is not removed as "unsupported".
+ * material; this check compares the specific names in a flagged sentence (Spring Boot, printer_id,
+ * HTTP/2, JSP...) with the part the checker read and with the WHOLE retrieved material.
  */
 public final class MaterialTermCheck {
 
@@ -51,16 +50,24 @@ public final class MaterialTermCheck {
 
 
     /**
-     * The LLM-flagged sentences that are removed: only those naming something (a framework,
-     * product, identifier...) that appears nowhere in the whole material. A sentence without such
-     * a name is an explanation the small checker model often misjudges (DBI202: the definition of
-     * a foreign key was flagged), so it stays.
+     * The LLM-flagged sentences that are removed. The checker reads only part of a long material,
+     * so a flagged sentence is kept only when it names something (a framework, identifier...),
+     * every name appears in the whole material, and at least one of them is in the part the checker
+     * did not read: the checker could not judge it. Every other flagged sentence is removed, also
+     * one without names (a Vietnamese claim such as "Mỗi servlet được tạo mới cho từng request").
      */
-    public static List<String> stillUnsupported(List<String> flagged, String material) {
+    public static List<String> stillUnsupported(List<String> flagged, String checkedMaterial, String fullMaterial) {
         if (flagged == null) return List.of();
-        String haystack = material == null ? "" : material.toLowerCase(Locale.ROOT);
+        String seen = checkedMaterial == null ? "" : checkedMaterial.toLowerCase(Locale.ROOT);
+        String whole = fullMaterial == null ? "" : fullMaterial.toLowerCase(Locale.ROOT);
         return flagged.stream()
-                .filter(sentence -> terms(sentence).stream().anyMatch(name -> !haystack.contains(name)))
+                .filter(sentence -> {
+                    Set<String> names = terms(sentence);
+                    boolean unseenByChecker = !names.isEmpty()
+                            && names.stream().allMatch(whole::contains)
+                            && names.stream().anyMatch(name -> !seen.contains(name));
+                    return !unseenByChecker;
+                })
                 .toList();
     }
 }

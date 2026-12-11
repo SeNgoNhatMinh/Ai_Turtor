@@ -168,15 +168,54 @@ class CourseAnswerGenerationServiceTest {
     }
 
     @org.junit.jupiter.api.Test
-    void groundingVerdictIsReadFromTheModelJsonAndFailsOpen() {
+    void groundingVerdictIsReadFromTheModelJsonAndFailsClosed() {
         var verdict = CourseAnswerGenerationService.parseGroundingVerdict(
                 "Here: {\"covered\": false, \"unsupported\": [\"Quarkus is fast.\", \"\"]}");
         assertTrue(!verdict.covered());
+        assertTrue(!verdict.checkFailed());
         assertTrue(verdict.unsupported().equals(java.util.List.of("Quarkus is fast.")));
 
-        assertTrue(CourseAnswerGenerationService.parseGroundingVerdict("no json").covered());
-        assertTrue(CourseAnswerGenerationService.parseGroundingVerdict("{\"unsupported\": []}").covered());
-        assertTrue(CourseAnswerGenerationService.parseGroundingVerdict(null).covered());
+        for (String unreadable : new String[]{"no json", "{\"unsupported\": []}", null}) {
+            var failed = CourseAnswerGenerationService.parseGroundingVerdict(unreadable);
+            assertTrue(failed.checkFailed());
+            assertTrue(!failed.covered());
+        }
+    }
+
+    @org.junit.jupiter.api.Test
+    void aFailedGroundingCheckIsRetriedOnceOnFixedModels() {
+        CourseAnswerModelGateway model = mock(CourseAnswerModelGateway.class);
+        when(model.generateGroundedUtility(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(null)
+                .thenReturn("{\"covered\": true, \"unsupported\": []}");
+
+        var verdict = new CourseAnswerGenerationService(model)
+                .verifyGrounding("Servlet chạy trong Tomcat.", "servlet là gì", "Servlets run in Tomcat.");
+
+        assertTrue(verdict.covered());
+        verify(model, org.mockito.Mockito.times(2)).generateGroundedUtility(org.mockito.ArgumentMatchers.anyString());
+        verify(model, never()).generateUtility(org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @org.junit.jupiter.api.Test
+    void aGroundingCheckThatFailsTwiceIsFailedNotCovered() {
+        CourseAnswerModelGateway model = mock(CourseAnswerModelGateway.class);
+        when(model.generateGroundedUtility(org.mockito.ArgumentMatchers.anyString()))
+                .thenThrow(new IllegalStateException("provider timeout"))
+                .thenReturn("I think it is fine.");
+
+        var verdict = new CourseAnswerGenerationService(model)
+                .verifyGrounding("Servlet chạy trong Tomcat.", "servlet là gì", "Servlets run in Tomcat.");
+
+        assertTrue(verdict.checkFailed());
+        assertTrue(!verdict.covered());
+        verify(model, org.mockito.Mockito.times(2)).generateGroundedUtility(org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @org.junit.jupiter.api.Test
+    void nothingToCheckIsAFailedCheck() {
+        var service = new CourseAnswerGenerationService(mock(CourseAnswerModelGateway.class));
+        assertTrue(service.verifyGrounding("Servlet chạy trong Tomcat.", "servlet là gì", "  ").checkFailed());
     }
 
     @org.junit.jupiter.api.Test

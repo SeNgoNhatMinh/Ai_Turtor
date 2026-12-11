@@ -145,6 +145,9 @@ class CourseAnswerServiceTextbookTest {
         org.mockito.Mockito.lenient().when(chatService.generateWorker1Answer(anyString(), anyString()))
                 .thenAnswer(invocation -> chatService.generate(
                         invocation.getArgument(0), invocation.getArgument(1)));
+        // These tests cover retrieval and sources; the grounding check (fail-closed) passes here.
+        org.mockito.Mockito.lenient().when(chatService.generateGroundedUtility(org.mockito.ArgumentMatchers.contains("<tutor_content>")))
+                .thenReturn("{\"covered\": true, \"unsupported\": []}");
         org.mockito.Mockito.lenient().when(materialRepository.findMetadataByIds(any()))
                 .thenAnswer(invocation -> {
                     List<CourseMaterial> loaded = materialRepository.findAllById(invocation.getArgument(0));

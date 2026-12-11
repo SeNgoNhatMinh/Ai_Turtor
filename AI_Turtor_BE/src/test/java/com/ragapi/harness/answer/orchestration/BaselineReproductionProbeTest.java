@@ -17,7 +17,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -77,25 +76,25 @@ class BaselineReproductionProbeTest {
         write("prompt-budget.tsv", rows);
     }
 
-    /** H7: an exception from the checker returns covered=true with nothing unsupported. */
+    /** H7 (fixed in phase 3): a failing or unreadable check, after its retry, is FAILED, never covered. */
     @Test
-    void groundingCheckFailureIsReadAsCovered() throws IOException {
+    void groundingCheckFailureIsReadAsFailed() throws IOException {
         CourseAnswerModelGateway failing = mock(CourseAnswerModelGateway.class);
-        when(failing.generateUtility(anyString())).thenThrow(new IllegalStateException("provider timeout"));
+        when(failing.generateGroundedUtility(anyString())).thenThrow(new IllegalStateException("provider timeout"));
         CourseAnswerModelGateway malformed = mock(CourseAnswerModelGateway.class);
-        when(malformed.generateUtility(anyString())).thenReturn("I think the answer is mostly fine.");
+        when(malformed.generateGroundedUtility(anyString())).thenReturn("I think the answer is mostly fine.");
 
         var failed = new CourseAnswerGenerationService(failing)
                 .verifyGrounding("Servlet do Oracle phát hành năm 2001.", "servlet là gì", "A servlet is a Java class.");
         var unreadable = new CourseAnswerGenerationService(malformed)
                 .verifyGrounding("Servlet do Oracle phát hành năm 2001.", "servlet là gì", "A servlet is a Java class.");
         write("verifier-failure.tsv", List.of(
-                "case\tcovered\tunsupported_count\traw",
-                "provider_exception\t" + failed.covered() + "\t" + failed.unsupported().size() + "\t" + oneLine(failed.raw()),
-                "unparseable_reply\t" + unreadable.covered() + "\t" + unreadable.unsupported().size() + "\t" + oneLine(unreadable.raw())));
+                "case\tstatus\tcovered\tunsupported_count\traw",
+                "provider_exception\t" + failed.status() + "\t" + failed.covered() + "\t" + failed.unsupported().size() + "\t" + oneLine(failed.raw()),
+                "unparseable_reply\t" + unreadable.status() + "\t" + unreadable.covered() + "\t" + unreadable.unsupported().size() + "\t" + oneLine(unreadable.raw())));
     }
 
-    /** H6/H12: which sentences flagged by the checker survive the lexical cross-check. */
+    /** H6 (fixed in phase 3): flagged sentences the lexical cross-check still removes when the checker read the whole material. */
     @Test
     void flaggedSentencesKeptByTheLexicalCrossCheck() throws IOException {
         String material = "A servlet is a Java class that runs inside a web container such as Tomcat. "
@@ -107,32 +106,11 @@ class BaselineReproductionProbeTest {
                 "Mỗi servlet được tạo mới cho từng request",
                 "Spring Boot tự động đăng ký servlet",
                 "Container Tomcat hỗ trợ HTTP/3 mặc định");
-        List<String> removed = MaterialTermCheck.stillUnsupported(flagged, material);
+        List<String> removed = MaterialTermCheck.stillUnsupported(flagged, material, material);
         List<String> rows = new ArrayList<>();
         rows.add("flagged_sentence\tremoved");
         flagged.forEach(sentence -> rows.add(sentence + "\t" + removed.contains(sentence)));
         write("lexical-cross-check.tsv", rows);
-    }
-
-    /** H12: questions whose topic the material does not teach, read by topicInMaterial. */
-    @Test
-    void topicInMaterialOnOutOfMaterialQuestions() throws IOException {
-        String material = "A servlet is a Java class that runs inside a web container such as Tomcat. "
-                + "The container calls init, service and destroy. Web applications are packaged as WAR files, "
-                + "described by the deployment descriptor web.xml and deployed to the application server.";
-        List<String> questions = List.of(
-                "servlet là gì vậy?",
-                "microservices là gì vậy",
-                "microservices có ưu điểm gì so với web app",
-                "Docker deploy web app thế nào",
-                "Kubernetes quản lý container ra sao",
-                "So sánh servlet với Spring MVC controller",
-                "REST API trong servlet hoạt động thế nào");
-        List<String> rows = new ArrayList<>();
-        rows.add("question\ttopic_in_material");
-        questions.forEach(q -> rows.add(q + "\t" + CourseAnswerPreparationService.topicInMaterial(q, material)));
-        write("topic-in-material.tsv", rows);
-        assertFalse(rows.isEmpty());
     }
 
     private static String oneLine(String value) {

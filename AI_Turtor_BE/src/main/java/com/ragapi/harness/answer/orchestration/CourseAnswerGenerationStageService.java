@@ -22,9 +22,6 @@ import com.ragapi.harness.util.NumberedAnswerHeadings;
 import com.ragapi.harness.util.LessonExplanationCompleter;
 import com.ragapi.harness.util.StudentAnswerCompletenessGuard;
 import com.ragapi.harness.util.StudentFacingMessages;
-import com.ragapi.harness.util.UnsupportedSentenceRemover;
-import com.ragapi.harness.util.MaterialTermCheck;
-import com.ragapi.harness.util.CheckerMaterialSelector;
 import com.ragapi.harness.aiworker.AiWorkerOrchestrator;
 import com.ragapi.harness.aiworker.AiWorkerTraceService;
 import lombok.RequiredArgsConstructor;
@@ -101,9 +98,13 @@ public class CourseAnswerGenerationStageService {
                 answer = StudentAnswerCompletenessGuard.removeAbbreviatedExampleOutputs(answer);
             }
             String firstAnswer = answer;
-            boolean initialInsufficientMaterialAnswer =
-                    StudentFacingMessages.isInsufficientMaterialAnswer(answer)
-                            && !hasTeachableLesson(answer);
+            boolean reviewingWork = CourseAnswerRequestPolicyService.isFinishedWorkReview(prepared.question());
+            // [[NOT_IN_MATERIAL]] from Worker 1 is final: a retry must never talk the model out of a
+            // correct refusal.
+            if (!reviewingWork && StudentFacingMessages.isInsufficientMaterialAnswer(answer)) {
+                log.warn("Grounded tutor declined: the material does not teach the question");
+                return cannotTeachFromMaterial(request, prepared);
+            }
             boolean highSupport = isHighSupport(request);
             boolean droppedWorkedExample = highSupportDroppedWorkedExample(
                     highSupport, prepared.context(), answer);
@@ -117,26 +118,22 @@ public class CourseAnswerGenerationStageService {
                     && !hasExplanationBeforeQuiz(answer);
             // A graded review has no lesson body, worked example or explanation-first shape;
             // judging it like a lesson forced a retry that fell through to the weakest model.
-            boolean reviewingWork = CourseAnswerRequestPolicyService.isFinishedWorkReview(prepared.question());
             boolean recoveryNeeded = reviewingWork
                     ? StudentAnswerCompletenessGuard.isClearlyIncomplete(answer) || !hasReviewGrading(answer)
                     : StudentAnswerCompletenessGuard.isClearlyIncomplete(answer)
                     || isIncompleteLesson(request, answer)
-                    || initialInsufficientMaterialAnswer
                     || droppedWorkedExample
                     || missingTeachableBody
                     || missingExplanation;
-            boolean substantialContext = prepared.context() != null && prepared.context().length() >= 1500;
             boolean shouldUseQualityFallback = qualityFallbackEnabled
                     || prepared.understandingRemediation()
                     || reviewingWork
                     || contextContainsRequestedMethod(prepared.question(), prepared.context())
                     || droppedWorkedExample
                     || missingTeachableBody
-                    || missingExplanation
-                    || (initialInsufficientMaterialAnswer && substantialContext);
+                    || missingExplanation;
             if (recoveryNeeded && shouldUseQualityFallback) {
-                log.warn("Retrying grounded tutor generation after an incomplete answer or an unsupported model refusal");
+                log.warn("Retrying grounded tutor generation after an incomplete answer");
                 String retried = generationService.generateGroundedQualityFallbackAnswer(
                         recoveryPrompt(prompt, highSupport),
                         prepared.question(),
@@ -168,32 +165,16 @@ public class CourseAnswerGenerationStageService {
                 } else {
                     answer = retried;
                 }
-            } else if (recoveryNeeded && !initialInsufficientMaterialAnswer) {
+            } else if (recoveryNeeded) {
                 // A usable first answer is preferable to starting another complete provider
                 // chain that can outlive the synchronous n8n request deadline.
                 log.warn("Accepting usable single-pass answer; quality fallback is disabled");
             }
-            boolean workReview = CourseAnswerRequestPolicyService.isFinishedWorkReview(prepared.question());
-            if (!workReview && ((StudentFacingMessages.isInsufficientMaterialAnswer(answer) && !hasTeachableLesson(answer))
-                    || (initialInsufficientMaterialAnswer
-                    && (!hasText(answer)
-                    || StudentFacingMessages.isUnavailableMessage(answer)
-                    || StudentAnswerCompletenessGuard.isClearlyIncomplete(answer)
-                    || isIncompleteLesson(request, answer))))) {
-                if (pinnedLesson(request, prepared)) {
-                    log.warn("Pinned lesson stays with the tutor instead of a mentor escalation");
-                    if (hasTeachableLesson(firstAnswer)) {
-                        answer = firstAnswer;
-                    } else {
-                        return resultService.softUnavailable(
-                                StudentFacingMessages.GENERATION_BUSY, prepared.sourceLabels());
-                    }
-                } else {
-                    log.warn(shouldUseQualityFallback
-                            ? "Grounded tutor declined despite retrying with deterministic grounding context"
-                            : "Grounded tutor declined with insufficient material; quality fallback is disabled");
-                    return insufficientMaterial(prepared);
-                }
+            boolean workReview = reviewingWork;
+            if (!workReview && StudentFacingMessages.isInsufficientMaterialAnswer(answer)) {
+                // The recovery retry may decline as well; that refusal is kept too.
+                log.warn("Grounded tutor declined after the recovery retry");
+                return cannotTeachFromMaterial(request, prepared);
             }
             if (!hasText(answer) || StudentFacingMessages.isUnavailableMessage(answer)) {
                 log.warn("Grounded tutor generation ended with an incomplete student answer");
@@ -206,53 +187,39 @@ public class CourseAnswerGenerationStageService {
                 log.warn("Grounded tutor generation ended with an incomplete student answer");
                 return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY, prepared.sourceLabels());
             }
-            String groundingMaterial = groundingCheckEnabled && !workReview ? checkerMaterial(prepared, answer) : null;
-            if (groundingMaterial != null) {
-                traceService.recordOutput(traceService.currentTraceId(), "grounding-material",
-                        "Tài liệu dùng để kiểm tra (" + (prepared.chunks() == null ? 0 : prepared.chunks().size())
-                                + " đoạn truy xuất)", "VERIFY_GROUNDING", groundingMaterial, null);
-            }
-            var verdict = groundingMaterial != null
-                    ? generationService.verifyGrounding(answer, prepared.question(), groundingMaterial)
-                    : null;
-            if (verdict != null) {
-                boolean pinned = pinnedLesson(request, prepared);
-                traceService.recordOutput(traceService.currentTraceId(), "grounding-check",
-                        "Kiểm tra câu trả lời bám tài liệu", "VERIFY_GROUNDING", verdict.raw(), null);
-                // The small checker model also says "not covered" for questions the material plainly
-                // treats (PRJ301 "servlet là gì" with Servlet passages in the context). It escalates
-                // only when the material does not even name the question's topic
-                // (PRJ301 "microservices là gì").
-                boolean topicInMaterial = CourseAnswerPreparationService.topicInMaterial(prepared.question(), prepared.context())
-                        || CourseAnswerPreparationService.topicInMaterial(prepared.retrievalQuestion(), prepared.context());
-                if (!verdict.covered() && topicInMaterial) {
-                    log.warn("Grounding check said not covered, but the material names the question's topic; keeping the answer");
-                }
-                if (!verdict.covered() && !pinned && !topicInMaterial) {
-                    // The model answered from outside knowledge, or wrote its own "the material
-                    // lacks this" sentence instead of the marker: hand it to the teacher instead.
-                    log.warn("Grounding check: the material does not cover the question; escalating");
-                    return insufficientMaterial(prepared);
-                }
-                // The checker reads only the start of a long material: a flagged sentence whose
-                // names all appear in the WHOLE material is kept.
-                var cleaned = UnsupportedSentenceRemover.remove(answer,
-                        MaterialTermCheck.stillUnsupported(verdict.unsupported(), prepared.context()));
-                if (cleaned.removed() > 0) {
-                    log.warn("Grounding check removed {} sentence(s) the material does not state", cleaned.removed());
-                    if (!hasTeachableBody(cleaned.markdown())) {
-                        if (!pinned) return insufficientMaterial(prepared);
-                    } else {
-                        answer = cleaned.markdown();
-                    }
-                }
-            }
             // Apply answer-only guards before appending independent optional worker outputs.
             // Worker 2 owns quizzes and Worker 3 owns deep-study titles — strip W1 copies first.
             String answerBody = stripSection(answer.trim(), "học chuyên sâu");
             answerBody = stripSection(answerBody, "kiểm tra hiểu");
             answerBody = stripSection(answerBody, "understanding check");
             answerBody = stripSection(answerBody, "quiz tự luyện");
+            // Fail-closed grounding check of Worker 1's lesson (its own quiz copies are already gone),
+            // before any exercise is written for it.
+            boolean checkGrounding = groundingCheckEnabled && !workReview;
+            GroundingReview review = new GroundingReview(generationService, traceService);
+            // A body without a lesson is refused just below; it is not worth a check.
+            if (checkGrounding && hasTeachableBody(answerBody)) {
+                GroundingReview.Lesson lesson = review.reviewLesson(answerBody, prepared, this::hasTeachableBody);
+                switch (lesson.outcome()) {
+                    case CHECK_FAILED -> {
+                        return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY, prepared.sourceLabels());
+                    }
+                    case NOT_COVERED -> {
+                        log.warn("Grounding check: the material does not cover the question");
+                        return cannotTeachFromMaterial(request, prepared);
+                    }
+                    case NO_TEACHABLE_BODY -> {
+                        log.warn("Grounding check removed {} sentence(s) and no lesson is left", lesson.removed());
+                        return cannotTeachFromMaterial(request, prepared);
+                    }
+                    case DELIVER -> {
+                        if (lesson.removed() > 0) {
+                            log.warn("Grounding check removed {} sentence(s) the material does not state", lesson.removed());
+                        }
+                        answerBody = lesson.markdown();
+                    }
+                }
+            }
             // Citations come from retrieval, not from the model: an invented source is never shown.
             answerBody = AnswerSourceSection.replace(answerBody, prepared.sourceLabels());
             if (!hasTeachableBody(answerBody)) {
@@ -268,26 +235,33 @@ public class CourseAnswerGenerationStageService {
             }
             // Every taught answer, at every support level, carries a guided exercise next to the quiz.
             // The client sends the review only after the student finished both.
-            if (requiresGuidedPractice(request, prepared, workReview, answerBody)) {
-                var level = CourseAnswerWorkerPipeline.resolveSupportLevel(request);
-                String writtenPractice = null;
-                if (!GuidedPracticeGuard.hasUsablePractice(answerBody)) {
-                    // Written from this lesson by the model; the generic template is only the last resort.
-                    log.warn("Worker 1 omitted the guided practice; writing it from the lesson");
-                    writtenPractice = generationService.writeGuidedPractice(
-                            answerBody, prepared.question(), prepared.context(), level);
-                }
+            boolean needsPractice = requiresGuidedPractice(request, prepared, workReview, answerBody);
+            var level = CourseAnswerWorkerPipeline.resolveSupportLevel(request);
+            String writtenPractice = null;
+            if (needsPractice && !GuidedPracticeGuard.hasUsablePractice(answerBody)) {
+                // Written from this lesson by the model; the generic template is only the last resort.
+                log.warn("Worker 1 omitted the guided practice; writing it from the lesson");
+                writtenPractice = generationService.writeGuidedPractice(
+                        answerBody, prepared.question(), prepared.context(), level);
+            }
+            String quiz = workerOutputs.quiz();
+            if (groundingCheckEnabled) {
+                // Worker 2's quiz and a separately written exercise reach the student too: a part
+                // that fails the check is dropped, and the exercise falls back to the lesson template.
+                GroundingReview.Supplement supplement = review.reviewSupplement(writtenPractice, quiz, prepared);
+                writtenPractice = supplement.practice();
+                quiz = supplement.quiz();
+            }
+            if (needsPractice) {
                 answerBody = GuidedPracticeGuard.ensure(answerBody,
                         CourseAnswerRequestPolicyService.reviewConcept(prepared.question()),
                         level, writtenPractice);
             }
             StringBuilder finalContent = new StringBuilder(answerBody.trim());
-            // A lesson that passed validation keeps Worker 2's quiz. A phrase such as
-            // "không được" or a method name outside one excerpt must not drop it.
             // A work review also ends with a fresh quiz on the same concept.
-            if (hasText(workerOutputs.quiz())) {
+            if (hasText(quiz)) {
                 finalContent.append("\n\n## Kiểm tra hiểu\n\n")
-                        .append(CourseAnswerWorkerPipeline.normalizeWorkerQuizMarkdown(workerOutputs.quiz()));
+                        .append(CourseAnswerWorkerPipeline.normalizeWorkerQuizMarkdown(quiz));
             }
             String deepStudyTitles = CourseAnswerWorkerPipeline.normalizeDeepStudyTitles(workerOutputs.deepStudy());
             if (!workReview && hasText(deepStudyTitles)
@@ -311,8 +285,9 @@ public class CourseAnswerGenerationStageService {
                     .escalationRecommended(false)
                     .escalationReason(null)
                     .build();
-            if (!prepared.skipAnswerCache()) {
-                answerCacheService.storeRagAnswerAsync(
+            // Only an answer whose lesson passed the grounding check is reused for other students.
+            if (checkGrounding && !prepared.skipAnswerCache()) {
+                answerCacheService.storeVerifiedRagAnswerAsync(
                         prepared.courseId(), request.classId(), prepared.question(), generated,
                         request.teachingStrategyCode());
             }
@@ -543,24 +518,6 @@ public class CourseAnswerGenerationStageService {
                 && !(StudentFacingMessages.isInsufficientMaterialAnswer(value) && !hasTeachableLesson(value));
     }
 
-    /**
-     * The passages the grounding checker reads: the retrieved passages (or the context's
-     * paragraphs) that share the most words with the answer, within the checker's budget.
-     */
-    private static String checkerMaterial(CourseAnswerPreparation prepared, String answer) {
-        List<String> passages = prepared.chunks() == null ? List.of() : prepared.chunks().stream()
-                .map(RetrievedCourseChunk::content)
-                .filter(text -> text != null && !text.isBlank())
-                .distinct()
-                .toList();
-        if (passages.isEmpty() && prepared.context() != null) {
-            passages = List.of(prepared.context().split("\\n\\s*\\n"));
-        }
-        String selected = CheckerMaterialSelector.select(passages, answer, prepared.question(),
-                CourseAnswerGenerationService.VERIFY_CONTEXT_CHARS);
-        return selected.isBlank() ? prepared.context() : selected;
-    }
-
     private boolean pinnedLesson(CourseAnswerRequest request, CourseAnswerPreparation prepared) {
         return request != null
                 && "LESSON_TEACH".equalsIgnoreCase(request.teachingMode())
@@ -591,6 +548,18 @@ public class CourseAnswerGenerationStageService {
             from = found + needle.length();
         }
         return count;
+    }
+
+    /**
+     * No grounded lesson can be delivered. A pinned lesson (the student chose a chapter, so that
+     * chapter is the material) stays with the tutor and gets the busy message; any other question
+     * goes to the teacher. Neither path delivers content the material does not support.
+     */
+    private CourseRagAnswer cannotTeachFromMaterial(CourseAnswerRequest request, CourseAnswerPreparation prepared) {
+        if (pinnedLesson(request, prepared)) {
+            return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY, prepared.sourceLabels());
+        }
+        return insufficientMaterial(prepared);
     }
 
     private CourseRagAnswer insufficientMaterial(CourseAnswerPreparation prepared) {

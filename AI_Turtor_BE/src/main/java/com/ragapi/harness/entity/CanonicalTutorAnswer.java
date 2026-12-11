@@ -32,6 +32,11 @@ public class CanonicalTutorAnswer {
     private String groundingType;
     /** Teaching-strategy variant the answer was written for; null = strategy-neutral. */
     private String teachingStrategy;
+    /**
+     * The grounding policy fingerprint the answer was checked under (RAG answers only). Null for
+     * entries stored before answers were checked fail-closed; those are not reused.
+     */
+    private String groundingPolicy;
     private List<Float> questionEmbedding;
     /**
      * ACTIVE, DISABLED, SENIOR_APPROVED, SENIOR_CORRECTED

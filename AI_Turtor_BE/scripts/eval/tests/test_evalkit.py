@@ -81,16 +81,16 @@ class BudgetTest(unittest.TestCase):
 
     def test_estimate_and_guard(self):
         with tempfile.TemporaryDirectory() as tmp:
-            budget = load_budget(approved_budget(Path(tmp) / "b.json", max_logical_calls=40))
+            budget = load_budget(approved_budget(Path(tmp) / "b.json", max_logical_calls=60))
         report = estimate("e2e", 3, budget)
-        self.assertEqual(24, report["logical_calls_expected"])
-        self.assertEqual(48 * 8, report["provider_attempts_max"])
+        self.assertEqual(27, report["logical_calls_expected"])
+        self.assertEqual(78 * 8, report["provider_attempts_max"])
         now = [0.0]
         guard = RunBudget(budget, "e2e", clock=lambda: now[0])
         self.assertIsNone(guard.stop_reason())
-        guard.record_case(None)          # charged the per-case maximum (16)
+        guard.record_case(None)          # charged the per-case maximum (26)
         guard.record_case(10)
-        self.assertIn("max_logical_calls", guard.stop_reason())   # 26 + 16 > 40
+        self.assertIn("max_logical_calls", guard.stop_reason())   # 36 + 26 > 60
         guard2 = RunBudget(budget, "frozen", clock=lambda: now[0])
         now[0] = 301.0
         self.assertEqual("deadline reached", guard2.stop_reason())

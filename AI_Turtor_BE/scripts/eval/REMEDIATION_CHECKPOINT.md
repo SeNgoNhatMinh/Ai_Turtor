@@ -120,3 +120,39 @@ Test:
 - Toàn bộ backend: 802 test, 0 lỗi.
 
 **Rollback:** revert commit của nhánh này. Không có migration dữ liệu.
+
+## Giai đoạn 3: sinh câu trả lời bám tài liệu (nhánh `fix/phase3-grounded-generation`)
+
+| Lỗi | Sửa | Vị trí |
+|---|---|---|
+| H4: lần thử lại thay mất câu từ chối đúng | Worker 1 trả `[[NOT_IN_MATERIAL]]` thì dừng ngay, không thử lại. Câu hỏi thường được chuyển cho giáo viên; bài ghim nhận thông báo bận. Lần thử lại vì câu trả lời thiếu ý cũng được phép từ chối, và câu từ chối đó được giữ. | `CourseAnswerGenerationStageService` |
+| H12: kiểm tra trùng từ ghi đè kết luận "không bao phủ" | Bỏ `topicInMaterial`. Bộ kiểm tra kết luận "không bao phủ" thì không giao câu trả lời. | như trên, `CourseAnswerPreparationService` |
+| H13 và ngoại lệ cho bài ghim | Bài ghim không còn được bỏ qua kết luận "không bao phủ", và không bao giờ nhận lại câu đã bị đánh dấu. Khi không giao được bài, nó nhận thông báo bận thay vì bị chuyển giáo viên. | `cannotTeachFromMaterial` |
+| H7: bộ kiểm tra lỗi mà vẫn cho qua | `GroundingVerdict` có ba trạng thái: `COVERED`, `NOT_COVERED`, `FAILED`. Lỗi provider, phản hồi không đọc được hoặc trống đều là `FAILED`. Được thử lại một lần; vẫn `FAILED` thì sinh viên nhận `GENERATION_BUSY` và câu trả lời không vào cache. Giao diện không phải sửa. | `CourseAnswerGenerationService.verifyGrounding` |
+| H6: chỉ kiểm tra 3.000 ký tự đầu của bài, quiz và bài tập không được kiểm tra | `GroundingReview` kiểm tra toàn bộ bài, cắt thành từng phần tối đa 3.000 ký tự. Quiz của Worker 2 và bài tập viết riêng được kiểm tra chung trong một lượt: phần nào có câu bị đánh dấu thì bỏ cả phần đó; bài tập bị bỏ được thay bằng mẫu dựng từ bài đã kiểm tra. | `GroundingReview` |
+| H6: `MaterialTermCheck` giữ lại câu tiếng Việt bị đánh dấu | Một câu bị đánh dấu chỉ được giữ khi mọi tên riêng trong câu đều có trong tài liệu và ít nhất một tên nằm ở phần tài liệu bộ kiểm tra không đọc. Câu không có tên riêng bị xoá. | `MaterialTermCheck` |
+| H11: cache dùng lại câu trả lời chưa kiểm tra | Chỉ lưu câu trả lời đã qua kiểm tra (`storeVerifiedRagAnswer*`), kèm `groundingPolicy` là dấu vân tay của luật P0, prompt của bộ kiểm tra và số phiên bản chính sách. Chỉ dùng lại bản ghi có cùng dấu vân tay hoặc đã được senior duyệt. Tên cache Redis chứa dấu vân tay. Lượt trúng cache không bị lưu lại nữa. Bỏ mốc ngày `grounded-since`. | `CanonicalTutorAnswerCacheService`, `GroundingPromptRules.POLICY_FINGERPRINT` |
+| Mô hình cố định | Worker 1, lần thử lại, quiz, deep study, bài tập và bộ kiểm tra không bao giờ gọi `openrouter/free` (cấu hình `llm.grounded-excluded-models`). Nếu mọi provider đều bị loại thì lệnh gọi báo lỗi, không dùng router. | `LlmProviderChain.withoutModels`, `OpenRouterChatService.generateGroundedUtility` |
+
+**Ảnh hưởng khi triển khai (nhóm cần biết trước):**
+- Cache gần như trống lúc đầu. Bản ghi cũ không có `groundingPolicy` nên không được dùng lại; chỉ bản senior đã duyệt còn hiệu lực.
+- Mỗi lượt tốn thêm 1–2 lệnh gọi kiểm tra, mỗi lệnh khoảng 2.500–5.000 token. Số lệnh gọi trong `evalkit/budget.py`: frozen 5 (tối đa 21), e2e 9 (tối đa 26).
+- Có thể tăng số câu hỏi bị chuyển giáo viên và số thông báo bận. Đó là cái giá của việc chặn khi chưa chắc. Cần đo trên tập đã gán nhãn: tỉ lệ trả lời trên câu có trong tài liệu, tỉ lệ thông báo bận.
+
+**Còn để ngỏ (đo bằng eval trước khi sửa tiếp):**
+- Câu bị đánh dấu mà bộ xoá không tìm thấy trong bài, do bộ kiểm tra chép sai 8 từ đầu: hiện chỉ ghi log `could not be located`, bài vẫn được giao.
+- Tiêu đề "Học chuyên sâu" của Worker 3 chưa được kiểm tra. Bấm vào tiêu đề sẽ tạo một câu hỏi mới, và câu hỏi đó đi qua toàn bộ kiểm tra.
+- Bài chấm (`work review`) không kiểm tra phần chấm, chỉ kiểm tra quiz đi kèm, và không được lưu cache.
+- Tắt `rag.generation.grounding-check-enabled` thì không có gì được lưu cache.
+
+**Test:**
+- `GroundingReviewTest`: 4 trường hợp.
+- `CourseAnswerGenerationStageServiceTest`: thêm 7 trường hợp, sửa 2 trường hợp đang khẳng định hành vi cũ.
+- `CourseAnswerGenerationServiceTest`: thêm 3 trường hợp.
+- `MaterialTermCheckTest`: viết lại.
+- `LlmProviderChainTest`: thêm 2 trường hợp.
+- `SemanticTutorAnswerCacheServiceTest`: thêm 3 trường hợp.
+- Probe sau khi sửa: bộ kiểm tra lỗi cho kết quả `FAILED`; cả 5 câu bị đánh dấu trong `lexical-cross-check` đều bị xoá. Probe H12 đã bỏ vì hàm `topicInMaterial` không còn.
+- Toàn bộ backend: 813 test, 0 lỗi, 3 bỏ qua (probe).
+
+**Rollback:** revert commit của nhánh này. Không có migration. Trường `groundingPolicy` mới chỉ được ghi thêm; bản ghi cũ vẫn còn trong Mongo nhưng không được dùng lại.
