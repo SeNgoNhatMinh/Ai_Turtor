@@ -13,7 +13,7 @@ export default function CachedAnswerPreview({ answer, original = false }) {
         </span>
         <span className="answer-cache-preview__identity">
           <strong>{original ? 'Câu trả lời gốc' : 'AI Tutor'}</strong>
-          <small>{original ? 'Trước khi Senior chỉnh sửa' : 'Câu trả lời sinh viên đang nhận từ cache'}</small>
+          <small>{original ? 'Trước khi Senior chỉnh sửa' : 'Nội dung câu trả lời đã lưu'}</small>
         </span>
         {safeAnswer && <CopyButton text={safeAnswer} />}
       </header>

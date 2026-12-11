@@ -1,90 +1,80 @@
-import { Card, Col, Row, Statistic } from 'antd';
+import { Card, Col, Row, Statistic, Tag, Tooltip, Typography } from 'antd';
+import { formatCachePercent } from '../cacheFormat';
+import { CACHE_HIT_LABELS } from '../cacheStatus';
 
-const STATUS_LABELS = {
-  ACTIVE: 'Đang dùng',
-  SENIOR_APPROVED: 'Senior duyệt',
-  SENIOR_CORRECTED: 'Đã sửa',
-  DISABLED: 'Đã tắt',
-};
+const { Text } = Typography;
 
-export default function AnswerCacheStats({ stats }) {
-  const byStatus = stats?.byReviewStatus || {};
-  const items = Object.entries(STATUS_LABELS).map(([key, label]) => ({
-    key,
-    label,
-    value: Number(byStatus[key]) || 0,
-  }));
-  const hasLatestHit = Boolean(stats?.latestCacheHitType);
+function CacheConfigTags({ diagnostics, loading }) {
+  if (!diagnostics) {
+    return (
+      <Tag color={loading ? 'default' : 'warning'}>
+        {loading ? 'Đang đọc cấu hình cache…' : 'Không đọc được cấu hình cache'}
+      </Tag>
+    );
+  }
+  const redis = !diagnostics.redisEnabled ? 'Redis đã tắt'
+    : diagnostics.redisAvailable ? 'Redis sẵn sàng' : 'Redis mất kết nối';
+  const semantic = diagnostics.semanticEnabled && diagnostics.enabled;
+  return (
+    <span className="answer-cache-config">
+      <Tag color={diagnostics.enabled ? 'success' : 'default'}>
+        Cache {diagnostics.enabled ? 'đang bật' : 'đã tắt'}
+      </Tag>
+      <Tooltip title={diagnostics.enabled
+        ? 'Câu hỏi khớp chính xác được tra Redis trước, rồi MongoDB khi Redis không có bản dùng được.'
+        : undefined}
+      >
+        <Tag color={diagnostics.redisEnabled && !diagnostics.redisAvailable ? 'warning' : 'default'}>{redis}</Tag>
+      </Tooltip>
+      <Tooltip title={semantic
+        ? `Semantic sớm từ ${formatCachePercent(diagnostics.semanticEarlyMinSimilarity)}, đối chiếu nguồn từ ${formatCachePercent(diagnostics.semanticVerifiedMinSimilarity)} độ tương đồng.`
+        : undefined}
+      >
+        <Tag>Semantic {semantic ? 'đang bật' : 'đã tắt'}</Tag>
+      </Tooltip>
+    </span>
+  );
+}
+
+export default function AnswerCacheStats({ stats, failed, diagnostics, diagnosticsLoading }) {
+  const hits = stats?.hitsLast24Hours;
+  const processingMs = hits > 0 ? stats.averageBackendProcessingMsLast24Hours : null;
+  const lookupMs = hits > 0 ? stats.averageCacheLookupMsLast24Hours : null;
+  const items = [
+    { title: 'Mục đã lưu', value: stats?.total },
+    { title: 'Tái sử dụng 24 giờ', value: hits },
+    { title: 'Tra cache TB 24 giờ', value: lookupMs, unit: 'ms' },
+    { title: 'Xử lý TB 24 giờ', value: processingMs, unit: 'ms' },
+  ];
+  const hitTypes = Object.entries(stats?.hitsByTypeLast24Hours || {})
+    .filter(([, count]) => Number(count) > 0)
+    .map(([type, count]) => `${CACHE_HIT_LABELS[type] || type} ${count}`);
 
   return (
-    <Row gutter={[16, 16]} className="answer-cache-stats">
-      <Col xs={24} sm={12} md={6}>
-        <Card size="small">
-          <Statistic title="Tổng cache" value={Number(stats?.total) || 0} />
-        </Card>
-      </Col>
-      <Col xs={24} sm={12} md={6}>
-        <Card size="small">
-          <Statistic title="Tổng lượt tái sử dụng" value={Number(stats?.totalReuseCount) || 0} />
-        </Card>
-      </Col>
-      <Col xs={24} sm={12} md={6}>
-        <Card size="small">
-          <Statistic title="Cache hit 24 giờ" value={Number(stats?.hitsLast24Hours) || 0} />
-        </Card>
-      </Col>
-      <Col xs={24} sm={12} md={6}>
-        <Card size="small">
-          <Statistic
-            title="BE trả cache trung bình"
-            value={Number(stats?.averageBackendProcessingMsLast24Hours) || 0}
-            suffix="ms"
-          />
-        </Card>
-      </Col>
-      {hasLatestHit && (
-        <>
-          <Col xs={24} sm={12} md={6}>
-            <Card size="small">
-              <Statistic title="Cache hit gần nhất" value={stats.latestCacheHitType} />
-            </Card>
+    <Card size="small" className="answer-cache-stats">
+      <Row gutter={[16, 12]}>
+        {items.map(({ title, value, unit }) => (
+          <Col xs={12} md={6} key={title}>
+            <Statistic
+              title={title}
+              value={value == null ? '—' : value}
+              precision={unit && value != null ? 1 : undefined}
+              suffix={value == null ? undefined : unit}
+            />
           </Col>
-          <Col xs={24} sm={12} md={6}>
-            <Card size="small">
-              <Statistic
-                title="Similarity gần nhất"
-                value={stats.latestSimilarity == null ? '—' : Math.round(stats.latestSimilarity * 100)}
-                suffix={stats.latestSimilarity == null ? undefined : '%'}
-              />
-            </Card>
-          </Col>
-          <Col xs={24} sm={12} md={6}>
-            <Card size="small">
-              <Statistic
-                title="Lookup gần nhất"
-                value={stats.latestCacheLookupMs ?? '—'}
-                suffix={stats.latestCacheLookupMs == null ? undefined : 'ms'}
-              />
-            </Card>
-          </Col>
-          <Col xs={24} sm={12} md={6}>
-            <Card size="small">
-              <Statistic
-                title="Backend gần nhất"
-                value={stats.latestBackendProcessingMs ?? '—'}
-                suffix={stats.latestBackendProcessingMs == null ? undefined : 'ms'}
-              />
-            </Card>
-          </Col>
-        </>
-      )}
-      {items.map((item) => (
-        <Col xs={24} sm={12} md={6} key={item.key}>
-          <Card size="small">
-            <Statistic title={item.label} value={item.value} />
-          </Card>
-        </Col>
-      ))}
-    </Row>
+        ))}
+      </Row>
+      <div className="answer-cache-stats__footer">
+        <CacheConfigTags diagnostics={diagnostics} loading={diagnosticsLoading} />
+        {failed ? (
+          <Text type="warning">Không tải được thống kê cache.</Text>
+        ) : stats && (
+          <Text type="secondary">
+            Tổng {stats.totalReuseCount} lượt tái sử dụng
+            {hitTypes.length > 0 && ` · 24 giờ qua: ${hitTypes.join(', ')}`}
+          </Text>
+        )}
+      </div>
+    </Card>
   );
 }
