@@ -19,6 +19,8 @@ import java.util.UUID;
 public class RagTraceFilter extends OncePerRequestFilter {
 
     public static final String TRACE_HEADER = "X-Trace-Id";
+    /** Request attribute holding the trace id this filter settled on for the request. */
+    static final String TRACE_ATTRIBUTE = RagTraceFilter.class.getName() + ".traceId";
     private final EmbeddingService embeddingService;
 
     public RagTraceFilter(EmbeddingService embeddingService) {
@@ -36,6 +38,7 @@ public class RagTraceFilter extends OncePerRequestFilter {
             traceId = UUID.randomUUID().toString();
         }
         MDC.put("traceId", traceId);
+        request.setAttribute(TRACE_ATTRIBUTE, traceId);
         response.setHeader(TRACE_HEADER, traceId);
         try {
             recordHarnessTransit(request.getHeader("X-Trace-Started-At"), traceId);
@@ -44,6 +47,23 @@ public class RagTraceFilter extends OncePerRequestFilter {
             embeddingService.clearRequestMemo();
             MDC.remove("traceId");
         }
+    }
+
+    /**
+     * The one trace id of this request: the client's X-Trace-Id when it is valid, otherwise the id
+     * this filter created (also returned in the response header). Without the filter, the header
+     * as sent; null when there is neither. Every log and trace of the request uses this id, so a
+     * request without the header is no longer recorded under two unrelated ids.
+     */
+    public static String traceIdOf(HttpServletRequest request) {
+        if (request == null) {
+            return null;
+        }
+        if (request.getAttribute(TRACE_ATTRIBUTE) instanceof String resolved && !resolved.isBlank()) {
+            return resolved;
+        }
+        String header = request.getHeader(TRACE_HEADER);
+        return header == null || header.isBlank() ? null : header.trim();
     }
 
     private void recordHarnessTransit(String startedAt, String traceId) {

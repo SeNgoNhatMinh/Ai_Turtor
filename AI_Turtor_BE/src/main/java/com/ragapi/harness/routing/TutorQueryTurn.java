@@ -202,12 +202,16 @@ class TutorQueryTurn {
         }
     }
 
+    /** The trace id this turn's answer is recorded under, so the route log joins the same trace. */
     String currentTraceId() {
+        if (generationTraceId != null && !generationTraceId.isBlank()) {
+            return generationTraceId;
+        }
         var attributes = RequestContextHolder.getRequestAttributes();
         if (attributes instanceof ServletRequestAttributes servletAttributes) {
-            String header = servletAttributes.getRequest().getHeader("X-Trace-Id");
-            if (header != null && !header.isBlank()) {
-                return header.trim();
+            String traceId = com.ragapi.config.RagTraceFilter.traceIdOf(servletAttributes.getRequest());
+            if (traceId != null) {
+                return traceId;
             }
         }
         return UUID.randomUUID().toString();

@@ -26,9 +26,17 @@ public class ChatGenerationGate {
         this.answerStreams = answerStreams;
     }
 
+    /**
+     * Records the rest of this request under {@code traceId}. Only a student's generation can be
+     * stopped, so only a student's run is registered for {@link #cancel}.
+     */
     public void bind(String traceId, String studentId) {
-        if (traceId == null || traceId.isBlank() || studentId == null || studentId.isBlank()) return;
+        if (traceId == null || traceId.isBlank()) return;
         String safeTrace = traceId.trim();
+        if (studentId == null || studentId.isBlank()) {
+            MDC.put(TRACE_MDC, safeTrace);
+            return;
+        }
         String safeStudent = studentId.trim();
         String pendingOwner = pendingCancels.remove(safeTrace);
         if (safeStudent.equals(pendingOwner)) {

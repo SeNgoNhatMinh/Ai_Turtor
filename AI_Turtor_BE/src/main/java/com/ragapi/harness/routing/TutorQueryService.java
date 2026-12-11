@@ -196,10 +196,14 @@ public class TutorQueryService {
         }
     }
 
+    /**
+     * The request's one trace id (see {@link com.ragapi.config.RagTraceFilter#traceIdOf}); empty only
+     * without a request. A call without X-Trace-Id used to get "" here, so the answer pipeline made
+     * a second id and its trace lost the student, course and route the router logged.
+     */
     static String resolveGenerationTraceId(AiQueryRequest request, HttpServletRequest httpRequest) {
-        String header = httpRequest == null ? "" : httpRequest.getHeader("X-Trace-Id");
-        if (header != null && !header.isBlank()) return header.trim();
-        return "";
+        String traceId = com.ragapi.config.RagTraceFilter.traceIdOf(httpRequest);
+        return traceId == null ? "" : traceId;
     }
 
     private static boolean isCancelledCause(Throwable error) {
