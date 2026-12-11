@@ -18,13 +18,15 @@ const AI_SERVICE_ERROR_PATTERNS = [
   /ai tutor could not reach the language model/i,
   /chưa thể kết nối tới mô hình/i,
   /chua the ket noi toi mo hinh/i,
-  /mình đang xử lý hơi chậm/i,
-  /minh dang xu ly hoi cham/i,
-  /mình chưa tạo được câu trả lời/i,
-  /mình chưa soạn xong/i,
-  /minh chua soan xong/i,
-  /mình chưa giảng được phần này/i,
-  /mình chưa phân tích xong/i,
+  // The backend's busy notices say "Tôi …" (StudentFacingMessages); older ones said "Mình …".
+  /(mình|tôi) đang xử lý hơi chậm/i,
+  /(minh|toi) dang xu ly hoi cham/i,
+  /(mình|tôi) chưa tạo được câu trả lời/i,
+  /(mình|tôi) chưa soạn xong/i,
+  /(minh|toi) chua soan xong/i,
+  /(mình|tôi) chưa giảng được phần này/i,
+  /(minh|toi) chua giang duoc phan nay/i,
+  /(mình|tôi) chưa phân tích xong/i,
 ];
 
 const TECHNICAL_ERROR_PATTERNS = [
