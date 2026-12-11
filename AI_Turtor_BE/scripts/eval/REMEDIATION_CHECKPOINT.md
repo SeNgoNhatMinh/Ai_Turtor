@@ -315,3 +315,17 @@ Nhánh `fix/phase3-grounded-generation`, gốc `1d129b98` (WP A). Mỗi lát m�
   - Luồng tri thức đã duyệt và ghi chú giảng viên vẫn gọi `evictRagAnswersForCourse`, xoá luôn cả câu trả lời senior của môn. Đây là hành vi có từ trước, chưa đổi.
   - Màn hình senior chưa hiển thị `materialChangedAt` (API đã trả về).
   - Tài liệu chưa từng được lập chỉ mục có phiên bản `-@-` nên không phát hiện được thay đổi qua phiên bản, chỉ qua sự kiện.
+
+**B4. Trạng thái câu trả lời trong API và lịch sử chat:**
+- Thêm `answerStatus` (tuỳ chọn) vào `AiQueryResponse`, `AiMessage` và `AiMessageInfo`, với các giá trị `VERIFIED`, `PARTIAL`, `INSUFFICIENT_MATERIAL`, `VERIFICATION_UNAVAILABLE`, `GENERATION_UNAVAILABLE`. Giá trị được đặt ngay tại chỗ quyết định kết quả, không suy ra từ chữ trong câu trả lời:
+  - Bài qua kiểm chứng: `VERIFIED`, hoặc `PARTIAL` nếu bộ kiểm chứng đã xoá ít nhất một đơn vị (`removed > 0`, chỉ tính bài chính; quiz hay bài tập bị bỏ không tính).
+  - Worker 1 từ chối (`[[NOT_IN_MATERIAL]]`), bộ kiểm chứng trả `NOT_COVERED`, hoặc không còn bài sau khi xoá: `INSUFFICIENT_MATERIAL`. Không có tài liệu nào được truy xuất: cũng `INSUFFICIENT_MATERIAL`.
+  - Kiểm chứng thất bại sau lần thử lại (`CHECK_FAILED`): `VERIFICATION_UNAVAILABLE`.
+  - Không viết được bài dùng được, hoặc lỗi bất ngờ: `GENERATION_UNAVAILABLE`.
+  - Câu trả lời không kiểm chứng theo tài liệu (chấm bài làm, tắt kiểm chứng, chào hỏi, trả lời phạm vi, lộ trình học, chuyển thẳng cho giảng viên): `null`.
+- Bài ghim (sinh viên chọn chương) mà tài liệu không đủ vẫn hiện thông báo bận như trước, nhưng trạng thái là `INSUFFICIENT_MATERIAL`, đúng với lý do thật.
+- Câu trả lời lấy từ cache giữ trạng thái của lần kiểm chứng (`PARTIAL` khi provenance ghi số đơn vị bị xoá lớn hơn 0); câu trả lời senior đã duyệt là `VERIFIED`. Bản Redis lưu trạng thái trong JSON.
+- Tin nhắn cũ không có `answerStatus` thì để `null`, không suy ra từ nội dung. Trích dẫn đã được lưu sẵn trong `sources` và `sourceEvidence` của `AiMessage`.
+- `outcome` của `AiQueryResponse` (`ANSWERED`, `NEEDS_MENTOR`, `AI_UNAVAILABLE`) giữ nguyên và không lưu thêm: lịch sử đã có `questionEscalationId`, và trạng thái mới cho biết lý do.
+- Test: thêm 7 (`SemanticTutorAnswerCacheServiceTest` 3, `AiConversationServiceUnderstandingCheckTest` 2, `CourseAnswerResultServiceTest` 2). Thêm khẳng định trạng thái vào 10 test có sẵn của bước sinh câu trả lời và 1 test của luồng trúng cache. Toàn bộ backend: 935 test, 0 lỗi, 3 bỏ qua (probe). Không gọi API thật.
+- Chưa có test: hai dòng chuyển `answerStatus` trong `TutorQueryTurn` (vào phản hồi và vào lần lưu tin nhắn), vì chưa có test nào dựng được luồng này.

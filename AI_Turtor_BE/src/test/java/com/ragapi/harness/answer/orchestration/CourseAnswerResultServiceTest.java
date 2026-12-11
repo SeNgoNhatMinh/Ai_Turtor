@@ -1,5 +1,6 @@
 package com.ragapi.harness.answer.orchestration;
 
+import com.ragapi.dto.AnswerStatus;
 import com.ragapi.harness.model.CourseAnswerRequest;
 import com.ragapi.harness.model.RetrievedCourseChunk;
 import org.junit.jupiter.api.Test;
@@ -7,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -28,6 +30,23 @@ class CourseAnswerResultServiceTest {
 
         assertFalse(blocked.isEmpty());
         assertTrue(Boolean.TRUE.equals(blocked.orElseThrow().getEscalationRecommended()));
+        assertEquals(AnswerStatus.INSUFFICIENT_MATERIAL, blocked.orElseThrow().getAnswerStatus());
+    }
+
+    @Test
+    void theBusyMessageSaysWhyItWasShown() {
+        assertEquals(AnswerStatus.GENERATION_UNAVAILABLE,
+                service.softUnavailable("busy", List.of()).getAnswerStatus());
+        assertEquals(AnswerStatus.VERIFICATION_UNAVAILABLE,
+                service.softUnavailable("busy", List.of(), AnswerStatus.VERIFICATION_UNAVAILABLE).getAnswerStatus());
+    }
+
+    @Test
+    void aCheckedLessonIsPartialOnlyWhenTheCheckRemovedSomething() {
+        assertEquals(AnswerStatus.VERIFIED, AnswerStatus.ofCheckedLesson(0));
+        assertEquals(AnswerStatus.PARTIAL, AnswerStatus.ofCheckedLesson(2));
+        assertEquals(null, AnswerStatus.nameOf(null));
+        assertEquals("PARTIAL", AnswerStatus.nameOf(AnswerStatus.PARTIAL));
     }
 
     private CourseAnswerPreparation preparation(String question, String context) {

@@ -345,6 +345,46 @@ class SemanticTutorAnswerCacheServiceTest {
         assertThat(copy.contentHash()).isEqualTo(CanonicalTutorAnswerCacheService.contentHash(copy.answer().getAnswer()));
     }
 
+    /** A reused answer keeps its status: partial when its check removed parts, verified when a senior reviewed it. */
+    @Test
+    void aReusedAnswerKeepsTheStatusOfItsCheck() {
+        String text = "Servlet là thành phần xử lý request trên server.";
+        CachedAnswerProvenance partial = checkedAgainstMaterial(text);
+        partial.setRemovedUnits(2);
+        when(materialVersions.unchanged(MATERIAL_VERSIONS)).thenReturn(true);
+
+        assertThat(exactLookupOf(exactEntry(text, partial)).orElseThrow().getAnswerStatus())
+                .isEqualTo(com.ragapi.dto.AnswerStatus.PARTIAL);
+        ArgumentCaptor<Object> shared = ArgumentCaptor.forClass(Object.class);
+        verify(sharedRedisCache).putGrouped(anyString(), anyString(), eq("CEA201"), shared.capture(), any());
+        assertThat(((CachedRagAnswer) shared.getValue()).answer().getAnswerStatus())
+                .isEqualTo(com.ragapi.dto.AnswerStatus.PARTIAL);
+    }
+
+    @Test
+    void aSeniorReviewedAnswerIsVerified() {
+        CanonicalTutorAnswer reviewed = exactEntry("Servlet là thành phần xử lý request trên server.", null);
+        reviewed.setReviewStatus("SENIOR_APPROVED");
+
+        assertThat(exactLookupOf(reviewed).orElseThrow().getAnswerStatus())
+                .isEqualTo(com.ragapi.dto.AnswerStatus.VERIFIED);
+    }
+
+    /** The shared Redis copy is JSON: the status survives the round trip. */
+    @Test
+    void theStatusSurvivesTheSharedCopysJson() throws Exception {
+        CourseRagAnswer answer = CourseRagAnswer.builder()
+                .answer("Servlet là thành phần xử lý request trên server.")
+                .answerStatus(com.ragapi.dto.AnswerStatus.PARTIAL).build();
+        com.fasterxml.jackson.databind.ObjectMapper json = new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules();
+
+        CachedRagAnswer read = json.readValue(json.writeValueAsString(
+                new CachedRagAnswer(answer, MATERIAL_VERSIONS, "h", false)), CachedRagAnswer.class);
+
+        assertThat(read.answer().getAnswerStatus()).isEqualTo(com.ragapi.dto.AnswerStatus.PARTIAL);
+        assertThat(read.materialVersions()).isEqualTo(MATERIAL_VERSIONS);
+    }
+
     @Test
     void anAnswerWhoseCitedMaterialChangedIsNotReused() {
         String text = "Servlet là thành phần xử lý request trên server.";

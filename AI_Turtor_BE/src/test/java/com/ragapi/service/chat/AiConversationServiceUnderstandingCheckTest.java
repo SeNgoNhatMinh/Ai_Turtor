@@ -99,6 +99,40 @@ class AiConversationServiceUnderstandingCheckTest {
                 .isAfter(question.getCreatedAt().truncatedTo(java.time.temporal.ChronoUnit.MILLIS)));
     }
 
+    /** The answer status is kept with the answer, so history shows the same notice as the live reply. */
+    @Test
+    void anAnswersStatusIsSavedAndShownInHistory() {
+        service.saveExchangeWithMessages("student-1", "conversation-1", "PRJ301", null,
+                "Servlet là gì?", "Servlet là thành phần Java xử lý HTTP.", null, "RAG", 0.9,
+                List.of("PRJ301 material"), List.of(), "COURSE_MATERIAL", null, "PARTIAL");
+
+        org.mockito.ArgumentCaptor<AiMessage> saved = org.mockito.ArgumentCaptor.forClass(AiMessage.class);
+        verify(messageRepository, org.mockito.Mockito.times(2)).save(saved.capture());
+        AiMessage answer = saved.getAllValues().get(1);
+        assertEquals("PARTIAL", answer.getAnswerStatus());
+        assertEquals(null, saved.getAllValues().get(0).getAnswerStatus());
+
+        when(messageRepository.findByConversationId(eq("conversation-1"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(answer)));
+        assertEquals("PARTIAL", service.getMessages("conversation-1", "student-1", 0, 20)
+                .getMessages().get(0).getAnswerStatus());
+    }
+
+    /** Messages saved before the status existed have none; nothing is inferred from their text. */
+    @Test
+    void anOlderMessageWithoutAStatusHasNone() {
+        AiMessage older = AiMessage.builder()
+                .id("older-1").conversationId("conversation-1").userId("student-1").role("ASSISTANT")
+                .content("Tài liệu hiện có của môn PRJ301 chưa đủ nội dung để trả lời chắc chắn.")
+                .groundingType("NONE")
+                .build();
+        when(messageRepository.findByConversationId(eq("conversation-1"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(older)));
+
+        assertEquals(null, service.getMessages("conversation-1", "student-1", 0, 20)
+                .getMessages().get(0).getAnswerStatus());
+    }
+
     @Test
     void messageHistoryBreaksTimestampTiesWithStudentBeforeAssistant() {
         when(messageRepository.findByConversationId(eq("conversation-1"), any(Pageable.class)))

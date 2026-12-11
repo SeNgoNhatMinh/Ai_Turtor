@@ -25,6 +25,7 @@ import com.ragapi.harness.util.StudentFacingMessages;
 import com.ragapi.harness.aiworker.AiWorkerOrchestrator;
 import com.ragapi.harness.aiworker.AiWorkerTraceService;
 import com.ragapi.dto.AnswerProvenance;
+import com.ragapi.dto.AnswerStatus;
 import com.ragapi.harness.answer.grounding.GenerationEvidenceLog;
 import com.ragapi.harness.answer.grounding.evidence.CitedChunks;
 import com.ragapi.harness.answer.grounding.verification.EvidenceSnapshot;
@@ -103,7 +104,8 @@ public class CourseAnswerGenerationStageService {
                             StudentFacingMessages.GENERATION_BUSY,
                             0.0,
                             prepared.sourceLabels(),
-                            "All eligible LLM providers failed during understanding remediation"
+                            "All eligible LLM providers failed during understanding remediation",
+                            AnswerStatus.GENERATION_UNAVAILABLE
                     );
                 }
                 return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY, prepared.sourceLabels());
@@ -223,7 +225,8 @@ public class CourseAnswerGenerationStageService {
                 GroundingReview.Lesson lesson = review.reviewLesson(answerBody, prepared, this::hasTeachableBody);
                 switch (lesson.outcome()) {
                     case CHECK_FAILED -> {
-                        return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY, prepared.sourceLabels());
+                        return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY,
+                                prepared.sourceLabels(), AnswerStatus.VERIFICATION_UNAVAILABLE);
                     }
                     case NOT_COVERED -> {
                         log.warn("Grounding check: the material does not cover the question");
@@ -321,6 +324,8 @@ public class CourseAnswerGenerationStageService {
                     .groundingType(prepared.groundingType())
                     .escalationRecommended(false)
                     .escalationReason(null)
+                    // An unchecked answer (a graded work review, or the check switched off) has none.
+                    .answerStatus(checkedLesson == null ? null : AnswerStatus.ofCheckedLesson(checkedLesson.removed()))
                     .build();
             if (checkedLesson != null) {
                 generated.setProvenance(new AnswerProvenance(
@@ -610,7 +615,8 @@ public class CourseAnswerGenerationStageService {
      */
     private CourseRagAnswer cannotTeachFromMaterial(CourseAnswerRequest request, CourseAnswerPreparation prepared) {
         if (pinnedLesson(request, prepared)) {
-            return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY, prepared.sourceLabels());
+            return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY, prepared.sourceLabels(),
+                    AnswerStatus.INSUFFICIENT_MATERIAL);
         }
         return insufficientMaterial(prepared);
     }
@@ -622,7 +628,8 @@ public class CourseAnswerGenerationStageService {
                         + "Câu hỏi sẽ được chuyển cho giáo viên/mentor phụ trách.",
                 0.0,
                 List.of(),
-                "Generated answer reports insufficient course material"
+                "Generated answer reports insufficient course material",
+                AnswerStatus.INSUFFICIENT_MATERIAL
         );
     }
 

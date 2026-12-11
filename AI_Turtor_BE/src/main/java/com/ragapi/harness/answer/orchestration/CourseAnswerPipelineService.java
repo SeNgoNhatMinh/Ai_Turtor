@@ -143,6 +143,7 @@ public class CourseAnswerPipelineService {
                 .escalationRecommended(false)
                 .escalationReason(null)
                 .cacheHitMetadata(hit.getCacheHitMetadata())
+                .answerStatus(hit.getAnswerStatus())
                 .build();
         // A hit is not stored again: a semantic hit would become an exact entry for a question that
         // was never checked, and its expiry would keep moving forward.

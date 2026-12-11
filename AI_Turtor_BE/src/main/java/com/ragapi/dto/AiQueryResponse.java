@@ -54,6 +54,10 @@ public class AiQueryResponse {
     @Schema(description = "Stable workflow outcome: ANSWERED, NEEDS_MENTOR, AI_UNAVAILABLE, or QUOTA_REACHED")
     private String outcome;
 
+    @Schema(description = "Course-material answer status: VERIFIED, PARTIAL, INSUFFICIENT_MATERIAL, "
+            + "VERIFICATION_UNAVAILABLE or GENERATION_UNAVAILABLE; null when the answer was not checked against course material")
+    private String answerStatus;
+
     @Schema(description = "Reason for escalation when escalated is true")
     private String escalationReason;
 

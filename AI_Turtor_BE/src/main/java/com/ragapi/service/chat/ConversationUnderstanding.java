@@ -334,6 +334,7 @@ class ConversationUnderstanding {
                 .sources(message.getSources())
                 .sourceEvidence(message.getSourceEvidence())
                 .groundingType(message.getGroundingType())
+                .answerStatus(message.getAnswerStatus())
                 .questionEscalationId(message.getQuestionEscalationId())
                 .tutorSessionId(message.getTutorSessionId())
                 .sessionPhase(message.getSessionPhase())

@@ -281,6 +281,7 @@ class CourseAnswerServiceTextbookTest {
                         .sources(List.of("pdf-checked"))
                         .sourceEvidence(List.of(stored))
                         .groundingType("COURSE_MATERIAL")
+                        .answerStatus(com.ragapi.dto.AnswerStatus.PARTIAL)
                         .build()));
         when(cacheHitAuditService.completeHit(any(), anyLong())).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -289,6 +290,7 @@ class CourseAnswerServiceTextbookTest {
         assertEquals(checkedText, answer.getAnswer());
         assertEquals(List.of("pdf-checked"), answer.getSources());
         assertEquals(List.of(stored), answer.getSourceEvidence());
+        assertEquals(com.ragapi.dto.AnswerStatus.PARTIAL, answer.getAnswerStatus());
         verify(chatService, never()).generate(anyString(), anyString());
         verify(chatService, never()).generateWorker1Answer(anyString(), anyString());
         verify(answerCacheService, never()).storeVerifiedRagAnswer(any(), any(), any(), any(), any());

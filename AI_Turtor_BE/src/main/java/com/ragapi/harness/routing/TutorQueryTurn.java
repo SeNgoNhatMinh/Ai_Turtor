@@ -1058,7 +1058,8 @@ class TutorQueryTurn {
                         state.ragAnswer.getSources(),
                         state.ragAnswer.getSourceEvidence(),
                         state.ragAnswer.getGroundingType(),
-                        strategyTag(state)
+                        strategyTag(state),
+                        com.ragapi.dto.AnswerStatus.nameOf(state.ragAnswer.getAnswerStatus())
                 );
                 conversationId = savedExchange.conversationId();
                 userMessageId = savedExchange.userMessageId();
@@ -1092,6 +1093,7 @@ class TutorQueryTurn {
             response.setSources(state.ragAnswer.getSources());
             response.setSourceEvidence(state.ragAnswer.getSourceEvidence());
             response.setGroundingType(state.ragAnswer.getGroundingType());
+            response.setAnswerStatus(com.ragapi.dto.AnswerStatus.nameOf(state.ragAnswer.getAnswerStatus()));
             response.setEscalated(escalated);
             boolean aiUnavailableEscalation = escalated
                     && state.ragAnswer.getEscalationReason() != null

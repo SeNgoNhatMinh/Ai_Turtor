@@ -1,6 +1,7 @@
 package com.ragapi.harness.answer.orchestration;
 
 import com.ragapi.dto.AnswerProvenance;
+import com.ragapi.dto.AnswerStatus;
 import com.ragapi.dto.CourseRagAnswer;
 import com.ragapi.harness.review.CanonicalTutorAnswerCacheService;
 import com.ragapi.harness.answer.generation.CourseAnswerGenerationService;
@@ -114,7 +115,8 @@ class CourseAnswerGenerationStageServiceTest {
 
         service.generate(prepared);
 
-        verify(resultService).blocked(contains("chưa đủ nội dung"), eq(0.0), eq(List.of()), anyString());
+        verify(resultService).blocked(contains("chưa đủ nội dung"), eq(0.0), eq(List.of()), anyString(),
+                eq(AnswerStatus.INSUFFICIENT_MATERIAL));
         verify(generationService, never()).generateGroundedQualityFallbackAnswer(
                 anyString(), anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.any(), anyBoolean());
         verify(generationService, never()).verifyUnits(org.mockito.ArgumentMatchers.any());
@@ -284,7 +286,8 @@ class CourseAnswerGenerationStageServiceTest {
 
         service.generate(prepared);
 
-        verify(resultService).blocked(contains("chưa đủ nội dung"), eq(0.0), eq(List.of()), anyString());
+        verify(resultService).blocked(contains("chưa đủ nội dung"), eq(0.0), eq(List.of()), anyString(),
+                eq(AnswerStatus.INSUFFICIENT_MATERIAL));
         verify(generationService, never()).writeGuidedPractice(anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.any());
     }
 
@@ -318,7 +321,8 @@ class CourseAnswerGenerationStageServiceTest {
 
         service.generate(prepared);
 
-        verify(resultService).blocked(contains("chưa đủ nội dung"), eq(0.0), eq(List.of()), anyString());
+        verify(resultService).blocked(contains("chưa đủ nội dung"), eq(0.0), eq(List.of()), anyString(),
+                eq(AnswerStatus.INSUFFICIENT_MATERIAL));
         verify(generationService, never()).writeGuidedPractice(anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.any());
     }
 
@@ -354,6 +358,7 @@ class CourseAnswerGenerationStageServiceTest {
 
         assertTrue(result.getAnswer().contains("Expression Language reads scoped values"));
         assertTrue(!result.getAnswer().contains("Quarkus"));
+        assertEquals(AnswerStatus.PARTIAL, result.getAnswerStatus());
     }
 
     @Test
@@ -831,7 +836,8 @@ class CourseAnswerGenerationStageServiceTest {
         CourseRagAnswer busy = CourseRagAnswer.builder().answer(StudentFacingMessages.GENERATION_BUSY).build();
         when(h.generation().generateWorker1GroundedAnswer(anyString(), anyString(), anyString(), anyString(),
                 org.mockito.ArgumentMatchers.any(), anyBoolean())).thenReturn("[[NOT_IN_MATERIAL]]");
-        when(h.results().softUnavailable(StudentFacingMessages.GENERATION_BUSY, List.of("PRJ301 material"))).thenReturn(busy);
+        when(h.results().softUnavailable(StudentFacingMessages.GENERATION_BUSY, List.of("PRJ301 material"),
+                AnswerStatus.INSUFFICIENT_MATERIAL)).thenReturn(busy);
 
         assertSame(busy, h.service().generate(prepared));
         verify(h.generation(), never()).generateGroundedQualityFallbackAnswer(anyString(), anyString(), anyString(),
@@ -847,7 +853,8 @@ class CourseAnswerGenerationStageServiceTest {
                 org.mockito.ArgumentMatchers.any(), anyBoolean())).thenReturn(SERVLET_LESSON);
         when(h.generation().verifyUnits(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(VerdictStubs.failed("provider timeout"));
-        when(h.results().softUnavailable(StudentFacingMessages.GENERATION_BUSY, List.of("PRJ301 material"))).thenReturn(busy);
+        when(h.results().softUnavailable(StudentFacingMessages.GENERATION_BUSY, List.of("PRJ301 material"),
+                AnswerStatus.VERIFICATION_UNAVAILABLE)).thenReturn(busy);
 
         assertSame(busy, h.service().generate(prepared));
         verify(h.generation(), never()).writeGuidedPractice(anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.any());
@@ -863,7 +870,8 @@ class CourseAnswerGenerationStageServiceTest {
                 org.mockito.ArgumentMatchers.any(), anyBoolean())).thenReturn(SERVLET_LESSON);
         when(h.generation().verifyUnits(org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(VerdictStubs.notCovered());
-        when(h.results().softUnavailable(StudentFacingMessages.GENERATION_BUSY, List.of("PRJ301 material"))).thenReturn(busy);
+        when(h.results().softUnavailable(StudentFacingMessages.GENERATION_BUSY, List.of("PRJ301 material"),
+                AnswerStatus.INSUFFICIENT_MATERIAL)).thenReturn(busy);
 
         assertSame(busy, h.service().generate(prepared));
         org.mockito.Mockito.verifyNoInteractions(h.cache());
@@ -881,7 +889,8 @@ class CourseAnswerGenerationStageServiceTest {
                 .thenAnswer(VerdictStubs.supportedExcept(
                         "Servlet kế thừa GenericServlet; HttpServlet xử lý yêu cầu",
                         "Container gọi init một lần, gọi service cho"));
-        when(h.results().softUnavailable(StudentFacingMessages.GENERATION_BUSY, List.of("PRJ301 material"))).thenReturn(busy);
+        when(h.results().softUnavailable(StudentFacingMessages.GENERATION_BUSY, List.of("PRJ301 material"),
+                AnswerStatus.INSUFFICIENT_MATERIAL)).thenReturn(busy);
 
         assertSame(busy, h.service().generate(prepared));
         org.mockito.Mockito.verifyNoInteractions(h.cache());
@@ -944,6 +953,7 @@ class CourseAnswerGenerationStageServiceTest {
         assertEquals(1, provenance.verificationFingerprints().size());
         assertEquals(0, provenance.removedUnits());
         assertTrue(provenance.verifiedAt() != null);
+        assertEquals(AnswerStatus.VERIFIED, result.getAnswerStatus());
     }
 
     @Test
@@ -957,6 +967,7 @@ class CourseAnswerGenerationStageServiceTest {
 
         verify(h.evidence()).selectAnswerEvidenceChunks(org.mockito.ArgumentMatchers.any(), anyString(), anyString());
         assertTrue(result.getProvenance() == null);
+        assertTrue(result.getAnswerStatus() == null);
     }
 
     @Test

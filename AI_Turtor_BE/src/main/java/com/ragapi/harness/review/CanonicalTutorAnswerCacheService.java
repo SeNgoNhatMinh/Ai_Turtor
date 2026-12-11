@@ -3,6 +3,7 @@ import com.ragapi.service.llm.EmbeddingService;
 import com.ragapi.service.cache.SharedRedisCacheService;
 
 import com.ragapi.dto.AnswerProvenance;
+import com.ragapi.dto.AnswerStatus;
 import com.ragapi.dto.CourseRagAnswer;
 import com.ragapi.dto.RagSourceEvidence;
 import com.ragapi.dto.TutorCacheHitMetadata;
@@ -623,7 +624,18 @@ public class CanonicalTutorAnswerCacheService {
                 .groundingType(entry.getGroundingType() == null ? COURSE_MATERIAL : entry.getGroundingType())
                 .escalationRecommended(false)
                 .escalationReason(null)
+                .answerStatus(statusOf(entry))
                 .build();
+    }
+
+    /** A reused answer passed the check (or a senior reviewed it): partial when the check removed parts. */
+    static AnswerStatus statusOf(CanonicalTutorAnswer entry) {
+        if (TutorAnswerCacheSeniorService.isSeniorReviewed(entry)) {
+            return AnswerStatus.VERIFIED;
+        }
+        CachedAnswerProvenance provenance = entry.getProvenance();
+        return AnswerStatus.ofCheckedLesson(provenance == null || provenance.getRemovedUnits() == null
+                ? 0 : provenance.getRemovedUnits());
     }
 
     private void save(
@@ -725,6 +737,7 @@ public class CanonicalTutorAnswerCacheService {
                 .groundingType(answer.getGroundingType())
                 .escalationRecommended(answer.getEscalationRecommended())
                 .escalationReason(answer.getEscalationReason())
+                .answerStatus(answer.getAnswerStatus())
                 .cacheHitMetadata(TutorCacheHitMetadata.builder()
                         .hitType(hitType)
                         .matchedCacheId(matchedCacheId)
