@@ -43,6 +43,20 @@ public class OpenRouterChatService {
     /** Set only around a student-facing answer: where its tokens are previewed. */
     private static final ThreadLocal<ChatGenerationGate.Owner> STREAM_TARGET = new ThreadLocal<>();
 
+    /**
+     * Set only around a student-facing answer: the system message (guardrails.md "System prompt")
+     * that limits the model to the data given in the request. Providers run on the calling
+     * thread, so every provider attempt of that answer sends it.
+     */
+    private static final ThreadLocal<String> SYSTEM_PROMPT = new ThreadLocal<>();
+
+    private com.ragapi.harness.scope.HarnessGuardrailsService guardrails;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setGuardrails(com.ragapi.harness.scope.HarnessGuardrailsService guardrails) {
+        this.guardrails = guardrails;
+    }
+
     public OpenRouterChatService(
             PrivacySanitizer privacySanitizer,
             LlmProviderAdminService providerAdminService,
@@ -235,8 +249,8 @@ public class OpenRouterChatService {
             }
             String safePrompt = fitPrompt(privacySanitizer.sanitize(wrapped));
             long startedNanos = System.nanoTime();
-            LlmProviderChain.Result result = withAnswerStream(
-                    () -> chain.generatePreferringModels(safePrompt, worker1Models()));
+            LlmProviderChain.Result result = withAnswerStream(() -> withSystemPrompt(
+                    () -> chain.generatePreferringModels(safePrompt, worker1Models())));
             log.info("LLM generation succeeded: operation=worker-1-answer, provider={}, model={}, elapsedMs={}",
                     result.provider(), result.model(), elapsedMillis(startedNanos));
             String answer = TextSanitizer.cleanForStudentAnswer(result.text());
@@ -272,11 +286,11 @@ public class OpenRouterChatService {
             String finalPrompt = wrapped;
             LlmProviderChain.Result result = studentQuestion == null
                     ? generateInternalResult(finalPrompt, "answer", qualityFallback)
-                    : withAnswerStream(() -> generateInternalResult(
+                    : withAnswerStream(() -> withSystemPrompt(() -> generateInternalResult(
                             finalPrompt,
                             qualityFallback ? "answer-quality-fallback" : "answer",
                             qualityFallback
-                    ));
+                    )));
             if (ollamaOnlyActive) {
                 String raw = result.text() == null ? "" : result.text();
                 log.info("Ollama generation size: promptChars={}, answerChars={}",
@@ -424,7 +438,7 @@ public class OpenRouterChatService {
                         .build();
                 providers.add(new LlmProviderChain.Provider(
                         slot.providerId(), slot.model(), prompt -> requireStudentReadyOutput(
-                                generateMaybeStreaming(ollamaStreaming, () -> ollama.generate(prompt), prompt, 0))));
+                                generateMaybeStreaming(ollamaStreaming, () -> blockingGenerate(ollama, prompt), prompt, 0))));
                 log.info("Ollama chat client ready: model={}, baseUrl={}, timeout=none, numPredict={}, numCtx={}",
                         slot.model(), baseUrl, ollamaNumPredict, ollamaNumCtx);
                 continue;
@@ -453,7 +467,7 @@ public class OpenRouterChatService {
             int providerTimeoutSeconds = Math.max(5, timeoutSeconds);
             providers.add(new LlmProviderChain.Provider(
                     slot.providerId(), slot.model(), prompt -> requireStudentReadyOutput(
-                            generateMaybeStreaming(streamingModel, () -> model.generate(prompt), prompt,
+                            generateMaybeStreaming(streamingModel, () -> blockingGenerate(model, prompt), prompt,
                                     providerTimeoutSeconds))));
         }
         return providers;
@@ -467,6 +481,40 @@ public class OpenRouterChatService {
     @FunctionalInterface
     private interface ResultCall {
         LlmProviderChain.Result call() throws Exception;
+    }
+
+    /** Runs one student-facing generation with the grounding system message set. */
+    private LlmProviderChain.Result withSystemPrompt(ResultCall call) throws Exception {
+        String previous = SYSTEM_PROMPT.get();
+        SYSTEM_PROMPT.set(guardrails == null
+                ? com.ragapi.harness.scope.HarnessGuardrailsService.defaultSystemPrompt()
+                : guardrails.systemPrompt());
+        try {
+            return call.call();
+        } finally {
+            if (previous == null) SYSTEM_PROMPT.remove();
+            else SYSTEM_PROMPT.set(previous);
+        }
+    }
+
+    /** System message (when set) + the prompt as the user message; the prompt alone otherwise. */
+    static List<dev.langchain4j.data.message.ChatMessage> messagesFor(String prompt) {
+        String system = SYSTEM_PROMPT.get();
+        if (system == null || system.isBlank()) {
+            return List.of(dev.langchain4j.data.message.UserMessage.from(prompt));
+        }
+        return List.of(
+                dev.langchain4j.data.message.SystemMessage.from(system),
+                dev.langchain4j.data.message.UserMessage.from(prompt));
+    }
+
+    private static String blockingGenerate(dev.langchain4j.model.chat.ChatLanguageModel model, String prompt) {
+        if (SYSTEM_PROMPT.get() == null) {
+            return model.generate(prompt);
+        }
+        Response<AiMessage> response = model.generate(messagesFor(prompt));
+        AiMessage message = response == null ? null : response.content();
+        return message == null ? null : message.text();
     }
 
     /**
@@ -512,7 +560,7 @@ public class OpenRouterChatService {
         CompletableFuture<String> finished = new CompletableFuture<>();
         StringBuilder streamed = new StringBuilder();
         AtomicBoolean anyToken = new AtomicBoolean();
-        streamingModel.generate(prompt, new StreamingResponseHandler<AiMessage>() {
+        streamingModel.generate(messagesFor(prompt), new StreamingResponseHandler<AiMessage>() {
             @Override
             public void onNext(String token) {
                 if (token == null || token.isEmpty() || finished.isDone()) return;

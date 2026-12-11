@@ -101,6 +101,22 @@ public class TutorQueryService {
         this.strategyExperiments = strategyExperiments;
     }
 
+    /** Optional: guardrails.md (the off-topic reply sentence). */
+    com.ragapi.harness.scope.HarnessGuardrailsService guardrails;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setGuardrails(com.ragapi.harness.scope.HarnessGuardrailsService guardrails) {
+        this.guardrails = guardrails;
+    }
+
+    /** Optional: keeps refused off-course questions for the teacher to review. */
+    com.ragapi.harness.scope.OffTopicQuestionService offTopicQuestions;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setOffTopicQuestions(com.ragapi.harness.scope.OffTopicQuestionService offTopicQuestions) {
+        this.offTopicQuestions = offTopicQuestions;
+    }
+
     public ResponseEntity<?> query(
             AiQueryRequest request,
             String userId,

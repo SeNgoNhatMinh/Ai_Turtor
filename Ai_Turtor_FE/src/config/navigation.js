@@ -90,6 +90,15 @@ const navigationItems = [
     icon: BrainCircuit,
   },
   {
+    key: 'teacher-off-topic',
+    workspace: 'teacher',
+    allowedAccountRoles: [ACCOUNT_ROLES.TEACHER],
+    group: 'Hỗ trợ',
+    label: 'Câu hỏi ngoài môn',
+    description: 'Xem câu hỏi AI đã từ chối vì ngoài môn, trả lời câu thuộc môn để làm dữ liệu.',
+    icon: AlertTriangle,
+  },
+  {
     key: 'teacher-expert-training',
     workspace: 'teacher',
     allowedAccountRoles: [ACCOUNT_ROLES.TEACHER],

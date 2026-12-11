@@ -31,6 +31,8 @@ public class AdminDashboardController {
     private final AdminDashboardService adminDashboardService;
     private final AdminAiLogService adminAiLogService;
     private final RealtimeEventService realtimeEvents;
+    private final com.ragapi.service.admin.HarnessQualitySummaryService harnessQualitySummaryService;
+    private final com.ragapi.harness.scope.HarnessGuardrailsService harnessGuardrailsService;
 
     @GetMapping("/ai-logs")
     public ResponseEntity<?> listAiLogs(@RequestParam(value = "studentId", required = false) String studentId,
@@ -62,6 +64,26 @@ public class AdminDashboardController {
             return ResponseEntity.ok(adminDashboardService.getDashboardStats());
         } catch (Exception e) {
             log.error("Error fetching dashboard stats", e);
+            return ResponseEntity.status(ErrorStatus.of(e))
+                    .body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    /** The guardrails in use (guardrails.md), read-only: where they come from and their rules. */
+    @GetMapping("/guardrails")
+    public ResponseEntity<?> getGuardrails() {
+        return ResponseEntity.ok(harnessGuardrailsService.current());
+    }
+
+    /** Questions asked, correct-answer rate of reviewed answers, off-topic questions. */
+    @GetMapping("/dashboard/harness-summary")
+    public ResponseEntity<?> getHarnessSummary(
+            @RequestParam(value = "days", required = false, defaultValue = "30") int days,
+            @RequestParam(value = "courseId", required = false) String courseId) {
+        try {
+            return ResponseEntity.ok(harnessQualitySummaryService.summary(days, courseId));
+        } catch (Exception e) {
+            log.error("Error fetching harness summary", e);
             return ResponseEntity.status(ErrorStatus.of(e))
                     .body(Map.of("error", e.getMessage()));
         }

@@ -6,14 +6,17 @@ import {
   AlertTriangle,
   ArrowUpRight,
   BookOpenCheck,
+  CheckCircle2,
   Database,
   GraduationCap,
   Library,
+  MessageCircleQuestion,
   RefreshCw,
   ShieldCheck,
   Users,
 } from 'lucide-react';
 import { adminAiLogsApi } from '../../../services/adminAiLogsApi';
+import { harnessQualityApi } from '../../../services/harnessQualityApi';
 import { formatClock, formatDuration, traceStatus } from '../ai-traces/traceFormat';
 import './AdminDashboard.css';
 
@@ -191,6 +194,70 @@ function AiPulse({ onNavigate }) {
   );
 }
 
+function formatRate(value) {
+  return value == null ? '—' : `${String(value).replace('.', ',')}%`;
+}
+
+/** The three numbers a school needs about the tutor (last 30 days). */
+function HarnessQuality() {
+  const summaryQuery = useQuery({
+    queryKey: ['admin', 'harness-summary', 30],
+    queryFn: ({ signal }) => harnessQualityApi.getSummary(30, { signal }),
+    staleTime: 30_000,
+  });
+  const summary = summaryQuery.data || {};
+  const ready = Boolean(summaryQuery.data);
+  const cards = [
+    {
+      key: 'questions',
+      label: 'Câu hỏi của sinh viên',
+      value: ready ? formatCount(summary.totalQuestions) : '—',
+      hint: '30 ngày gần nhất',
+      icon: MessageCircleQuestion,
+      tone: 'blue',
+    },
+    {
+      key: 'correct',
+      label: 'Trả lời đúng',
+      value: ready ? formatRate(summary.correctRate) : '—',
+      hint: ready
+        ? `${formatCount(summary.correctAnswers)}/${formatCount(summary.reviewedAnswers)} câu đã được đánh giá`
+        : 'Trên các câu đã được đánh giá',
+      icon: CheckCircle2,
+      tone: 'green',
+      title: summary.correctRule,
+    },
+    {
+      key: 'offtopic',
+      label: 'Câu hỏi ngoài môn',
+      value: ready ? formatCount(summary.offTopicQuestions) : '—',
+      hint: ready ? `${formatRate(summary.offTopicRate)} tổng số câu hỏi` : 'AI đã từ chối vì ngoài môn',
+      icon: AlertTriangle,
+      tone: 'amber',
+    },
+  ];
+  return (
+    <section aria-labelledby="admin-quality-title">
+      <h2 id="admin-quality-title" className="admin-home__section-title">Chất lượng AI Tutor</h2>
+      <ul className="admin-home__kpis admin-home__kpis--three">
+        {cards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <li key={card.key}>
+              <div className={`admin-kpi admin-kpi--${card.tone}`} title={card.title}>
+                <span className="admin-kpi__icon"><Icon size={18} aria-hidden /></span>
+                <span className="admin-kpi__label">{card.label}</span>
+                <span className="admin-kpi__value admin-num">{card.value}</span>
+                <span className="admin-kpi__hint">{card.hint}</span>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 function AdminDashboard({ adminStats = {}, statsReady = true, onNavigate }) {
   return (
     <div className="admin-home">
@@ -217,6 +284,8 @@ function AdminDashboard({ adminStats = {}, statsReady = true, onNavigate }) {
           );
         })}
       </ul>
+
+      <HarnessQuality />
 
       <AiPulse onNavigate={onNavigate} />
 

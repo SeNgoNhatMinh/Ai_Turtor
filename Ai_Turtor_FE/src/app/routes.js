@@ -15,9 +15,11 @@ export const appRoutes = [
   { role: 'student', tab: 'student-escalation', path: '/student/mentor-review' },
   { role: 'student', tab: 'student-escalation', path: '/student/mentor-review/:ticketId' },
   { role: 'student', tab: 'student-feedback', path: '/student/feedback' },
+  { role: 'student', tab: 'student-profile', path: '/student/profile' },
   { role: 'teacher', tab: 'teacher-classes', path: '/teacher/classes', allowedAccountRoles: ['TEACHER'] },
   { role: 'teacher', tab: 'teacher-escalations', path: '/teacher/review-queue', allowedAccountRoles: ['TEACHER'] },
   { role: 'teacher', tab: 'teacher-tutoring', path: '/teacher/ai-tutoring', allowedAccountRoles: ['TEACHER'] },
+  { role: 'teacher', tab: 'teacher-off-topic', path: '/teacher/off-topic-questions', allowedAccountRoles: ['TEACHER'] },
   {
     role: 'senior',
     tab: 'senior-review',

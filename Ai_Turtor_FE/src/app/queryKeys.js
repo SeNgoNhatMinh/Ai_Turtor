@@ -31,6 +31,7 @@ export const queryKeys = {
   ],
   studentLearningGuide: (courseId) => ['student', 'learning-guide', courseId || 'none'],
   profile: (userId) => ['account', 'profile', userId],
+  studentProfileDetails: (userId) => ['student', 'profile-details', userId],
   studentEnrollments: (identityKey) => ['student', 'enrollments', identityKey],
   studentQuestionQuota: (studentId, courseId) => [
     'student',

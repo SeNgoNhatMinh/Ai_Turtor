@@ -34,6 +34,7 @@ public final class HarnessCollections {
     public static final String CACHE_HITS = "harness_cache_hits";
     public static final String LEARNER_MEMORIES = "harness_learner_memories";
     public static final String CHAPTER_OUTLINES = "harness_chapter_outlines";
+    public static final String OFF_TOPIC_QUESTIONS = "harness_off_topic_questions";
 
     public static final Map<String, String> RENAMES_FROM_MANAGEMENT_NAMES = Map.ofEntries(
             Map.entry("quiz_assignments", QUIZ_RUNS),
