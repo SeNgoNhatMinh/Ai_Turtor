@@ -194,6 +194,43 @@
   font-style: normal;
 }
 
+/* The tutor's scope check above a lesson: a quiet note, not a quoted passage. */
+.ai-answer-scope-note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-card-border);
+  border-radius: 12px;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+}
+
+.ai-answer-scope-note__icon {
+  flex: none;
+  margin-top: 3px;
+  color: #f37021;
+}
+
+.ai-answer-scope-note__content {
+  min-width: 0;
+}
+
+.ai-answer-scope-note__text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.ai-answer-scope-note__hint {
+  margin: 4px 0 0;
+  color: var(--color-text-faint);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
 .ai-answer-prose > * + * {
   margin-top: 12px;
 }
