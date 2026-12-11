@@ -7,6 +7,19 @@ import org.springframework.stereotype.Service;
 @Service
 public class CourseAnswerPromptSections {
 
+    /** Optional: the answer rules of guardrails.md. */
+    private com.ragapi.harness.scope.HarnessGuardrailsService guardrails;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setGuardrails(com.ragapi.harness.scope.HarnessGuardrailsService guardrails) {
+        this.guardrails = guardrails;
+    }
+
+    private String schoolRules() {
+        String block = guardrails == null ? "" : guardrails.answerRulesBlock();
+        return block.isBlank() ? "" : "\n" + block + "\n";
+    }
+
     public String fullRagRulesBlock(String synthesizeBlock) {
         return """
 
@@ -32,7 +45,7 @@ public class CourseAnswerPromptSections {
                 - Never output Base64, data:image URLs, HTML img tags, or invented image attachments.
                 - If Senior-approved knowledge is used, label that section as "Kiến thức bổ sung" only. Do not mention Senior approval, reviewers, or internal review workflow.
                 %s
-                """.formatted(NO_SOURCE_NARRATION_RULE, synthesizeBlock == null ? "" : synthesizeBlock);
+                """.formatted(NO_SOURCE_NARRATION_RULE, synthesizeBlock == null ? "" : synthesizeBlock) + schoolRules();
     }
 
     /**
@@ -59,7 +72,7 @@ public class CourseAnswerPromptSections {
                 %s
                 - Never output Base64, data:image URLs, or invented attachments.
                 %s
-                """.formatted(NO_SOURCE_NARRATION_RULE, synthesizeBlock == null ? "" : synthesizeBlock);
+                """.formatted(NO_SOURCE_NARRATION_RULE, synthesizeBlock == null ? "" : synthesizeBlock) + schoolRules();
     }
 
     public String teachingStyleBlock(

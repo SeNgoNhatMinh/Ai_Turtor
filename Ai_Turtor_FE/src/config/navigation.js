@@ -90,6 +90,15 @@ const navigationItems = [
     icon: BrainCircuit,
   },
   {
+    key: 'teacher-off-topic',
+    workspace: 'teacher',
+    allowedAccountRoles: [ACCOUNT_ROLES.TEACHER],
+    group: 'Hỗ trợ',
+    label: 'Câu hỏi ngoài môn',
+    description: 'Xem câu hỏi AI đã từ chối vì ngoài môn, trả lời câu thuộc môn để làm dữ liệu.',
+    icon: AlertTriangle,
+  },
+  {
     key: 'teacher-expert-training',
     workspace: 'teacher',
     allowedAccountRoles: [ACCOUNT_ROLES.TEACHER],
@@ -277,6 +286,15 @@ const navigationItems = [
         description: 'Nhật ký câu hỏi, câu trả lời và trạng thái xử lý.',
       },
     ],
+  },
+  {
+    key: 'admin-learning-statistics',
+    workspace: 'admin',
+    allowedAccountRoles: [ACCOUNT_ROLES.ADMIN],
+    group: 'Hệ thống',
+    label: 'Thống kê học tập',
+    description: 'Thống kê theo môn, sinh viên, giảng viên và Senior Mentor.',
+    icon: BarChart3,
   },
   {
     key: 'admin-ai-traces',

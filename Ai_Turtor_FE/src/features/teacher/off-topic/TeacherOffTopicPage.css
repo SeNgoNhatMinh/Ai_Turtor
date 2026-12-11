@@ -1,0 +1,59 @@
+.offtopic-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin: 16px 0;
+}
+
+.offtopic-course {
+  min-width: 160px;
+}
+
+.offtopic-list {
+  display: grid;
+  gap: 12px;
+}
+
+.offtopic-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.offtopic-when,
+.offtopic-reason {
+  color: var(--color-text-secondary, #6b7280);
+  font-size: 12px;
+}
+
+.offtopic-label {
+  margin: 8px 0 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary, #6b7280);
+}
+
+.offtopic-question {
+  margin: 0;
+  font-weight: 600;
+  white-space: pre-wrap;
+}
+
+.offtopic-reply,
+.offtopic-answer {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.offtopic-answer-box {
+  margin-top: 10px;
+}
+
+.offtopic-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}

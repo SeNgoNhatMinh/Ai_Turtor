@@ -38,10 +38,12 @@ export default function AuthedLayout({
     const firstNavigationKey = navigationItems[0]?.key;
     if (firstNavigationKey) switchTab?.(firstNavigationKey);
   }, [navigationItems, switchTab]);
+  const openStudentProfilePage = useCallback(() => switchTab?.('student-profile'), [switchTab]);
   const openProfileFromNavigation = useCallback(() => {
     setIsMobileNavigationOpen(false);
-    setProfileOpenSignal((signal) => signal + 1);
-  }, []);
+    if (activeRole === 'student') openStudentProfilePage();
+    else setProfileOpenSignal((signal) => signal + 1);
+  }, [activeRole, openStudentProfilePage]);
 
   useEffect(() => {
     // A confirm portal must never survive a page/tab change and cover the app.
@@ -68,6 +70,7 @@ export default function AuthedLayout({
         onLogout={onLogout}
         onProfileUpdated={onProfileUpdated}
         profileOpenSignal={profileOpenSignal}
+        onOpenProfilePage={activeRole === 'student' ? openStudentProfilePage : undefined}
       />
       <div className="main-layout">
         {!isMobile && (

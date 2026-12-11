@@ -25,6 +25,7 @@ function Header({
   onLogout,
   onProfileUpdated,
   profileOpenSignal = 0,
+  onOpenProfilePage,
 }) {
   const accountRole = normalizeAccountRole(currentUser?.originalRole || currentUser?.role || activeRole);
   const studentId = currentUser?.userId || currentUser?.id;
@@ -98,9 +99,14 @@ function Header({
         <button
           type="button"
           className="user-profile-info"
-          onClick={() => currentUser && setIsProfileModalOpen(true)}
+          onClick={() => {
+            if (!currentUser) return;
+            // Students get the full student profile page; other roles keep the account modal.
+            if (onOpenProfilePage) onOpenProfilePage();
+            else setIsProfileModalOpen(true);
+          }}
           disabled={!currentUser}
-          aria-label={currentUser ? 'Mở hồ sơ và cài đặt bảo mật' : undefined}
+          aria-label={currentUser ? (onOpenProfilePage ? 'Mở trang thông tin cá nhân' : 'Mở hồ sơ và cài đặt bảo mật') : undefined}
         >
           <span id="current-user-name">{getProfileName()}</span>
           <div className="avatar-circle">{getAvatarText()}</div>

@@ -93,12 +93,27 @@ public class CourseScopeGateService {
     @Value("${AI_COURSE_SCOPE_GATE_ENABLED:true}")
     private boolean enabled = true;
 
+    /** Optional: school scope rules from guardrails.md. */
+    private HarnessGuardrailsService guardrails;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setGuardrails(HarnessGuardrailsService guardrails) {
+        this.guardrails = guardrails;
+    }
+
     public ScopeDecision assess(String courseId, String question, String recentHistory) {
         if (!enabled || courseId == null || courseId.isBlank() || question == null || question.isBlank()) {
             return ScopeDecision.unknown("Scope gate skipped");
         }
         String context = withMaterialMap(contextService.promptContext(courseId), contextService.materialMap(courseId));
-        String key =cacheKey(courseId, contextService.version(courseId), question, recentHistory);
+        String schoolRules = guardrails == null ? "" : guardrails.scopeRulesBlock();
+        if (!schoolRules.isBlank()) {
+            // First, so a cut for the prompt budget shortens the material list, not the rules.
+            context = schoolRules + "\n\n" + (context == null ? "" : context);
+        }
+        String version = contextService.version(courseId)
+                + (guardrails == null ? "" : "|g" + guardrails.current().version());
+        String key =cacheKey(courseId, version, question, recentHistory);
         ScopeDecision cached = cache.get(CACHE, key, ScopeDecision.class).orElse(null);
         if (cached != null) return cached;
 

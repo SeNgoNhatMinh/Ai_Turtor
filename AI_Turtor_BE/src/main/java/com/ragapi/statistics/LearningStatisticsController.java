@@ -1,0 +1,120 @@
+package com.ragapi.statistics;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.LocalDate;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.function.Supplier;
+
+/**
+ * Read-only learning statistics for the Admin statistics page. Only ADMIN may call
+ * these APIs. The main SecurityConfig only requires a login for this path; the
+ * ADMIN check is done here so the main security setup is not changed.
+ */
+@RestController
+@RequestMapping("/api/learning-statistics")
+@RequiredArgsConstructor
+@Tag(name = "Learning Statistics", description = "Admin: questions, understanding-check answers, correct rate, sessions and levels")
+public class LearningStatisticsController {
+
+    private final LearningStatisticsService service;
+
+    @GetMapping("/overview")
+    @Operation(summary = "Whole-system totals")
+    public ResponseEntity<?> overview(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            Authentication authentication) {
+        return adminOnly(authentication, () -> service.overview(from, to));
+    }
+
+    @GetMapping("/courses")
+    @Operation(summary = "One row per course: students, questions, correct / wrong answers, correct rate, sessions, levels")
+    public ResponseEntity<?> courses(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            Authentication authentication) {
+        return adminOnly(authentication, () -> Map.of("courses", service.courses(from, to)));
+    }
+
+    @GetMapping("/courses/{courseId}")
+    @Operation(summary = "One course with one row per student; classId is optional")
+    public ResponseEntity<?> course(
+            @PathVariable String courseId,
+            @RequestParam(required = false) String classId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            Authentication authentication) {
+        return adminOnly(authentication, () -> service.courseDetail(courseId, classId, from, to));
+    }
+
+    @GetMapping("/students")
+    @Operation(summary = "Every student with totals over all courses")
+    public ResponseEntity<?> students(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            Authentication authentication) {
+        return adminOnly(authentication, () -> Map.of("students", service.students(from, to)));
+    }
+
+    @GetMapping("/students/{studentId}")
+    @Operation(summary = "One student, one row per course")
+    public ResponseEntity<?> student(
+            @PathVariable String studentId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            Authentication authentication) {
+        return adminOnly(authentication, () -> service.studentDetail(studentId, from, to));
+    }
+
+    @GetMapping("/teachers")
+    @Operation(summary = "Every teacher: classes, learning totals of their students, escalations")
+    public ResponseEntity<?> teachers(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            Authentication authentication) {
+        return adminOnly(authentication, () -> Map.of("teachers", service.teachers(from, to)));
+    }
+
+    @GetMapping("/seniors")
+    @Operation(summary = "Every Senior Mentor and the review work they did")
+    public ResponseEntity<?> seniors(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            Authentication authentication) {
+        return adminOnly(authentication, () -> Map.of("seniors", service.seniors(from, to)));
+    }
+
+    private ResponseEntity<?> adminOnly(Authentication authentication, Supplier<Object> action) {
+        if (authentication == null || authentication.getName() == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Unauthorized"));
+        }
+        if (!isAdmin(authentication)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Forbidden"));
+        }
+        try {
+            return ResponseEntity.ok(action.get());
+        } catch (NoSuchElementException error) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", error.getMessage()));
+        } catch (IllegalArgumentException error) {
+            return ResponseEntity.badRequest().body(Map.of("error", error.getMessage()));
+        }
+    }
+
+    static boolean isAdmin(Authentication authentication) {
+        return authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+    }
+}

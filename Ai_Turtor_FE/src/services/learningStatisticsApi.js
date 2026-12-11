@@ -1,0 +1,35 @@
+import { API_BASE_URL, request } from './apiClient';
+import { asArray } from './normalizers';
+import { encodePath } from '../config/env';
+
+const BASE = `${API_BASE_URL}/learning-statistics`;
+
+function query(params = {}) {
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value) search.set(key, value);
+  });
+  const text = search.toString();
+  return text ? `?${text}` : '';
+}
+
+const get = (path, params, options = {}) => request(`${BASE}${path}${query(params)}`, { signal: options.signal });
+
+/** Read-only learning statistics for the Admin statistics page (ADMIN only). */
+export const learningStatisticsApi = {
+  overview: (range = {}, options) => get('/overview', range, options),
+  async courses(range = {}, options) {
+    return asArray(await get('/courses', range, options), 'courses');
+  },
+  course: (courseId, params = {}, options) => get(`/courses/${encodePath(courseId)}`, params, options),
+  async students(range = {}, options) {
+    return asArray(await get('/students', range, options), 'students');
+  },
+  student: (studentId, range = {}, options) => get(`/students/${encodePath(studentId)}`, range, options),
+  async teachers(range = {}, options) {
+    return asArray(await get('/teachers', range, options), 'teachers');
+  },
+  async seniors(range = {}, options) {
+    return asArray(await get('/seniors', range, options), 'seniors');
+  },
+};
