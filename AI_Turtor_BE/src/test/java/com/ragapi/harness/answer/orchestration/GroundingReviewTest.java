@@ -406,6 +406,37 @@ class GroundingReviewTest {
     }
 
     /**
+     * A JSP lesson was delivered opening with "Nhờ cơ chế này, ..." after the two sentences it
+     * points at were removed; its "`<%= ... %>`" bullets were split into two units each.
+     */
+    @Test
+    void aSentencePointingBackAtRemovedSentencesGoesWithThemAndInlineCodeStaysWhole() {
+        String lesson = """
+                ## 1. Giải thích
+
+                JSP là công nghệ phía máy chủ cho phép nhúng mã Java vào HTML. Khi có yêu cầu, máy chủ biên dịch file `.jsp` thành servlet. Nhờ cơ chế này, nội dung hiển thị thay đổi theo dữ liệu.
+
+                Các thành phần:
+
+                - **Expression** (`<%= ... %>`) để chèn giá trị Java vào HTML.
+                - **Declaration** (`<%! ... %>`) để khai báo biến dùng chung.""";
+        when(model.generateGroundedUtility(anyString())).thenReturn("{\"covered\": true, \"units\": {\"C1\": \"U\", "
+                + "\"C2\": \"U\", \"C3\": \"S E1\", \"C4\": \"N\", \"C5\": \"S E1\", \"C6\": \"S E1\"}}");
+
+        GroundingReview.Lesson result = review.reviewLesson(lesson, prepared(), text -> true);
+
+        assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.DELIVER);
+        assertThat(result.removed()).isEqualTo(3);
+        assertThat(result.markdown()).isEqualTo("""
+                ## 1. Giải thích
+
+                Các thành phần:
+
+                - **Expression** (`<%= ... %>`) để chèn giá trị Java vào HTML.
+                - **Declaration** (`<%! ... %>`) để khai báo biến dùng chung.""");
+    }
+
+    /**
      * PrivacySanitizer masks every IP address in the check prompt as [IP_ADDRESS], in the material
      * and in the content alike, so the checker cannot tell two addresses apart. A masked value
      * is delivered only when it appears in the material the check read.

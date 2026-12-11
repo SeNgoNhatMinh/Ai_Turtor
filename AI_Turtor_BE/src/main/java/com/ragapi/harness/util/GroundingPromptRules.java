@@ -86,7 +86,7 @@ public final class GroundingPromptRules {
      * Bumped when the grounding code changes in a way the prompt texts do not show (for example
      * which answers are checked), so answers cached under the old behaviour stop being reused.
      */
-    private static final int POLICY_REVISION = 4;
+    private static final int POLICY_REVISION = 5;
 
     /**
      * Identifies the grounding policy an answer was checked under: the rules, the checker's

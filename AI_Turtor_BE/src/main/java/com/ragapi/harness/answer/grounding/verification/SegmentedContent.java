@@ -44,6 +44,21 @@ public final class SegmentedContent {
                     + "|therefore|thus|hence|consequently|as\\s+a\\s+result|this\\s+means)(?![\\p{L}])",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
+    /**
+     * A sentence whose opening points back at what came before: a pronoun subject ("Nó ...") or,
+     * before its first comma, "này", "đó", "ấy" ("Nhờ cơ chế này, ...") or "<đoạn, ví dụ, bảng...> trên"
+     * ("Trong đoạn trên, ..."). A bare "trên" ("chạy trên Tomcat") is a preposition, not a reference.
+     */
+    private static final Pattern BACK_REFERENCE = Pattern.compile(
+            "^[*_\\s]*(?:(?:nó|chúng|it|they|this|these|that|those|such)(?![\\p{L}])"
+                    + "|[^,:;.!?]{0,40}?(?<![\\p{L}])(?:này|đó|ấy)(?![\\p{L}])"
+                    + "|[^,:;.!?]{0,40}?(?<![\\p{L}])(?:ở|như|kể|nói|nêu|đoạn|ví\\s+dụ|bảng|mã|code|hình|sơ\\s+đồ"
+                    + "|bước|công\\s+thức|lệnh|chương\\s+trình|danh\\s+sách|phần|mục|cách|kết\\s+quả|trường\\s+hợp)"
+                    + "\\s+trên(?![\\p{L}])"
+                    + "|[^,:;.!?]{0,40}?(?<![\\p{L}])(?:in|with|from|by|for|using)\\s+(?:this|these|that|those"
+                    + "|the\\s+above)(?![\\p{L}]))",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
     private final String original;
     private final List<Line> lines;
     private final List<VerificationUnit> units;
@@ -73,8 +88,10 @@ public final class SegmentedContent {
     }
 
     /**
-     * The rejected units plus the units that depend on them: a sentence that continues or concludes
-     * from a rejected unit right before it in the same paragraph ("Vì vậy, ..."), and a sentence
+     * The rejected units plus the units that depend on them: a sentence that continues, concludes
+     * from or points back at a rejected unit right before it in the same paragraph ("Vì vậy, ...",
+     * "Nhờ cơ chế này, ..."), a paragraph that opens by pointing back at a rejected code block,
+     * formula or table right above it ("Trong đoạn trên, ..."), and a sentence
      * that only introduces what follows it ("Ví dụ bảng MovieStar:") when everything it
      * introduces is rejected. The checker is told to judge such units unsupported; this holds
      * even when it does not.
@@ -173,24 +190,42 @@ public final class SegmentedContent {
         return introduced;
     }
 
-    /** Each continuing sentence and the unit before it; a blank line or a heading ends a paragraph. */
+    /**
+     * Each continuing or back-pointing sentence and the unit before it; a blank line or a heading
+     * ends a paragraph. A paragraph that opens by pointing back ("Trong đoạn trên, ...") right
+     * after a code block, formula or table depends on that block.
+     */
     private static Map<String, String> continuations(List<Line> lines) {
         Map<String, String> continues = new HashMap<>();
         String previous = null;
+        boolean previousIsBlock = false;
+        String blockAbove = null;
         for (Line line : lines) {
             if (line instanceof Structure structure) {
+                if (structure.headingLevel() > 0) {
+                    blockAbove = null;
+                } else if (structure.rowIds().isEmpty() && previous != null) {
+                    blockAbove = previousIsBlock ? previous : null;
+                }
                 if (structure.rowIds().isEmpty()) {
                     previous = null;
                 }
             } else if (line instanceof Block block) {
                 previous = block.unit().id();
+                previousIsBlock = true;
+                blockAbove = null;
             } else {
                 for (VerificationUnit unit : ((Prose) line).units()) {
                     String text = Normalizer.normalize(unit.text(), Normalizer.Form.NFC);
-                    if (previous != null && CONTINUATION.matcher(text).find()) {
+                    boolean pointsBack = BACK_REFERENCE.matcher(text).find();
+                    if (previous != null && (pointsBack || CONTINUATION.matcher(text).find())) {
                         continues.put(unit.id(), previous);
+                    } else if (previous == null && blockAbove != null && pointsBack) {
+                        continues.put(unit.id(), blockAbove);
                     }
                     previous = unit.id();
+                    previousIsBlock = false;
+                    blockAbove = null;
                 }
             }
         }

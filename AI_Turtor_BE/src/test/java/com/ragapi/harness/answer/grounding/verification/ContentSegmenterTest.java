@@ -175,6 +175,57 @@ class ContentSegmenterTest {
         assertThat(content.withDependents(Set.of("C3"))).containsExactly("C3");
     }
 
+    /** A JSP lesson split "`<%= ... %>`" at its "..." and could deliver "`<%= ..." cut open. */
+    @Test
+    void aSentenceNeverEndsInsideInlineCode() {
+        SegmentedContent content = new ContentSegmenter().lesson("""
+                - **Expression** (`<%= ... %>`) để chèn giá trị Java vào HTML.
+                - **Declaration** (`<%! ... %>`) khai báo biến. Dùng ``a `b`. C`` khi cần.
+                Dấu ` chưa đóng. Câu sau.""");
+
+        assertThat(texts(content)).containsExactly(
+                "**Expression** (`<%= ... %>`) để chèn giá trị Java vào HTML.",
+                "**Declaration** (`<%! ... %>`) khai báo biến.",
+                "Dùng ``a `b`. C`` khi cần.",
+                "Dấu ` chưa đóng.",
+                "Câu sau.");
+        assertThat(content.without(Set.of("C1", "C4", "C5")))
+                .isEqualTo("- **Declaration** (`<%! ... %>`) khai báo biến. Dùng ``a `b`. C`` khi cần.");
+    }
+
+    /** A JSP lesson opened with "Nhờ cơ chế này, ..." after the sentences it points at were removed. */
+    @Test
+    void aSentencePointingBackGoesWithTheSentenceItPointsAt() {
+        SegmentedContent content = new ContentSegmenter().lesson("""
+                JSP là công nghệ phía máy chủ. Khi có yêu cầu, máy chủ chuyển JSP thành servlet. Nhờ cơ chế này, nội dung thay đổi theo dữ liệu. Nó chạy trong web container.
+                Servlet chạy trên Tomcat. Trong trường hợp này, Tomcat là web container.""");
+
+        assertThat(content.withDependents(Set.of("C1"))).containsExactly("C1");
+        assertThat(content.withDependents(Set.of("C2"))).containsExactlyInAnyOrder("C2", "C3", "C4");
+        // "chạy trên Tomcat" is a preposition, not a reference to the sentence before it.
+        assertThat(content.withDependents(Set.of("C4"))).containsExactly("C4");
+        assertThat(content.withDependents(Set.of("C5"))).containsExactlyInAnyOrder("C5", "C6");
+    }
+
+    @Test
+    void aParagraphExplainingTheCodeAboveGoesWithTheCode() {
+        SegmentedContent content = new ContentSegmenter().lesson("""
+                Ví dụ:
+
+                ```jsp
+                <p><%= new java.util.Date() %></p>
+                ```
+
+                Trong đoạn trên, expression chèn thời gian hiện tại.
+
+                Trang JSP được dịch thành servlet.""");
+
+        assertThat(content.withDependents(Set.of("C2"))).containsExactlyInAnyOrder("C1", "C2", "C3");
+        assertThat(content.withDependents(Set.of("C1"))).containsExactly("C1");
+        assertThat(content.without(content.withDependents(Set.of("C2"))))
+                .isEqualTo("Trang JSP được dịch thành servlet.");
+    }
+
     @Test
     void numbersAndCodeLikeNamesAreSpecificButExerciseLayoutIsNot() {
         ContentSegmenter segmenter = new ContentSegmenter();

@@ -344,3 +344,16 @@ Nhánh `fix/phase3-grounded-generation`, gốc `1d129b98` (WP A). Mỗi lát m�
 - Test: thêm 5 (`chat_bubble_answer_status_test.dart`). Toàn bộ Flutter: 294 qua, 1 lỗi. Test lỗi là `ai_markdown_body_test.dart: horizontal rules do not paint black separator lines`, và nó cũng lỗi trên `HEAD` khi chưa có thay đổi B6 (đã chạy riêng trong một worktree tạm), nên là lỗi có từ trước. `dart analyze` trên các file đã đổi: 5 mục mức info, đều có từ trước. `flutter analyze` bị crash khi đọc thông điệp JSON qua LSP, nhiều khả năng do đường dẫn có ký tự tiếng Việt. `dart format`: không đổi file nào. Chưa chạy trên máy ảo hay thiết bị thật.
 
 **WP B xong (2026-12-12).** Sáu commit cục bộ trên `fix/phase3-grounded-generation`, chưa push. Không gọi API thật, không đánh giá thật, chưa xem giao diện trên trình duyệt hay thiết bị.
+
+## WP C (thứ tự worker, quiz, học chuyên sâu, token)
+
+**C0. Hai lỗi tách đơn vị kiểm chứng, tìm ra từ trace `32217437…` (2026-12-12):**
+- Bối cảnh: lượt "Tôi muốn tìm hiểu về Bài 4: Dùng JSP để hiển thị nội dung" chạy trên container build lúc 20:17 ngày 11/12, tức là code trước WP A (bộ kiểm chứng cũ trả về 8 chữ đầu của tối đa 8 câu, không kiểm tra code). Bài giao cho sinh viên mở đầu bằng "Nhờ cơ chế này, …" vì hai câu trước nó bị xoá. Chạy bộ tách câu của WP A offline trên đúng bài đó thấy hai lỗi vẫn còn:
+  - `ContentSegmenter.lineOf` tách câu ở dấu `...` bên trong code inline: `` (`<%= ... %>`) `` thành hai đơn vị. Bỏ một mảnh sẽ giao "`<%= ..." (code bị cắt hở), hoặc đổi `<%! ... %>` thành `<%! %>`.
+  - `SegmentedContent.continuations` chỉ nối câu mở đầu bằng từ nối ("Vì vậy", "Do đó", "nhờ đó"…). Câu chỉ ngược ("Nhờ cơ chế này, …", "Trong đoạn trên, …", "Nó …") vẫn ở lại khi câu nó chỉ tới bị xoá.
+- Sửa:
+  - `ContentSegmenter.sentences`: tìm điểm kết câu trên bản đã che nội dung code inline (cùng độ dài), rồi cắt bản gốc. Code inline mở bằng một dãy dấu backtick và đóng ở dãy cùng độ dài; dãy không đóng là chữ thường.
+  - `SegmentedContent.BACK_REFERENCE`: đại từ chủ ngữ ("Nó", "Chúng", "It", "This"…), hoặc trước dấu phẩy đầu tiên có "này", "đó", "ấy", hoặc "<đoạn, ví dụ, bảng, mã, bước…> trên". Chữ "trên" đứng một mình ("chạy trên Tomcat") không tính. Câu như vậy bị xoá cùng câu ngay trước nó trong cùng đoạn. Nếu nó mở đầu một đoạn ngay sau một khối code, công thức hay bảng, nó bị xoá cùng khối đó.
+  - `GroundingPromptRules.POLICY_REVISION` 4 → 5, để câu trả lời đã kiểm chứng theo cách tách cũ không được dùng lại từ cache.
+- Test: `ContentSegmenterTest` thêm 3, `GroundingReviewTest` thêm 1 (bài JSP rút gọn: bỏ C1, C2 thì "Nhờ cơ chế này" cũng bị bỏ, hai gạch đầu dòng có `<%= ... %>` còn nguyên).
+- Giới hạn: câu nhắc lại ví dụ bằng tên ("Khi người dùng truy cập `hello.jsp`, …") không có từ chỉ ngược nên vẫn phụ thuộc vào việc bộ kiểm chứng tự đánh U. Việc bộ kiểm chứng xoá nhầm câu có trong tài liệu (câu định nghĩa JSP trong trace này) phụ thuộc mô hình, phải đo ở WP D.

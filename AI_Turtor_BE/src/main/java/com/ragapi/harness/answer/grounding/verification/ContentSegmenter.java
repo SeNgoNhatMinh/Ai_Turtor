@@ -7,6 +7,7 @@ import com.ragapi.harness.answer.grounding.verification.SegmentedContent.Structu
 import com.ragapi.harness.answer.grounding.verification.VerificationUnit.Kind;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -115,12 +116,78 @@ public final class ContentSegmenter {
             return new Structure(line, 0, List.of());
         }
         List<VerificationUnit> sentences = new ArrayList<>();
-        for (String sentence : SENTENCE_END.split(body)) {
+        for (String sentence : sentences(body)) {
             if (!sentence.isBlank()) {
                 sentences.add(unit(Kind.STATEMENT, sentence, null));
             }
         }
         return new Prose(prefix, LIST_ITEM.matcher(line).find(), sentences);
+    }
+
+    /**
+     * The sentences of one line. A sentence never ends inside inline code: "(`<%= ... %>`)" once
+     * became two units, and removing one of them left "`<%= ..." with its code span cut open.
+     */
+    static List<String> sentences(String body) {
+        String masked = maskInlineCode(body);
+        List<String> sentences = new ArrayList<>();
+        Matcher end = SENTENCE_END.matcher(masked);
+        int start = 0;
+        while (end.find()) {
+            sentences.add(body.substring(start, end.start()));
+            start = end.end();
+        }
+        sentences.add(body.substring(start));
+        return sentences;
+    }
+
+    /**
+     * The text with everything inside each inline code span replaced by letters, keeping its
+     * length, so no sentence end is found there. A span opens with a run of backticks and closes at
+     * the next run of the same length; an unclosed run is plain text.
+     */
+    private static String maskInlineCode(String text) {
+        char[] masked = text.toCharArray();
+        int index = 0;
+        while (index < text.length()) {
+            if (text.charAt(index) != '`') {
+                index++;
+                continue;
+            }
+            int length = backtickRun(text, index);
+            int close = closingRun(text, index + length, length);
+            if (close < 0) {
+                index += length;
+                continue;
+            }
+            Arrays.fill(masked, index + length, close, 'x');
+            index = close + length;
+        }
+        return new String(masked);
+    }
+
+    private static int backtickRun(String text, int from) {
+        int end = from;
+        while (end < text.length() && text.charAt(end) == '`') {
+            end++;
+        }
+        return end - from;
+    }
+
+    private static int closingRun(String text, int from, int length) {
+        int index = from;
+        while (index < text.length()) {
+            if (text.charAt(index) == '`') {
+                int run = backtickRun(text, index);
+                if (run == length) {
+                    return index;
+                }
+                index += run;
+            } else {
+                index++;
+            }
+        }
+        return -1;
     }
 
     /** A fenced block up to its closing fence, or to the end when it is never closed. */
