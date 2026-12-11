@@ -47,6 +47,14 @@ const navigationItems = [
     icon: ClipboardList,
   },
   {
+    key: 'student-learning-statistics',
+    workspace: 'student',
+    group: 'Học tập',
+    label: 'Thống kê học tập',
+    description: 'Câu đã hỏi, câu trả lời đúng sai và tỉ lệ đúng theo từng môn.',
+    icon: BarChart3,
+  },
+  {
     key: 'student-escalation',
     workspace: 'student',
     group: 'Hỗ trợ',
@@ -90,12 +98,12 @@ const navigationItems = [
     icon: BrainCircuit,
   },
   {
-    key: 'teacher-subject-groups',
+    key: 'teacher-course-statistics',
     workspace: 'teacher',
     allowedAccountRoles: [ACCOUNT_ROLES.TEACHER],
     group: 'Giảng dạy',
-    label: 'Thống kê nhóm môn',
-    description: 'Quản lý nhóm môn, xem lượt học, số người học và số học sinh theo mức hỗ trợ.',
+    label: 'Thống kê theo môn',
+    description: 'Mỗi môn: bao nhiêu sinh viên hỏi, trả lời đúng hay sai, tỉ lệ đúng.',
     icon: BarChart3,
   },
   {
@@ -135,12 +143,12 @@ const navigationItems = [
     icon: Database,
   },
   {
-    key: 'senior-subject-groups',
+    key: 'senior-course-statistics',
     workspace: 'senior',
     allowedAccountRoles: [ACCOUNT_ROLES.SENIOR_MENTOR],
     group: 'Thống kê',
-    label: 'Thống kê nhóm môn',
-    description: 'Quản lý nhóm môn, xem lượt học, số người học và số học sinh theo mức hỗ trợ.',
+    label: 'Thống kê theo môn',
+    description: 'Mỗi môn: bao nhiêu sinh viên hỏi, trả lời đúng hay sai, tỉ lệ đúng.',
     icon: BarChart3,
   },
   {
@@ -297,12 +305,12 @@ const navigationItems = [
     ],
   },
   {
-    key: 'admin-subject-groups',
+    key: 'admin-learning-statistics',
     workspace: 'admin',
     allowedAccountRoles: [ACCOUNT_ROLES.ADMIN],
     group: 'Hệ thống',
-    label: 'Thống kê nhóm môn',
-    description: 'Quản lý nhóm môn, xem lượt học, số người học và số học sinh theo mức hỗ trợ.',
+    label: 'Thống kê học tập',
+    description: 'Thống kê theo môn, sinh viên, giảng viên và Senior Mentor.',
     icon: BarChart3,
   },
   {
@@ -342,7 +350,7 @@ export const getNavigationForRole = (role) => {
     && (!item.allowedAccountRoles || item.allowedAccountRoles.includes(accountRole))
   ));
   if (workspace === 'senior') {
-    const order = { 'senior-review': 0, 'senior-answer-cache': 1, 'senior-v2': 2, 'senior-subject-groups': 3 };
+    const order = { 'senior-review': 0, 'senior-answer-cache': 1, 'senior-v2': 2, 'senior-course-statistics': 3 };
     return items.sort((left, right) => (order[left.key] ?? 99) - (order[right.key] ?? 99));
   }
   return items;

@@ -14,7 +14,7 @@ const adminPages = {
   'admin-answer-cache': lazy(() => import('../../features/admin/answer-cache/AdminAnswerCachePage')),
   'admin-reindex': lazy(() => import('../../features/admin/reindex/AdminReindexPage')),
   'admin-feedback': lazy(() => import('../../features/feedback/AdminFeedbackPage')),
-  'admin-subject-groups': lazy(() => import('../../features/subject-groups/SubjectGroupsPage')),
+  'admin-learning-statistics': lazy(() => import('../../features/learning-statistics/AdminLearningStatisticsPage')),
   'admin-indexed-notes': lazy(() => import('../../features/admin/indexed-teaching-notes/AdminIndexedTeachingNotesPage')),
 };
 

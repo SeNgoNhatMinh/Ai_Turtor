@@ -9,6 +9,7 @@ const studentPages = {
   'student-quizzes': lazy(() => import('../../features/student/quizzes/PracticeQuizzesPage')),
   'student-escalation': lazy(() => import('../../features/student/mentor-review/MentorReviewPage')),
   'student-feedback': lazy(() => import('../../features/feedback/StudentFeedbackPage')),
+  'student-learning-statistics': lazy(() => import('../../features/learning-statistics/StudentLearningStatisticsPage')),
 };
 
 function StudentPageFallback() {
