@@ -194,7 +194,7 @@ export default function CourseStatisticsPanel({ range, rows, loading, error }) {
         dataSource={rows}
         pagination={{ pageSize: 10, hideOnSinglePage: true }}
         scroll={{ x: 1150 }}
-        locale={{ emptyText: 'Chưa có môn nào. Giảng viên chỉ thấy môn có lớp mình dạy.' }}
+        locale={{ emptyText: 'Chưa có môn nào.' }}
         onRow={(row) => ({ onDoubleClick: () => setDetailCourseId(row.courseId) })}
       />
       <CourseDetailDrawer key={detailCourseId} courseId={detailCourseId} range={range} onClose={() => setDetailCourseId('')} />

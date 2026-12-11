@@ -6,7 +6,6 @@ const seniorPages = {
   'senior-review': lazy(() => import('../../features/senior/review/SeniorReviewPage')),
   'senior-v2': lazy(() => import('../../features/senior/expert-training/SeniorExpertTrainingPage')),
   'senior-answer-cache': lazy(() => import('../../features/senior/answer-cache/SeniorAnswerCachePage')),
-  'senior-course-statistics': lazy(() => import('../../features/learning-statistics/CourseStatisticsPage')),
 };
 
 function SeniorPageFallback() {

@@ -15,13 +15,8 @@ function query(params = {}) {
 
 const get = (path, params, options = {}) => request(`${BASE}${path}${query(params)}`, { signal: options.signal });
 
-/**
- * Read-only learning statistics.
- * me: any user about themselves. courses: Teacher (own classes), Senior, Admin.
- * overview, students, teachers, seniors: Admin.
- */
+/** Read-only learning statistics for the Admin statistics page (ADMIN only). */
 export const learningStatisticsApi = {
-  me: (range = {}, options) => get('/me', range, options),
   overview: (range = {}, options) => get('/overview', range, options),
   async courses(range = {}, options) {
     return asArray(await get('/courses', range, options), 'courses');

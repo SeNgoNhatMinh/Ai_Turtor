@@ -47,14 +47,6 @@ const navigationItems = [
     icon: ClipboardList,
   },
   {
-    key: 'student-learning-statistics',
-    workspace: 'student',
-    group: 'Học tập',
-    label: 'Thống kê học tập',
-    description: 'Câu đã hỏi, câu trả lời đúng sai và tỉ lệ đúng theo từng môn.',
-    icon: BarChart3,
-  },
-  {
     key: 'student-escalation',
     workspace: 'student',
     group: 'Hỗ trợ',
@@ -98,15 +90,6 @@ const navigationItems = [
     icon: BrainCircuit,
   },
   {
-    key: 'teacher-course-statistics',
-    workspace: 'teacher',
-    allowedAccountRoles: [ACCOUNT_ROLES.TEACHER],
-    group: 'Giảng dạy',
-    label: 'Thống kê theo môn',
-    description: 'Mỗi môn: bao nhiêu sinh viên hỏi, trả lời đúng hay sai, tỉ lệ đúng.',
-    icon: BarChart3,
-  },
-  {
     key: 'teacher-expert-training',
     workspace: 'teacher',
     allowedAccountRoles: [ACCOUNT_ROLES.TEACHER],
@@ -141,15 +124,6 @@ const navigationItems = [
     label: 'Cache chương trong RAM',
     description: 'Xem đoạn chương đã index được giữ trong RAM để trả lời đúng bài.',
     icon: Database,
-  },
-  {
-    key: 'senior-course-statistics',
-    workspace: 'senior',
-    allowedAccountRoles: [ACCOUNT_ROLES.SENIOR_MENTOR],
-    group: 'Thống kê',
-    label: 'Thống kê theo môn',
-    description: 'Mỗi môn: bao nhiêu sinh viên hỏi, trả lời đúng hay sai, tỉ lệ đúng.',
-    icon: BarChart3,
   },
   {
     key: 'admin-dashboard',
@@ -350,7 +324,7 @@ export const getNavigationForRole = (role) => {
     && (!item.allowedAccountRoles || item.allowedAccountRoles.includes(accountRole))
   ));
   if (workspace === 'senior') {
-    const order = { 'senior-review': 0, 'senior-answer-cache': 1, 'senior-v2': 2, 'senior-course-statistics': 3 };
+    const order = { 'senior-review': 0, 'senior-answer-cache': 1, 'senior-v2': 2 };
     return items.sort((left, right) => (order[left.key] ?? 99) - (order[right.key] ?? 99));
   }
   return items;

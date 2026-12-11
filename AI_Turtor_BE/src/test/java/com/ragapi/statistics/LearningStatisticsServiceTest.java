@@ -20,7 +20,6 @@ import com.ragapi.statistics.StatisticsModels.CourseRow;
 import com.ragapi.statistics.StatisticsModels.StudentDetail;
 import com.ragapi.statistics.StatisticsModels.StudentRow;
 import com.ragapi.statistics.StatisticsModels.TeacherRow;
-import com.ragapi.statistics.StatisticsModels.Viewer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -57,9 +56,6 @@ import static org.mockito.Mockito.when;
  * A also asks 1 question in DBI202 on day 6.
  */
 class LearningStatisticsServiceTest {
-
-    private static final Viewer ADMIN = new Viewer("admin-1", "ADMIN", true);
-    private static final Viewer TEACHER = new Viewer("teacher-1", "TEACHER", false);
 
     private StatisticsDataReader reader;
     private ClassSectionRepository classSectionRepository;
@@ -141,7 +137,7 @@ class LearningStatisticsServiceTest {
 
     @Test
     void adminCourseDetailCountsQuestionsAnswersRateAndLevels() {
-        CourseDetail detail = service.courseDetail(ADMIN, "PRF192", null, null, null);
+        CourseDetail detail = service.courseDetail("PRF192", null, null, null);
         var totals = detail.course().totals();
 
         assertEquals(4, totals.studentCount());
@@ -166,22 +162,20 @@ class LearningStatisticsServiceTest {
     }
 
     @Test
-    void teacherSeesOnlyOwnClasses() {
-        CourseDetail detail = service.courseDetail(TEACHER, "PRF192", null, null, null);
+    void classFilterKeepsOnlyThatClass() {
+        CourseDetail detail = service.courseDetail("PRF192", "SE01", null, null);
 
-        assertEquals(List.of("SE01"), detail.classIds());
+        assertEquals("SE01", detail.classId());
+        assertEquals(List.of("SE01", "SE02"), detail.classIds());     // filter still offers every class
         assertEquals(3, detail.course().totals().studentCount());      // A, B, D
-        assertEquals(4, detail.course().totals().answeredCount());     // C excluded
+        assertEquals(4, detail.course().totals().answeredCount());     // C (SE02) excluded
         assertEquals(50.0, detail.course().totals().correctRate());
-        assertThrows(SecurityException.class, () -> service.courseDetail(TEACHER, "PRF192", "SE02", null, null));
-        assertThrows(SecurityException.class,
-                () -> service.courseDetail(new Viewer("nobody", "TEACHER", false), "PRF192", null, null, null));
-        assertEquals(List.of("PRF192"), service.courses(TEACHER, null, null).stream().map(CourseRow::courseId).toList());
+        assertEquals(List.of("A", "B", "D"), detail.students().stream().map(StudentRow::studentId).sorted().toList());
     }
 
     @Test
     void adminCourseListHasEveryCourse() {
-        List<CourseRow> rows = service.courses(ADMIN, null, null);
+        List<CourseRow> rows = service.courses(null, null);
 
         assertEquals(List.of("DBI202", "PRF192"), rows.stream().map(CourseRow::courseId).toList());
         assertEquals(1, rows.get(0).totals().questionCount());   // A asked once in DBI202
@@ -191,13 +185,13 @@ class LearningStatisticsServiceTest {
 
     @Test
     void dateRangeFilters() {
-        CourseDetail detail = service.courseDetail(ADMIN, "PRF192", null, LocalDate.of(2026, 12, 2), LocalDate.of(2026, 12, 3));
+        CourseDetail detail = service.courseDetail("PRF192", null, LocalDate.of(2026, 12, 2), LocalDate.of(2026, 12, 3));
 
         assertEquals(2, detail.course().totals().questionCount());
         assertEquals(2, detail.course().totals().answeredCount());
         assertEquals(50.0, detail.course().totals().correctRate());
         assertThrows(IllegalArgumentException.class,
-                () -> service.courses(ADMIN, LocalDate.of(2026, 12, 3), LocalDate.of(2026, 12, 2)));
+                () -> service.courses(LocalDate.of(2026, 12, 3), LocalDate.of(2026, 12, 2)));
     }
 
     @Test

@@ -11,13 +11,6 @@ public final class StatisticsModels {
     private StatisticsModels() {
     }
 
-    /** Who is asking. fullAccess = Senior Mentor or Admin. */
-    public record Viewer(String userId, String role, boolean fullAccess) {
-        public boolean isAdmin() {
-            return "ADMIN".equals(role);
-        }
-    }
-
     /**
      * Learning totals of a group of students.
      * correctRate = correct / answered in percent (one decimal), null when nothing was answered.

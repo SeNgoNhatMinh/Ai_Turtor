@@ -22,7 +22,6 @@ import com.ragapi.statistics.StatisticsModels.StudentCourseRow;
 import com.ragapi.statistics.StatisticsModels.StudentDetail;
 import com.ragapi.statistics.StatisticsModels.StudentRow;
 import com.ragapi.statistics.StatisticsModels.TeacherRow;
-import com.ragapi.statistics.StatisticsModels.Viewer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -49,10 +48,8 @@ import static com.ragapi.statistics.ActivityIndex.isBlank;
 import static com.ragapi.statistics.ActivityIndex.rate;
 
 /**
- * Learning statistics for the Student, Teacher, Senior Mentor and Admin pages.
- * Read-only: it changes no data. Access rules are applied by the controller and,
- * for teachers, inside {@link #courses} and {@link #courseDetail}: a teacher sees
- * only students enrolled in the classes the teacher teaches.
+ * Learning statistics for the Admin statistics page. Read-only: it changes no data.
+ * Only Admin can call it (checked in LearningStatisticsController).
  */
 @Service
 @RequiredArgsConstructor
@@ -95,15 +92,11 @@ public class LearningStatisticsService {
 
     // --------------------------------------------------------------- Courses
 
-    /** One row per course the viewer can see. */
-    public List<CourseRow> courses(Viewer viewer, LocalDate from, LocalDate to) {
+    /** One row per course. */
+    public List<CourseRow> courses(LocalDate from, LocalDate to) {
         checkRange(from, to);
-        Map<String, Set<String>> taught = viewer.fullAccess() ? null : taughtClassesByCourse(viewer.userId());
-        Collection<String> courseIds = taught == null ? null : taught.keySet();
-        if (courseIds != null && courseIds.isEmpty()) return List.of();
-
-        ActivityIndex index = ActivityIndex.load(reader, courseIds, from, to);
-        Map<String, List<CourseEnrollment>> enrollmentsByCourse = reader.enrollments(courseIds, null).stream()
+        ActivityIndex index = ActivityIndex.load(reader, null, from, to);
+        Map<String, List<CourseEnrollment>> enrollmentsByCourse = reader.enrollments(null, null).stream()
                 .filter(enrollment -> !isBlank(enrollment.getStudentId()))
                 .collect(Collectors.groupingBy(CourseEnrollment::getCourseId));
         Map<String, Long> classCount = classSectionRepository.findAll().stream()
@@ -113,41 +106,26 @@ public class LearningStatisticsService {
         List<CourseRow> rows = new ArrayList<>();
         for (Course course : courseRepository.findAll()) {
             String courseId = course.getCourseId();
-            if (isBlank(courseId) || (taught != null && !taught.containsKey(courseId))) continue;
-            Set<String> classes = taught == null ? null : taught.get(courseId);
+            if (isBlank(courseId)) continue;
             Map<String, CourseEnrollment> enrolled =
-                    enrolledInScope(enrollmentsByCourse.getOrDefault(courseId, List.of()), classes);
+                    enrolledInScope(enrollmentsByCourse.getOrDefault(courseId, List.of()), null);
             TotalsBuilder totals = new TotalsBuilder();
-            scopedStudents(index, courseId, enrolled, classes == null)
+            scopedStudents(index, courseId, enrolled, true)
                     .forEach(studentId -> totals.add(studentId, index.get(studentId, courseId)));
-            long classTotal = classes == null ? classCount.getOrDefault(courseId, 0L) : classes.size();
-            rows.add(new CourseRow(courseId, course.getCourseName(), classTotal, totals.build()));
+            rows.add(new CourseRow(courseId, course.getCourseName(), classCount.getOrDefault(courseId, 0L), totals.build()));
         }
         rows.sort(Comparator.comparing(CourseRow::courseId));
         return rows;
     }
 
     /** One course with one row per student. classId is optional. */
-    public CourseDetail courseDetail(Viewer viewer, String courseId, String classId, LocalDate from, LocalDate to) {
+    public CourseDetail courseDetail(String courseId, String classId, LocalDate from, LocalDate to) {
         checkRange(from, to);
         Course course = courseRepository.findByCourseId(trim(courseId))
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy môn học: " + courseId));
         String safeCourse = course.getCourseId();
-        Set<String> taught = null;
-        if (!viewer.fullAccess()) {
-            taught = taughtClassesByCourse(viewer.userId()).get(safeCourse);
-            if (taught == null || taught.isEmpty()) {
-                throw new SecurityException("Bạn không dạy lớp nào của môn này");
-            }
-        }
         String safeClass = trim(classId);
-        Set<String> classes = taught;
-        if (safeClass != null) {
-            if (taught != null && !taught.contains(safeClass)) {
-                throw new SecurityException("Bạn không dạy lớp " + safeClass);
-            }
-            classes = Set.of(safeClass);
-        }
+        Set<String> classes = safeClass == null ? null : Set.of(safeClass);
 
         ActivityIndex index = ActivityIndex.load(reader, List.of(safeCourse), from, to);
         List<CourseEnrollment> allEnrollments = reader.enrollments(List.of(safeCourse), null).stream()
@@ -167,11 +145,9 @@ public class LearningStatisticsService {
                     enrollment == null ? null : enrollment.getClassId(), 1, counter));
         }
         rows.sort(byActivityThenCode());
-        List<String> classIds = taught != null
-                ? new ArrayList<>(new TreeSet<>(taught))
-                : allEnrollments.stream().map(CourseEnrollment::getClassId).filter(id -> !isBlank(id))
-                        .collect(Collectors.toCollection(TreeSet::new)).stream().toList();
-        long classCount = classes != null ? classes.size() : classSectionRepository.findByCourseId(safeCourse).size();
+        List<String> classIds = allEnrollments.stream().map(CourseEnrollment::getClassId).filter(id -> !isBlank(id))
+                .collect(Collectors.toCollection(TreeSet::new)).stream().toList();
+        long classCount = classes != null ? 1 : classSectionRepository.findByCourseId(safeCourse).size();
         return new CourseDetail(new Range(from, to),
                 new CourseRow(safeCourse, course.getCourseName(), classCount, totals.build()),
                 safeClass, classIds, rows);
@@ -323,17 +299,6 @@ public class LearningStatisticsService {
     }
 
     // --------------------------------------------------------------- Helpers
-
-    private Map<String, Set<String>> taughtClassesByCourse(String teacherId) {
-        Map<String, Set<String>> result = new HashMap<>();
-        if (isBlank(teacherId)) return result;
-        for (ClassSection section : classSectionRepository.findByTeacherId(teacherId)) {
-            if (!isBlank(section.getCourseId()) && !isBlank(section.getClassId())) {
-                result.computeIfAbsent(section.getCourseId(), key -> new LinkedHashSet<>()).add(section.getClassId());
-            }
-        }
-        return result;
-    }
 
     /** classes == null means every class. */
     private static Map<String, CourseEnrollment> enrolledInScope(List<CourseEnrollment> enrollments, Set<String> classes) {
