@@ -13,6 +13,7 @@ import java.util.Objects;
 import org.slf4j.MDC;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
@@ -43,6 +44,10 @@ public class AiWorkerOrchestrator {
         this.generationGate = generationGate;
     }
 
+    public void checkCancellation() {
+        if (generationGate != null) generationGate.checkpoint();
+    }
+
     public <T> Map<String, AiWorkerResult<T>> executeParallel(
             Map<String, ? extends Supplier<T>> workers,
             Duration timeout
@@ -55,6 +60,7 @@ public class AiWorkerOrchestrator {
 
         Map<String, CompletableFuture<AiWorkerResult<T>>> futures = new LinkedHashMap<>();
         for (Map.Entry<String, ? extends Supplier<T>> entry : workers.entrySet()) {
+            checkCancellation();
             String workerName = entry.getKey();
             Supplier<T> task = entry.getValue();
             long started = System.nanoTime();
@@ -67,7 +73,7 @@ public class AiWorkerOrchestrator {
                         .supplyAsync(() -> {
                             if (context != null) MDC.setContextMap(context);
                             try {
-                                if (generationGate != null) generationGate.checkpoint();
+                                checkCancellation();
                                 return task.get();
                             } finally {
                                 MDC.clear();
@@ -81,6 +87,11 @@ public class AiWorkerOrchestrator {
                                 return AiWorkerResult.success(value, elapsedMs);
                             }
                             Throwable cause = unwrap(failure);
+                            if (cause instanceof ChatGenerationGate.GenerationCancelledException cancelled) {
+                                traceService.record(traceId, workerName, displayName(workerName), stageName(workerName),
+                                        "CANCELLED", null, elapsedMs, "Generation cancelled");
+                                throw cancelled;
+                            }
                             if (cause instanceof TimeoutException) {
                                 log.warn("AI worker {} timed out after {} ms", workerName, elapsedMs);
                                 traceService.record(traceId, workerName, displayName(workerName), stageName(workerName), "TIMED_OUT", null, elapsedMs, "Worker timed out");
@@ -101,7 +112,12 @@ public class AiWorkerOrchestrator {
         }
 
         Map<String, AiWorkerResult<T>> results = new LinkedHashMap<>();
-        futures.forEach((name, future) -> results.put(name, future.join()));
+        try {
+            futures.forEach((name, future) -> results.put(name, future.join()));
+        } catch (CancellationException cancelled) {
+            checkCancellation();
+            throw cancelled;
+        }
         return results;
     }
 
@@ -110,6 +126,7 @@ public class AiWorkerOrchestrator {
             case "worker-1" -> "Worker 1 · Answer Generator";
             case "worker-2" -> "Worker 2 · Quiz Generator";
             case "worker-3" -> "Worker 3 · Deep Study Titles";
+            case "guided-practice" -> "Guided practice";
             default -> workerId;
         };
     }
@@ -119,6 +136,7 @@ public class AiWorkerOrchestrator {
             case "worker-1" -> "GENERATE_ANSWER";
             case "worker-2" -> "GENERATE_QUIZ";
             case "worker-3" -> "GENERATE_DEEP_STUDY";
+            case "guided-practice" -> "GENERATE_GUIDED_PRACTICE";
             default -> "WORKER_TASK";
         };
     }

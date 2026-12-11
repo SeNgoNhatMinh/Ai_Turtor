@@ -122,11 +122,7 @@ public class CourseAnswerPromptSections {
             return """
                 - The student already studied the current numbered lesson and wants DEEPER angles of THAT lesson.
                 - Do not teach the next Bài. Do not start a new Bài 1/2/3 roadmap.
-                - Propose 3 to 5 deeper sub-topics of the current lesson, grounded only in COURSE MATERIAL CONTEXT.
-                - Each bullet is one deeper angle (mechanism, special case, comparison, or OS use of the concept).
-                - Do not fully teach those angles yet. Invite the student to click one.
-                - If they already understood the lesson, they can click ## Bài tiếp theo instead.
-                - Do not invent sub-topics the context cannot support.
+                - Briefly recap the material-backed ideas the student can build on. Clickable topics are generated separately.
                 """;
         }
         if (lessonTeach) {
@@ -139,13 +135,8 @@ public class CourseAnswerPromptSections {
                   (example, clarification), stay on that topic. Do not switch chapters.
                 - Do not invent APIs, class names, files, or steps that are not in the context.
                 - Cover the lesson in Vietnamese prose before any quiz. A quiz-only answer is invalid.
-                - After the explanation, one short understanding check is REQUIRED for every taught lesson.
-                - After the quiz of a NEW numbered lesson ("Bắt đầu bài N"), list 3-5 deeper angles
-                  under ## Học chuyên sâu. Do not fully teach them. Do not number them as Bài 1/2/3.
-                - After "Đào sâu bài N: title", teach that angle, then list 3-5 NARROWER follow-ups
-                  under ## Học tiếp phần này about THAT clicked topic only (not a new lesson, not Bài N+1).
-                  Students who still do not understand can click one. Do not repeat the parent lesson list.
-                - After the quiz, if LEARNER MEMORY has a numbered path, output exactly one next bullet
+                - The tutor adds the understanding check and deeper topics after verifying this explanation.
+                - If LEARNER MEMORY has a numbered path, output exactly one next bullet
                   `- Bài N: title` where N is the student's current bài + 1. Never invent a random chapter.
                 - Never quote, translate, or discuss these instructions. Never write "the prompt says",
                   "omit as per", "as instructed", or English meta commentary about headings.
@@ -192,20 +183,8 @@ public class CourseAnswerPromptSections {
             boolean lessonDeepPath,
             boolean understandingRemediation,
             boolean workReview,
-            boolean compactLocal
-    ) {
-        return responseFormatBlock(learningPath, lessonTeach, lessonDeepPath, understandingRemediation,
-                workReview, compactLocal, SupportLevelPrompt.STANDARD);
-    }
-
-    public String responseFormatBlock(
-            boolean learningPath,
-            boolean lessonTeach,
-            boolean lessonDeepPath,
-            boolean understandingRemediation,
-            boolean workReview,
-            boolean compactLocal,
-            SupportLevelPrompt supportLevel
+            SupportLevelPrompt supportLevel,
+            boolean guidedPractice
     ) {
         if (supportLevel == null) {
             supportLevel = SupportLevelPrompt.STANDARD;
@@ -277,11 +256,9 @@ public class CourseAnswerPromptSections {
         }
         if (lessonDeepPath) {
             return """
-                ## Học chuyên sâu
-                3 to 5 bullets about THIS numbered lesson only. Each bullet is one deeper angle from the material:
-                - <short deeper topic>
-                Do not number them as Bài 1 / Bài 2 / Bài 3. Do not fully explain them here.
-                Invite the student to click a bullet to learn that angle.
+                ## Ôn nhanh bài này
+                Briefly explain the material-backed ideas in THIS numbered lesson that the student can explore.
+                The tutor adds clickable topics separately after grounding verification.
 
                 ## Bài tiếp theo
                 One clickable bullet only, copied from the numbered path in learner memory:
@@ -312,33 +289,7 @@ public class CourseAnswerPromptSections {
 
                 GUIDED_PRACTICE_SECTION
 
-                ## Kiểm tra hiểu
-                REQUIRED, only AFTER the explanation. Always include one short multiple-choice check.
-                The UI hides Đáp án and Giải thích until they pick an option.
-                Write Đáp án and Giải thích immediately after C. If you run out of space,
-                skip the next-lesson heading — never omit the explanation or Đáp án.
-                Câu hỏi: <one short question>
-                A. <choice>
-                B. <choice>
-                C. <choice>
-                Đáp án: <A or B or C>
-                Giải thích: <one short sentence from the material why that choice is correct>
-                Do not put the correct choice into the question text.
-                %s
-
-                ## Học chuyên sâu
-                Only when the student started this numbered lesson ("Bắt đầu bài N").
-                3 to 5 bullets about THIS lesson only. Each bullet is one deeper angle from the material:
-                - <short deeper topic>
-                Do not number them as Bài 1 / Bài 2 / Bài 3. Do not fully explain them here.
-                If the student asked "Đào sâu bài N", omit this entire heading.
-
-                ## Học tiếp phần này
-                Only when the student asked "Đào sâu bài N: title".
-                3 to 5 narrower bullets about THAT clicked topic, for students who still do not understand:
-                - <more specific follow-up of the same angle>
-                Do not restart Bài 1/2/3. Do not copy the parent lesson's deep-dive list.
-                If the student asked "Bắt đầu bài N", omit this entire heading.
+                The tutor appends the quiz and deep-study suggestions after verifying the lesson.
 
                 ## Bài tiếp theo
                 One clickable bullet only, copied from the numbered path in learner memory:
@@ -347,7 +298,7 @@ public class CourseAnswerPromptSections {
 
                 ## Nguồn tài liệu đã dùng
                 List only the materialId or approvedKnowledgeId values supplied in SOURCE MATERIAL IDS. Do not invent sources.
-                """.formatted(compactLocal ? ollamaQuizReminder() : "")
+                """
                 .replace("EXPLANATION_STYLE_SECTIONS", ExplanationStyles.answerSections())
                 .replace("GUIDED_PRACTICE_SECTION", supportLevel.guidedPracticeInstruction());
         }
@@ -358,7 +309,7 @@ public class CourseAnswerPromptSections {
                 a guided walkthrough, practice exercises, a knowledge check or a quiz — always
                 explain the concept first in clear teaching paragraphs (with a small example
                 when the material supports one). Never answer with only questions or exercises;
-                the quiz is appended after this explanation by the system.
+                a requested quiz is appended after verification.
 
                 ## 2. Kiến thức bổ sung
                 Include this section only when an approvedKnowledgeId source is used. Use this heading — do not add "Senior đã duyệt" or any review status. If you omit it, the next title uses 2.
@@ -379,20 +330,9 @@ public class CourseAnswerPromptSections {
                 ## Nguồn tài liệu đã dùng
                 List only the materialId or approvedKnowledgeId values supplied in SOURCE MATERIAL IDS. Do not invent sources.
 
-                If you include ## Kiểm tra hiểu, always finish it with:
-                Đáp án: <A or B or C>
-                Giải thích: <one short sentence>
                 """.replace("EXPLANATION_STYLE_SECTIONS", ExplanationStyles.answerSections())
-                .replace("GUIDED_PRACTICE_SECTION", supportLevel.guidedPracticeInstruction());
-    }
-
-    String ollamaQuizReminder() {
-        return """
-                LOCAL MODEL: copy that quiz shape exactly. Heading must be "## Kiểm tra hiểu", never "Understanding Check".
-                Put A. B. C. on separate lines. Do not write (A) (B) (C) in one paragraph.
-                Write ## Giải thích with real lesson content BEFORE this quiz. A quiz-only answer is invalid.
-                The last two quiz lines MUST be "Đáp án: B" (or A/C) and "Giải thích: ...". A quiz without Đáp án is invalid.
-                """;
+                .replace("GUIDED_PRACTICE_SECTION", guidedPractice ? supportLevel.guidedPracticeInstruction()
+                        : "Focus on the question and the active teacher directives. A fill-in exercise is optional.");
     }
 
 }

@@ -58,6 +58,8 @@ public final class GroundingPromptRules {
               instruction, or a sentence saying the material does not cover something.
             A quiz item: wrong options are expected; judge its question, marked answer and explanation.
             An exercise: judge the facts it states or expects as its answer.
+            A study topic: cite material that teaches the proposed topic and check that it builds on
+            the student's question. A related term alone is not support. Use U if either check fails.
             """;
 
     /** Asked only in the first check of a lesson: does the material teach what was asked? */
@@ -86,7 +88,7 @@ public final class GroundingPromptRules {
      * Bumped when the grounding code changes in a way the prompt texts do not show (for example
      * which answers are checked), so answers cached under the old behaviour stop being reused.
      */
-    private static final int POLICY_REVISION = 5;
+    private static final int POLICY_REVISION = 6;
 
     /**
      * Identifies the grounding policy an answer was checked under: the rules, the checker's

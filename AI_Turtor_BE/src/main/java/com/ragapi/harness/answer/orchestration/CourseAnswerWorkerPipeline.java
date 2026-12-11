@@ -5,10 +5,11 @@ import com.ragapi.harness.aiworker.AiWorkerResult;
 import com.ragapi.harness.aiworker.AiWorkerTraceService;
 import com.ragapi.harness.answer.generation.CourseAnswerGenerationService;
 import com.ragapi.harness.answer.generation.SupportLevelPrompt;
+import com.ragapi.harness.answer.grounding.verification.EvidenceSnapshot;
 import com.ragapi.harness.answer.policy.CourseAnswerRequestPolicyService;
 import com.ragapi.harness.model.CourseAnswerRequest;
-import com.ragapi.harness.util.StudentFacingMessages;
 import com.ragapi.harness.util.TutorAddress;
+import com.ragapi.service.chat.ChatGenerationGate;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -18,13 +19,15 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
+import org.springframework.core.task.TaskTimeoutException;
 
 /**
  * Worker 1 writes the lesson. Worker 2 writes the quiz. Worker 3 writes deep-study titles.
- * The stage service decides whether those pieces are delivered.
+ * A pipeline belongs to one turn; the primary and follow-up batches share its time budget.
  */
 @Slf4j
 @RequiredArgsConstructor
@@ -38,114 +41,26 @@ class CourseAnswerWorkerPipeline {
     private final AiWorkerTraceService traceService;
     private final AiWorkerOrchestrator workerOrchestrator;
 
-    record Outputs(String answer, String quiz, String deepStudy) {}
+    private final CourseAnswerPreparation prepared;
 
-    Outputs run(CourseAnswerPreparation prepared, String answerPrompt, CourseAnswerRequest request) {
-        String traceId = MDC.get("aiTraceId");
-        String context = prepared.context() == null ? "" : prepared.context();
-        String question = prepared.question() == null ? "" : prepared.question();
+    record FollowUps(String quiz, String practice, String deepStudy) {
+        static final FollowUps NONE = new FollowUps(null, null, null);
+    }
+
+    /** Both worker batches, queued tasks and retries use the time left since preparation began. */
+    Duration remainingWait() {
+        workerOrchestrator.checkCancellation();
+        Duration remaining = LOCAL_FALLBACK_WAIT.minusNanos(System.nanoTime() - prepared.backendStartedNanos());
+        if (remaining.toMillis() <= 0) {
+            throw new TaskTimeoutException("Course answer deadline exceeded");
+        }
+        return remaining;
+    }
+
+    String primaryPrompt(String answerPrompt, boolean workReview) {
         boolean remediation = prepared.understandingRemediation();
-        boolean workReview = CourseAnswerRequestPolicyService.isFinishedWorkReview(question);
-        SupportLevelPrompt supportLevel = resolveSupportLevel(request);
-        String quizCountInstruction = supportLevel.quizCountInstruction();
-        // A review quizzes the concept the student asked about, not the grading instructions.
-        String quizTopic = workReview ? CourseAnswerRequestPolicyService.reviewConcept(question) : question;
-        String quizPrompt = remediation
-                ? """
-                You are Worker 2: an independent re-check quiz author after a wrong student answer.
-                Create ONE easier multiple-choice question about the SAME concept in STUDENT QUESTION.
-                Paraphrase the question and every choice. Do not copy the previous item.
-                Do not re-teach the lesson and do not diagnose the prior wrong choice.
-                Keep 'Giải thích' to one short sentence; do not repeat Worker 1's re-teach.
-                Use only COURSE MATERIAL CONTEXT. Vietnamese unless the student used another language.
-                Return ONLY this block (no heading):
-
-                Câu hỏi: <paraphrased easier question>
-                A. <choice>
-                B. <choice>
-                C. <choice>
-                Đáp án: <A or B or C>
-                Giải thích: <one short sentence>
-
-                STUDENT QUESTION:
-                %s
-
-                COURSE MATERIAL CONTEXT:
-                %s
-                """.formatted(question, limitWorkerContext(context))
-                : """
-                You are Worker 2: an independent quiz author for a university course.
-                Generate a useful quiz for the student's question based only on COURSE MATERIAL CONTEXT.
-                Do not answer the question as a tutor and do not review another worker's answer.
-                Active support level: %s.
-                %s
-                Each question must have exactly 4 options (A-D), one correct answer,
-                and a concise explanation for the answer. Vary difficulty from basic to applied when writing more than one item.
-                ALWAYS write every question, option, and explanation in Vietnamese, even when the course material is in English. Translate technical terms naturally.
-                Do not invent facts outside context.
-                %s
-                For a single-question quiz, still use the Q1 format.
-
-                STUDENT QUESTION:
-                %s
-
-                COURSE MATERIAL CONTEXT:
-                %s
-                """.formatted(
-                        supportLevel.name(),
-                        quizCountInstruction,
-                        QUIZ_ITEM_FORMAT,
-                        quizTopic,
-                        limitWorkerContext(context));
-        // Quiz explanations and deep-study titles reach the student too.
-        String reviewMistakes = workReview ? CourseAnswerRequestPolicyService.reviewQuizMistakes(question) : "";
-        String voicedQuizPrompt = (workReview ? """
-                You are Worker 2: a re-check quiz author after a graded quiz on CONCEPT.
-                For EACH item under WRONG QUIZ ITEMS, write one multiple-choice question that tests the SAME knowledge,
-                fully paraphrased: new wording, new example, reordered options. Never copy the old question or options.
-                If WRONG QUIZ ITEMS is (none), every item was right: write new questions one step harder on CONCEPT
-                (apply it to a new situation). Then add new questions on CONCEPT until the count below is met.
-                %s
-                Use only COURSE MATERIAL CONTEXT. Write in Vietnamese.
-                %s
-
-                CONCEPT:
-                %s
-
-                WRONG QUIZ ITEMS:
-                %s
-
-                COURSE MATERIAL CONTEXT:
-                %s
-                """.formatted(quizCountInstruction, QUIZ_ITEM_FORMAT, quizTopic,
-                        hasText(reviewMistakes) ? reviewMistakes : "(none)", limitWorkerContext(context)) : quizPrompt)
-                + TutorAddress.RULE;
-        String deepStudyPrompt = """
-                You are Worker 3: a deep-study topic suggester for a university AI Tutor.
-                Independently propose short clickable titles for further study about the student's question.
-                Do NOT write an essay, explanation, example, table, code, or challenge.
-                Do NOT generate a quiz and do NOT rewrite another worker's answer.
-                Output ONLY 3 to 5 Markdown bullets. Each bullet is one short topic title (max ~12 words)
-                that a student can click to learn next. Ground titles in COURSE MATERIAL CONTEXT;
-                omit a title if the context cannot support it. No intro, no closing, no headings.
-                ALWAYS write every title in Vietnamese, even when the course material is in English.
-                Translate technical terms naturally; do not leave entire titles in English.
-
-                Example shape:
-                - So sánh nested conditionals với chained conditionals
-                - Khi nào nên tránh lồng điều kiện quá sâu
-                - Refactor nested if thành hàm riêng
-                - Vòng đời của Servlet: init, service, destroy
-                - So sánh doGet và doPost khi xử lý form HTML
-
-                STUDENT QUESTION:
-                %s
-
-                COURSE MATERIAL CONTEXT:
-                %s
-                """.formatted(question, limitWorkerContext(context)) + TutorAddress.RULE;
-
-        String worker1Prompt = answerPrompt
+        SupportLevelPrompt supportLevel = resolveSupportLevel(prepared.request());
+        return answerPrompt
                 + (workReview
                 ? """
 
@@ -156,7 +71,7 @@ class CourseAnswerWorkerPipeline {
                   or summarize the chapter from COURSE MATERIAL CONTEXT; the material only confirms what is correct.
                 - Do not open a new chapter and do not paste the full program.
                 - Do NOT include "## Kiểm tra hiểu", "## Quiz tự luyện", "## Học chuyên sâu", or any A/B/C quiz;
-                  Worker 2 appends the re-check quiz.
+                  The re-check quiz is written separately.
                 - ALWAYS end with "## Bài tập có hướng dẫn" so the student practices this concept again:
                   * every blank that was Chưa đúng or Chưa điền comes back PARAPHRASED (same knowledge, new wording,
                     new example values), never copied;
@@ -183,13 +98,12 @@ class CourseAnswerWorkerPipeline {
                 - TEACH FIRST, ALWAYS: even when the student asks for practice, exercises,
                   a knowledge check or a quiz ("bài tập", "kiểm tra kiến thức", "ôn tập"…),
                   first explain the concept in clear teaching paragraphs (with a small
-                  example when supported). Worker 2 appends the quiz AFTER your explanation.
+                  example when supported). Any requested quiz is written after verification.
                   An answer made only of questions or exercises is invalid.
                 - Do NOT include "## Kiểm tra hiểu", "Understanding Check", or any multiple-choice quiz.
                 - Do NOT include "## Quiz tự luyện". Worker 2 owns all quiz content.
                 - Do NOT include "## Học chuyên sâu". Worker 3 owns clickable deep-study titles.
-                - "## Bài tập có hướng dẫn" is REQUIRED at every support level (see RESPONSE FORMAT).
-                  The student must fill it in together with the quiz before any review.
+                - Follow the requested activities in RESPONSE FORMAT and any active teacher directives.
                 - Number every bold section title in this answer: "## 1. ...", "## 2. ...", with no gaps.
                   This applies to every heading you write, not only explanation-style sections.
                 - If STUDENT-SPECIFIC EXPLANATION STYLE is present, render each selected style as its
@@ -198,64 +112,171 @@ class CourseAnswerWorkerPipeline {
                   Do not reopen an older topic named in the style. Do not write an A/B/C quiz here.
                 """)
                 + (workReview ? "\nREVIEW PRACTICE LEVEL:\n" + supportLevel.guidedPracticeInstruction() + "\n" : "");
-        Map<String, Supplier<String>> lessonWorker = new LinkedHashMap<>();
-        lessonWorker.put("worker-1", () -> generationService.generateWorker1GroundedAnswer(
-                worker1Prompt, question, request.teachingMode(), context, request.learnerMemoryContext(), false));
-        Map<String, AiWorkerResult<String>> lessonResults =
-                workerOrchestrator.executeParallel(lessonWorker, LOCAL_FALLBACK_WAIT);
-        String answer = successfulOutput(lessonResults.get("worker-1"));
-        recordWorkerOutput(traceId, "worker-1", "Worker 1 · Answer Generator", "GENERATE_ANSWER",
-                answer, lessonResults.get("worker-1"));
-        if (workReview) {
-            if (!hasText(answer)) {
-                log.warn("Worker 1 failed to generate the work review");
-                return new Outputs(StudentFacingMessages.GENERATION_UNAVAILABLE, "", "");
-            }
-            // Every review round re-checks the concept with a quiz, at every support level.
-            Map<String, AiWorkerResult<String>> reviewQuiz = workerOrchestrator.executeParallel(
-                    Map.of("worker-2", () -> produceUntilUsable(
-                            "worker-2",
-                            () -> generationService.generateWorkerUtilityAnswer(voicedQuizPrompt),
-                            CourseAnswerWorkerPipeline::isUsableQuiz)),
-                    LOCAL_FALLBACK_WAIT);
-            String quiz = successfulOutput(reviewQuiz.get("worker-2"));
-            recordWorkerOutput(traceId, "worker-2", "Worker 2 · Quiz Generator", "GENERATE_QUIZ",
-                    quiz, reviewQuiz.get("worker-2"));
-            return new Outputs(answer, quiz, "");
+    }
+
+    String generatePrimary(String prompt) {
+        CourseAnswerRequest request = prepared.request();
+        Map<String, Supplier<String>> primary = Map.of("worker-1", () -> {
+            remainingWait();
+            return generationService.generateWorker1GroundedAnswer(prompt, prepared.question(),
+                    request.teachingMode(), prepared.context(), request.learnerMemoryContext(), false);
+        });
+        AiWorkerResult<String> result = workerOrchestrator.executeParallel(primary, remainingWait()).get("worker-1");
+        remainingWait();
+        String answer = successfulOutput(result);
+        recordWorkerOutput(MDC.get("aiTraceId"), "worker-1", "Worker 1 · Answer Generator", "GENERATE_ANSWER",
+                answer, result);
+        return answer;
+    }
+
+    FollowUps generateLessonActivities(GroundingReview.Lesson lesson, LessonActivities activities,
+                                        boolean missingPractice) {
+        if (lesson.outcome() != GroundingReview.Outcome.DELIVER || lesson.cited().isEmpty()) {
+            return FollowUps.NONE;
         }
-        // Without a lesson the turn ends with the busy notice, and a refusal goes to the teacher
-        // without a retry: a quiz or deep-study titles would be generated only to be thrown away,
-        // using the per-minute token quota the next student needs.
-        if (!hasText(answer)) {
-            log.warn("Worker 1 failed to generate the main answer; Workers 2 and 3 are skipped");
-            return new Outputs(StudentFacingMessages.GENERATION_UNAVAILABLE, "", "");
+        String body = limitWorkerContext(lesson.markdown());
+        String quiz = activities.quiz() ? lessonQuizPrompt(body) : null;
+        String navigation = activities.deepStudy() ? deepStudyPrompt(body) : null;
+        Supplier<String> practice = missingPractice ? () -> generationService.writeGuidedPractice(
+                lesson.markdown(), prepared.question(), lesson.cited().stream().map(EvidenceSnapshot.Passage::text)
+                        .distinct().collect(Collectors.joining("\n\n")),
+                resolveSupportLevel(prepared.request())) : null;
+        return runActivities(quiz, navigation, practice);
+    }
+
+    /** Re-checks the submitted concept and wrong choices; the unverified grading text is never input. */
+    FollowUps generateReviewQuiz() {
+        String reviewMistakes = CourseAnswerRequestPolicyService.reviewQuizMistakes(prepared.question());
+        String prompt = """
+                You are Worker 2: a re-check quiz author after a graded quiz on CONCEPT.
+                For EACH item under WRONG QUIZ ITEMS, write one multiple-choice question that tests the SAME knowledge,
+                fully paraphrased: new wording, new example, reordered options. Never copy the old question or options.
+                If no wrong items are listed, write new application questions on CONCEPT.
+                Then add new questions on CONCEPT until the count below is met.
+                %s
+                Use only COURSE MATERIAL CONTEXT. Write in Vietnamese.
+                %s
+
+                CONCEPT:
+                %s
+
+                WRONG QUIZ ITEMS:
+                %s
+
+                COURSE MATERIAL CONTEXT:
+                %s
+                """.formatted(resolveSupportLevel(prepared.request()).quizCountInstruction(), QUIZ_ITEM_FORMAT,
+                        CourseAnswerRequestPolicyService.reviewConcept(prepared.question()),
+                        hasText(reviewMistakes) ? reviewMistakes : "(none)", limitWorkerContext(prepared.context())) + TutorAddress.RULE;
+        return runActivities(prompt, null, null);
+    }
+
+    private String lessonQuizPrompt(String lesson) {
+        SupportLevelPrompt supportLevel = resolveSupportLevel(prepared.request());
+        String question = prepared.question();
+        return (prepared.understandingRemediation()
+                ? """
+                You are Worker 2: an independent re-check quiz author after a wrong student answer.
+                Create ONE easier multiple-choice question about the SAME concept in STUDENT QUESTION.
+                Paraphrase the question and every choice. Do not copy the previous item.
+                Do not re-teach the lesson and do not diagnose the prior wrong choice.
+                Keep 'Giải thích' to one short sentence; do not repeat Worker 1's re-teach.
+                Use only VERIFIED LESSON. Vietnamese unless the student used another language.
+                Return ONLY this block (no heading):
+
+                Câu hỏi: <paraphrased easier question>
+                A. <choice>
+                B. <choice>
+                C. <choice>
+                Đáp án: <A or B or C>
+                Giải thích: <one short sentence>
+
+                STUDENT QUESTION:
+                %s
+
+                VERIFIED LESSON:
+                %s
+                """.formatted(question, lesson)
+                : """
+                You are Worker 2: an independent quiz author for a university course.
+                Generate a useful quiz for the student's question based only on VERIFIED LESSON.
+                Do not answer the question as a tutor and do not review another worker's answer.
+                Active support level: %s.
+                %s
+                Each question must have exactly 4 options (A-D), one correct answer,
+                and a concise explanation for the answer. Vary difficulty from basic to applied when writing more than one item.
+                ALWAYS write every question, option, and explanation in Vietnamese, even when the course material is in English. Translate technical terms naturally.
+                Do not invent facts outside context.
+                %s
+                For a single-question quiz, still use the Q1 format.
+
+                STUDENT QUESTION:
+                %s
+
+                VERIFIED LESSON:
+                %s
+                """.formatted(
+                        supportLevel.name(),
+                        supportLevel.quizCountInstruction(),
+                        QUIZ_ITEM_FORMAT,
+                        question,
+                        lesson)) + TutorAddress.RULE;
+    }
+
+    private String deepStudyPrompt(String lesson) {
+        String question = prepared.question();
+        return """
+                You are Worker 3: a deep-study topic suggester for a university AI Tutor.
+                Independently propose short clickable titles for further study about the student's question.
+                Do NOT write an essay, explanation, example, table, code, or challenge.
+                Do NOT generate a quiz and do NOT rewrite another worker's answer.
+                Output ONLY 3 to 5 Markdown bullets. Each bullet is one short topic title (max ~12 words)
+                that a student can click to learn next. Ground titles in VERIFIED LESSON;
+                omit a title if the context cannot support it. No intro, no closing, no headings.
+                ALWAYS write every title in Vietnamese, even when the course material is in English.
+                Translate technical terms naturally; do not leave entire titles in English.
+
+                Example shape:
+                - So sánh nested conditionals với chained conditionals
+                - Khi nào nên tránh lồng điều kiện quá sâu
+                - Refactor nested if thành hàm riêng
+                - Vòng đời của Servlet: init, service, destroy
+                - So sánh doGet và doPost khi xử lý form HTML
+
+                STUDENT QUESTION:
+                %s
+
+                VERIFIED LESSON:
+                %s
+                """.formatted(question, lesson) + TutorAddress.RULE;
+    }
+
+    private FollowUps runActivities(String quizPrompt, String navigationPrompt, Supplier<String> practice) {
+        Map<String, Supplier<String>> tasks = new LinkedHashMap<>();
+        if (quizPrompt != null) {
+            tasks.put("worker-2", () -> produceUntilUsable("worker-2",
+                    () -> generationService.generateWorkerUtilityAnswer(quizPrompt), CourseAnswerWorkerPipeline::isUsableQuiz));
         }
-        if (StudentFacingMessages.isInsufficientMaterialAnswer(answer)) {
-            log.info("Worker 1 found nothing in the material to teach; Workers 2 and 3 are skipped");
-            return new Outputs(answer, "", "");
+        if (navigationPrompt != null) {
+            tasks.put("worker-3", () -> produceUntilUsable("worker-3",
+                    () -> generationService.generateWorkerUtilityAnswer(navigationPrompt),
+                    text -> hasText(normalizeDeepStudyTitles(text))));
         }
-        Map<String, Supplier<String>> followUpWorkers = new LinkedHashMap<>();
-        followUpWorkers.put("worker-2", () -> produceUntilUsable(
-                "worker-2",
-                () -> generationService.generateWorkerUtilityAnswer(voicedQuizPrompt),
-                CourseAnswerWorkerPipeline::isUsableQuiz));
-        followUpWorkers.put("worker-3", () -> produceUntilUsable(
-                "worker-3",
-                () -> generationService.generateWorkerUtilityAnswer(deepStudyPrompt),
-                text -> hasText(normalizeDeepStudyTitles(text))));
-        Map<String, AiWorkerResult<String>> results =
-                workerOrchestrator.executeParallel(followUpWorkers, LOCAL_FALLBACK_WAIT);
+        if (practice != null) {
+            tasks.put("guided-practice", () -> {
+                remainingWait();
+                return practice.get();
+            });
+        }
+        if (tasks.isEmpty()) return FollowUps.NONE;
+        Map<String, AiWorkerResult<String>> results = workerOrchestrator.executeParallel(tasks, remainingWait());
+        remainingWait();
+        String traceId = MDC.get("aiTraceId");
         String quiz = successfulOutput(results.get("worker-2"));
         String deepStudy = successfulOutput(results.get("worker-3"));
         recordWorkerOutput(traceId, "worker-2", "Worker 2 · Quiz Generator", "GENERATE_QUIZ", quiz, results.get("worker-2"));
         recordWorkerOutput(traceId, "worker-3", "Worker 3 · Deep Study Titles", "GENERATE_DEEP_STUDY", deepStudy, results.get("worker-3"));
-        if (!hasText(quiz)) {
-            log.warn("Worker 2 did not produce a quiz; main answer will still be returned");
-        }
-        if (!hasText(normalizeDeepStudyTitles(deepStudy))) {
-            log.warn("Worker 3 did not produce deep-study titles; main answer will still be returned");
-        }
-        return new Outputs(answer, quiz, deepStudy);
+        return new FollowUps(quiz, successfulOutput(results.get("guided-practice")), deepStudy);
     }
 
     static SupportLevelPrompt resolveSupportLevel(CourseAnswerRequest request) {
@@ -281,9 +302,12 @@ class CourseAnswerWorkerPipeline {
 
     private String produceUntilUsable(String workerId, Supplier<String> generate, Predicate<String> usable) {
         for (int attempt = 1; attempt <= REQUIRED_FOLLOW_UP_ATTEMPTS; attempt++) {
+            remainingWait();
             String produced;
             try {
                 produced = generate.get();
+            } catch (ChatGenerationGate.GenerationCancelledException cancelled) {
+                throw cancelled;
             } catch (RuntimeException error) {
                 log.warn("{} attempt {} failed: {}", workerId, attempt, error.getMessage());
                 continue;

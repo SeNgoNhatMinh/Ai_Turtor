@@ -216,6 +216,8 @@ public class CourseAnswerGenerationService {
                     clip(lesson, 2_500),
                     clip(courseContext, 3_000)));
             return com.ragapi.harness.util.GuidedPracticeGuard.hasUsablePractice(generated) ? generated.strip() : null;
+        } catch (ChatGenerationGate.GenerationCancelledException cancelled) {
+            throw cancelled;
         } catch (RuntimeException error) {
             log.warn("Guided practice was not generated from the lesson: {}", error.getMessage());
             return null;

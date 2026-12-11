@@ -98,6 +98,12 @@ public final class ContentSegmenter {
         return unit(Kind.EXERCISE, practice == null ? "" : practice.strip(), null);
     }
 
+    /** The worker's normalized list has one complete Markdown bullet per suggested topic. */
+    public List<VerificationUnit> studyTopics(String topics) {
+        return topics.lines().filter(line -> !line.isBlank())
+                .map(line -> unit(Kind.STUDY_TOPIC, line, null)).toList();
+    }
+
     private Line lineOf(String line, String trimmed) {
         if (trimmed.isEmpty()) {
             return new Structure(line, 0, List.of());

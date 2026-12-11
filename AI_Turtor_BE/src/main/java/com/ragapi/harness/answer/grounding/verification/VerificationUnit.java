@@ -28,6 +28,7 @@ public record VerificationUnit(String id, Kind kind, String text, String context
         FORMULA("formula", false),
         TABLE_ROW("table row", false),
         QUIZ_ITEM("quiz item", false),
+        STUDY_TOPIC("study topic", false),
         EXERCISE("exercise", true);
 
         private final String tag;

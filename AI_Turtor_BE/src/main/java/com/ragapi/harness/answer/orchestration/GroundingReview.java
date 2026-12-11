@@ -62,11 +62,9 @@ final class GroundingReview {
      * The supplementary parts that passed the check; a part that did not pass is null.
      * {@code cited}: the evidence passages the check cited for the parts that are delivered.
      */
-    record Supplement(String practice, String quiz, List<EvidenceSnapshot.Passage> cited,
+    record Supplement(String practice, String quiz, String deepStudy, List<EvidenceSnapshot.Passage> cited,
                       List<String> evidenceFingerprints) {
-        Supplement(String practice, String quiz) {
-            this(practice, quiz, List.of(), List.of());
-        }
+        static final Supplement EMPTY = new Supplement(null, null, null, List.of(), List.of());
     }
 
     private enum Status { CHECKED, NOT_COVERED, FAILED }
@@ -153,29 +151,34 @@ final class GroundingReview {
     }
 
     /**
-     * A part with a unit the check did not accept is dropped whole: a quiz or exercise with a
-     * piece cut out no longer works. A check without a valid verdict drops both. The caller then
-     * uses the exercise template built from the checked lesson.
+     * Reject unsupported topics individually. The quiz and exercise are still kept or dropped
+     * whole. A batch without a valid verdict delivers none of its generated activities.
      */
     Supplement reviewSupplement(String practice, String quiz, CourseAnswerPreparation prepared) {
+        return reviewSupplement(practice, quiz, "", prepared);
+    }
+
+    Supplement reviewSupplement(String practice, String quiz, String deepStudy, CourseAnswerPreparation prepared) {
         boolean hasPractice = hasText(practice);
         boolean hasQuiz = hasText(quiz);
-        if (!hasPractice && !hasQuiz) {
-            return new Supplement(practice, quiz);
+        if (!hasPractice && !hasQuiz && !hasText(deepStudy)) {
+            return Supplement.EMPTY;
         }
         ContentSegmenter segmenter = new ContentSegmenter();
         VerificationUnit exercise = hasPractice ? segmenter.exercise(practice) : null;
         List<VerificationUnit> quizItems = hasQuiz ? segmenter.quizItems(quiz) : List.of();
+        List<VerificationUnit> topics = segmenter.studyTopics(deepStudy);
         List<VerificationUnit> units = new ArrayList<>();
         if (exercise != null) {
             units.add(exercise);
         }
         units.addAll(quizItems);
+        units.addAll(topics);
         Verification verification = verify(units, prepared, false, false,
-                "grounding-check-supplement", "Kiểm tra quiz và bài tập bám tài liệu");
+                "grounding-check-supplement", "Kiểm tra quiz, bài tập và chủ đề học tiếp");
         if (verification.status() != Status.CHECKED) {
-            log.warn("Quiz/exercise grounding check ended {}; dropping both", verification.status());
-            return new Supplement(null, null);
+            log.warn("Supplement grounding check ended {}; dropping generated activities", verification.status());
+            return Supplement.EMPTY;
         }
         boolean dropPractice = exercise != null && verification.rejected().contains(exercise.id());
         boolean dropQuiz = quizItems.stream().anyMatch(item -> verification.rejected().contains(item.id()));
@@ -189,7 +192,12 @@ final class GroundingReview {
         if (!dropQuiz) {
             quizItems.forEach(item -> delivered.add(item.id()));
         }
-        return new Supplement(dropPractice ? null : practice, dropQuiz ? null : quiz,
+        List<VerificationUnit> supportedTopics = topics.stream()
+                .filter(topic -> !verification.rejected().contains(topic.id())).toList();
+        supportedTopics.forEach(topic -> delivered.add(topic.id()));
+        String verifiedTopics = supportedTopics.stream().map(VerificationUnit::text)
+                .collect(java.util.stream.Collectors.joining("\n"));
+        return new Supplement(dropPractice ? null : practice, dropQuiz ? null : quiz, verifiedTopics,
                 verification.citedFor(delivered), verification.fingerprints());
     }
 
