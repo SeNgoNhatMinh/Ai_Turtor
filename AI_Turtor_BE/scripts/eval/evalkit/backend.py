@@ -17,6 +17,7 @@ MAX_RETRY_AFTER_SECONDS = 120
 DEFAULT_RETRY_AFTER_SECONDS = 30
 LLM_SUCCESS = re.compile(r"LLM generation succeeded: operation=([^,\s]+), provider=([^,\s]+), model=([^,\s]+)")
 LLM_FAILURE = re.compile(r"All eligible LLM providers failed: operation=([^,\s]+)")
+LLM_USAGE = re.compile(r"LLM token usage: provider=([^,\s]+), model=([^,\s]+), inputTokens=(\w+), outputTokens=(\w+)")
 
 
 class RateLimited(Exception):
@@ -96,6 +97,18 @@ class BackendLog:
         succeeded = [{"operation": m[0], "provider": m[1], "model": m[2]} for m in LLM_SUCCESS.findall(text)]
         failed = [{"operation": m, "provider": None, "model": None, "failed": True} for m in LLM_FAILURE.findall(text)]
         return succeeded + failed
+
+    def usage_since_mark(self):
+        """Provider-reported tokens of every attempt since mark(); None when the backend logs none."""
+        with open(self._path, "rb") as handle:
+            handle.seek(self._offset or 0)
+            text = handle.read().decode("utf-8", "replace")
+        rows = LLM_USAGE.findall(text)
+        if not rows:
+            return None
+        return {"attempts": len(rows),
+                "input_tokens": sum(int(r[2]) for r in rows if r[2].isdigit()),
+                "output_tokens": sum(int(r[3]) for r in rows if r[3].isdigit())}
 
 
 def _retry_after(value):

@@ -201,8 +201,10 @@ def cmd_run(args):
             guard.record_case(None)
             break
         calls = log.calls_since_mark() if log else None
+        usage = log.usage_since_mark() if log else None
         guard.record_case(None if calls is None else len(calls))
         row = result_row(args.mode, case, status, payload, latency, calls)
+        row["token_usage"] = usage
         jsonl.append(results_path, row)
         if args.mode == "retrieval" and row["outcome"] != ERROR:
             jsonl.append(out / "frozen_material.jsonl", frozen_snapshot(case["case_id"], payload))
@@ -251,9 +253,12 @@ def call_and_latency(results):
     for r in results:
         for model in r.get("models") or []:
             models[model] = models.get(model, 0) + 1
+    usages = [r["token_usage"] for r in results if isinstance(r.get("token_usage"), dict)]
     return {"latency_ms": spread(latencies), "llm_calls_per_turn": spread(calls),
             "cases_without_call_count": len(results) - len(calls), "models_seen": models,
-            "tokens_per_turn": "not recorded by the backend (no provider usage logging on main)"}
+            "input_tokens_per_turn": spread([u["input_tokens"] for u in usages]),
+            "output_tokens_per_turn": spread([u["output_tokens"] for u in usages]),
+            "cases_without_token_usage": len(results) - len(usages)}
 
 
 def cmd_score(args):

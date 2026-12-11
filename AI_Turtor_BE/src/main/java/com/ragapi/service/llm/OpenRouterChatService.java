@@ -9,13 +9,16 @@ import com.ragapi.util.TextSanitizer;
 import com.ragapi.harness.util.VietnameseOutputEnforcer;
 import com.ragapi.harness.util.RagStageTimer;
 import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.StreamingResponseHandler;
+import dev.langchain4j.model.chat.ChatLanguageModel;
 import dev.langchain4j.model.chat.StreamingChatLanguageModel;
 import dev.langchain4j.model.openai.OpenAiChatModel;
 import dev.langchain4j.model.openai.OpenAiStreamingChatModel;
 import dev.langchain4j.model.ollama.OllamaChatModel;
 import dev.langchain4j.model.ollama.OllamaStreamingChatModel;
 import dev.langchain4j.model.output.Response;
+import dev.langchain4j.model.output.TokenUsage;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -96,6 +99,10 @@ public class OpenRouterChatService {
 
     @Value("${llm.max-input-tokens:5000}")
     private int maxInputTokens;
+
+    /** Characters counted as one token when fitting a prompt; calibrate from the "LLM token usage" log. */
+    @Value("${llm.prompt-chars-per-token:2}")
+    private int promptCharsPerToken = 2;
 
     @Value("${llm.max-output-tokens:2048}")
     private int maxOutputTokens;
@@ -424,7 +431,9 @@ public class OpenRouterChatService {
                         .build();
                 providers.add(new LlmProviderChain.Provider(
                         slot.providerId(), slot.model(), prompt -> requireStudentReadyOutput(
-                                generateMaybeStreaming(ollamaStreaming, () -> ollama.generate(prompt), prompt, 0))));
+                                generateMaybeStreaming(ollamaStreaming,
+                                        () -> generateWithUsage(ollama, slot.providerId(), slot.model(), prompt),
+                                        prompt, 0))));
                 log.info("Ollama chat client ready: model={}, baseUrl={}, timeout=none, numPredict={}, numCtx={}",
                         slot.model(), baseUrl, ollamaNumPredict, ollamaNumCtx);
                 continue;
@@ -453,10 +462,26 @@ public class OpenRouterChatService {
             int providerTimeoutSeconds = Math.max(5, timeoutSeconds);
             providers.add(new LlmProviderChain.Provider(
                     slot.providerId(), slot.model(), prompt -> requireStudentReadyOutput(
-                            generateMaybeStreaming(streamingModel, () -> model.generate(prompt), prompt,
-                                    providerTimeoutSeconds))));
+                            generateMaybeStreaming(streamingModel,
+                                    () -> generateWithUsage(model, slot.providerId(), slot.model(), prompt),
+                                    prompt, providerTimeoutSeconds))));
         }
         return providers;
+    }
+
+    /**
+     * Same request as ChatLanguageModel.generate(String) (one user message), but keeps the provider's
+     * token usage: the log line calibrates llm.prompt-chars-per-token and feeds scripts/eval.
+     */
+    static String generateWithUsage(ChatLanguageModel model, String providerId, String modelName, String prompt) {
+        Response<AiMessage> response = model.generate(UserMessage.from(prompt));
+        TokenUsage usage = response.tokenUsage();
+        log.info("LLM token usage: provider={}, model={}, inputTokens={}, outputTokens={}, promptChars={}",
+                providerId, modelName,
+                usage == null ? null : usage.inputTokenCount(),
+                usage == null ? null : usage.outputTokenCount(),
+                prompt == null ? 0 : prompt.length());
+        return response.content() == null ? null : response.content().text();
     }
 
     @FunctionalInterface
@@ -584,7 +609,7 @@ public class OpenRouterChatService {
         if (prompt == null || prompt.isBlank()) {
             return prompt;
         }
-        String fitted = PromptTokenBudget.fit(prompt, Math.max(256, maxInputTokens));
+        String fitted = PromptTokenBudget.fit(prompt, Math.max(256, maxInputTokens), promptCharsPerToken);
         if (fitted.length() < prompt.length()) {
             log.info("Fitted tutor prompt to the provider token budget: chars {} -> {}",
                     prompt.length(), fitted.length());

@@ -1,4 +1,6 @@
-# Checkpoint giai đoạn 1: đánh giá và đo nền
+# Checkpoint sửa lỗi bịa
+
+## Giai đoạn 1: đánh giá và đo nền
 
 - **Nhánh:** `eval/phase1-candidates`, tách từ `main` `ef12181a` (bằng `origin/main` lúc 2026-12-11).
 - **Phạm vi:** chưa sửa hành vi sinh câu trả lời. Mọi số đo bên dưới là probe chạy offline, không gọi model nào.
@@ -87,3 +89,34 @@ Các bước kiểm tra đã chạy:
 ## Bước tiếp theo
 
 Khi nhóm đã gửi nhãn dev và ngân sách, agent sẽ chạy đo nền theo thứ tự: `observed` (miễn phí), `retrieval`, `frozen`, rồi `e2e`. Sau đó agent tính chỉ số và báo cáo số nền, rồi **dừng** để nhóm duyệt trước khi sang giai đoạn 2.
+
+## Giai đoạn 2: ngân sách token và giữ nguyên luật chống bịa (nhánh `fix/phase2-prompt-integrity`)
+
+| Thay đổi | Vị trí | Ghi chú |
+|---|---|---|
+| Khối luật P0 gọn (≈1.300 ký tự) dùng chung | `util/GroundingPromptRules` | Thay khối MATERIAL COVERAGE cũ. Thêm hai điều: trả lời một phần thì phải nói rõ phần nào thiếu; và quiz, bài tập, mẹo học cũng phải lấy từ tài liệu. |
+| Bỏ chỉ dẫn mâu thuẫn (N1) | `CourseAnswerPromptSections` | Bỏ câu "say the material is not enough" ở cả khối đầy đủ lẫn khối rút gọn cho Ollama. Câu "Only say…" đổi thành "Reply [[NOT_IN_MATERIAL]] only when…". Hai luật P0 chuyển lên khối P0. |
+| Cắt prompt theo mức ưu tiên | `PromptTokenBudget.fitGrounded` | Thứ tự cắt: ghi chú sư phạm → bỏ khối phong cách dạy (P3) → tài liệu xuống sàn 3.000 ký tự → khối định dạng và luật RAG chi tiết (P1) → tài liệu xuống tối thiểu 600 ký tự → nếu vẫn không vừa thì `PromptBudgetExceededException`, sinh viên nhận thông báo bận. Prompt không có khối P0 vẫn đi theo đường cũ. |
+| Provider báo "too large" | `shrinkToReportedLimit` | Không còn cắt được P0. Prompt được giữ nguyên và chuỗi provider chuyển sang provider kế tiếp. |
+| Sửa câu RECOVERY nói sai | `recoveryPrompt` | Bỏ câu "checks already verified". Khi tài liệu không dạy điều được hỏi, câu mới vẫn cho phép trả `[[NOT_IN_MATERIAL]]`. |
+| Ghi số token thật của provider | `OpenRouterChatService.generateWithUsage` | Dòng log `LLM token usage: provider, model, inputTokens, outputTokens, promptChars`. Runner đọc dòng này để tính token mỗi lượt. |
+| Tỉ lệ ký tự/token cấu hình được | `llm.prompt-chars-per-token` (mặc định 2) | Chỉ nâng sau khi đã đo được `promptChars / inputTokens` từ log. |
+
+Không đổi: giới hạn 5.000 token đầu vào, chuỗi provider, thứ tự gọi các worker, cache.
+
+Số đo (probe, mức mặc định 5.000 token = 10.000 ký tự):
+- Ở mọi độ dài tài liệu từ 2.000 đến 8.000 ký tự, cả hai chế độ, có hoặc không có lịch sử: **khối P0, câu hỏi và hậu tố tiếng Việt đều còn nguyên**.
+- Tài liệu từ 4.000 ký tự trở lên bị cắt về 3.000 ký tự.
+
+Đổi lại:
+- Với tỉ lệ 2 ký tự/token, Worker 1 chỉ đọc khoảng 3.000 ký tự tài liệu, thay vì 8.000 ký tự không kèm luật như trước.
+- Các khối phong cách dạy bị bỏ khi prompt dài.
+- Muốn có lại phần này thì phải hiệu chỉnh tỉ lệ ký tự/token bằng log usage, không được nâng `max-input-tokens`.
+
+Test:
+- `WorkerOnePromptIntegrityTest`: 8 trường hợp.
+- `PromptTokenBudgetTest`: thêm 3 trường hợp.
+- Bộ Python: thêm test đọc log token.
+- Toàn bộ backend: 802 test, 0 lỗi.
+
+**Rollback:** revert commit của nhánh này. Không có migration dữ liệu.

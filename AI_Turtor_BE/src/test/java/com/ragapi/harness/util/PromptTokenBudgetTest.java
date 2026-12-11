@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PromptTokenBudgetTest {
@@ -78,5 +79,60 @@ class PromptTokenBudgetTest {
         assertTrue(shorter.length() < prompt.length());
         assertTrue(shorter.contains("STUDENT QUESTION:"));
         assertTrue(shorter.endsWith("Files"));
+    }
+
+    private static String groundedPrompt(int materialChars, int formatChars) {
+        return "You are a tutor.\n\n" + GroundingPromptRules.BLOCK
+                + "\nLANGUAGE:\n" + "- Answer in Vietnamese.\n".repeat(20)
+                + "\nSTRICT COURSE RAG RULES:\n" + "- Answer only from the context.\n".repeat(60)
+                + "\nTEACHING STYLE:\n" + "- Use a friendly analogy.\n".repeat(80)
+                + "\nPERSONALIZED TUTORING:\n" + "- Adapt to the student.\n".repeat(100)
+                + "\nACTIVE PEDAGOGICAL DIRECTIVES:\n- No active teacher directive.\n"
+                + "\nSTUDENT LEARNING CONTEXT:\n- No prior learner memory.\n"
+                + "\nRESPONSE FORMAT:\n" + "- Start with ## Tóm tắt.\n".repeat(formatChars / 25)
+                + "\nSCOPE:\ncourseId: PRJ301\n"
+                + "\nCOURSE MATERIAL CONTEXT:\n" + "A servlet is a Java class.\n".repeat(materialChars / 27)
+                + "\nSTUDENT QUESTION:\nServlet là gì?\n"
+                + "\nMANDATORY VIETNAMESE OUTPUT (CRITICAL):\n- Dùng tiếng Việt có dấu.\n";
+    }
+
+    @Test
+    void groundedPromptLosesTeachingStyleBeforeAnyMaterial() {
+        String prompt = groundedPrompt(3_000, 1_000);
+        String material = prompt.substring(prompt.indexOf("COURSE MATERIAL CONTEXT:"), prompt.indexOf("\nSTUDENT QUESTION:"));
+
+        String fitted = PromptTokenBudget.fitChars(prompt, prompt.length() - 2_000);
+
+        assertTrue(fitted.length() <= prompt.length() - 2_000);
+        assertTrue(fitted.contains(GroundingPromptRules.BLOCK));
+        assertTrue(fitted.contains(material));
+        assertFalse(fitted.contains("IN-CONVERSATION") || fitted.contains("PERSONALIZED TUTORING:"));
+        assertTrue(fitted.contains("STRICT COURSE RAG RULES:"));
+    }
+
+    @Test
+    void groundedPromptKeepsItsRulesAndQuestionWhenMaterialMustShrink() {
+        String prompt = groundedPrompt(12_000, 4_000);
+
+        String fitted = PromptTokenBudget.fit(prompt, 5_000);
+
+        assertTrue(fitted.length() <= 10_000);
+        assertTrue(fitted.contains(GroundingPromptRules.BLOCK));
+        assertTrue(fitted.endsWith("- Dùng tiếng Việt có dấu.\n"));
+        assertTrue(fitted.contains("STUDENT QUESTION:\nServlet là gì?"));
+        String material = fitted.substring(fitted.indexOf("COURSE MATERIAL CONTEXT:"), fitted.indexOf("\nSTUDENT QUESTION:"));
+        assertTrue(material.length() >= PromptTokenBudget.CONTEXT_FLOOR_CHARS, "material: " + material.length());
+        assertTrue(material.endsWith("[...]"));
+    }
+
+    @Test
+    void groundedPromptIsRefusedRatherThanSentWithoutItsRules() {
+        String prompt = groundedPrompt(2_000, 400);
+
+        assertThrows(PromptBudgetExceededException.class,
+                () -> PromptTokenBudget.fitChars(prompt, GroundingPromptRules.BLOCK.length() + 200));
+        // A provider's "too large" reply cannot force the rules out either: the prompt comes back unchanged.
+        String error = "Request too large for model on tokens per minute (TPM): Limit 100, Requested 9334";
+        assertEquals(prompt, PromptTokenBudget.shrinkToReportedLimit(prompt, error));
     }
 }

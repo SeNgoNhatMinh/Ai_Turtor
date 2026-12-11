@@ -8,6 +8,7 @@ import com.ragapi.harness.answer.generation.CourseAnswerGenerationService;
 import com.ragapi.harness.answer.policy.CourseAnswerRequestPolicyService;
 import com.ragapi.harness.answer.generation.CourseAnswerPromptSections;
 import com.ragapi.harness.util.AnswerSourceSection;
+import com.ragapi.harness.util.GroundingPromptRules;
 import com.ragapi.harness.util.NumberedTitlePrompt;
 import com.ragapi.harness.util.TutorAddress;
 import com.ragapi.harness.answer.generation.SupportLevelPrompt;
@@ -398,9 +399,9 @@ public class CourseAnswerGenerationStageService {
         String recovery = prompt + """
 
                 RECOVERY INSTRUCTION:
-                Deterministic retrieval and grounding checks already verified that the supplied course excerpts are
-                relevant enough to answer. Re-read those excerpts and answer only from them. Do not claim the course
-                material is missing merely because the wording of the question differs from a chapter heading.
+                The previous attempt did not return a complete lesson. Re-read COURSE MATERIAL CONTEXT and answer
+                only from it. A question worded differently from a chapter heading can still be covered: decide by
+                meaning. If the material does not teach what the student asks, reply with exactly [[NOT_IN_MATERIAL]].
                 """;
         if (!highSupport) {
             return recovery;
@@ -661,13 +662,7 @@ public class CourseAnswerGenerationStageService {
         return """
                 You are an AI Tutor Platform for university students.
 
-                MATERIAL COVERAGE (decide this first):
-                - Read COURSE MATERIAL CONTEXT and decide, by meaning, whether it lets you teach what the
-                  student asks. Different wording, a translation or a closely related section still counts.
-                - If it does, teach from it. Do not write sentences about what the material lacks.
-                - If it does not, reply with exactly [[NOT_IN_MATERIAL]] and nothing else. The platform then
-                  hands the question to the course teacher. Never answer such a question from outside knowledge.
-
+                %s
                 LANGUAGE:
                 - Answer in the same language as the student question.
                 - If the student asks in Vietnamese and the course material is English, explain in natural Vietnamese.
@@ -743,6 +738,7 @@ public class CourseAnswerGenerationStageService {
                 STUDENT QUESTION:
                 %s
                 """.formatted(
+                GroundingPromptRules.BLOCK,
                 compactLocal ? sections.compactRagRulesBlock(synthesizeBlock) : sections.fullRagRulesBlock(synthesizeBlock),
                 TutorAddress.RULE,
                 sections.teachingStyleBlock(learningPath, lessonTeach, lessonDeepPath, understandingRemediation, workReview),

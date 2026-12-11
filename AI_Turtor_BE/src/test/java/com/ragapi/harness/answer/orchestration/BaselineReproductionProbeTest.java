@@ -1,41 +1,26 @@
 package com.ragapi.harness.answer.orchestration;
 
-import com.ragapi.harness.aiworker.AiWorkerOrchestrator;
-import com.ragapi.harness.aiworker.AiWorkerResult;
-import com.ragapi.harness.aiworker.AiWorkerTraceService;
 import com.ragapi.harness.answer.generation.CourseAnswerGenerationService;
 import com.ragapi.harness.gateway.CourseAnswerModelGateway;
-import com.ragapi.harness.answer.generation.CourseAnswerPromptSections;
-import com.ragapi.harness.answer.grounding.CourseAnswerEvidenceService;
-import com.ragapi.harness.model.CourseAnswerRequest;
-import com.ragapi.harness.review.CanonicalTutorAnswerCacheService;
 import com.ragapi.harness.util.MaterialTermCheck;
 import com.ragapi.harness.util.PromptTokenBudget;
 import com.ragapi.harness.util.VietnameseOutputEnforcer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
-import org.mockito.ArgumentCaptor;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -57,9 +42,9 @@ class BaselineReproductionProbeTest {
 
     static {
         P0_SENTENCES.put("not_in_material_marker", "reply with exactly [[NOT_IN_MATERIAL]] and nothing else");
-        P0_SENTENCES.put("never_outside_knowledge", "Never answer such a question from outside knowledge.");
-        P0_SENTENCES.put("no_outside_facts", "Do not use outside knowledge to answer facts that are not present in the context.");
-        P0_SENTENCES.put("do_not_fill_gap", "Do not fill the gap with your own knowledge.");
+        P0_SENTENCES.put("never_outside_knowledge", "Never answer such a question");
+        P0_SENTENCES.put("no_outside_facts", "Do not use outside knowledge to answer facts that are not present in the context");
+        P0_SENTENCES.put("partial_not_filled", "Never fill that part from your own knowledge.");
         P0_SENTENCES.put("no_private_details", "Do not reveal or infer private project implementation details");
         P0_SENTENCES.put("response_format", "RESPONSE FORMAT:");
         P0_SENTENCES.put("student_question", "STUDENT QUESTION:");
@@ -73,7 +58,7 @@ class BaselineReproductionProbeTest {
         for (String mode : List.of("EXPLAIN_CONCEPT", "LESSON_TEACH")) {
             for (boolean history : List.of(false, true)) {
                 for (int contextChars : List.of(2000, 4000, 6000, 8000)) {
-                    String prompt = VietnameseOutputEnforcer.wrapPrompt(workerOnePrompt(mode, contextChars, history));
+                    String prompt = VietnameseOutputEnforcer.wrapPrompt(WorkerOnePromptFixture.build(mode, contextChars, history));
                     String fitted = PromptTokenBudget.fit(prompt, DEFAULT_MAX_INPUT_TOKENS);
                     int instructions = prompt.indexOf("COURSE MATERIAL CONTEXT:");
                     int kept = fitted.indexOf("COURSE MATERIAL CONTEXT:");
@@ -148,47 +133,6 @@ class BaselineReproductionProbeTest {
         questions.forEach(q -> rows.add(q + "\t" + CourseAnswerPreparationService.topicInMaterial(q, material)));
         write("topic-in-material.tsv", rows);
         assertFalse(rows.isEmpty());
-    }
-
-    private static String workerOnePrompt(String mode, int contextChars, boolean history) {
-        CourseAnswerGenerationService generation = mock(CourseAnswerGenerationService.class);
-        AiWorkerOrchestrator orchestrator = mock(AiWorkerOrchestrator.class);
-        when(orchestrator.executeParallel(anyMap(), any(Duration.class))).thenAnswer(invocation -> {
-            Map<String, Supplier<String>> workers = invocation.getArgument(0);
-            Map<String, AiWorkerResult<String>> results = new LinkedHashMap<>();
-            workers.forEach((id, task) -> {
-                try {
-                    results.put(id, AiWorkerResult.success(task.get(), 0L));
-                } catch (RuntimeException error) {
-                    results.put(id, AiWorkerResult.failed("probe", 0L));
-                }
-            });
-            return results;
-        });
-        when(generation.generateWorker1GroundedAnswer(anyString(), anyString(), anyString(), anyString(), any(), anyBoolean()))
-                .thenReturn("probe");
-        var service = new CourseAnswerGenerationStageService(generation, new CourseAnswerPromptSections(),
-                mock(CourseAnswerEvidenceService.class), mock(CanonicalTutorAnswerCacheService.class),
-                mock(CourseAnswerResultService.class), mock(AiWorkerTraceService.class), orchestrator);
-        String context = "A servlet is a Java class that runs inside a web container. ".repeat(200)
-                .substring(0, contextChars);
-        String learner = history
-                ? "- Recent session history:\n" + "Student: servlet là gì\nTutor: Servlet là một lớp Java chạy trong web container.\n".repeat(6)
-                : null;
-        var request = CourseAnswerRequest.builder().question("Servlet là gì?").courseId("PRJ301")
-                .classId("PRJ301-01").teachingMode(mode).learnerMemoryContext(learner).build();
-        var prepared = new CourseAnswerPreparation(request, System.nanoTime(), request.question(), "PRJ301",
-                request.question(), List.of(), context, Map.of(), "COURSE_MATERIAL", List.of("PRJ301 textbook"),
-                0.9, true, true, false, null);
-        try {
-            service.generate(prepared);
-        } catch (RuntimeException ignored) {
-            // Only the prompt handed to Worker 1 is measured.
-        }
-        ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
-        verify(generation, atLeastOnce()).generateWorker1GroundedAnswer(prompt.capture(), anyString(), anyString(),
-                anyString(), any(), anyBoolean());
-        return prompt.getAllValues().get(0);
     }
 
     private static String oneLine(String value) {

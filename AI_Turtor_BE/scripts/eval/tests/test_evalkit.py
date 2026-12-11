@@ -202,6 +202,28 @@ class BuildCandidatesTest(unittest.TestCase):
             self.assertEqual(3, len(list((out / "review").glob("*.md"))))
 
 
+class BackendLogTest(unittest.TestCase):
+    def test_counts_calls_models_and_tokens_written_after_the_mark(self):
+        from evalkit.backend import BackendLog
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "backend.log"
+            path.write_text("LLM generation succeeded: operation=old, provider=a, model=m0, elapsedMs=1\n", encoding="utf-8")
+            log = BackendLog(path)
+            log.mark()
+            with open(path, "a", encoding="utf-8") as handle:
+                handle.write("LLM token usage: provider=groq, model=openai/gpt-oss-120b, inputTokens=3100, "
+                             "outputTokens=900, promptChars=9800\n")
+                handle.write("LLM generation succeeded: operation=worker-1-answer, provider=groq, "
+                             "model=openai/gpt-oss-120b, elapsedMs=8000\n")
+                handle.write("LLM token usage: provider=nv, model=nemotron, inputTokens=null, outputTokens=null, "
+                             "promptChars=4000\n")
+                handle.write("All eligible LLM providers failed: operation=utility, elapsedMs=9\n")
+            calls = log.calls_since_mark()
+            self.assertEqual(["worker-1-answer", "utility"], [c["operation"] for c in calls])
+            self.assertEqual("openai/gpt-oss-120b", calls[0]["model"])
+            self.assertEqual({"attempts": 2, "input_tokens": 3100, "output_tokens": 900}, log.usage_since_mark())
+
+
 class FakeBackend(BaseHTTPRequestHandler):
     script = []
     seen = []

@@ -1,6 +1,6 @@
 """API budget: estimate before a live run, enforce during it.
 
-Call counts per case come from reading main ef12181a (see PHASE1_CHECKPOINT.md, H9). They are
+Call counts per case come from reading main ef12181a (see REMEDIATION_CHECKPOINT.md, H9). They are
 logical calls; each one may use up to max_provider_attempts_per_call provider attempts.
 Token figures are planning estimates: the backend does not log provider token usage yet.
 """

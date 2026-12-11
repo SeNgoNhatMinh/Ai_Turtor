@@ -143,6 +143,9 @@ llm:
   # Groq on-demand rejects a single request larger than its 8000 token-per-minute
   # limit. The input budget leaves room for a full lesson, not a stub.
   max-input-tokens: ${LLM_MAX_INPUT_TOKENS:5000}
+  # Characters counted as one token when a prompt is fitted to max-input-tokens. 2 is conservative;
+  # raise it only from measured ratios (log line "LLM token usage": promptChars / inputTokens).
+  prompt-chars-per-token: ${LLM_PROMPT_CHARS_PER_TOKEN:2}
   max-output-tokens: ${LLM_MAX_OUTPUT_TOKENS:2048}
   # Low randomness for cloud models: steadier course-scope decisions and fewer details beyond the material.
   temperature: ${LLM_TEMPERATURE:0.2}

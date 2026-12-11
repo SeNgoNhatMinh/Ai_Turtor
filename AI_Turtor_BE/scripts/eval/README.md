@@ -1,6 +1,6 @@
 # Bộ đánh giá chất lượng trả lời: giai đoạn 1
 
-Bộ công cụ này đo **tỷ lệ bịa**, **tỷ lệ từ chối đúng** và **tỷ lệ từ chối nhầm** của AI Tutor trên các ca do nhóm gán nhãn. Mục đích là có số đo nền trước khi sửa code production. Kết quả điều tra code nằm ở [PHASE1_CHECKPOINT.md](PHASE1_CHECKPOINT.md). Cách gán nhãn nằm ở [LABELING_GUIDE.md](LABELING_GUIDE.md).
+Bộ công cụ này đo **tỷ lệ bịa**, **tỷ lệ từ chối đúng** và **tỷ lệ từ chối nhầm** của AI Tutor trên các ca do nhóm gán nhãn. Mục đích là có số đo nền trước khi sửa code production. Kết quả điều tra code và các thay đổi nằm ở [REMEDIATION_CHECKPOINT.md](REMEDIATION_CHECKPOINT.md). Cách gán nhãn nằm ở [LABELING_GUIDE.md](LABELING_GUIDE.md).
 
 Mọi thứ chỉ dùng thư viện chuẩn của Python 3.9 trở lên và mongosh. Dữ liệu riêng tư (bản xuất, ca ứng viên, nhãn, kết quả chạy) để trong `AI_Turtor_BE/eval-data/`, thư mục này đã được git bỏ qua.
 
@@ -103,7 +103,7 @@ python3 -I scripts/eval/run_eval.py run --mode frozen --cases … --material eva
 
 Một số lưu ý:
 - **`--backend-log`:** runner đếm các dòng `LLM generation succeeded` / `All eligible LLM providers failed` mà backend ghi thêm trong lúc chạy mỗi ca. Nhờ vậy biết được số lần gọi LLM và **model thật** đã trả lời; trace hiện chỉ ghi `active-provider-chain`. Cách đếm này chỉ đúng khi không ai khác dùng backend đó cùng lúc.
-- **Số token mỗi lượt:** backend chưa ghi token usage của provider, nên runner báo là "không đo được". Giai đoạn 2 sẽ bổ sung.
+- **Số token mỗi lượt:** từ giai đoạn 2, backend ghi dòng `LLM token usage` cho mỗi lần gọi provider, và runner cộng các dòng này lại cho từng ca. Backend chạy code cũ thì không có dòng này.
 - **Chạy lại:** lệnh `run` chạy lại sẽ bỏ qua các ca đã xong. `--retry-errors` chỉ chạy lại những ca có kết quả cuối là ERROR. Một thư mục `--out` chỉ dùng cho một cấu hình.
 - **Chế độ `e2e`:** chỉ hỏi một lượt, không phát lại hội thoại cũ. Tài khoản sinh viên dùng để đo nên có hạn mức câu hỏi đủ lớn.
 
