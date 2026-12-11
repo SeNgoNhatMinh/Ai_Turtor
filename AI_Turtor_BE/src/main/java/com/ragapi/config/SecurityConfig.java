@@ -135,6 +135,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**", "/api/academic/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/mentors/import/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/mentors/import/**").hasAnyRole("ADMIN", "TEACHER", "SENIOR_MENTOR")
+                        .requestMatchers("/api/subject-groups", "/api/subject-groups/**").hasAnyRole("TEACHER", "SENIOR_MENTOR", "ADMIN")
                         .requestMatchers("/api/mentor/**", "/api/teachers/**").hasAnyRole("TEACHER", "SENIOR_MENTOR", "ADMIN")
                         .requestMatchers("/api/tutor/teachers/**").hasAnyRole("TEACHER", "SENIOR_MENTOR", "ADMIN")
                         .requestMatchers("/api/tutor/knowledge-candidates/**", "/api/tutor/escalations/knowledge-candidates/**").hasAnyRole("TEACHER", "SENIOR_MENTOR", "ADMIN")
