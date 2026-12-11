@@ -51,6 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
@@ -251,6 +252,47 @@ class CourseAnswerServiceTextbookTest {
         verify(vectorService).searchTextbookWithScores(anyString(), eq("PRJ301"), isNull());
         verify(vectorService).searchGoldQaTeachingNotesWithScores(anyString(), eq("PRJ301"), isNull(), eq(2));
         verify(vectorService, never()).searchWithScores(anyString(), anyString(), any());
+    }
+
+    /**
+     * A cache hit is the answer as it was checked, with the citations stored with it: it is not
+     * rewritten, and today's retrieval does not add citations it was never checked against.
+     */
+    @Test
+    void aCacheHitIsDeliveredAsCheckedWithItsStoredCitations() throws Exception {
+        RetrievedCourseChunk todaysChunk = new RetrievedCourseChunk(
+                "Java EE builds on Java SE and adds enterprise APIs.",
+                0.91, "pdf-today", "PRJ301", null, "teacher-1", "COURSE_SHARED", "PDF");
+        when(vectorService.searchTextbookWithScores(anyString(), eq("PRJ301"), isNull()))
+                .thenReturn(List.of(todaysChunk));
+        when(vectorService.searchGoldQaTeachingNotesWithScores(anyString(), eq("PRJ301"), isNull(), eq(2)))
+                .thenReturn(List.of());
+        when(approvedKnowledgeRetrievalService.retrieveRelevant(anyString(), eq("PRJ301"), isNull()))
+                .thenReturn(List.of());
+        when(contextBudgetService.applyBudget(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(materialRepository.findAllById(any())).thenReturn(List.of());
+        com.ragapi.dto.RagSourceEvidence stored = com.ragapi.dto.RagSourceEvidence.builder()
+                .courseId("PRJ301").materialId("pdf-checked").excerpt("Java EE xây trên Java SE.").build();
+        String checkedText = "Theo giáo trình, Java EE xây trên Java SE.";
+        when(answerCacheService.lookupExactRagAnswer(eq("PRJ301"), isNull(), anyString(), isNull()))
+                .thenReturn(Optional.of(CourseRagAnswer.builder()
+                        .answer(checkedText)
+                        .confidence(0.9)
+                        .sources(List.of("pdf-checked"))
+                        .sourceEvidence(List.of(stored))
+                        .groundingType("COURSE_MATERIAL")
+                        .build()));
+        when(cacheHitAuditService.completeHit(any(), anyLong())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        CourseRagAnswer answer = service.askWithConfidence("Java EE vs Java SE", "PRJ301", null);
+
+        assertEquals(checkedText, answer.getAnswer());
+        assertEquals(List.of("pdf-checked"), answer.getSources());
+        assertEquals(List.of(stored), answer.getSourceEvidence());
+        verify(chatService, never()).generate(anyString(), anyString());
+        verify(chatService, never()).generateWorker1Answer(anyString(), anyString());
+        verify(answerCacheService, never()).storeVerifiedRagAnswer(any(), any(), any(), any(), any());
+        verify(answerCacheService, never()).storeVerifiedRagAnswerAsync(any(), any(), any(), any(), any());
     }
 
     @Test

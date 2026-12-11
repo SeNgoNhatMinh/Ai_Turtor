@@ -7,11 +7,6 @@ import com.ragapi.harness.model.CourseAnswerRequest;
 import com.ragapi.harness.model.RetrievedCourseChunk;
 import com.ragapi.harness.review.CanonicalTutorAnswerCacheService;
 import com.ragapi.harness.review.TutorCacheHitAuditService;
-import com.ragapi.harness.util.GroundedContentGuard;
-import com.ragapi.harness.util.NumberedAnswerHeadings;
-import com.ragapi.harness.util.GuidedPracticeGuard;
-import com.ragapi.harness.util.StudentVoiceFilter;
-import com.ragapi.harness.answer.policy.CourseAnswerRequestPolicyService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -137,51 +132,20 @@ public class CourseAnswerPipelineService {
 
         log.info("Returning cached tutor answer for courseId={}", prepared.courseId());
         CourseRagAnswer hit = cachedAnswer.get();
-        String cachedBody = GroundedContentGuard.stripUnsupportedOptionalSections(hit.getAnswer(), prepared.context());
-        if (cachedAnswerNeedsPractice(prepared)) {
-            cachedBody = insertPracticeBeforeQuiz(cachedBody, prepared);
-        }
-        String validatedAnswer = NumberedAnswerHeadings.number(StudentVoiceFilter.clean(cachedBody));
-        List<RetrievedCourseChunk> alignedChunks = evidenceService.selectAnswerEvidenceChunks(
-                prepared.chunks(), prepared.question(), validatedAnswer);
-        List<String> alignedSourceLabels = evidenceService.buildSourceLabels(
-                alignedChunks, prepared.materialsById());
-        List<RagSourceEvidence> alignedSourceEvidence = evidenceService.buildSourceEvidence(
-                alignedChunks, prepared.courseId(), prepared.materialsById(), validatedAnswer);
-        CourseRagAnswer enrichedHit = CourseRagAnswer.builder()
-                .answer(validatedAnswer)
+        // Delivered exactly as it was checked (or reviewed by a senior), with the citations stored
+        // with it: rewriting it or citing chunks from today's retrieval would serve unchecked content.
+        CourseRagAnswer cachedHit = CourseRagAnswer.builder()
+                .answer(hit.getAnswer())
                 .confidence(prepared.confidence())
-                .sources(alignedSourceLabels)
-                .sourceEvidence(alignedSourceEvidence)
-                .groundingType(prepared.groundingType())
+                .sources(hit.getSources())
+                .sourceEvidence(hit.getSourceEvidence())
+                .groundingType(hit.getGroundingType())
                 .escalationRecommended(false)
                 .escalationReason(null)
                 .cacheHitMetadata(hit.getCacheHitMetadata())
                 .build();
         // A hit is not stored again: a semantic hit would become an exact entry for a question that
         // was never checked, and its expiry would keep moving forward.
-        return Optional.of(cacheHitAuditService.completeHit(enrichedHit, prepared.backendStartedNanos()));
-    }
-
-    private static boolean cachedAnswerNeedsPractice(CourseAnswerPreparation prepared) {
-        if (prepared.understandingRemediation()
-                || CourseAnswerRequestPolicyService.isFinishedWorkReview(prepared.question())) {
-            return false;
-        }
-        String mode = prepared.request() == null ? null : prepared.request().teachingMode();
-        return !"LEARNING_PATH".equalsIgnoreCase(mode) && !"LESSON_DEEP_PATH".equalsIgnoreCase(mode);
-    }
-
-    /** Old cache entries predate the required guided exercise: add it before the appended quiz. */
-    private static String insertPracticeBeforeQuiz(String answer, CourseAnswerPreparation prepared) {
-        if (answer == null || GuidedPracticeGuard.hasUsablePractice(answer)) {
-            return answer;
-        }
-        java.util.regex.Matcher quiz = java.util.regex.Pattern
-                .compile("(?imu)^#{1,6}\\s*(?:\\d+\\.\\s*)?kiểm tra hiểu\\s*$").matcher(answer);
-        int split = quiz.find() ? quiz.start() : answer.length();
-        String head = GuidedPracticeGuard.ensure(answer.substring(0, split), prepared.question(),
-                CourseAnswerWorkerPipeline.resolveSupportLevel(prepared.request()));
-        return (head.trim() + "\n\n" + answer.substring(split).trim()).trim();
+        return Optional.of(cacheHitAuditService.completeHit(cachedHit, prepared.backendStartedNanos()));
     }
 }

@@ -113,6 +113,38 @@ class TutorAnswerCacheSeniorServiceTest {
     }
 
     @Test
+    void anAnswerWhoseMaterialChangedIsNotServedUntilASeniorReviewsItAgain() {
+        activeEntry.setReviewStatus("SENIOR_APPROVED");
+        activeEntry.setMaterialChangedAt(LocalDateTime.now());
+        assertThat(TutorAnswerCacheSeniorService.isUsableForStudents(activeEntry)).isFalse();
+
+        when(repository.findById("cache-1")).thenReturn(Optional.of(activeEntry));
+        when(repository.save(any(CanonicalTutorAnswer.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        org.mockito.Mockito.doAnswer(invocation -> {
+            invocation.<CanonicalTutorAnswer>getArgument(0).setMaterialChangedAt(null);
+            return null;
+        }).when(cacheService).recordReviewAgainstCurrentMaterial(activeEntry);
+
+        var view = service.approve("cache-1", seniorRequest());
+
+        verify(cacheService).recordReviewAgainstCurrentMaterial(activeEntry);
+        assertThat(view.getMaterialChangedAt()).isNull();
+        assertThat(TutorAnswerCacheSeniorService.isUsableForStudents(activeEntry)).isTrue();
+    }
+
+    @Test
+    void aCorrectionIsRecordedAgainstTheCurrentMaterial() {
+        when(repository.findById("cache-1")).thenReturn(Optional.of(activeEntry));
+        when(repository.save(any(CanonicalTutorAnswer.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        SeniorTutorAnswerCacheUpdateRequest request = seniorRequest();
+        request.setCorrectedAnswer("Servlet là lớp Java chạy trên server để xử lý HTTP request theo tài liệu môn.");
+
+        service.correct("cache-1", request);
+
+        verify(cacheService).recordReviewAgainstCurrentMaterial(activeEntry);
+    }
+
+    @Test
     void delete_removesPersistedAndInMemoryEntry() {
         when(repository.existsById("cache-1")).thenReturn(true);
 

@@ -1,5 +1,6 @@
 package com.ragapi.service.course.indexing;
 
+import com.ragapi.harness.review.CourseMaterialChangedEvent;
 import com.ragapi.entity.CourseMaterial;
 import com.ragapi.service.course.gateway.CourseMaterialStoreGateway;
 import com.ragapi.harness.curriculum.ChapterOutlineService;
@@ -38,6 +39,24 @@ public class CourseMaterialIndexExecutor {
     private final VisualVectorService visualVectorService;
     private final CourseMaterialBilingualIndexService bilingualIndexService;
     private final CourseIndexedChunkLoader indexedChunkLoader;
+    /** Tells the answer cache that answers relying on a material may no longer be valid. */
+    private org.springframework.context.ApplicationEventPublisher events;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setEvents(org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
+    }
+
+    private void publishMaterialChanged(String courseId, String materialId, String change) {
+        if (events == null) {
+            return;
+        }
+        try {
+            events.publishEvent(new CourseMaterialChangedEvent(courseId, materialId, change));
+        } catch (RuntimeException failed) {
+            log.warn("Could not announce a material change for materialId={}: {}", materialId, failed.getMessage());
+        }
+    }
 
     public void markProcessing(CourseMaterial material) {
         material.setIndexingStatus(CourseMaterialIndexStatus.PROCESSING);
@@ -67,6 +86,7 @@ public class CourseMaterialIndexExecutor {
             repository.save(material);
             log.info("Course material {} indexed successfully with {} chunks", material.getId(), indexedChunks);
             publishMaterialEvent(material, "MATERIAL_INDEXED", CourseMaterialIndexStatus.INDEXED);
+            publishMaterialChanged(material.getCourseId(), material.getId(), CourseMaterialChangedEvent.INDEXED);
             refreshChapterOutlines(material.getCourseId());
             indexedChunkLoader.reloadCourse(material.getCourseId());
             return new IndexResult(indexedChunks, indexedVisualPages);

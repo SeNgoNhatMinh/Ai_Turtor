@@ -37,6 +37,13 @@ public class CanonicalTutorAnswer {
      * entries stored before answers were checked fail-closed; those are not reused.
      */
     private String groundingPolicy;
+    /** What the answer was checked against; null for entries stored before provenance was kept. */
+    private CachedAnswerProvenance provenance;
+    /**
+     * Set on a senior-reviewed answer when course material it may rely on changed after the review;
+     * it is not reused until a senior reviews it again.
+     */
+    private LocalDateTime materialChangedAt;
     private List<Float> questionEmbedding;
     /**
      * ACTIVE, DISABLED, SENIOR_APPROVED, SENIOR_CORRECTED

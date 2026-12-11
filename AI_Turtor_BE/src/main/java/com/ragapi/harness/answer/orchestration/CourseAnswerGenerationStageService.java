@@ -29,6 +29,7 @@ import com.ragapi.harness.answer.grounding.GenerationEvidenceLog;
 import com.ragapi.harness.answer.grounding.evidence.CitedChunks;
 import com.ragapi.harness.answer.grounding.verification.EvidenceSnapshot;
 import com.ragapi.harness.answer.grounding.verification.GenerationEvidence;
+import com.ragapi.harness.review.MaterialVersionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -330,7 +331,8 @@ public class CourseAnswerGenerationStageService {
                         checkFingerprints,
                         alignedChunks.stream().map(CitedChunks::key).distinct().toList(),
                         checkedLesson.removed(),
-                        Instant.now()));
+                        Instant.now(),
+                        MaterialVersionService.versionsOf(alignedChunks, prepared.materialsById())));
             }
             // Only an answer whose lesson passed the grounding check is reused for other students.
             if (checkGrounding && !prepared.skipAnswerCache()) {

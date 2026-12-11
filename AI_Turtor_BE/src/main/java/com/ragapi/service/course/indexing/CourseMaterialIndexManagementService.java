@@ -1,5 +1,6 @@
 package com.ragapi.service.course.indexing;
 
+import com.ragapi.harness.review.CourseMaterialChangedEvent;
 import com.ragapi.entity.CourseMaterial;
 import com.ragapi.service.course.gateway.CourseMaterialStoreGateway;
 import com.ragapi.service.course.CourseMaterialAccessPolicy;
@@ -38,6 +39,24 @@ public class CourseMaterialIndexManagementService {
     private final CourseMaterialIndexExecutor indexExecutor;
     private final ReindexProgressTracker reindexProgress;
     private final ReindexCancellation reindexCancellation;
+    /** Tells the answer cache that answers relying on a material may no longer be valid. */
+    private org.springframework.context.ApplicationEventPublisher events;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setEvents(org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
+    }
+
+    private void publishMaterialChanged(String courseId, String materialId, String change) {
+        if (events == null) {
+            return;
+        }
+        try {
+            events.publishEvent(new CourseMaterialChangedEvent(courseId, materialId, change));
+        } catch (RuntimeException failed) {
+            log.warn("Could not announce a material change for materialId={}: {}", materialId, failed.getMessage());
+        }
+    }
 
     public Map<String, Object> deleteMaterial(
             String courseId,
@@ -66,6 +85,7 @@ public class CourseMaterialIndexManagementService {
         }
         pdfPageRenderService.evictMaterial(materialId);
         materialRepository.deleteById(materialId);
+        publishMaterialChanged(courseId, materialId, CourseMaterialChangedEvent.DELETED);
         if (approvedKnowledge) {
             humanLearningService.onApprovedKnowledgeMaterialDeleted(materialId);
         } else if (goldQaTeachingNote) {
