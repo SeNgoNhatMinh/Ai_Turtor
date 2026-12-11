@@ -114,7 +114,34 @@ class CourseAnswerGenerationStageServiceTest {
         verify(generationService, never()).generateGroundedQualityFallbackAnswer(
                 anyString(), anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.any(), anyBoolean());
         verify(generationService, never()).verifyGrounding(anyString(), anyString(), anyString());
+        // No quiz or deep-study titles are written for a turn that goes to the teacher.
+        verify(generationService, never()).generateWorkerUtilityAnswer(anyString());
         org.mockito.Mockito.verifyNoInteractions(cacheService);
+    }
+
+    @Test
+    void whenWorkerOneFailsWorkersTwoAndThreeAreNotCalled() {
+        CourseAnswerGenerationService generationService = mock(CourseAnswerGenerationService.class);
+        CourseAnswerResultService resultService = mock(CourseAnswerResultService.class);
+        CourseAnswerGenerationStageService service = new CourseAnswerGenerationStageService(
+                generationService, new CourseAnswerPromptSections(), mock(CourseAnswerEvidenceService.class),
+                mock(CanonicalTutorAnswerCacheService.class), resultService, mock(AiWorkerTraceService.class),
+                inlineWorkerOrchestrator());
+        CourseAnswerRequest request = CourseAnswerRequest.builder()
+                .question("Servlet là gì?").courseId("PRJ301").classId("PRJ301-01")
+                .teachingMode("EXPLAIN_CONCEPT").build();
+        CourseAnswerPreparation prepared = new CourseAnswerPreparation(request, System.nanoTime(),
+                request.question(), request.courseId(), request.question(), List.of(),
+                "A servlet is a Java class that handles HTTP requests.", Map.of(), "COURSE_MATERIAL",
+                List.of("PRJ301 material"), 0.9, true, false, false, null);
+        when(generationService.generateWorker1GroundedAnswer(
+                anyString(), anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.any(), anyBoolean()))
+                .thenReturn(null);
+
+        service.generate(prepared);
+
+        verify(resultService).softUnavailable(anyString(), eq(List.of("PRJ301 material")));
+        verify(generationService, never()).generateWorkerUtilityAnswer(anyString());
     }
 
     @Test

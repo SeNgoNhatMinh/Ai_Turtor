@@ -223,9 +223,16 @@ class CourseAnswerWorkerPipeline {
                     quiz, reviewQuiz.get("worker-2"));
             return new Outputs(answer, quiz, "");
         }
+        // Without a lesson the turn ends with the busy notice, and a refusal goes to the teacher
+        // without a retry: a quiz or deep-study titles would be generated only to be thrown away,
+        // using the per-minute token quota the next student needs.
         if (!hasText(answer)) {
-            log.warn("Worker 1 failed to generate the main answer");
-            answer = StudentFacingMessages.GENERATION_UNAVAILABLE;
+            log.warn("Worker 1 failed to generate the main answer; Workers 2 and 3 are skipped");
+            return new Outputs(StudentFacingMessages.GENERATION_UNAVAILABLE, "", "");
+        }
+        if (StudentFacingMessages.isInsufficientMaterialAnswer(answer)) {
+            log.info("Worker 1 found nothing in the material to teach; Workers 2 and 3 are skipped");
+            return new Outputs(answer, "", "");
         }
         Map<String, Supplier<String>> followUpWorkers = new LinkedHashMap<>();
         followUpWorkers.put("worker-2", () -> produceUntilUsable(
@@ -338,7 +345,8 @@ class CourseAnswerWorkerPipeline {
 
     /**
      * Quiz item layout described line by line. No "<question>"-style placeholder:
-     * small local models copied that tag into the question text.
+     * small local models copied that tag into the question text. P1/R1 labels are only for
+     * abstract items: an unconditional rule once made a Servlet quiz say "được quản lý bởi P1".
      */
     static final String QUIZ_ITEM_FORMAT = """
             Write each item as plain text lines, in this order (no bold, no tags, no brackets):
@@ -347,8 +355,9 @@ class CourseAnswerWorkerPipeline {
             - one line per option, starting with "A. ", "B. ", "C. ", "D. "; never two options on one line;
             - a line "Đáp án đúng: " followed by the single correct letter;
             - a line "Giải thích: " followed by one short sentence.
-            Inside a question or option, name processes and resources P1, P2, R1, R2,
-            never with a lone capital letter A-D followed by a period.""";
+            Use the real names from the material (Servlet, web container, Movies...). Only when an item
+            needs abstract labels, such as processes and resources in a deadlock, write P1, P2, R1, R2:
+            never a lone capital letter A-D followed by a period, which reads as an option.""";
 
     private static final Pattern INLINE_OPTION = Pattern.compile("(?<=\\s)([A-D])\\.\\s+");
     private static final Pattern ANSWER_OR_EXPLANATION_LINE =
