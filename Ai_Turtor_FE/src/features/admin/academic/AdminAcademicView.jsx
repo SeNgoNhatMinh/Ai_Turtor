@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { Form } from 'antd';
 import { useQuery } from '@tanstack/react-query';
+import { isQueryLoading } from '../../../app/queryLoading';
 import { queryKeys } from '../../../app/queryKeys';
 import { closeActiveConfirm } from '../../../components/common/confirmDialog';
 import { materialsApi } from '../../../services/materialsApi';
@@ -70,7 +71,7 @@ function AdminAcademic({ section = 'courses', triggerToast, currentUser }) {
   const mentorOptions = mentorOptionsQuery.data || [];
   const studentOptions = debouncedStudentSearch.length >= 2 ? studentOptionsQuery.data || [] : [];
   const studentsLoading = debouncedStudentSearch.length >= 2
-    && (studentOptionsQuery.isPending || studentOptionsQuery.isFetching);
+    && isQueryLoading(studentOptionsQuery);
   const studentImport = useStudentImport({
     triggerToast,
     courses: academic.courses,

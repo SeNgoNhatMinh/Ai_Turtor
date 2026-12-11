@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { isQueryLoading } from '../../../../app/queryLoading';
 import { queryKeys } from '../../../../app/queryKeys';
 import { adminAcademicApi } from '../../../../services/adminAcademicApi';
 import { getUserFacingError } from '../../../../services/apiClient';
@@ -89,7 +90,7 @@ export function useStudentImport({
     studentImportClassId,
     studentImportClasses,
     studentImportClassesLoading: Boolean(studentImportCourseId)
-      && (studentImportClassesQuery.isPending || studentImportClassesQuery.isFetching),
+      && isQueryLoading(studentImportClassesQuery),
     studentImportFile,
     studentImportLoading,
     studentImportResult,

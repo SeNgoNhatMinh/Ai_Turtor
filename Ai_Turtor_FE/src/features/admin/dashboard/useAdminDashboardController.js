@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { isQueryLoading } from '../../../app/queryLoading';
 import { queryKeys } from '../../../app/queryKeys';
 import { diagnosticsApi } from '../../../services/diagnosticsApi';
 import { adminAcademicApi } from '../../../services/adminAcademicApi';
@@ -36,7 +37,7 @@ export function useAdminDashboardController({ triggerToast }) {
   return {
     adminStats: statsQuery.data || {},
     statsReady: Boolean(statsQuery.data),
-    statsLoading: statsQuery.isPending || statsQuery.isFetching,
+    statsLoading: isQueryLoading(statsQuery),
     statsError: statsQuery.error,
     loadAdminStats,
   };

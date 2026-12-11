@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { isQueryLoading } from '../../../app/queryLoading';
 import { Alert, Button, Card, Col, Progress, Row, Tag, Typography } from 'antd';
 import { CheckCircle2, Database, RefreshCw, TriangleAlert } from 'lucide-react';
 import PageHeader from '../../../components/common/PageHeader';
@@ -32,7 +33,7 @@ export default function AdminReindexPage({ triggerToast }) {
     staleTime: 60_000,
   });
   const courses = (coursesQuery.data || []).filter((course) => getCourseId(course));
-  const loading = coursesQuery.isPending || coursesQuery.isFetching;
+  const loading = isQueryLoading(coursesQuery);
   const error = coursesQuery.error
     ? getUserFacingError(coursesQuery.error, 'Không thể tải danh sách môn học.')
     : '';
