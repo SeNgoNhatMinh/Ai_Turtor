@@ -25,6 +25,8 @@ public final class ContentSegmenter {
      * XML, … cho trình duyệt" is one sentence.
      */
     static final Pattern SENTENCE_END = Pattern.compile("(?<=[.!?…])\\s++(?!\\p{Ll})");
+    /** "1.", "1.1.", "**2.3." or "(4.": a numbering label, never a sentence of its own. */
+    private static final Pattern NUMBER_LABEL = Pattern.compile("[*_(\\[]*\\d{1,3}(?:\\.\\d{1,3})*\\.");
     /** Indentation, quote markers and a list marker followed by a space. */
     private static final Pattern LINE_PREFIX =
             Pattern.compile("^([ \\t]*(?:>[ \\t]*)*(?:(?:[-*+]|\\d{1,3}[.)])[ \\t]+)?)");
@@ -133,6 +135,9 @@ public final class ContentSegmenter {
     /**
      * The sentences of one line. A sentence never ends inside inline code: "(`<%= ... %>`)" once
      * became two units, and removing one of them left "`<%= ..." with its code span cut open.
+     * A numbering label is not a sentence: "**1.1. Yêu cầu từ trình duyệt**" once became the units
+     * "**1.1." and "Yêu cầu từ trình duyệt**"; the label, a bare number, was removed and the
+     * student saw a heading with its numbering gone and its bold cut open.
      */
     static List<String> sentences(String body) {
         String masked = maskInlineCode(body);
@@ -140,6 +145,9 @@ public final class ContentSegmenter {
         Matcher end = SENTENCE_END.matcher(masked);
         int start = 0;
         while (end.find()) {
+            if (NUMBER_LABEL.matcher(body.substring(start, end.start()).strip()).matches()) {
+                continue;
+            }
             sentences.add(body.substring(start, end.start()));
             start = end.end();
         }

@@ -19,8 +19,9 @@ public record VerificationUnit(String id, Kind kind, String text, String context
      */
     private static final Pattern SPECIFIC_VALUE =
             Pattern.compile("\\p{N}|`|\\p{Ll}\\p{Lu}|\\p{L}\\.\\p{L}|[\\p{L}\\p{N}][_#]|[_#][\\p{L}\\p{N}]");
-    /** Headings and list numbers of an exercise are layout, not values. */
-    private static final Pattern LAYOUT = Pattern.compile("(?m)^[ \\t]*(?:#{1,6}[ \\t].*$|\\d{1,3}[.)][ \\t]+)");
+    /** Headings and list numbers ("2.", "**1.1.") are layout, not values. */
+    private static final Pattern LAYOUT = Pattern.compile(
+            "(?m)^[ \\t]*(?:#{1,6}[ \\t].*$|[*_]*\\d{1,3}(?:\\.\\d{1,3})*[.)][ \\t]+)");
 
     public enum Kind {
         STATEMENT(null, true),

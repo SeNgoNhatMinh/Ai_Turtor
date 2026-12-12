@@ -31,6 +31,8 @@ record LessonActivities(boolean quiz, boolean guidedPractice, boolean deepStudy)
                 ? List.of() : plan.requiredTeachingSections();
         boolean guidedPractice = studyRequest || required.contains("GUIDED_PRACTICE")
                 || TeachingStrategyCatalog.GUIDED_PRACTICE.name().equals(request.teachingStrategyCode());
-        return new LessonActivities(studyRequest || required.contains("SELF_CHECK"), guidedPractice, false);
+        // Every explained concept ends with an understanding check, as before the grounding check
+        // was added; the quiz is written from the checked lesson and checked again before delivery.
+        return new LessonActivities(true, guidedPractice, false);
     }
 }

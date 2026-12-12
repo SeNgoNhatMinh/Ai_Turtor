@@ -1088,17 +1088,20 @@ class CourseAnswerGenerationStageServiceTest {
     }
 
     @Test
-    void ordinaryQuestionUsesOnlyThePrimaryWorkerAndItsCheck() {
+    void ordinaryQuestionGetsAQuizButNoGuidedPractice() {
         Harness h = harness();
         when(h.generation().generateWorker1GroundedAnswer(anyString(), anyString(), anyString(), anyString(),
                 org.mockito.ArgumentMatchers.any(), anyBoolean())).thenReturn(SERVLET_LESSON);
+        when(h.generation().verifyUnits(org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(VerdictStubs.supportedExcept());
 
         CourseRagAnswer result = h.service().generate(servletQuestion("EXPLAIN_CONCEPT", SERVLET_BOOK));
 
         assertEquals(AnswerStatus.VERIFIED, result.getAnswerStatus());
         assertFalse(result.getAnswer().contains("Bài tập có hướng dẫn"));
-        verify(h.generation()).verifyUnits(org.mockito.ArgumentMatchers.any());
-        verify(h.generation(), never()).generateWorkerUtilityAnswer(anyString());
+        verify(h.generation(), org.mockito.Mockito.atLeastOnce()).verifyUnits(org.mockito.ArgumentMatchers.any());
+        // The understanding check is written from the checked lesson.
+        verify(h.generation(), org.mockito.Mockito.atLeastOnce()).generateWorkerUtilityAnswer(contains("Worker 2"));
         verify(h.generation(), never()).writeGuidedPractice(anyString(), anyString(), anyString(),
                 org.mockito.ArgumentMatchers.any());
     }

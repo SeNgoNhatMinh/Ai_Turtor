@@ -237,4 +237,16 @@ class ContentSegmenterTest {
         assertThat(segmenter.exercise("## Bài tập có hướng dẫn\n\n1. Điền vào chỗ trống: ____").namesSpecificValue()).isFalse();
         assertThat(segmenter.exercise("## Bài tập\n\n1. Viết servlet dùng WebFlux: ____").namesSpecificValue()).isTrue();
     }
+
+    @Test
+    void aNumberingLabelStaysWithItsTitle() {
+        List<VerificationUnit> units = new ContentSegmenter().lesson("""
+                - **1.1. Yêu cầu từ trình duyệt**
+                  Trình duyệt gửi một HTTP request tới trang JSP.
+                """).units();
+
+        assertThat(units).extracting(VerificationUnit::text)
+                .containsExactly("**1.1. Yêu cầu từ trình duyệt**", "Trình duyệt gửi một HTTP request tới trang JSP.");
+        assertThat(units.get(0).namesSpecificValue()).isFalse();
+    }
 }
