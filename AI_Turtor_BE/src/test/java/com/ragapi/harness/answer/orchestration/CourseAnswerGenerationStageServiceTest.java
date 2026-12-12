@@ -389,6 +389,7 @@ class CourseAnswerGenerationStageServiceTest {
                 .pedagogicalContext(guidance)
                 .build();
         String context = """
+                A list can change after it is created; a tuple cannot.
                 >>> t = ('a', 'b', 'c')
                 >>> t[0]
                 'a'
@@ -465,7 +466,8 @@ class CourseAnswerGenerationStageServiceTest {
                 request.courseId(),
                 request.question(),
                 List.of(),
-                ">>> t = ('a', 'b', 'c')\n>>> t[0]\n'a'",
+                "A list can grow and shrink; a tuple cannot change and can be a dictionary key.\n"
+                        + ">>> t = ('a', 'b', 'c')\n>>> t[0]\n'a'",
                 Map.of(),
                 "COURSE_MATERIAL",
                 List.of("Python material"),

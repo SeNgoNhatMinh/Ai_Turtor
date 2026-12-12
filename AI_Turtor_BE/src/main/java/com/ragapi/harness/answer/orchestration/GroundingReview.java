@@ -2,6 +2,7 @@ package com.ragapi.harness.answer.orchestration;
 
 import com.ragapi.harness.aiworker.AiWorkerTraceService;
 import com.ragapi.harness.answer.generation.CourseAnswerGenerationService;
+import com.ragapi.harness.answer.grounding.verification.CitationAnchorCheck;
 import com.ragapi.harness.answer.grounding.verification.ContentSegmenter;
 import com.ragapi.harness.answer.grounding.verification.EvidenceSnapshot;
 import com.ragapi.harness.answer.grounding.verification.GenerationEvidence;
@@ -77,13 +78,15 @@ final class GroundingReview {
 
     /**
      * What the checks of one piece of content concluded. {@code rejected}: units not to deliver;
-     * {@code support}: for each accepted unit with a supported claim, the passages it was judged against.
+     * {@code support}: for each accepted unit with a supported claim, the passages it was judged against;
+     * {@code read}: for the same units, every passage the check read with them.
      */
     private record Verification(Status status, Set<String> rejected,
-                                Map<String, List<EvidenceSnapshot.Passage>> support, List<String> fingerprints,
+                                Map<String, List<EvidenceSnapshot.Passage>> support,
+                                Map<String, List<EvidenceSnapshot.Passage>> read, List<String> fingerprints,
                                 boolean falsePremise) {
         static Verification of(Status status) {
-            return new Verification(status, Set.of(), Map.of(), List.of(), false);
+            return new Verification(status, Set.of(), Map.of(), Map.of(), List.of(), false);
         }
 
         /** The passages cited for the given units, each once, in the order first cited. */
@@ -125,6 +128,10 @@ final class GroundingReview {
         if (verification.status() == Status.NOT_COVERED) {
             return recordOutcome(new Lesson(Outcome.NOT_COVERED, lesson, 0), units, Set.of());
         }
+        if (supportedUnitsLookUnrelated(content, verification)) {
+            log.warn("Grounding check accepted units whose technical terms the material never uses; not covered");
+            return recordOutcome(new Lesson(Outcome.NOT_COVERED, lesson, 0), units, Set.of());
+        }
         Set<String> removed = content.withDependents(verification.rejected());
         List<String> delivered = content.units().stream()
                 .map(VerificationUnit::id)
@@ -142,6 +149,19 @@ final class GroundingReview {
         }
         return recordOutcome(new Lesson(Outcome.DELIVER, kept, removed.size(), cited, verification.fingerprints(),
                 verification.falsePremise()), units, removed);
+    }
+
+    /** The model-free cross-check of the checker's citations ({@link CitationAnchorCheck}). */
+    private static boolean supportedUnitsLookUnrelated(SegmentedContent content, Verification verification) {
+        List<CitationAnchorCheck.CheckedUnit> checked = new ArrayList<>();
+        for (VerificationUnit unit : content.units()) {
+            List<EvidenceSnapshot.Passage> passages = verification.read().get(unit.id());
+            if (passages != null && !passages.isEmpty()) {
+                checked.add(new CitationAnchorCheck.CheckedUnit(unit.text(),
+                        passages.stream().map(EvidenceSnapshot.Passage::text).toList()));
+            }
+        }
+        return CitationAnchorCheck.lessonLooksUnrelated(checked);
     }
 
     /**
@@ -218,6 +238,7 @@ final class GroundingReview {
                                 String traceKey, String traceLabel) {
         Set<String> rejected = new LinkedHashSet<>();
         Map<String, List<EvidenceSnapshot.Passage>> support = new LinkedHashMap<>();
+        Map<String, List<EvidenceSnapshot.Passage>> read = new LinkedHashMap<>();
         List<String> fingerprints = new ArrayList<>();
         boolean falsePremise = false;
         List<VerificationUnit> checkable = new ArrayList<>();
@@ -267,10 +288,11 @@ final class GroundingReview {
                     support.put(unit.id(), request.evidence().passages().stream()
                             .filter(passage -> result.evidenceIds().contains(passage.id()))
                             .toList());
+                    read.put(unit.id(), request.evidence().passages());
                 }
             }
         }
-        return new Verification(Status.CHECKED, rejected, support, List.copyOf(fingerprints), falsePremise);
+        return new Verification(Status.CHECKED, rejected, support, read, List.copyOf(fingerprints), falsePremise);
     }
 
     /**
