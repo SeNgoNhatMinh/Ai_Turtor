@@ -13,6 +13,11 @@ public record UnitVerdict(boolean valid, Coverage coverage, Map<String, UnitResu
 
     public enum Coverage {
         COVERED,
+        /**
+         * Covered, but the question takes for granted something the material does not state
+         * ("vì sao tài liệu khuyên không bao giờ dùng session?"): the answer must say so first.
+         */
+        COVERED_FALSE_PREMISE,
         NOT_COVERED,
         /** The check was not asked about coverage (a later part of a lesson, a quiz or exercise). */
         NOT_ASSESSED

@@ -68,6 +68,14 @@ public class CourseAnswerGenerationStageService {
         this.generationEvidenceLog = generationEvidenceLog;
     }
 
+    /** Finds code names the question asks about that the course material never mentions. */
+    private com.ragapi.harness.retrieval.CourseMaterialNameLookup nameLookup;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setNameLookup(com.ragapi.harness.retrieval.CourseMaterialNameLookup nameLookup) {
+        this.nameLookup = nameLookup;
+    }
+
     @Value("${rag.generation.quality-fallback-enabled:false}")
     private boolean qualityFallbackEnabled;
 
@@ -248,7 +256,9 @@ public class CourseAnswerGenerationStageService {
                         return cannotTeachFromMaterial(request, prepared);
                     }
                     case DELIVER -> {
-                        answerBody = lesson.markdown();
+                        answerBody = lesson.falsePremise()
+                                ? StudentFacingMessages.withPremiseCorrection(lesson.markdown())
+                                : lesson.markdown();
                         checkedLesson = lesson;
                     }
                 }
@@ -610,7 +620,28 @@ public class CourseAnswerGenerationStageService {
             return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY, prepared.sourceLabels(),
                     AnswerStatus.INSUFFICIENT_MATERIAL);
         }
+        List<String> unknownNames = namesMissingFromCourse(request, prepared);
+        if (!unknownNames.isEmpty()) {
+            // A method, annotation or tag the material never mentions is misspelled or not part of
+            // the course: say so plainly instead of asking a teacher to explain a name that may not exist.
+            log.warn("Question names {} code name(s) absent from the course material", unknownNames.size());
+            return resultService.softUnavailable(
+                    StudentFacingMessages.namesNotInMaterial(prepared.courseId(), unknownNames),
+                    List.of(), AnswerStatus.INSUFFICIENT_MATERIAL);
+        }
         return insufficientMaterial(prepared);
+    }
+
+    private List<String> namesMissingFromCourse(CourseAnswerRequest request, CourseAnswerPreparation prepared) {
+        if (nameLookup == null) {
+            return List.of();
+        }
+        try {
+            return nameLookup.namesMissingFromCourse(prepared.courseId(), request.classId(), prepared.question());
+        } catch (RuntimeException lookupFailed) {
+            log.warn("Course material name lookup failed: {}", lookupFailed.getMessage());
+            return List.of();
+        }
     }
 
     private CourseRagAnswer insufficientMaterial(CourseAnswerPreparation prepared) {

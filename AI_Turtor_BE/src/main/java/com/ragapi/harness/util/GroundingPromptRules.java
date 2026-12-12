@@ -21,6 +21,11 @@ public final class GroundingPromptRules {
             - If it does not cover the question, reply with exactly [[NOT_IN_MATERIAL]] and nothing else.
               The platform then hands the question to the course teacher. Never answer such a question
               from outside knowledge.
+            - Check what the question takes for granted. If it says the material, a chapter, a page or
+              the author states, advises or contains something the context does not support (a chapter
+              that is not there, advice the material does not give, a wrong origin, date or version),
+              start with one sentence saying the material does not state that, then teach only what
+              the material does say. Never write as if the material confirmed the student's premise.
             - Do not use outside knowledge to answer facts that are not present in the context: no
               product, framework, version, number, date, API, person or claim the context does not state.
             - Quiz answers, explanations, exercises, examples and study tips must also come from the context.
@@ -67,11 +72,14 @@ public final class GroundingPromptRules {
             Also decide "covered": true when the material teaches what the student asks (by meaning,
             any language). false when it does not, including when tutor_content only says the material
             lacks the topic, or teaches the topic from outside knowledge.
+            Also decide "falsePremise": true when student_question takes for granted that the material,
+            a chapter or the author states, advises or contains something the material does not state
+            (a claim, advice, origin, date, version or chapter); false otherwise.
             """;
 
     static final String FORMAT_WITH_COVERAGE =
             "Return ONLY one JSON object of this form, with a result for every unit id below, each once: "
-                    + "{\"covered\":true,\"units\":{\"C1\":\"S E1\",\"C2\":\"U\",\"C3\":\"N\"}}";
+                    + "{\"covered\":true,\"falsePremise\":false,\"units\":{\"C1\":\"S E1\",\"C2\":\"U\",\"C3\":\"N\"}}";
     static final String FORMAT_WITHOUT_COVERAGE =
             "Return ONLY one JSON object of this form, with a result for every unit id below, each once: "
                     + "{\"units\":{\"C1\":\"S E1\",\"C2\":\"U\",\"C3\":\"N\"}}";

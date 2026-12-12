@@ -62,7 +62,9 @@ public final class GroundingVerdictParser {
             if (covered == null || !covered.isBoolean()) {
                 return UnitVerdict.invalid("\"covered\" is missing or not true/false", raw);
             }
-            coverage = covered.booleanValue() ? Coverage.COVERED : Coverage.NOT_COVERED;
+            coverage = !covered.booleanValue() ? Coverage.NOT_COVERED
+                    : root.path("falsePremise").asBoolean(false) ? Coverage.COVERED_FALSE_PREMISE
+                    : Coverage.COVERED;
         }
         JsonNode units = root.get("units");
         if (units == null || !units.isObject()) {

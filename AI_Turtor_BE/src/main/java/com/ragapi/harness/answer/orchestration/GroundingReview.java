@@ -49,10 +49,16 @@ final class GroundingReview {
 
     /**
      * {@code cited}: the evidence passages the check cited for the units that are delivered, in
-     * evidence order; {@code evidenceFingerprints}: the material each part of the check read.
+     * evidence order; {@code evidenceFingerprints}: the material each part of the check read;
+     * {@code falsePremise}: the question takes for granted something the material does not state.
      */
     record Lesson(Outcome outcome, String markdown, int removed, List<EvidenceSnapshot.Passage> cited,
-                  List<String> evidenceFingerprints) {
+                  List<String> evidenceFingerprints, boolean falsePremise) {
+        Lesson(Outcome outcome, String markdown, int removed, List<EvidenceSnapshot.Passage> cited,
+               List<String> evidenceFingerprints) {
+            this(outcome, markdown, removed, cited, evidenceFingerprints, false);
+        }
+
         Lesson(Outcome outcome, String markdown, int removed) {
             this(outcome, markdown, removed, List.of(), List.of());
         }
@@ -74,9 +80,10 @@ final class GroundingReview {
      * {@code support}: for each accepted unit with a supported claim, the passages it was judged against.
      */
     private record Verification(Status status, Set<String> rejected,
-                                Map<String, List<EvidenceSnapshot.Passage>> support, List<String> fingerprints) {
+                                Map<String, List<EvidenceSnapshot.Passage>> support, List<String> fingerprints,
+                                boolean falsePremise) {
         static Verification of(Status status) {
-            return new Verification(status, Set.of(), Map.of(), List.of());
+            return new Verification(status, Set.of(), Map.of(), List.of(), false);
         }
 
         /** The passages cited for the given units, each once, in the order first cited. */
@@ -125,16 +132,16 @@ final class GroundingReview {
                 .toList();
         List<EvidenceSnapshot.Passage> cited = verification.citedFor(delivered);
         if (removed.isEmpty()) {
-            return recordOutcome(new Lesson(Outcome.DELIVER, lesson, 0, cited, verification.fingerprints()),
-                    units, removed);
+            return recordOutcome(new Lesson(Outcome.DELIVER, lesson, 0, cited, verification.fingerprints(),
+                    verification.falsePremise()), units, removed);
         }
         String kept = content.without(removed);
         log.warn("Grounding check removed {} of {} unit(s): {}", removed.size(), content.units().size(), removed);
         if (!teachable.test(kept)) {
             return recordOutcome(new Lesson(Outcome.NO_TEACHABLE_BODY, kept, removed.size()), units, removed);
         }
-        return recordOutcome(new Lesson(Outcome.DELIVER, kept, removed.size(), cited, verification.fingerprints()),
-                units, removed);
+        return recordOutcome(new Lesson(Outcome.DELIVER, kept, removed.size(), cited, verification.fingerprints(),
+                verification.falsePremise()), units, removed);
     }
 
     /**
@@ -212,6 +219,7 @@ final class GroundingReview {
         Set<String> rejected = new LinkedHashSet<>();
         Map<String, List<EvidenceSnapshot.Passage>> support = new LinkedHashMap<>();
         List<String> fingerprints = new ArrayList<>();
+        boolean falsePremise = false;
         List<VerificationUnit> checkable = new ArrayList<>();
         for (VerificationUnit unit : units) {
             if (unit.render().length() > CourseAnswerGenerationService.VERIFY_ANSWER_CHARS) {
@@ -245,6 +253,9 @@ final class GroundingReview {
             if (request.assessCoverage() && verdict.coverage() == UnitVerdict.Coverage.NOT_COVERED) {
                 return Verification.of(Status.NOT_COVERED);
             }
+            if (request.assessCoverage() && verdict.coverage() == UnitVerdict.Coverage.COVERED_FALSE_PREMISE) {
+                falsePremise = true;
+            }
             fingerprints.add(request.evidence().fingerprint());
             for (VerificationUnit unit : request.units()) {
                 if (!verdict.accepts(unit) || !maskedValuesInMaterial(unit, request.evidence())) {
@@ -259,7 +270,7 @@ final class GroundingReview {
                 }
             }
         }
-        return new Verification(Status.CHECKED, rejected, support, List.copyOf(fingerprints));
+        return new Verification(Status.CHECKED, rejected, support, List.copyOf(fingerprints), falsePremise);
     }
 
     /**

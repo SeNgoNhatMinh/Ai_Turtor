@@ -39,6 +39,16 @@ class GroundingVerdictParserTest {
     }
 
     @Test
+    void aFalsePremiseIsReadOnlyWhenCovered() {
+        assertThat(parse("{\"covered\": true, \"falsePremise\": true, \"units\": {\"C1\": \"S E1\", \"C2\": \"N\", \"C3\": \"U\"}}")
+                .coverage()).isEqualTo(Coverage.COVERED_FALSE_PREMISE);
+        assertThat(parse("{\"covered\": false, \"falsePremise\": true, \"units\": {\"C1\": \"N\", \"C2\": \"N\", \"C3\": \"U\"}}")
+                .coverage()).isEqualTo(Coverage.NOT_COVERED);
+        assertThat(parse("{\"covered\": true, \"falsePremise\": false, \"units\": {\"C1\": \"S E1\", \"C2\": \"N\", \"C3\": \"U\"}}")
+                .coverage()).isEqualTo(Coverage.COVERED);
+    }
+
+    @Test
     void aVerdictInOneCodeFenceOrAfterAReasoningBlockIsRead() {
         String json = "{\"covered\": false, \"units\": {\"C1\": \"N\", \"C2\": \"U\", \"C3\": \"U\"}}";
 

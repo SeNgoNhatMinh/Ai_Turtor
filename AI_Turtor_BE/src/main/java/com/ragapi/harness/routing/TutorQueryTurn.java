@@ -758,7 +758,38 @@ class TutorQueryTurn {
     static boolean answerTeaches(CourseRagAnswer answer) {
         return answer != null
                 && !Boolean.TRUE.equals(answer.getEscalationRecommended())
+                && answer.getAnswerStatus() != com.ragapi.dto.AnswerStatus.INSUFFICIENT_MATERIAL
                 && !StudentFacingMessages.isUnavailableMessage(answer.getAnswer());
+    }
+
+    /**
+     * What the student's own question takes for granted that the course does not have: a chapter
+     * number beyond the last chapter, or a method, annotation or tag no material mentions. Null when
+     * there is nothing to correct or it cannot be checked.
+     */
+    private String premiseNote(String question, String courseId, String classId) {
+        try {
+            if (queries.chapterExcerptCache != null) {
+                queries.chapterExcerptCache.loadCourse(courseId);
+                List<String> titles = queries.chapterExcerptCache.chapters(courseId).stream()
+                        .map(com.ragapi.harness.curriculum.CourseChapterExcerptCache.ChapterExcerpt::title)
+                        .toList();
+                var missingChapter = com.ragapi.harness.util.MissingChapterNote.forQuestion(question, titles);
+                if (missingChapter.isPresent()) {
+                    return StudentFacingMessages.chapterNotInMaterial(courseId,
+                            missingChapter.get().chapter(), missingChapter.get().highest());
+                }
+            }
+            if (queries.nameLookup != null) {
+                List<String> names = queries.nameLookup.namesMissingFromCourse(courseId, classId, question);
+                if (!names.isEmpty()) {
+                    return StudentFacingMessages.namesNotInMaterialNote(courseId, names);
+                }
+            }
+        } catch (RuntimeException checkFailed) {
+            log.warn("Premise check of the student question failed: {}", checkFailed.getMessage());
+        }
+        return null;
     }
 
     /** Puts the clarification above the answer, once. */
@@ -974,8 +1005,14 @@ class TutorQueryTurn {
                 state.ragAnswer = queries.courseAnswerService.askWithConfidence(
                         askQuestion, state.courseId, state.classId, teachingMode, retrievalHint);
             }
-            if (state.scopeClarification != null && answerTeaches(state.ragAnswer)) {
-                state.ragAnswer.setAnswer(withClarification(state.ragAnswer.getAnswer(), state.scopeClarification));
+            if (answerTeaches(state.ragAnswer)) {
+                // A premise the material contradicts, read from the student's own words, replaces the
+                // scope model's ask-back: that ask-back is written before any material is read.
+                String premiseNote = premiseNote(state.question, state.courseId, state.classId);
+                String lead = premiseNote != null ? premiseNote : state.scopeClarification;
+                if (lead != null) {
+                    state.ragAnswer.setAnswer(withClarification(state.ragAnswer.getAnswer(), lead));
+                }
             }
             state.answer = state.ragAnswer.getAnswer();
             state.lessonSuggestions = courseGreeting

@@ -91,6 +91,14 @@ public class TutorQueryService {
     /** Optional: the course-context layer that keeps off-course questions away from RAG. */
     com.ragapi.harness.scope.CourseScopeGateService courseScopeGate;
 
+    /** Optional: code names a question asks about that the course material never mentions. */
+    com.ragapi.harness.retrieval.CourseMaterialNameLookup nameLookup;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setNameLookup(com.ragapi.harness.retrieval.CourseMaterialNameLookup nameLookup) {
+        this.nameLookup = nameLookup;
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setCourseScopeGate(com.ragapi.harness.scope.CourseScopeGateService courseScopeGate) {
         this.courseScopeGate = courseScopeGate;
