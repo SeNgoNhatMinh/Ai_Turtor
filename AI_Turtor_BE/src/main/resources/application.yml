@@ -322,6 +322,14 @@ rag:
       model: ${NVIDIA_EMBEDDING_MODEL:nvidia/nemotron-3-embed-1b}
       timeout-seconds: ${NVIDIA_EMBEDDING_TIMEOUT_SECONDS:30}
       max-retries: ${NVIDIA_EMBEDDING_MAX_RETRIES:3}
+  rerank:
+    # Cross-encoder reordering of retrieved textbook chunks (NVIDIA retrieval API). Off unless a key is set.
+    enabled: ${RAG_RERANK_ENABLED:false}
+    api-key: ${NVIDIA_RERANK_API_KEY:}
+    model: ${RAG_RERANK_MODEL:nvidia/nemotron-3.5-rerank-1b}
+    base-url: ${NVIDIA_RERANK_BASE_URL:https://ai.api.nvidia.com/v1/retrieval}
+    timeout-seconds: ${NVIDIA_RERANK_TIMEOUT_SECONDS:6}
+    max-passages: ${RAG_RERANK_MAX_PASSAGES:40}
   retrieval:
     top-k: 20
     num-candidates: 80

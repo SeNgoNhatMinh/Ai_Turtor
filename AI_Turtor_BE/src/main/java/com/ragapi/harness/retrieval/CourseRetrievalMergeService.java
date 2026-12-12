@@ -35,6 +35,14 @@ public class CourseRetrievalMergeService {
     private final CourseRetrievalCandidateService candidateService;
     private final CourseChapterExcerptCache chapterExcerptCache;
 
+    /** Optional cross-encoder that reorders textbook chunks; absent in plain unit tests. */
+    private CourseChunkReranker reranker;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setReranker(CourseChunkReranker reranker) {
+        this.reranker = reranker;
+    }
+
     public List<RetrievedCourseChunk> merge(
             CourseRetrievalQuery query,
             String courseId,
@@ -57,6 +65,12 @@ public class CourseRetrievalMergeService {
             chunks = sectionExpansion.expand(chunks, loadMaterials(chunks));
         }
         chunks = TextbookChunkAlignment.excludeNavigation(chunks);
+        if (reranker != null) {
+            // Best passages first, so they are the ones the context budget keeps.
+            String rerankQuery = query.focus() == null || query.focus().isBlank()
+                    ? query.expandedQuestion() : query.focus();
+            chunks = reranker.rerank(rerankQuery, chunks);
+        }
         chunks = pinPriorityChunks(pinned, chunks);
 
         if (textbookOnly) {
