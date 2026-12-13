@@ -24,7 +24,7 @@ import java.util.Map;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/students/{userId}/profile-details")
-@Tag(name = "Student Profile", description = "Extended student record: identity, academic, contact, ID card, parent, health insurance")
+@Tag(name = "Student Profile", description = "Extended student record: identity, academic, contact")
 public class StudentProfileController {
 
     private final StudentProfileService studentProfileService;

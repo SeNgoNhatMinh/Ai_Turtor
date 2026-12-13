@@ -2,11 +2,9 @@
 import { STUDENT_PROFILE_SECTIONS } from './studentProfileFields';
 
 const PHONE = /^(0|\+84)[0-9]{9,10}$/;
-const ID_NUMBER = /^([0-9]{9}|[0-9]{12})$/;
 
-/** Phone and ID numbers are saved without spaces, dots, dashes or brackets. */
+/** Phone numbers are saved without spaces, dots, dashes or brackets. */
 export const stripSeparators = (value) => String(value ?? '').replace(/[\s.()-]/g, '');
-export const isSeparatedNumber = (field) => field.input === 'phone' || field.input === 'idNumber';
 
 const check = (isValid, message) => ({
   validator: (_, value) => (!value || isValid(value) ? Promise.resolve() : Promise.reject(new Error(message))),
@@ -24,17 +22,7 @@ export function getFieldRules(field) {
   if (field.input === 'phone') {
     rules.push(check((value) => PHONE.test(stripSeparators(value)), 'Số điện thoại gồm 10 hoặc 11 chữ số, bắt đầu bằng 0 hoặc +84'));
   }
-  if (field.input === 'idNumber') {
-    rules.push(check((value) => ID_NUMBER.test(stripSeparators(value)), 'CMND có 9 chữ số, CCCD có 12 chữ số'));
-  }
   if (field.key === 'dateOfBirth') rules.push(check((value) => value < today(), 'Ngày sinh phải trước hôm nay'));
-  if (field.key === 'idIssuedDate') rules.push(check((value) => value <= today(), 'Ngày cấp không được sau hôm nay'));
-  if (field.notBefore) {
-    rules.push(({ getFieldValue }) => check(
-      (value) => !getFieldValue(field.notBefore) || value >= getFieldValue(field.notBefore),
-      field.notBeforeMessage,
-    ));
-  }
   return rules;
 }
 

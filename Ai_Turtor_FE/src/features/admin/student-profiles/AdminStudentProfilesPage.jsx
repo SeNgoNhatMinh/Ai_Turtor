@@ -10,7 +10,6 @@ import PageHeader from '../../../components/common/PageHeader';
 import { useProfile } from '../../../hooks/useProfile';
 import { getUserFacingError } from '../../../services/apiClient';
 import { studentProfileApi } from '../../../services/studentProfileApi';
-import SensitiveValue from '../../student/profile/SensitiveValue';
 import StudentProfileEditModal from '../../student/profile/StudentProfileEditModal';
 import { STUDENT_PROFILE_SECTIONS } from '../../student/profile/studentProfileFields';
 import { formatDate, formatValue, splitVietnameseName } from '../../student/profile/studentProfileFormat';
@@ -61,9 +60,7 @@ function ProfileDrawer({ student, onClose, onEdit }) {
           items={section.fields.filter((field) => field.key !== 'classNames').map((field) => ({
             key: field.key,
             label: field.label,
-            children: field.sensitive
-              ? <SensitiveValue value={info[field.key]} label={field.label} />
-              : formatValue(info[field.key], field.input) || '-',
+            children: formatValue(info[field.key], field.input) || '-',
           }))}
         />
       ))}

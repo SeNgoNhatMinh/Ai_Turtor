@@ -76,10 +76,8 @@ class StudentProfileServiceTest {
                 "major", request -> request.setMajor("Software Engineering"),
                 "currentTerm", request -> request.setCurrentTerm("7"),
                 "campus", request -> request.setCampus("HCM"),
-                "parentName", request -> request.setParentName("Nguyen Van A"),
-                "passportNumber", request -> request.setPassportNumber("B1234567"),
-                "secondaryEmail", request -> request.setSecondaryEmail("a@example.com"),
-                "parentShareConsent", request -> request.setParentShareConsent(true));
+                "homePhone", request -> request.setHomePhone("02838221234"),
+                "secondaryEmail", request -> request.setSecondaryEmail("a@example.com"));
 
         changes.forEach((field, change) -> {
             UpdateStudentProfileRequest request = new UpdateStudentProfileRequest();
@@ -109,7 +107,7 @@ class StudentProfileServiceTest {
         UpdateStudentProfileRequest badDate = new UpdateStudentProfileRequest();
         badDate.setDateOfBirth("20/05/2003");
         UpdateStudentProfileRequest badEmail = new UpdateStudentProfileRequest();
-        badEmail.setParentEmail("not-an-email");
+        badEmail.setSecondaryEmail("not-an-email");
         when(profileRepository.findById("student-1")).thenReturn(Optional.empty());
 
         assertThrows(IllegalArgumentException.class, () -> service.updateProfile("student-1", badDate, false));
@@ -127,50 +125,19 @@ class StudentProfileServiceTest {
     }
 
     @Test
-    void checksPhoneAndIdNumberAndStoresThemWithoutSeparators() {
+    void checksPhoneAndStoresItWithoutSeparators() {
         when(profileRepository.findById("student-1")).thenReturn(Optional.empty());
         for (String phone : new String[]{"abc", "12345", "090123456x"}) {
             UpdateStudentProfileRequest bad = new UpdateStudentProfileRequest();
-            bad.setParentPhone(phone);
+            bad.setHomePhone(phone);
             assertThrows(IllegalArgumentException.class, () -> service.updateProfile("student-1", bad, true));
-        }
-        for (String id : new String[]{"abcdefghi", "1234567890", "01234567890123"}) {
-            UpdateStudentProfileRequest bad = new UpdateStudentProfileRequest();
-            bad.setIdNumber(id);
-            assertThrows(IllegalArgumentException.class, () -> service.updateProfile("student-1", bad, false));
         }
         verify(profileRepository, never()).save(any(StudentProfile.class));
 
         UpdateStudentProfileRequest good = new UpdateStudentProfileRequest();
-        good.setParentPhone("0901 234.567");
         good.setHomePhone("+84 28 3822 1234");
-        good.setIdNumber("012 345 678 901");
         Map<String, Object> saved = service.updateProfile("student-1", good, true);
 
-        assertEquals("0901234567", saved.get("parentPhone"));
         assertEquals("+842838221234", saved.get("homePhone"));
-        assertEquals("012345678901", saved.get("idNumber"));
-    }
-
-    @Test
-    void insuranceEndDateCannotBeBeforeTheStoredStartDate() {
-        when(profileRepository.findById("student-1")).thenReturn(Optional.of(StudentProfile.builder()
-                .id("student-1")
-                .healthInsuranceFrom("2026-01-01")
-                .build()));
-        UpdateStudentProfileRequest request = new UpdateStudentProfileRequest();
-        request.setHealthInsuranceTo("2025-12-31");
-        assertThrows(IllegalArgumentException.class, () -> service.updateProfile("student-1", request, false));
-
-        request.setHealthInsuranceTo("2026-12-31");
-        assertEquals("2026-12-31", service.updateProfile("student-1", request, false).get("healthInsuranceTo"));
-    }
-
-    @Test
-    void idIssuedDateCannotBeInTheFuture() {
-        when(profileRepository.findById("student-1")).thenReturn(Optional.empty());
-        UpdateStudentProfileRequest request = new UpdateStudentProfileRequest();
-        request.setIdIssuedDate(java.time.LocalDate.now().plusDays(1).toString());
-        assertThrows(IllegalArgumentException.class, () -> service.updateProfile("student-1", request, false));
     }
 }

@@ -1,13 +1,13 @@
 import { useEffect, useMemo } from 'react';
-import { Alert, Button, Form, Input, Modal, Select, Switch } from 'antd';
+import { Alert, Button, Form, Input, Modal, Select } from 'antd';
 import { useProfile } from '../../../hooks/useProfile';
 import { getUserFacingError } from '../../../services/apiClient';
 import { STUDENT_PROFILE_SECTIONS } from './studentProfileFields';
-import { getFieldRules, isSeparatedNumber, stripSeparators } from './studentProfileRules';
+import { getFieldRules, stripSeparators } from './studentProfileRules';
 import { useStudentProfileDetails } from './useStudentProfileDetails';
 import './StudentProfileEditModal.css';
 
-// Form.Item injects value/checked and onChange; they must reach the real control.
+// Form.Item injects value and onChange; they must reach the real control.
 function FieldInput({ field, ...controlProps }) {
   if (field.input === 'date') return <Input type="date" {...controlProps} />;
   if (field.options) {
@@ -21,9 +21,7 @@ function FieldInput({ field, ...controlProps }) {
       />
     );
   }
-  if (field.input === 'yesNo') return <Switch checkedChildren="Có" unCheckedChildren="Không" {...controlProps} />;
   if (field.input === 'phone') return <Input allowClear inputMode="tel" maxLength={20} {...controlProps} />;
-  if (field.input === 'idNumber') return <Input allowClear inputMode="numeric" maxLength={20} {...controlProps} />;
   return <Input allowClear maxLength={300} {...controlProps} />;
 }
 
@@ -45,7 +43,7 @@ export default function StudentProfileEditModal({ isOpen, onClose, userId, isAdm
     const initial = Object.fromEntries(
       Object.entries({ ...details, ...profile }).map(([key, value]) => [key, value ?? undefined]),
     );
-    form.setFieldsValue({ ...initial, parentShareConsent: Boolean(details?.parentShareConsent) });
+    form.setFieldsValue(initial);
   }, [details, form, isOpen, profile]);
 
   const handleSubmit = async (values) => {
@@ -55,8 +53,7 @@ export default function StudentProfileEditModal({ isOpen, onClose, userId, isAdm
     sections.forEach((section) => section.fields.forEach((field) => {
       const payload = field.edit === 'account' ? accountPayload : detailsPayload;
       const value = values[field.key] ?? '';
-      if (field.input === 'yesNo') payload[field.key] = Boolean(value);
-      else payload[field.key] = isSeparatedNumber(field) ? stripSeparators(value) : value;
+      payload[field.key] = field.input === 'phone' ? stripSeparators(value) : value;
     }));
     await save.mutateAsync({ accountPayload, detailsPayload });
     onClose?.();
@@ -101,8 +98,6 @@ export default function StudentProfileEditModal({ isOpen, onClose, userId, isAdm
                   key={field.key}
                   name={field.key}
                   label={field.label}
-                  valuePropName={field.input === 'yesNo' ? 'checked' : 'value'}
-                  dependencies={field.notBefore ? [field.notBefore] : undefined}
                   rules={getFieldRules(field)}
                 >
                   <FieldInput field={field} />
@@ -112,7 +107,7 @@ export default function StudentProfileEditModal({ isOpen, onClose, userId, isAdm
           </div>
         ))}
         {!isAdmin && (
-          <p className="student-profile-form-note">Họ tên, thông tin học thuật, hộ chiếu, phụ huynh và các thông tin khác do quản trị viên cập nhật.</p>
+          <p className="student-profile-form-note">Họ tên, thông tin học thuật và các thông tin khác do quản trị viên cập nhật.</p>
         )}
         <div className="student-profile-form-actions">
           <Button onClick={onClose}>Hủy</Button>

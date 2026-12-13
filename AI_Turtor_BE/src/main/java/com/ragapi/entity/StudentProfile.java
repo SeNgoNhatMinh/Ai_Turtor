@@ -29,7 +29,6 @@ public class StudentProfile {
     private String ethnicity;
     private String religion;
     private String nationality;
-    private Boolean parentShareConsent;
 
     // Set by the school
     private String campus;
@@ -50,27 +49,6 @@ public class StudentProfile {
     private String secondaryEmail;
     private String homePhone;
     private String ward;
-
-    // ID card / passport
-    private String idNumber;
-    private String idIssuedDate;
-    private String idIssuedPlace;
-    private String passportNumber;
-    private String passportExpiry;
-
-    // Parent
-    private String parentName;
-    private String parentJob;
-    private String parentWorkplace;
-    private String parentPhone;
-    private String parentEmail;
-    private String parentAddress;
-
-    // Health insurance
-    private String healthInsuranceCode;
-    private String healthInsuranceHospital;
-    private String healthInsuranceFrom;
-    private String healthInsuranceTo;
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

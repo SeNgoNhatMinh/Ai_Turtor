@@ -103,7 +103,6 @@
 
 .student-profile-section--main { grid-column: span 8; }
 .student-profile-section--side { grid-column: span 4; }
-.student-profile-section--half { grid-column: span 6; }
 .student-profile-section--full { grid-column: span 12; }
 
 .student-profile-section,
@@ -293,8 +292,7 @@
 /* Responsive */
 @media (max-width: 1100px) {
   .student-profile-section--main,
-  .student-profile-section--side,
-  .student-profile-section--half {
+  .student-profile-section--side {
     grid-column: span 12;
   }
 }
@@ -362,7 +360,7 @@
   border-color: #243247;
 }
 
-/* Load error, completion card and masked numbers */
+/* Load error and completion card */
 .student-profile-error {
   margin: 0 0 18px;
   padding: 12px 16px;
@@ -410,31 +408,6 @@
   font-size: 0.9rem;
 }
 
-.sensitive-value {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.student-profile-tile strong .sensitive-value {
-  color: inherit;
-  font: inherit;
-}
-
-.sensitive-value button {
-  display: inline-flex;
-  padding: 4px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: #0b4d91;
-  cursor: pointer;
-}
-
-.sensitive-value button:hover {
-  background: rgba(11, 77, 145, 0.1);
-}
-
 .app-container.dark .student-profile-error {
   border-color: #6d2a2a;
   background: #3a1a1c;
@@ -444,7 +417,6 @@
 .app-container.dark .student-profile-progress { background: #243247; }
 .app-container.dark .student-profile-progress div { background: #7fb2ff; }
 .app-container.dark .student-profile-completion ul { color: #b3c0d4; }
-.app-container.dark .sensitive-value button { color: #7fb2ff; }
 
 /* Enrolled course filters */
 .student-profile-filters {

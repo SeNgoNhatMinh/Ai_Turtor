@@ -5,6 +5,7 @@ import Sidebar from '../../components/Sidebar';
 import Toast from '../../components/Toast';
 import { closeActiveConfirm } from '../../components/common/confirmDialog';
 import { findNavigationItem, getNavigationForRole } from '../../config/navigation';
+import { useStudentProfileDetails } from '../../features/student/profile/useStudentProfileDetails';
 import useResponsiveViewport from '../../hooks/useResponsiveViewport';
 import './AuthedLayout.css';
 
@@ -23,6 +24,11 @@ export default function AuthedLayout({
   onCloseToast,
   children,
 }) {
+  // The login response has no student code; the profile API does. Other roles do not call it.
+  const { details: studentDetails } = useStudentProfileDetails(
+    activeRole === 'student' ? currentUser?.id || currentUser?.userId : '',
+  );
+  const studentCode = studentDetails?.studentCode || '';
   const isFocusedStudentChat = activeRole === 'student' && activeTab === 'student-chat';
   const { isMobile, width: viewportWidth } = useResponsiveViewport();
   const [isMobileNavigationOpen, setIsMobileNavigationOpen] = useState(false);
@@ -67,6 +73,7 @@ export default function AuthedLayout({
         isDarkMode={isDarkMode}
         setIsDarkMode={setIsDarkMode}
         currentUser={currentUser}
+        studentCode={studentCode}
         onLogout={onLogout}
         onProfileUpdated={onProfileUpdated}
         profileOpenSignal={profileOpenSignal}
@@ -97,6 +104,7 @@ export default function AuthedLayout({
           activeTab={activeTab}
           switchTab={switchTab}
           currentUser={currentUser}
+          studentCode={studentCode}
           courseId={courseId}
           classId={classId}
           onLogout={onLogout}

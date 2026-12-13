@@ -8,6 +8,7 @@ import {
 import { Switch } from 'antd';
 import { getAccountRoleLabel, normalizeAccountRole } from '../constants/roles';
 import NotificationBell from '../features/notifications/NotificationBell';
+import { getInitials } from '../features/student/profile/studentProfileFormat';
 import { getNameInitials } from '../utils/displayNames';
 import FptBrand from './common/FptBrand';
 
@@ -22,6 +23,7 @@ function Header({
   isDarkMode,
   setIsDarkMode,
   currentUser,
+  studentCode = '',
   onLogout,
   onProfileUpdated,
   profileOpenSignal = 0,
@@ -30,6 +32,8 @@ function Header({
   const accountRole = normalizeAccountRole(currentUser?.originalRole || currentUser?.role || activeRole);
   const studentId = currentUser?.userId || currentUser?.id;
   const roleLabel = getAccountRoleLabel(accountRole);
+  // Students get a name card with their student code; the role is already shown on the left.
+  const isStudentCard = accountRole === 'STUDENT' && Boolean(currentUser?.fullName);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
 
   // The mobile navigation drawer can request the same profile modal without
@@ -44,11 +48,13 @@ function Header({
   }, [profileOpenSignal]);
 
   const getProfileName = () => {
+    if (isStudentCard) return currentUser.fullName;
     if (currentUser?.fullName) return `${roleLabel}: ${currentUser.fullName}`;
     return roleLabel;
   };
 
   const getAvatarText = () => {
+    if (isStudentCard) return getInitials(currentUser.fullName);
     return getNameInitials(currentUser?.fullName) || getNameInitials(roleLabel, 'AI');
   };
 
@@ -98,7 +104,7 @@ function Header({
         />
         <button
           type="button"
-          className="user-profile-info"
+          className={`user-profile-info ${isStudentCard ? 'user-profile-info--student' : ''}`}
           onClick={() => {
             if (!currentUser) return;
             // Students get the full student profile page; other roles keep the account modal.
@@ -108,7 +114,10 @@ function Header({
           disabled={!currentUser}
           aria-label={currentUser ? (onOpenProfilePage ? 'Mở trang thông tin cá nhân' : 'Mở hồ sơ và cài đặt bảo mật') : undefined}
         >
-          <span id="current-user-name">{getProfileName()}</span>
+          <span id="current-user-name">
+            {getProfileName()}
+            {isStudentCard && studentCode && <small>{studentCode}</small>}
+          </span>
           <div className="avatar-circle">{getAvatarText()}</div>
         </button>
         {currentUser && !isMobile && (

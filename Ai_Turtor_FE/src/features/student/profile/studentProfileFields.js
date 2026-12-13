@@ -3,28 +3,20 @@ import {
   Award,
   BookOpen,
   Bookmark,
-  Briefcase,
   Building,
   Building2,
   CalendarCheck,
   CalendarDays,
-  CalendarX,
   ChartColumn,
   Clock,
-  CreditCard,
-  FileBadge,
   FileText,
   Flag,
-  HeartHandshake,
-  HeartPulse,
-  Hospital,
   House,
   IdCard,
   Landmark,
   ListChecks,
   Mail,
   MailPlus,
-  Map,
   MapPin,
   Mars,
   Phone,
@@ -44,9 +36,7 @@ import { CITY_OPTIONS, ETHNICITY_OPTIONS, GENDER_OPTIONS, RELIGION_OPTIONS } fro
 //   'admin'   → admin only; the student can read it
 //   missing   → read-only or derived
 // options: choices of a drop-down field.
-// input: 'date' | 'yesNo' | 'email' | 'phone' | 'idNumber'; plain text when missing.
-// sensitive: masked until the reader asks to see it.
-// notBefore: key of the date this one must not come before.
+// input: 'date' | 'email' | 'phone'; plain text when missing.
 export const STUDENT_PROFILE_SECTIONS = [
   {
     title: 'Định danh',
@@ -69,13 +59,6 @@ export const STUDENT_PROFILE_SECTIONS = [
     columns: 1,
     fields: [
       { key: 'campus', label: 'Cơ sở', icon: Building2, edit: 'admin' },
-      {
-        key: 'parentShareConsent',
-        label: 'Đồng ý chia sẻ thông tin với phụ huynh',
-        icon: HeartHandshake,
-        edit: 'admin',
-        input: 'yesNo',
-      },
       { key: 'createdAt', label: 'Ngày tạo', icon: Clock, input: 'date' },
       { key: 'updatedAt', label: 'Ngày cập nhật', icon: RefreshCw, input: 'date' },
     ],
@@ -99,7 +82,7 @@ export const STUDENT_PROFILE_SECTIONS = [
   },
   {
     title: 'Cá nhân & liên hệ',
-    span: 'half',
+    span: 'full',
     fields: [
       { key: 'email', label: 'Email', icon: Mail },
       { key: 'secondaryEmail', label: 'Email khác', icon: MailPlus, edit: 'admin', input: 'email' },
@@ -108,47 +91,6 @@ export const STUDENT_PROFILE_SECTIONS = [
       { key: 'address', label: 'Địa chỉ theo sổ hộ khẩu', icon: MapPin, edit: 'account' },
       { key: 'city', label: 'Tỉnh/TP', icon: Building, edit: 'account', options: CITY_OPTIONS },
       { key: 'ward', label: 'Phường/Xã', icon: House, edit: 'student' },
-    ],
-  },
-  {
-    title: 'CMND / Hộ chiếu',
-    span: 'half',
-    fields: [
-      { key: 'idNumber', label: 'CMND/CCCD', icon: CreditCard, edit: 'student', input: 'idNumber', sensitive: true },
-      { key: 'idIssuedDate', label: 'Ngày cấp', icon: CalendarDays, edit: 'student', input: 'date' },
-      { key: 'idIssuedPlace', label: 'Nơi cấp', icon: Map, edit: 'student' },
-      { key: 'passportNumber', label: 'Hộ chiếu', icon: FileBadge, edit: 'admin' },
-      { key: 'passportExpiry', label: 'Hết hạn HC', icon: CalendarX, edit: 'admin', input: 'date' },
-    ],
-  },
-  {
-    title: 'Phụ huynh',
-    span: 'half',
-    fields: [
-      { key: 'parentName', label: 'Họ tên PH', icon: Users, edit: 'admin' },
-      { key: 'parentJob', label: 'Nghề', icon: Briefcase, edit: 'admin' },
-      { key: 'parentWorkplace', label: 'Nơi làm việc', icon: Building2, edit: 'admin' },
-      { key: 'parentPhone', label: 'Điện thoại PH', icon: Phone, edit: 'admin', input: 'phone' },
-      { key: 'parentEmail', label: 'Email PH', icon: Mail, edit: 'admin', input: 'email' },
-      { key: 'parentAddress', label: 'Địa chỉ PH', icon: House, edit: 'admin' },
-    ],
-  },
-  {
-    title: 'Bảo hiểm y tế',
-    span: 'half',
-    fields: [
-      { key: 'healthInsuranceCode', label: 'Mã BHYT', icon: HeartPulse, edit: 'student' },
-      { key: 'healthInsuranceHospital', label: 'Cơ sở khám chữa bệnh', icon: Hospital, edit: 'student' },
-      { key: 'healthInsuranceFrom', label: 'Hiệu lực từ', icon: CalendarDays, edit: 'student', input: 'date' },
-      {
-        key: 'healthInsuranceTo',
-        label: 'Hết hiệu lực',
-        icon: CalendarX,
-        edit: 'student',
-        input: 'date',
-        notBefore: 'healthInsuranceFrom',
-        notBeforeMessage: 'Ngày hết hiệu lực không được trước ngày hiệu lực',
-      },
     ],
   },
 ];

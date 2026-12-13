@@ -17,7 +17,6 @@ public class UpdateStudentProfileRequest {
     private String ethnicity;
     private String religion;
     private String nationality;
-    private Boolean parentShareConsent;
 
     private String campus;
     private String major;
@@ -34,22 +33,4 @@ public class UpdateStudentProfileRequest {
     private String secondaryEmail;
     private String homePhone;
     private String ward;
-
-    private String idNumber;
-    private String idIssuedDate;
-    private String idIssuedPlace;
-    private String passportNumber;
-    private String passportExpiry;
-
-    private String parentName;
-    private String parentJob;
-    private String parentWorkplace;
-    private String parentPhone;
-    private String parentEmail;
-    private String parentAddress;
-
-    private String healthInsuranceCode;
-    private String healthInsuranceHospital;
-    private String healthInsuranceFrom;
-    private String healthInsuranceTo;
 }

@@ -12,6 +12,14 @@ export function splitVietnameseName(fullName) {
   };
 }
 
+// Family name and given name: Phạm Minh Long is PL.
+export function getInitials(fullName) {
+  const words = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 'SV';
+  if (words.length === 1) return words[0].substring(0, 2).toUpperCase();
+  return `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase();
+}
+
 export function formatDate(value, withTime = false) {
   if (!value) return '';
   // Date-only strings (yyyy-MM-dd) are calendar dates; avoid a timezone shift.
@@ -30,6 +38,5 @@ export function formatDate(value, withTime = false) {
 export function formatValue(value, input) {
   if (value === undefined || value === null || value === '') return '';
   if (input === 'date') return formatDate(value);
-  if (input === 'yesNo') return value ? 'Có' : 'Không';
   return String(value);
 }

@@ -21,6 +21,7 @@ function MobileNavigationDrawer({
   activeTab,
   switchTab,
   currentUser,
+  studentCode = '',
   courseId,
   classId,
   onLogout,
@@ -90,6 +91,7 @@ function MobileNavigationDrawer({
         <div>
           <strong>{currentUser?.fullName || roleLabel}</strong>
           <span>{roleLabel}</span>
+          {studentCode && <span>MSSV: {studentCode}</span>}
         </div>
       </div>
 

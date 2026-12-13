@@ -157,6 +157,42 @@
     box-shadow: 0 4px 10px rgba(0,0,0,0.3);
 }
 
+/* Student name card: initials on the left, name and student code on the right.
+   The !important beats the one on .avatar-circle in AppThemeOverrides.css. */
+.user-profile-info--student {
+    flex-direction: row-reverse;
+    gap: 10px;
+    text-align: left;
+}
+
+.user-profile-info--student .avatar-circle {
+    border-radius: 10px;
+    background: linear-gradient(135deg, #0b4d91 0%, #3f7fd0 100%) !important;
+    box-shadow: 0 4px 10px rgba(11, 77, 145, 0.25) !important;
+}
+
+.user-profile-info--student #current-user-name {
+    color: #10243e;
+    font-size: 0.9rem;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.user-profile-info--student #current-user-name small {
+    display: block;
+    color: #5f6f86;
+    font-size: 0.78rem;
+    font-weight: 500;
+}
+
+:is(.app-container.dark, body.theme-dark) .user-profile-info--student #current-user-name {
+    color: #f9fafb;
+}
+
+:is(.app-container.dark, body.theme-dark) .user-profile-info--student #current-user-name small {
+    color: #9fb0c6;
+}
+
 /* ==========================================
    MAIN LAYOUT & SIDEBAR
    ========================================== */

@@ -15,9 +15,8 @@ import { useProfile } from '../../../hooks/useProfile';
 import { getUserFacingError } from '../../../services/apiClient';
 import EnrolledCourses from './EnrolledCourses';
 import ProfileCompletion from './ProfileCompletion';
-import SensitiveValue from './SensitiveValue';
 import { STUDENT_PROFILE_SECTIONS } from './studentProfileFields';
-import { formatDate, formatValue, splitVietnameseName } from './studentProfileFormat';
+import { formatDate, formatValue, getInitials, splitVietnameseName } from './studentProfileFormat';
 import { getProfileCompletion } from './studentProfileRules';
 import { useStudentProfileDetails } from './useStudentProfileDetails';
 import './StudentProfilePage.css';
@@ -27,13 +26,6 @@ const StudentProfileEditModal = lazy(() => import('./StudentProfileEditModal'));
 
 const EMPTY_ENROLLMENTS = [];
 const MISSING = '-';
-
-function getInitials(fullName) {
-  const words = String(fullName || '').trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return 'SV';
-  if (words.length === 1) return words[0].substring(0, 2).toUpperCase();
-  return `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase();
-}
 
 function InfoTile({ icon: Icon, label, value }) {
   return (
@@ -155,9 +147,7 @@ export default function StudentProfilePage({ currentUser, switchTab, enrollment 
                 key={field.key}
                 icon={field.icon}
                 label={field.label}
-                value={field.sensitive
-                  ? <SensitiveValue value={info[field.key]} label={field.label} />
-                  : formatValue(info[field.key], field.input)}
+                value={formatValue(info[field.key], field.input)}
               />
             ))}
           </ProfileSection>

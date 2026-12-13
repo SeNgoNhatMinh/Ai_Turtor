@@ -40,7 +40,7 @@ async function openForm() {
   await screen.findByText(/^Đã điền/);
   fireEvent.click(screen.getByRole('button', { name: /Cập nhật hồ sơ/ }));
   await screen.findByRole('button', { name: 'Lưu thay đổi' });
-  await waitFor(() => expect(screen.getByLabelText('CMND/CCCD', { selector: 'input' })).toHaveValue('012345678901'));
+  await waitFor(() => expect(screen.getByLabelText('Quốc tịch', { selector: 'input' })).toHaveValue('Việt Nam'));
 }
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label, { selector: 'input' }), { target: { value } });
 const save = () => fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
@@ -49,7 +49,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   profileApi.get.mockResolvedValue(account);
   profileApi.update.mockImplementation(async (_, payload) => payload);
-  studentProfileApi.get.mockResolvedValue({ userId: 'u1', cohort: 'K16', idNumber: '012345678901' });
+  studentProfileApi.get.mockResolvedValue({ userId: 'u1', cohort: 'K16', nationality: 'Việt Nam' });
   studentProfileApi.update.mockImplementation(async (_, payload) => payload);
   studentProfileApi.courseProgress.mockResolvedValue(progress);
 });
@@ -57,9 +57,9 @@ beforeEach(() => {
 describe('StudentProfilePage', () => {
   it('counts the filled fields and names the missing ones', async () => {
     renderPage();
-    // Filled: phone and idNumber.
-    expect(await screen.findByText('Đã điền 2/16 ô')).toBeInTheDocument();
-    expect(screen.getByText(/còn thiếu 2 ô: Ngày cấp, Nơi cấp/)).toBeInTheDocument();
+    // Filled: phone and nationality.
+    expect(await screen.findByText('Đã điền 2/9 ô')).toBeInTheDocument();
+    expect(screen.getByText(/còn thiếu 4 ô: Ngày sinh, Giới tính, Dân tộc, Tôn giáo/)).toBeInTheDocument();
     expect(screen.getByText('K16', { selector: '.student-profile-chip' })).toBeInTheDocument();
   });
 
@@ -72,17 +72,6 @@ describe('StudentProfilePage', () => {
     expect(missingLabels).not.toContain('Cơ sở');
   });
 
-  it('masks the ID number until the student asks to see it', async () => {
-    renderPage();
-    expect(await screen.findByText('•••••••••901')).toBeInTheDocument();
-    expect(screen.queryByText('012345678901')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Hiện CMND/CCCD' }));
-    expect(screen.getByText('012345678901')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Ẩn CMND/CCCD' }));
-    expect(screen.queryByText('012345678901')).not.toBeInTheDocument();
-  });
-
   it('warns when the profile cannot be loaded instead of showing it as empty', async () => {
     studentProfileApi.get.mockRejectedValue(new Error('network'));
     renderPage();
@@ -90,17 +79,14 @@ describe('StudentProfilePage', () => {
     expect(screen.queryByText(/^Đã điền/)).not.toBeInTheDocument();
   });
 
-  it('refuses bad phone, ID number and insurance dates', async () => {
+  it('refuses a bad phone number and a future date of birth', async () => {
     await openForm();
     type('Số điện thoại', 'abc');
-    type('CMND/CCCD', '12345');
-    type('Hiệu lực từ', '2026-06-01');
-    type('Hết hiệu lực', '2026-05-31');
+    type('Ngày sinh', '2999-01-01');
     save();
 
     expect(await screen.findByText(/Số điện thoại gồm 10 hoặc 11 chữ số/)).toBeInTheDocument();
-    expect(await screen.findByText('CMND có 9 chữ số, CCCD có 12 chữ số')).toBeInTheDocument();
-    expect(await screen.findByText('Ngày hết hiệu lực không được trước ngày hiệu lực')).toBeInTheDocument();
+    expect(await screen.findByText('Ngày sinh phải trước hôm nay')).toBeInTheDocument();
     expect(studentProfileApi.update).not.toHaveBeenCalled();
     expect(profileApi.update).not.toHaveBeenCalled();
   });
@@ -112,8 +98,6 @@ describe('StudentProfilePage', () => {
     expect(labels).toEqual([
       'Ngày sinh', 'Giới tính', 'Dân tộc', 'Tôn giáo', 'Quốc tịch',
       'Số điện thoại', 'Địa chỉ theo sổ hộ khẩu', 'Tỉnh/TP', 'Phường/Xã',
-      'CMND/CCCD', 'Ngày cấp', 'Nơi cấp',
-      'Mã BHYT', 'Cơ sở khám chữa bệnh', 'Hiệu lực từ', 'Hết hiệu lực',
     ]);
     type('Phường/Xã', 'Phường Long Khánh');
     save();
@@ -122,7 +106,7 @@ describe('StudentProfilePage', () => {
     const details = studentProfileApi.update.mock.calls[0][1];
     expect(details.ward).toBe('Phường Long Khánh');
     // The server rejects the whole request when a student sends an admin field.
-    ['major', 'cohort', 'campus', 'parentName', 'passportNumber', 'secondaryEmail', 'parentShareConsent']
+    ['major', 'cohort', 'campus', 'secondaryEmail', 'homePhone']
       .forEach((key) => expect(details).not.toHaveProperty(key));
     expect(Object.keys(profileApi.update.mock.calls[0][1]).sort()).toEqual(['address', 'city', 'phone']);
   });
@@ -134,14 +118,12 @@ describe('StudentProfilePage', () => {
     expect(screen.queryByRole('tab', { name: /Hồ sơ/ })).not.toBeInTheDocument();
   });
 
-  it('saves phone and ID numbers without separators', async () => {
+  it('saves the phone number without separators', async () => {
     await openForm();
     type('Số điện thoại', '0909 888.777');
-    type('CMND/CCCD', '001 202 003 004');
     save();
 
-    await waitFor(() => expect(studentProfileApi.update).toHaveBeenCalledWith('u1', expect.objectContaining({ idNumber: '001202003004' })));
-    expect(profileApi.update).toHaveBeenCalledWith('u1', expect.objectContaining({ phone: '0909888777' }));
+    await waitFor(() => expect(profileApi.update).toHaveBeenCalledWith('u1', expect.objectContaining({ phone: '0909888777' })));
   });
 });
 

@@ -1,7 +1,7 @@
 import { API_BASE_URL, request } from './apiClient';
 import { encodePath } from '../config/env';
 
-// Extended student record (identity, academic, ID card, parent, health insurance).
+// Extended student record (identity, academic, contact).
 export const studentProfileApi = {
   async get(userId) {
     return request(`${API_BASE_URL}/students/${encodePath(userId)}/profile-details`);
