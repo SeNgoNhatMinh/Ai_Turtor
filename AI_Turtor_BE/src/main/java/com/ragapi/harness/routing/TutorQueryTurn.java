@@ -656,7 +656,6 @@ class TutorQueryTurn {
         if (decision.verdict() == CourseScopeGateService.Verdict.UNKNOWN) {
             return;
         }
-        state.scopeVerdict = decision.verdict();
         String reason = decision.reason() == null || decision.reason().isBlank()
                 ? decision.verdict().name() : decision.reason();
         if (decision.answeredWithoutRetrieval()) {
@@ -665,7 +664,7 @@ class TutorQueryTurn {
             state.intent.setReason(reason);
             state.routingMode = IntentClassifierService.MODE_REFUSE;
             state.scopeReply = decision.outOfScope()
-                    ? offTopicReply(decision.studentMessage(), state.courseId)
+                    ? refusalMessage(decision.studentMessage(), state.courseId)
                     : replyOrFallback(decision.studentMessage(), state.courseId);
             return;
         }
@@ -735,31 +734,10 @@ class TutorQueryTurn {
      * The refusal the scope model wrote from the course context. The fixed sentence is only
      * a fallback for a model reply without one.
      */
-    /** The guardrails.md sentence (the question is outside course X), then the model's words if they add any. */
-    private String offTopicReply(String generated, String courseId) {
-        return queries.guardrails != null
-                ? queries.guardrails.offTopicReply(generated, courseId)
-                : refusalMessage(generated, courseId);
-    }
-
     static String refusalMessage(String generated, String courseId) {
         if (generated != null && !generated.isBlank()) return generated.strip();
         return "Câu hỏi này nằm ngoài phạm vi môn " + courseId + " nên mình xin phép không trả lời. "
                 + "Nếu bạn đang liên hệ nó với một nội dung trong môn, bạn nói rõ thêm giúp mình nhé.";
-    }
-
-    /**
-     * Which layer refused the turn as outside the course, or null. Small talk and unclear
-     * messages are also answered without retrieval, but they are not off-topic questions.
-     */
-    static String offTopicSource(TurnState state) {
-        if (state.scopeVerdict != null) {
-            return state.scopeVerdict == CourseScopeGateService.Verdict.OUT_OF_SCOPE
-                    ? com.ragapi.harness.scope.OffTopicQuestionService.SOURCE_SCOPE_GATE : null;
-        }
-        boolean refused = IntentClassifierService.MODE_REFUSE.equals(state.routingMode)
-                && state.intent != null && "OFF_TOPIC".equals(state.intent.getSubIntent());
-        return refused ? com.ragapi.harness.scope.OffTopicQuestionService.SOURCE_INTENT_CLASSIFIER : null;
     }
 
     /** The model's reply to small talk or an unclear message; the fixed sentence is only a fallback. */
@@ -949,10 +927,6 @@ class TutorQueryTurn {
                 state.ragAnswer = queries.courseAnswerService.answerTutorInteraction(
                         askQuestion, state.courseId, state.intent.getSubIntent(),
                         state.pedagogicalContext, learnerContext, state.recentHistoryContext);
-                if ("OFF_TOPIC".equals(state.intent.getSubIntent()) && state.ragAnswer != null) {
-                    // The classifier refused without the scope gate: still say the question is off-course.
-                    state.ragAnswer.setAnswer(offTopicReply(state.ragAnswer.getAnswer(), state.courseId));
-                }
             } else if (sharedAnswer) {
                 state.ragAnswer = state.strategyChoice == null
                         ? queries.courseAnswerService.askWithConfidence(
@@ -1078,12 +1052,6 @@ class TutorQueryTurn {
                 conversationId = savedExchange.conversationId();
                 userMessageId = savedExchange.userMessageId();
                 assistantMessageId = savedExchange.assistantMessageId();
-                String offTopicSource = offTopicSource(state);
-                if (offTopicSource != null && queries.offTopicQuestions != null) {
-                    queries.offTopicQuestions.record(new com.ragapi.harness.scope.OffTopicQuestionService.Turn(
-                            state.userId, state.courseId, state.classId, conversationId, assistantMessageId,
-                            state.question, state.answer, state.intent.getReason(), offTopicSource));
-                }
                 if (request.getTutorSessionId() != null && !request.getTutorSessionId().isBlank()) {
                     queries.aiConversationService.attachExchangeToTutorSession(
                             conversationId,
@@ -1245,8 +1213,6 @@ class TutorQueryTurn {
         CourseRagAnswer ragAnswer;
         /** Set when the course scope gate refused the question as off-course. */
         String scopeReply;
-        /** The scope gate's verdict for this turn, when it ran. */
-        CourseScopeGateService.Verdict scopeVerdict;
         /** The course reading of the question when it differs. */
         String scopedQuestion;
         /** The scope model read the message as a follow-up of the recent chat. */

@@ -19,7 +19,6 @@ export const appRoutes = [
   { role: 'teacher', tab: 'teacher-classes', path: '/teacher/classes', allowedAccountRoles: ['TEACHER'] },
   { role: 'teacher', tab: 'teacher-escalations', path: '/teacher/review-queue', allowedAccountRoles: ['TEACHER'] },
   { role: 'teacher', tab: 'teacher-tutoring', path: '/teacher/ai-tutoring', allowedAccountRoles: ['TEACHER'] },
-  { role: 'teacher', tab: 'teacher-off-topic', path: '/teacher/off-topic-questions', allowedAccountRoles: ['TEACHER'] },
   {
     role: 'senior',
     tab: 'senior-review',
