@@ -886,7 +886,8 @@ class TutorQueryTurn {
             // Shared answers get a strategy too: it shapes the prompt and picks the cache variant,
             // so classmates on the same strategy still reuse one answer.
             if (shouldChooseStrategy(state, refuseWorker, learningPathOnly)) {
-                state.strategyChoice = queries.strategyExperiments.choose(state.userId, state.courseId);
+                state.strategyChoice = queries.strategyExperiments.choose(state.userId, state.courseId,
+                        state.scopedQuestion == null ? state.question : state.scopedQuestion);
                 if (state.strategyChoice != null && !sharedAnswer) {
                     String strategyBlock = primaryStrategyBlock(state.strategyChoice);
                     state.pedagogicalContext = state.pedagogicalContext.isBlank()
@@ -1102,6 +1103,11 @@ class TutorQueryTurn {
                         strategyTag(state),
                         com.ragapi.dto.AnswerStatus.nameOf(state.ragAnswer.getAnswerStatus())
                 );
+                // A use counts once the answer written in the strategy is saved for the student.
+                var savedStrategy = strategyTag(state);
+                if (savedStrategy != null && queries.strategyExperiments != null) {
+                    queries.strategyExperiments.recordUse(state.userId, state.courseId, savedStrategy.code());
+                }
                 conversationId = savedExchange.conversationId();
                 userMessageId = savedExchange.userMessageId();
                 assistantMessageId = savedExchange.assistantMessageId();
@@ -1217,11 +1223,7 @@ class TutorQueryTurn {
     }
 
     static String primaryStrategyBlock(com.ragapi.harness.behavior.StrategyExperimentService.StrategyChoice choice) {
-        return "PRIMARY TEACHING STRATEGY FOR THIS ANSWER (chosen from this student's own check results): "
-                + choice.name() + " [" + choice.code() + "]\n"
-                + choice.instruction() + "\n"
-                + "Shape the whole explanation with this strategy; any other strategy notes below are secondary. "
-                + "Do not name the strategy to the student.";
+        return com.ragapi.harness.behavior.StrategyPromptBlock.of(choice);
     }
 
     /**
@@ -1231,6 +1233,7 @@ class TutorQueryTurn {
     private static com.ragapi.service.chat.AiConversationService.TeachingStrategyTag strategyTag(TurnState state) {
         if (state.strategyChoice == null
                 || state.ragAnswer == null
+                || !state.ragAnswer.isTeachingStrategyApplied()
                 || state.answer == null || state.answer.isBlank()
                 || StudentFacingMessages.isUnavailableMessage(state.answer)) {
             return null;

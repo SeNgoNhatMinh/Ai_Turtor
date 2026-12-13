@@ -145,6 +145,8 @@ public class CourseAnswerPipelineService {
                 .cacheHitMetadata(hit.getCacheHitMetadata())
                 .answerStatus(hit.getAnswerStatus())
                 .build();
+        // A strategy variant is looked up only among entries written with the strategy in the prompt.
+        cachedHit.setTeachingStrategyApplied(strategy != null && !strategy.isBlank());
         // A hit is not stored again: a semantic hit would become an exact entry for a question that
         // was never checked, and its expiry would keep moving forward.
         return Optional.of(cacheHitAuditService.completeHit(cachedHit, prepared.backendStartedNanos()));

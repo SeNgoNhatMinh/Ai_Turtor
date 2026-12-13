@@ -2,6 +2,7 @@ package com.ragapi.harness.answer.orchestration;
 
 import com.ragapi.dto.CourseRagAnswer;
 import com.ragapi.dto.RagSourceEvidence;
+import com.ragapi.harness.behavior.StrategyPromptBlock;
 import com.ragapi.harness.review.CanonicalTutorAnswerCacheService;
 import com.ragapi.service.chat.ChatGenerationGate;
 import com.ragapi.harness.answer.generation.CourseAnswerGenerationService;
@@ -335,6 +336,9 @@ public class CourseAnswerGenerationStageService {
                     // An unchecked answer (a graded work review, or the check switched off) has none.
                     .answerStatus(checkedLesson == null ? null : AnswerStatus.ofCheckedLesson(checkedLesson.removed()))
                     .build();
+            // The lesson was written from a prompt that carried the strategy, after the question.
+            generated.setTeachingStrategyApplied(
+                    StrategyPromptBlock.split(withStrategyInstruction(request)).strategy() != null);
             if (checkedLesson != null) {
                 generated.setProvenance(new AnswerProvenance(
                         prepared.chunks() == null ? List.of()
@@ -684,7 +688,7 @@ public class CourseAnswerGenerationStageService {
                 && LessonExplanationCompleter.missingLessonBody(answer);
     }
 
-    private String buildPrompt(
+    String buildPrompt(
             String question,
             String context,
             List<String> sourceLabels,
@@ -711,6 +715,9 @@ public class CourseAnswerGenerationStageService {
         boolean lessonDeepPath = "LESSON_DEEP_PATH".equalsIgnoreCase(teachingMode);
         boolean workReview = CourseAnswerRequestPolicyService.isFinishedWorkReview(question);
         boolean compactLocal = generationService.isOllamaOnlyActive();
+        // The strategy rides after the student question, which the token budget never shortens.
+        StrategyPromptBlock.Split directives = StrategyPromptBlock.split(pedagogicalContext);
+        String strategySection = directives.strategy() == null ? "" : "\nTEACHING STRATEGY:\n" + directives.strategy() + "\n";
 
         return """
                 You are an AI Tutor Platform for university students.
@@ -788,14 +795,14 @@ public class CourseAnswerGenerationStageService {
 
                 STUDENT QUESTION:
                 %s
-                """.formatted(
+                %s""".formatted(
                 GroundingPromptRules.BLOCK,
                 compactLocal ? sections.compactRagRulesBlock(synthesizeBlock) : sections.fullRagRulesBlock(synthesizeBlock),
                 TutorAddress.RULE,
                 sections.teachingStyleBlock(learningPath, lessonTeach, lessonDeepPath, understandingRemediation, workReview),
                 SupportLevelPrompt.personalizationRules(),
-                pedagogicalContext == null || pedagogicalContext.isBlank()
-                        ? "- No active teacher directive." : pedagogicalContext,
+                directives.rest() == null || directives.rest().isBlank()
+                        ? "- No active teacher directive." : directives.rest(),
                 learnerMemoryContext == null || learnerMemoryContext.isBlank()
                         ? "- No prior learner memory." : learnerMemoryContext,
                 sections.responseFormatBlock(
@@ -811,7 +818,8 @@ public class CourseAnswerGenerationStageService {
                 classId == null ? "" : classId,
                 sourceLabels == null ? "" : String.join(", ", sourceLabels),
                 context == null ? "" : context,
-                question
+                question,
+                strategySection
         ).replace("NUMBERED_BOLD_TITLES", NumberedTitlePrompt.RULE);
     }
 

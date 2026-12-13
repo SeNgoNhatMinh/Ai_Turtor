@@ -674,6 +674,7 @@ public class CanonicalTutorAnswerCacheService {
                 .set("sourceEvidence", sourceEvidence == null ? List.of() : sourceEvidence)
                 .set("groundingType", groundingType)
                 .set("teachingStrategy", teachingStrategy)
+                .set("strategyPromptRevision", teachingStrategy == null ? null : STRATEGY_PROMPT_REVISION)
                 .set("groundingPolicy", "RAG".equals(mode) ? GroundingPromptRules.POLICY_FINGERPRINT : null)
                 .set("provenance", provenance)
                 .unset("materialChangedAt")
@@ -797,10 +798,18 @@ public class CanonicalTutorAnswerCacheService {
                 && !TextSanitizer.isSystemFailureOrEscalationAnswer(answer);
     }
 
+    /**
+     * Revision of the strategy prompt a strategy variant was written under. Before revision 2 the
+     * token budget always cut the strategy out of the prompt, so older variants were never written
+     * in their strategy and are not reused for it.
+     */
+    static final int STRATEGY_PROMPT_REVISION = 2;
+
     /** The strategy rides in the key's code slot, so a neutral (blank) strategy keeps the old key. */
     static String ragKey(String courseId, String classId, String question, String teachingStrategy) {
         String strategy = normalizeStrategy(teachingStrategy);
-        return buildKey(courseId, classId, "RAG", question, strategy == null ? null : "strategy:" + strategy);
+        return buildKey(courseId, classId, "RAG", question,
+                strategy == null ? null : "strategy:" + strategy + ":r" + STRATEGY_PROMPT_REVISION);
     }
 
     static String normalizeStrategy(String teachingStrategy) {
@@ -809,9 +818,10 @@ public class CanonicalTutorAnswerCacheService {
                 : teachingStrategy.trim().toUpperCase(Locale.ROOT);
     }
 
-    private static boolean sameStrategy(CanonicalTutorAnswer entry, String teachingStrategy) {
-        return java.util.Objects.equals(
-                normalizeStrategy(entry.getTeachingStrategy()), normalizeStrategy(teachingStrategy));
+    static boolean sameStrategy(CanonicalTutorAnswer entry, String teachingStrategy) {
+        String strategy = normalizeStrategy(teachingStrategy);
+        return java.util.Objects.equals(normalizeStrategy(entry.getTeachingStrategy()), strategy)
+                && (strategy == null || Integer.valueOf(STRATEGY_PROMPT_REVISION).equals(entry.getStrategyPromptRevision()));
     }
 
     static String buildKey(String courseId, String classId, String mode, String question, String codeSnippet) {

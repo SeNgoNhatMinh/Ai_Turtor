@@ -25,6 +25,12 @@ public class CourseRagAnswer {
     private AnswerProvenance provenance;
     /** Set where the outcome is decided; null for an answer not checked against course material. */
     private AnswerStatus answerStatus;
+    /**
+     * True only for a lesson written from a prompt that carried the chosen teaching strategy (or a
+     * cached copy of one). Only such an answer is tagged with the strategy and counted for it.
+     */
+    @JsonIgnore
+    private boolean teachingStrategyApplied;
 
     @Builder
     public CourseRagAnswer(

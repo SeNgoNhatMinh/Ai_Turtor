@@ -28,6 +28,17 @@ class StrategyExperimentServiceTest {
     }
 
     @Test
+    void codeWalkthroughIsOfferedOnlyForAQuestionAboutCode() {
+        assertFalse(StrategyExperimentService.asksAboutCode("Tổng quan về hệ thống cơ sở dữ liệu"));
+        assertFalse(StrategyExperimentService.asksAboutCode("Phụ thuộc hàm là gì?"));
+        assertFalse(StrategyExperimentService.asksAboutCode("JSP hoạt động như thế nào?"));
+        assertTrue(StrategyExperimentService.asksAboutCode("câu lệnh SQL cơ bản và nâng cao"));
+        assertTrue(StrategyExperimentService.asksAboutCode("doGet() khác doPost() thế nào?"));
+        assertTrue(StrategyExperimentService.asksAboutCode("Giải thích `SELECT * FROM Movies`"));
+        assertTrue(StrategyExperimentService.asksAboutCode("Đoạn code này chạy ra gì?"));
+    }
+
+    @Test
     void untriedStrategiesAreTriedFirstInCatalogOrder() {
         List<TeachingStrategyCatalog> candidates = StrategyExperimentService.candidatesFor("CEA201");
         Map<String, StudentStrategyStats> stats = new HashMap<>();
