@@ -32,6 +32,8 @@ public class AiMessage {
     private List<String> sources;
     private List<RagSourceEvidence> sourceEvidence;
     private String groundingType;
+    /** {@link com.ragapi.dto.AnswerStatus} name; absent on messages saved before it existed. */
+    private String answerStatus;
     private String questionEscalationId;
     private String tutorSessionId;
     private String sessionPhase;

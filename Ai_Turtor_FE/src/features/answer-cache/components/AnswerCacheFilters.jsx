@@ -1,4 +1,4 @@
-import { Input, Select, Space } from 'antd';
+import { Input, Select } from 'antd';
 import { RefreshCw } from 'lucide-react';
 import ActionButton from '../../../components/common/ActionButton';
 import ScopeBar from '../../../components/common/ScopeBar';
@@ -7,14 +7,6 @@ const MODE_OPTIONS = [
   { value: '', label: 'Tất cả mode' },
   { value: 'RAG', label: 'RAG' },
   { value: 'CODE', label: 'CODE' },
-];
-
-const STATUS_OPTIONS = [
-  { value: '', label: 'Tất cả trạng thái' },
-  { value: 'ACTIVE', label: 'Đang dùng' },
-  { value: 'SENIOR_APPROVED', label: 'Senior duyệt' },
-  { value: 'SENIOR_CORRECTED', label: 'Đã sửa' },
-  { value: 'DISABLED', label: 'Đã tắt' },
 ];
 
 export default function AnswerCacheFilters({
@@ -36,37 +28,34 @@ export default function AnswerCacheFilters({
         </ActionButton>
       )}
     >
-      <Space wrap size="middle">
+      <div className="answer-cache-filters__fields">
         <Select
           showSearch
+          aria-label="Môn học"
           placeholder="Chọn môn học"
           value={courseId || undefined}
           options={courseOptions}
           loading={loadingCourses}
           onChange={onCourseChange}
           optionFilterProp="label"
-          style={{ width: 260 }}
+          className="answer-cache-filters__course"
         />
         <Input
           allowClear
-          placeholder="Lọc classId"
+          aria-label="Mã lớp"
+          placeholder="Mã lớp"
           value={filters.classId}
           onChange={(event) => onChange({ ...filters, classId: event.target.value })}
-          style={{ width: 180 }}
+          className="answer-cache-filters__class"
         />
         <Select
+          aria-label="Chế độ trả lời"
           value={filters.mode}
           options={MODE_OPTIONS}
           onChange={(value) => onChange({ ...filters, mode: value })}
-          style={{ width: 160 }}
+          className="answer-cache-filters__mode"
         />
-        <Select
-          value={filters.reviewStatus}
-          options={STATUS_OPTIONS}
-          onChange={(value) => onChange({ ...filters, reviewStatus: value })}
-          style={{ width: 180 }}
-        />
-      </Space>
+      </div>
     </ScopeBar>
   );
 }

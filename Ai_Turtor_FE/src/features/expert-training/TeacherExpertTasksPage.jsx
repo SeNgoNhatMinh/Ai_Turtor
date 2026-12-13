@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { isQueryLoading } from '../../app/queryLoading';
 import { Alert, Select } from 'antd';
 import { ClipboardList, Database, PenLine, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -213,7 +214,7 @@ export default function TeacherExpertTasksPage({
         task={previewTask}
         preview={taskPreviewQuery.data || null}
         loading={Boolean(previewTask)
-          && (taskPreviewQuery.isPending || taskPreviewQuery.isFetching)}
+          && isQueryLoading(taskPreviewQuery)}
         error={taskPreviewQuery.error
           ? getUserFacingError(taskPreviewQuery.error, 'Không thể tải tài liệu chương.')
           : ''}

@@ -819,6 +819,7 @@ class ChatController
         mode: answer.mode,
         confidence: answer.confidence,
         groundingType: answer.groundingType,
+        answerStatus: answer.answerStatus,
         sources: answer.sources,
         sourceEvidence: answer.sourceEvidence,
         visualEvidence: answer.visualEvidence,
@@ -1505,6 +1506,7 @@ class ChatController
       mode: answer.mode ?? serverAi.mode,
       confidence: answer.confidence ?? serverAi.confidence,
       groundingType: answer.groundingType ?? serverAi.groundingType,
+      answerStatus: answer.answerStatus ?? serverAi.answerStatus,
       sources: answer.sources.isNotEmpty ? answer.sources : serverAi.sources,
       sourceEvidence: answer.sourceEvidence.isNotEmpty
           ? answer.sourceEvidence

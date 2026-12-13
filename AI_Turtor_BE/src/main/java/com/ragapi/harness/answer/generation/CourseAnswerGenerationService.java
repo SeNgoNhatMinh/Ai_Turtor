@@ -2,6 +2,11 @@ package com.ragapi.harness.answer.generation;
 
 import com.ragapi.dto.CourseRagAnswer;
 import com.ragapi.harness.gateway.CourseAnswerModelGateway;
+import com.ragapi.service.chat.ChatGenerationGate;
+import com.ragapi.harness.answer.grounding.verification.GroundingVerdictParser;
+import com.ragapi.harness.answer.grounding.verification.UnitVerdict;
+import com.ragapi.harness.answer.grounding.verification.VerificationPrompt;
+import com.ragapi.harness.answer.grounding.verification.VerificationRequest;
 import com.ragapi.harness.util.LearningPathParser;
 import com.ragapi.harness.util.NumberedAnswerHeadings;
 import com.ragapi.harness.util.NumberedTitlePrompt;
@@ -188,7 +193,7 @@ public class CourseAnswerGenerationService {
         }
         SupportLevelPrompt support = level == null ? SupportLevelPrompt.STANDARD : level;
         try {
-            String generated = chatService.generateUtility("""
+            String generated = chatService.generateGroundedUtility("""
                     Write ONLY the guided exercise for the lesson below, in Vietnamese.
                     It practices exactly what LESSON teaches, using only facts from LESSON and
                     COURSE MATERIAL CONTEXT. Do not ask the student to search the web or use outside sources.
@@ -211,6 +216,8 @@ public class CourseAnswerGenerationService {
                     clip(lesson, 2_500),
                     clip(courseContext, 3_000)));
             return com.ragapi.harness.util.GuidedPracticeGuard.hasUsablePractice(generated) ? generated.strip() : null;
+        } catch (ChatGenerationGate.GenerationCancelledException cancelled) {
+            throw cancelled;
         } catch (RuntimeException error) {
             log.warn("Guided practice was not generated from the lesson: {}", error.getMessage());
             return null;
@@ -218,111 +225,47 @@ public class CourseAnswerGenerationService {
     }
 
     /**
-     * What the grounding check found. {@code covered=false}: the material does not teach what was
-     * asked (the answer came from outside knowledge or only says the material lacks it).
-     * {@code unsupported}: sentences of the answer whose facts the material does not state.
+     * The most material one check reads: the generation context limit (RAG_GENERATION_MAX_CONTEXT_CHARS),
+     * so the checker reads all the material Worker 1 read.
      */
-    public record GroundingVerdict(boolean covered, List<String> unsupported, String raw) {
-        public static GroundingVerdict unchecked(String reason) {
-            return new GroundingVerdict(true, List.of(), reason);
-        }
-    }
-
-    private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
-    public static final int VERIFY_CONTEXT_CHARS = 5_000;
-    private static final int VERIFY_ANSWER_CHARS = 3_000;
+    public static final int VERIFY_CONTEXT_CHARS = 8_000;
+    /**
+     * The most labelled tutor content one check reads; longer content is checked in several
+     * parts, and a single unit longer than this cannot be checked and is not delivered.
+     */
+    public static final int VERIFY_ANSWER_CHARS = 3_000;
+    /** A failed, incomplete or malformed check is retried once. */
+    static final int VERIFY_ATTEMPTS = 2;
 
     /**
-     * Post-generation check (claim-by-claim verification against the retrieved material): a
-     * second, narrow model call reads the lesson against COURSE MATERIAL CONTEXT. Data comes
-     * first and the instructions last, because the prompt budget trims from the start.
-     * Fails open: an unreadable or failed check changes nothing.
+     * Post-generation check: a second, narrow model call judges every unit of tutor content
+     * against the labelled course material. Fails closed: a verdict that is incomplete,
+     * malformed or missing a unit is retried once, then returned invalid, and the caller
+     * delivers nothing it covers.
      */
-    public GroundingVerdict verifyGrounding(String answer, String question, String courseContext) {
-        if (answer == null || answer.isBlank() || courseContext == null || courseContext.isBlank()) {
-            return GroundingVerdict.unchecked("nothing to check");
+    public UnitVerdict verifyUnits(VerificationRequest request) {
+        if (request == null || request.units().isEmpty() || request.evidence().isEmpty()) {
+            return UnitVerdict.invalid("nothing to check", null);
         }
-        String raw;
-        try {
-            raw = chatService.generateUtility("""
-                    <course_material>
-                    %s
-                    </course_material>
-                    <student_question>
-                    %s
-                    </student_question>
-                    <tutor_answer>
-                    %s
-                    </tutor_answer>
-
-                    You check a course tutor's answer against the course material above. The tutor may
-                    only teach what the material states; translation into Vietnamese, paraphrase and
-                    simple explanations of material facts are fine.
-                    1. covered: true when the material teaches what the student asks (by meaning, any
-                       language). false when it does not, including when the answer only says the
-                       material lacks the topic, or teaches the topic from outside knowledge.
-                    2. unsupported: each sentence of tutor_answer that
-                       states a specific fact the material does not state (a product, framework, tool,
-                       version, number, API, person or claim missing from the material). For each, copy
-                       ONLY ITS FIRST 8 WORDS exactly as written, without markdown. At most 8 items.
-                       Do not list headings, questions to the student, or sentences that only rephrase
-                       material facts. Use [] when every fact is in the material.
-                    Return ONLY one short JSON object, covered first: {"covered": true|false, "unsupported": ["..."]}
-                    """.formatted(
-                    clip(courseContext, VERIFY_CONTEXT_CHARS),
-                    question == null ? "" : clip(question, 600),
-                    clip(answer, VERIFY_ANSWER_CHARS)));
-        } catch (RuntimeException error) {
-            log.warn("Grounding check failed; answer kept unchanged: {}", error.getMessage());
-            return GroundingVerdict.unchecked("check failed: " + error.getMessage());
-        }
-        return parseGroundingVerdict(raw);
-    }
-
-    static GroundingVerdict parseGroundingVerdict(String raw) {
-        if (raw == null) return GroundingVerdict.unchecked("empty check");
-        int start = raw.indexOf('{');
-        int end = raw.lastIndexOf('}');
-        if (start < 0 || end <= start) return salvageGroundingVerdict(raw);
-        try {
-            var node = JSON.readTree(raw.substring(start, end + 1));
-            var coveredNode = node.get("covered");
-            if (coveredNode == null || !coveredNode.isBoolean()) return GroundingVerdict.unchecked(raw);
-            List<String> unsupported = new java.util.ArrayList<>();
-            var list = node.get("unsupported");
-            if (list != null && list.isArray()) {
-                list.forEach(item -> {
-                    if (item.isTextual() && !item.asText().isBlank()) unsupported.add(item.asText().strip());
-                });
+        String prompt = VerificationPrompt.build(request);
+        UnitVerdict verdict = UnitVerdict.invalid("not run", null);
+        for (int attempt = 1; attempt <= VERIFY_ATTEMPTS; attempt++) {
+            String raw;
+            try {
+                raw = chatService.generateGroundedUtility(prompt);
+            } catch (ChatGenerationGate.GenerationCancelledException cancelled) {
+                throw cancelled;
+            } catch (RuntimeException error) {
+                log.warn("Grounding check call failed: {}", error.getMessage());
+                raw = null;
             }
-            return new GroundingVerdict(coveredNode.asBoolean(), List.copyOf(unsupported), raw);
-        } catch (Exception error) {
-            return salvageGroundingVerdict(raw);
-        }
-    }
-
-    private static final java.util.regex.Pattern COVERED_FIELD =
-            java.util.regex.Pattern.compile("\"covered\"\\s*:\\s*(true|false)");
-    private static final java.util.regex.Pattern QUOTED_ITEM =
-            java.util.regex.Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"\\s*[,\\]]");
-
-    /**
-     * A reply cut off by the model's output limit still carries its verdict: "covered" comes
-     * first, and every list item closed before the cut is complete.
-     */
-    private static GroundingVerdict salvageGroundingVerdict(String raw) {
-        var covered = COVERED_FIELD.matcher(raw);
-        if (!covered.find()) return GroundingVerdict.unchecked(raw);
-        List<String> unsupported = new java.util.ArrayList<>();
-        int list = raw.indexOf('[', covered.end());
-        if (list >= 0) {
-            var item = QUOTED_ITEM.matcher(raw.substring(list + 1));
-            while (item.find()) {
-                String text = item.group(1).replace("\\\"", "\"").replace("\\n", " ").strip();
-                if (!text.isBlank()) unsupported.add(text);
+            verdict = GroundingVerdictParser.parse(raw, request);
+            if (verdict.valid()) {
+                return verdict;
             }
+            log.warn("Grounding check attempt {} of {} was rejected: {}", attempt, VERIFY_ATTEMPTS, verdict.problem());
         }
-        return new GroundingVerdict(Boolean.parseBoolean(covered.group(1)), List.copyOf(unsupported), raw);
+        return verdict;
     }
 
     private static String clip(String value, int max) {
@@ -331,9 +274,9 @@ public class CourseAnswerGenerationService {
         return trimmed.length() <= max ? trimmed : trimmed.substring(0, max);
     }
 
-    /** Utility-model pass used by the answer verification and refinement workers. */
+    /** Worker 2 (quiz) and Worker 3 (deep-study titles): course content, so fixed models only. */
     public String generateWorkerUtilityAnswer(String prompt) {
-        return chatService.generateUtility(prompt);
+        return chatService.generateGroundedUtility(prompt);
     }
 
     public boolean isOllamaOnlyActive() {

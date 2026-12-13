@@ -1,4 +1,5 @@
 import { LifeBuoy, RotateCcw } from 'lucide-react';
+import { reportsInsufficientMaterialStatus } from '../../../../utils/answerStatus';
 
 const ACTIONS = [
   {
@@ -58,7 +59,8 @@ function AnswerActionBar({
     );
   }
 
-  if (isInsufficientMaterialAnswer(message)) {
+  // The status decides; older messages without one fall back to the text.
+  if (reportsInsufficientMaterialStatus(message) ?? isInsufficientMaterialAnswer(message)) {
     if (mentorRequestInProgress) return null;
     const question = message?.question || '';
     return (

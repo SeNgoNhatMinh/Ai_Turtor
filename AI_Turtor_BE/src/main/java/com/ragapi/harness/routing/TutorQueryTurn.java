@@ -202,12 +202,16 @@ class TutorQueryTurn {
         }
     }
 
+    /** The trace id this turn's answer is recorded under, so the route log joins the same trace. */
     String currentTraceId() {
+        if (generationTraceId != null && !generationTraceId.isBlank()) {
+            return generationTraceId;
+        }
         var attributes = RequestContextHolder.getRequestAttributes();
         if (attributes instanceof ServletRequestAttributes servletAttributes) {
-            String header = servletAttributes.getRequest().getHeader("X-Trace-Id");
-            if (header != null && !header.isBlank()) {
-                return header.trim();
+            String traceId = com.ragapi.config.RagTraceFilter.traceIdOf(servletAttributes.getRequest());
+            if (traceId != null) {
+                return traceId;
             }
         }
         return UUID.randomUUID().toString();
@@ -746,6 +750,48 @@ class TutorQueryTurn {
         return "Bạn muốn hỏi phần nào của môn " + courseId + "? Bạn nói rõ chủ đề hoặc câu hỏi giúp mình nhé.";
     }
 
+    /**
+     * True when the turn delivers a lesson. The scope model writes its ask-back before any material
+     * is read ("Môn PRJ301 có đề cập đến phần này, nên mình có thể hỗ trợ bạn"), so above an
+     * escalation or a busy notice it promised help the next line withdrew.
+     */
+    static boolean answerTeaches(CourseRagAnswer answer) {
+        return answer != null
+                && !Boolean.TRUE.equals(answer.getEscalationRecommended())
+                && answer.getAnswerStatus() != com.ragapi.dto.AnswerStatus.INSUFFICIENT_MATERIAL
+                && !StudentFacingMessages.isUnavailableMessage(answer.getAnswer());
+    }
+
+    /**
+     * What the student's own question takes for granted that the course does not have: a chapter
+     * number beyond the last chapter, or a method, annotation or tag no material mentions. Null when
+     * there is nothing to correct or it cannot be checked.
+     */
+    private String premiseNote(String question, String courseId, String classId) {
+        try {
+            if (queries.chapterExcerptCache != null) {
+                queries.chapterExcerptCache.loadCourse(courseId);
+                List<String> titles = queries.chapterExcerptCache.chapters(courseId).stream()
+                        .map(com.ragapi.harness.curriculum.CourseChapterExcerptCache.ChapterExcerpt::title)
+                        .toList();
+                var missingChapter = com.ragapi.harness.util.MissingChapterNote.forQuestion(question, titles);
+                if (missingChapter.isPresent()) {
+                    return StudentFacingMessages.chapterNotInMaterial(courseId,
+                            missingChapter.get().chapter(), missingChapter.get().highest());
+                }
+            }
+            if (queries.nameLookup != null) {
+                List<String> names = queries.nameLookup.namesMissingFromCourse(courseId, classId, question);
+                if (!names.isEmpty()) {
+                    return StudentFacingMessages.namesNotInMaterialNote(courseId, names);
+                }
+            }
+        } catch (RuntimeException checkFailed) {
+            log.warn("Premise check of the student question failed: {}", checkFailed.getMessage());
+        }
+        return null;
+    }
+
     /** Puts the clarification above the answer, once. */
     static String withClarification(String answer, String clarification) {
         if (clarification == null || clarification.isBlank() || answer == null || answer.isBlank()) return answer;
@@ -959,8 +1005,14 @@ class TutorQueryTurn {
                 state.ragAnswer = queries.courseAnswerService.askWithConfidence(
                         askQuestion, state.courseId, state.classId, teachingMode, retrievalHint);
             }
-            if (state.scopeClarification != null && state.ragAnswer != null) {
-                state.ragAnswer.setAnswer(withClarification(state.ragAnswer.getAnswer(), state.scopeClarification));
+            if (answerTeaches(state.ragAnswer)) {
+                // A premise the material contradicts, read from the student's own words, replaces the
+                // scope model's ask-back: that ask-back is written before any material is read.
+                String premiseNote = premiseNote(state.question, state.courseId, state.classId);
+                String lead = premiseNote != null ? premiseNote : state.scopeClarification;
+                if (lead != null) {
+                    state.ragAnswer.setAnswer(withClarification(state.ragAnswer.getAnswer(), lead));
+                }
             }
             state.answer = state.ragAnswer.getAnswer();
             state.lessonSuggestions = courseGreeting
@@ -1047,7 +1099,8 @@ class TutorQueryTurn {
                         state.ragAnswer.getSources(),
                         state.ragAnswer.getSourceEvidence(),
                         state.ragAnswer.getGroundingType(),
-                        strategyTag(state)
+                        strategyTag(state),
+                        com.ragapi.dto.AnswerStatus.nameOf(state.ragAnswer.getAnswerStatus())
                 );
                 conversationId = savedExchange.conversationId();
                 userMessageId = savedExchange.userMessageId();
@@ -1081,6 +1134,7 @@ class TutorQueryTurn {
             response.setSources(state.ragAnswer.getSources());
             response.setSourceEvidence(state.ragAnswer.getSourceEvidence());
             response.setGroundingType(state.ragAnswer.getGroundingType());
+            response.setAnswerStatus(com.ragapi.dto.AnswerStatus.nameOf(state.ragAnswer.getAnswerStatus()));
             response.setEscalated(escalated);
             boolean aiUnavailableEscalation = escalated
                     && state.ragAnswer.getEscalationReason() != null

@@ -174,6 +174,8 @@ class LlmProviderChainTest {
         assertEquals(2, calls.get());
         assertTrue(retried.get().length() < prompt.length());
         assertTrue(retried.get().contains("Bài 3: Files"));
+        // The result names the prompt the answer actually came from: the shortened one.
+        assertEquals(retried.get(), result.prompt());
         assertTrue(chain.snapshot().stream()
                 .filter(row -> "groq".equals(row.get("provider")))
                 .findFirst().orElseThrow().get("quotaFailures").equals(0L));
@@ -428,6 +430,81 @@ class LlmProviderChainTest {
 
     private LlmProviderChain chain(LlmProviderChain.Provider... providers) {
         return new LlmProviderChain(List.of(providers), Duration.ofSeconds(60), FIXED_CLOCK);
+    }
+
+    @Test
+    void courseContentNeverReachesAnExcludedRouter() throws Exception {
+        AtomicInteger routerCalls = new AtomicInteger();
+        LlmProviderChain chain = new LlmProviderChain(List.of(
+                new LlmProviderChain.Provider("groq", "openai/gpt-oss-120b", prompt -> {
+                    throw new RuntimeException("HTTP 429 rate limit exceeded");
+                }),
+                new LlmProviderChain.Provider("openrouter-free-router", "openrouter/free", prompt -> {
+                    routerCalls.incrementAndGet();
+                    return "router-answer";
+                }),
+                new LlmProviderChain.Provider("nvidia", "nvidia/nemotron-3-super-120b-a12b", prompt -> "fixed-answer")),
+                Duration.ZERO, FIXED_CLOCK);
+        java.util.Set<String> excluded = java.util.Set.of("openrouter/free");
+
+        assertEquals("nvidia", chain.generateExcluding("q", excluded).provider());
+        assertEquals("nvidia", chain.generatePreferringModels("q", List.of("openrouter/free"), excluded).provider());
+        assertEquals(0, routerCalls.get());
+
+        // The quality fallback skips the first provider: without the exclusion it would reach the router.
+        LlmProviderChain fallback = new LlmProviderChain(List.of(
+                new LlmProviderChain.Provider("groq", "openai/gpt-oss-120b", prompt -> "first-answer"),
+                new LlmProviderChain.Provider("openrouter-free-router", "openrouter/free", prompt -> {
+                    routerCalls.incrementAndGet();
+                    return "router-answer";
+                }),
+                new LlmProviderChain.Provider("nvidia", "nvidia/nemotron-3-super-120b-a12b", prompt -> "fixed-answer")),
+                Duration.ZERO, FIXED_CLOCK);
+        assertEquals("nvidia", fallback.generateQualityFallback("q", answer -> true, excluded).provider());
+        assertEquals(0, routerCalls.get());
+    }
+
+    @Test
+    void excludingEveryProviderFailsInsteadOfUsingOne() {
+        LlmProviderChain chain = new LlmProviderChain(List.of(
+                new LlmProviderChain.Provider("openrouter-free-router", "openrouter/free", prompt -> "router-answer")),
+                Duration.ZERO, FIXED_CLOCK);
+
+        assertThrows(IllegalStateException.class,
+                () -> chain.generateExcluding("q", java.util.Set.of("openrouter/free")));
+    }
+
+    /** Groq's TPM message contains "Requested 4011": it is a quota failure, not HTTP 401. */
+    @Test
+    void aRateLimitWhoseNumbersContainAStatusCodeIsAQuotaFailure() throws Exception {
+        LlmProviderChain chain = chain(
+                provider("groq-worker1", prompt -> {
+                    throw new RuntimeException("{\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-120b` "
+                            + "service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 5758, Requested 4011. "
+                            + "Please try again in 13.2675s.\"}}");
+                }),
+                provider("fallback", prompt -> "ok"));
+
+        assertEquals("fallback", chain.generate("q").provider());
+        Map<String, Object> worker1 = chain.snapshot().stream()
+                .filter(row -> "groq-worker1".equals(row.get("provider"))).findFirst().orElseThrow();
+        assertEquals("QUOTA", worker1.get("lastFailureKind"));
+        assertEquals(0L, worker1.get("authFailures"));
+    }
+
+    /** A lost network once stopped the chain at its first provider, as if the request itself were bad. */
+    @Test
+    void aNetworkFailureMovesOnToTheNextProvider() throws Exception {
+        LlmProviderChain chain = chain(
+                provider("groq-1", prompt -> {
+                    throw new RuntimeException(new RuntimeException(new java.net.SocketException("Network is unreachable")));
+                }),
+                provider("ollama", prompt -> "ok"));
+
+        assertEquals("ollama", chain.generate("q").provider());
+        Map<String, Object> groq = chain.snapshot().stream()
+                .filter(row -> "groq-1".equals(row.get("provider"))).findFirst().orElseThrow();
+        assertEquals("TRANSIENT", groq.get("lastFailureKind"));
     }
 
     private LlmProviderChain.Provider provider(String name, LlmProviderChain.Generator generator) {

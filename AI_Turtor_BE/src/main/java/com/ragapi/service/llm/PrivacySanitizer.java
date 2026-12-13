@@ -43,6 +43,25 @@ public class PrivacySanitizer {
         return sanitized;
     }
 
+    /**
+     * The values {@link #sanitize} would replace with a placeholder. A grounding check sees two
+     * different addresses as the same placeholder, so the review uses this to require that
+     * such a value appear in the material itself.
+     */
+    public static List<String> maskedValues(String text) {
+        List<String> values = new java.util.ArrayList<>();
+        if (text == null || text.isEmpty()) {
+            return values;
+        }
+        for (RedactionRule rule : RULES) {
+            var matcher = rule.pattern().matcher(text);
+            while (matcher.find()) {
+                values.add(matcher.group());
+            }
+        }
+        return values;
+    }
+
     private static RedactionRule rule(String replacement, String regex) {
         return new RedactionRule(Pattern.compile(regex), replacement);
     }

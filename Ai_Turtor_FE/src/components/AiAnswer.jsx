@@ -1,5 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { MessageCircleQuestion } from 'lucide-react';
 import MarkdownRenderer from './markdown/MarkdownRenderer';
+import { splitScopeNote } from '../utils/scopeNote';
 import GuidedPracticeFill from '../features/student/chat/components/GuidedPracticeFill';
 import UnderstandingCheckQuiz from '../features/student/chat/components/UnderstandingCheckQuiz';
 import {
@@ -133,7 +135,7 @@ function AnswerWithQuizzes({
   );
 }
 
-function AiAnswer({
+function AiAnswerBody({
   markdown,
   understandingCheck,
   understandingAttempts = [],
@@ -288,6 +290,38 @@ function AiAnswer({
         headingStart={numberedSectionCount(practice.before) + 1}
         understandingCheck={checkInAfter ? understandingCheck : null}
       />
+    </>
+  );
+}
+
+/**
+ * The scope check above a lesson ("Bạn muốn hỏi về … phải không?") is the tutor checking what was
+ * asked, not quoted course text: a quiet note with no copy button, saying the lesson below follows
+ * that reading.
+ */
+function ScopeNote({ note, hasLesson }) {
+  return (
+    <div className="ai-answer-scope-note" role="note">
+      <MessageCircleQuestion size={16} aria-hidden="true" className="ai-answer-scope-note__icon" />
+      <div className="ai-answer-scope-note__content">
+        <p className="ai-answer-scope-note__text">{note}</p>
+        {hasLesson && (
+          <p className="ai-answer-scope-note__hint">
+            Phần dưới đây giải thích theo hướng này. Nếu bạn muốn hỏi ý khác, cứ nhắn lại nhé.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function AiAnswer({ markdown, ...props }) {
+  const { note, body } = useMemo(() => splitScopeNote(markdown), [markdown]);
+  // The lesson keeps its place in the tree whether or not a note opens the answer.
+  return (
+    <>
+      {note && <ScopeNote note={note} hasLesson={Boolean(body.trim())} />}
+      <AiAnswerBody markdown={body} {...props} />
     </>
   );
 }

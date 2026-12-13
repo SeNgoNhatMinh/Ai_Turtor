@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { isQueryLoading } from '../../../../app/queryLoading';
 import { queryKeys } from '../../../../app/queryKeys';
 import { adminAcademicApi } from '../../../../services/adminAcademicApi';
 import { getUserFacingError } from '../../../../services/apiClient';
@@ -215,7 +216,7 @@ export function useAcademicRecords({
     classSections: selectedCourseId ? classSectionsQuery.data || EMPTY_LIST : EMPTY_LIST,
     selectedCourseId,
     academicLoading: Boolean(selectedCourseId)
-      && (classSectionsQuery.isPending || classSectionsQuery.isFetching),
+      && isQueryLoading(classSectionsQuery),
     referenceDataLoading: coursesQuery.isPending,
     loadCourses,
     loadClassSections,

@@ -33,6 +33,11 @@ public class OpenRouterCourseAnswerModelAdapter implements CourseAnswerModelGate
     }
 
     @Override
+    public String generateGroundedUtility(String prompt) {
+        return chatService.generateGroundedUtility(prompt);
+    }
+
+    @Override
     public boolean isOllamaOnlyActive() {
         return chatService.isOllamaOnlyActive();
     }

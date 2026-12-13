@@ -1,5 +1,6 @@
 package com.ragapi.harness.answer.orchestration;
 
+import com.ragapi.dto.AnswerStatus;
 import com.ragapi.dto.CourseRagAnswer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,7 +22,8 @@ public class CourseAnswerResultService {
                             + " để AI Tutor trả lời. Câu hỏi sẽ được chuyển cho giáo viên/mentor phụ trách.",
                     0.0,
                     List.of(),
-                    "No course material context was found"
+                    "No course material context was found",
+                    AnswerStatus.INSUFFICIENT_MATERIAL
             ));
         }
 
@@ -30,7 +32,13 @@ public class CourseAnswerResultService {
         return Optional.empty();
     }
 
+    /** The busy message: no usable lesson was written. */
     public CourseRagAnswer softUnavailable(String answer, List<String> sources) {
+        return softUnavailable(answer, sources, AnswerStatus.GENERATION_UNAVAILABLE);
+    }
+
+    /** The busy message, for the outcome that caused it. */
+    public CourseRagAnswer softUnavailable(String answer, List<String> sources, AnswerStatus status) {
         return CourseRagAnswer.builder()
                 .answer(answer)
                 .confidence(0.0)
@@ -39,10 +47,12 @@ public class CourseAnswerResultService {
                 .groundingType("NONE")
                 .escalationRecommended(false)
                 .escalationReason(null)
+                .answerStatus(status)
                 .build();
     }
 
-    public CourseRagAnswer blocked(String answer, double confidence, List<String> sources, String reason) {
+    public CourseRagAnswer blocked(String answer, double confidence, List<String> sources, String reason,
+                                   AnswerStatus status) {
         return CourseRagAnswer.builder()
                 .answer(answer)
                 .confidence(confidence)
@@ -51,6 +61,7 @@ public class CourseAnswerResultService {
                 .groundingType("NONE")
                 .escalationRecommended(true)
                 .escalationReason(reason)
+                .answerStatus(status)
                 .build();
     }
 }

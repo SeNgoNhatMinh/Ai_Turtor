@@ -9,13 +9,16 @@ import com.ragapi.util.TextSanitizer;
 import com.ragapi.harness.util.VietnameseOutputEnforcer;
 import com.ragapi.harness.util.RagStageTimer;
 import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.StreamingResponseHandler;
+import dev.langchain4j.model.chat.ChatLanguageModel;
 import dev.langchain4j.model.chat.StreamingChatLanguageModel;
 import dev.langchain4j.model.openai.OpenAiChatModel;
 import dev.langchain4j.model.openai.OpenAiStreamingChatModel;
 import dev.langchain4j.model.ollama.OllamaChatModel;
 import dev.langchain4j.model.ollama.OllamaStreamingChatModel;
 import dev.langchain4j.model.output.Response;
+import dev.langchain4j.model.output.TokenUsage;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -39,6 +42,7 @@ public class OpenRouterChatService {
     private final LlmProviderAdminService providerAdminService;
     private final ChatGenerationGate generationGate;
     private AnswerStreamHub answerStreams;
+    private GenerationObserver generationObserver;
 
     /** Set only around a student-facing answer: where its tokens are previewed. */
     private static final ThreadLocal<ChatGenerationGate.Owner> STREAM_TARGET = new ThreadLocal<>();
@@ -56,6 +60,24 @@ public class OpenRouterChatService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setAnswerStreams(AnswerStreamHub answerStreams) {
         this.answerStreams = answerStreams;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setGenerationObserver(GenerationObserver generationObserver) {
+        this.generationObserver = generationObserver;
+    }
+
+    /** Records which prompt an answer came from; observability never breaks the answer. */
+    private void observe(String operation, LlmProviderChain.Result result) {
+        GenerationObserver observer = generationObserver;
+        if (observer == null || result == null) {
+            return;
+        }
+        try {
+            observer.onAnswerGenerated(operation, result.provider(), result.model(), result.prompt());
+        } catch (RuntimeException failed) {
+            log.warn("Generation observer failed: {}", failed.getClass().getSimpleName());
+        }
     }
 
     @Value("${llm.answer-streaming.enabled:false}")
@@ -97,6 +119,10 @@ public class OpenRouterChatService {
     @Value("${llm.max-input-tokens:5000}")
     private int maxInputTokens;
 
+    /** Characters counted as one token when fitting a prompt; calibrate from the "LLM token usage" log. */
+    @Value("${llm.prompt-chars-per-token:3}")
+    private int promptCharsPerToken = 3;
+
     @Value("${llm.max-output-tokens:2048}")
     private int maxOutputTokens;
 
@@ -106,6 +132,13 @@ public class OpenRouterChatService {
     /** Preferred models for Worker 1 (main answer), in order, before the rest of the chain. */
     @Value("${ai.worker.worker-1.models:openai/gpt-oss-120b,nvidia/nemotron-3-ultra-550b-a55b:free}")
     private String worker1ModelNames;
+
+    /**
+     * Models never used for course content or its grounding check (Worker 1, the recovery retry,
+     * quizzes, guided practice and the verifier): routers that pick a different model per call.
+     */
+    @Value("${llm.grounded-excluded-models:openrouter/free}")
+    private String groundedExcludedModelNames = "openrouter/free";
 
     @Value("${ollama.chat.temperature:0.2}")
     private double ollamaTemperature;
@@ -236,9 +269,10 @@ public class OpenRouterChatService {
             String safePrompt = fitPrompt(privacySanitizer.sanitize(wrapped));
             long startedNanos = System.nanoTime();
             LlmProviderChain.Result result = withAnswerStream(
-                    () -> chain.generatePreferringModels(safePrompt, worker1Models()));
+                    () -> chain.generatePreferringModels(safePrompt, worker1Models(), groundedExcludedModels()));
             log.info("LLM generation succeeded: operation=worker-1-answer, provider={}, model={}, elapsedMs={}",
                     result.provider(), result.model(), elapsedMillis(startedNanos));
+            observe("worker-1-answer", result);
             String answer = TextSanitizer.cleanForStudentAnswer(result.text());
             answer = enforceVietnameseDiacritics(answer, studentQuestion, result.provider());
             if (StudentFacingMessages.isUnavailableMessage(answer)) {
@@ -263,6 +297,16 @@ public class OpenRouterChatService {
                 .toList();
     }
 
+    java.util.Set<String> groundedExcludedModels() {
+        if (groundedExcludedModelNames == null || groundedExcludedModelNames.isBlank()) {
+            return java.util.Set.of();
+        }
+        return java.util.Arrays.stream(groundedExcludedModelNames.split(","))
+                .map(model -> model.trim().toLowerCase(java.util.Locale.ROOT))
+                .filter(model -> !model.isEmpty())
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
     private String generate(String prompt, String studentQuestion, boolean qualityFallback) {
         String wrapped = VietnameseOutputEnforcer.wrapPrompt(prompt);
         if (ollamaOnlyActive) {
@@ -277,6 +321,7 @@ public class OpenRouterChatService {
                             qualityFallback ? "answer-quality-fallback" : "answer",
                             qualityFallback
                     ));
+            observe(qualityFallback ? "answer-quality-fallback" : "answer", result);
             if (ollamaOnlyActive) {
                 String raw = result.text() == null ? "" : result.text();
                 log.info("Ollama generation size: promptChars={}, answerChars={}",
@@ -306,6 +351,22 @@ public class OpenRouterChatService {
             return answer == null ? null : answer.trim();
         } catch (Exception error) {
             log.warn("Utility generation failed: {}", summarize(error));
+            return null;
+        }
+    }
+
+    /**
+     * A utility call that writes or checks course content (quiz, guided practice, grounding check):
+     * only fixed models, never the excluded routers. Returns null when no provider answered.
+     */
+    public String generateGroundedUtility(String prompt) {
+        try {
+            String answer = generateInternalResult(prompt, "grounded-utility", false, groundedExcludedModels()).text();
+            return answer == null ? null : answer.trim();
+        } catch (ChatGenerationGate.GenerationCancelledException cancelled) {
+            throw cancelled;
+        } catch (Exception error) {
+            log.warn("Grounded utility generation failed: {}", summarize(error));
             return null;
         }
     }
@@ -359,6 +420,17 @@ public class OpenRouterChatService {
             String operation,
             boolean qualityFallback
     ) throws Exception {
+        // The quality fallback is the recovery retry of a course answer: fixed models only.
+        return generateInternalResult(prompt, operation, qualityFallback,
+                qualityFallback ? groundedExcludedModels() : java.util.Set.of());
+    }
+
+    private LlmProviderChain.Result generateInternalResult(
+            String prompt,
+            String operation,
+            boolean qualityFallback,
+            java.util.Set<String> excludedModels
+    ) throws Exception {
         if (generationGate != null) generationGate.checkpoint();
         String safePrompt = fitPrompt(privacySanitizer.sanitize(prompt));
         LlmProviderChain chain = providerChain;
@@ -368,8 +440,8 @@ public class OpenRouterChatService {
         long startedNanos = System.nanoTime();
         try {
             LlmProviderChain.Result result = qualityFallback
-                    ? chain.generateQualityFallback(safePrompt, this::isAcceptableQualityFallback)
-                    : chain.generate(safePrompt);
+                    ? chain.generateQualityFallback(safePrompt, this::isAcceptableQualityFallback, excludedModels)
+                    : excludedModels.isEmpty() ? chain.generate(safePrompt) : chain.generateExcluding(safePrompt, excludedModels);
             log.info("LLM generation succeeded: operation={}, provider={}, model={}, elapsedMs={}",
                     operation, result.provider(), result.model(), elapsedMillis(startedNanos));
             return result;
@@ -424,7 +496,9 @@ public class OpenRouterChatService {
                         .build();
                 providers.add(new LlmProviderChain.Provider(
                         slot.providerId(), slot.model(), prompt -> requireStudentReadyOutput(
-                                generateMaybeStreaming(ollamaStreaming, () -> ollama.generate(prompt), prompt, 0))));
+                                generateMaybeStreaming(ollamaStreaming,
+                                        () -> generateWithUsage(ollama, slot.providerId(), slot.model(), prompt),
+                                        prompt, 0))));
                 log.info("Ollama chat client ready: model={}, baseUrl={}, timeout=none, numPredict={}, numCtx={}",
                         slot.model(), baseUrl, ollamaNumPredict, ollamaNumCtx);
                 continue;
@@ -433,7 +507,12 @@ public class OpenRouterChatService {
             if (hasOllama && cloudFailoverTimeoutSeconds > 0) {
                 timeoutSeconds = Math.min(timeoutSeconds, cloudFailoverTimeoutSeconds);
             }
-            OpenAiChatModel model = OpenAiChatModel.builder()
+            boolean nvidiaNim = "nvidia".equalsIgnoreCase(slot.family());
+            // NVIDIA NIM slots need thinking turned off (see NimChatModel); they answer without streaming.
+            ChatLanguageModel model = nvidiaNim
+                    ? new NimChatModel(slot.baseUrl(), slot.apiKey(), slot.model(),
+                            Duration.ofSeconds(Math.max(5, timeoutSeconds)), cloudTemperature, Math.max(128, maxOutputTokens))
+                    : OpenAiChatModel.builder()
                     .apiKey(slot.apiKey())
                     .baseUrl(slot.baseUrl())
                     .modelName(slot.model())
@@ -442,7 +521,7 @@ public class OpenRouterChatService {
                     .maxTokens(Math.max(128, maxOutputTokens))
                     .maxRetries(slot.maxRetries())
                     .build();
-            OpenAiStreamingChatModel streamingModel = OpenAiStreamingChatModel.builder()
+            OpenAiStreamingChatModel streamingModel = nvidiaNim ? null : OpenAiStreamingChatModel.builder()
                     .apiKey(slot.apiKey())
                     .baseUrl(slot.baseUrl())
                     .modelName(slot.model())
@@ -453,10 +532,26 @@ public class OpenRouterChatService {
             int providerTimeoutSeconds = Math.max(5, timeoutSeconds);
             providers.add(new LlmProviderChain.Provider(
                     slot.providerId(), slot.model(), prompt -> requireStudentReadyOutput(
-                            generateMaybeStreaming(streamingModel, () -> model.generate(prompt), prompt,
-                                    providerTimeoutSeconds))));
+                            generateMaybeStreaming(streamingModel,
+                                    () -> generateWithUsage(model, slot.providerId(), slot.model(), prompt),
+                                    prompt, providerTimeoutSeconds))));
         }
         return providers;
+    }
+
+    /**
+     * Same request as ChatLanguageModel.generate(String) (one user message), but keeps the provider's
+     * token usage: the log line calibrates llm.prompt-chars-per-token and feeds scripts/eval.
+     */
+    static String generateWithUsage(ChatLanguageModel model, String providerId, String modelName, String prompt) {
+        Response<AiMessage> response = model.generate(UserMessage.from(prompt));
+        TokenUsage usage = response.tokenUsage();
+        log.info("LLM token usage: provider={}, model={}, inputTokens={}, outputTokens={}, promptChars={}",
+                providerId, modelName,
+                usage == null ? null : usage.inputTokenCount(),
+                usage == null ? null : usage.outputTokenCount(),
+                prompt == null ? 0 : prompt.length());
+        return response.content() == null ? null : response.content().text();
     }
 
     @FunctionalInterface
@@ -584,7 +679,7 @@ public class OpenRouterChatService {
         if (prompt == null || prompt.isBlank()) {
             return prompt;
         }
-        String fitted = PromptTokenBudget.fit(prompt, Math.max(256, maxInputTokens));
+        String fitted = PromptTokenBudget.fit(prompt, Math.max(256, maxInputTokens), promptCharsPerToken);
         if (fitted.length() < prompt.length()) {
             log.info("Fitted tutor prompt to the provider token budget: chars {} -> {}",
                     prompt.length(), fitted.length());

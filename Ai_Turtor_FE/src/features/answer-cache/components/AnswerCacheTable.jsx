@@ -1,9 +1,12 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
+  Alert,
   Card,
   Form,
+  Grid,
   Input,
   Modal,
+  Segmented,
   Space,
   Tag,
   Typography,
@@ -14,41 +17,53 @@ import EntityActionMenu from '../../../components/common/EntityActionMenu';
 import SearchableTable from '../../../components/common/SearchableTable';
 import { confirmAction, confirmDanger } from '../../../components/common/confirmDialog';
 import CachedAnswerPreview from './CachedAnswerPreview';
+import { formatCacheDateTime as formatDateTime, formatCachePercent, formatCacheShortTime } from '../cacheFormat';
+import {
+  CACHE_REVIEW_STATUS,
+  CACHE_STATUS_FILTERS,
+  cacheApprovalLabel,
+  needsReReview,
+} from '../cacheStatus';
 
 const { Paragraph, Text } = Typography;
 const { TextArea } = Input;
 
-const STATUS_META = {
-  ACTIVE: { label: 'Đang dùng', color: 'success' },
-  SENIOR_APPROVED: { label: 'Senior duyệt', color: 'blue' },
-  SENIOR_CORRECTED: { label: 'Đã sửa', color: 'purple' },
-  DISABLED: { label: 'Đã tắt', color: 'error' },
-};
-
-function formatDateTime(value) {
-  if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return String(value);
-  return date.toLocaleString('vi-VN');
-}
-
-function ReviewStatusTag({ status }) {
-  const meta = STATUS_META[status] || { label: status || '—', color: 'default' };
-  return <Tag color={meta.color}>{meta.label}</Tag>;
+function ReviewStatusTags({ entry }) {
+  const status = entry.reviewStatus;
+  const meta = CACHE_REVIEW_STATUS[status] || { label: status || '—', color: 'default' };
+  return (
+    <Space wrap size={[0, 4]}>
+      <Tag color={meta.color}>{meta.label}</Tag>
+      {needsReReview(entry) && <Tag color="warning">Cần duyệt lại</Tag>}
+    </Space>
+  );
 }
 
 export default function AnswerCacheTable({
   entries,
   loading,
+  error,
   mutationKey,
+  detailId,
+  onDetailChange,
   onApprove,
   onCorrect,
   onDisable,
   onDelete,
 }) {
-  const [detailEntry, setDetailEntry] = useState(null);
+  const [statusFilter, setStatusFilter] = useState('');
+  const detailEntry = entries.find((entry) => entry.id === detailId);
+  const setDetailId = (id) => onDetailChange?.(id);
+  const statusCounts = useMemo(() => Object.fromEntries(CACHE_STATUS_FILTERS.map(({ value, matches }) => [
+    value, entries.filter(matches).length,
+  ])), [entries]);
+  const visibleEntries = useMemo(() => {
+    const filter = CACHE_STATUS_FILTERS.find(({ value }) => value === statusFilter);
+    return filter ? entries.filter(filter.matches) : entries;
+  }, [entries, statusFilter]);
   const [correctEntry, setCorrectEntry] = useState(null);
   const [form] = Form.useForm();
+  const wideTable = Grid.useBreakpoint().md;
   const anyMutationRunning = Boolean(mutationKey);
 
   const openCorrectModal = (entry) => {
@@ -77,15 +92,17 @@ export default function AnswerCacheTable({
   const handleAction = async (key, entry) => {
     if (!entry?.id || anyMutationRunning) return;
     if (key === 'view') {
-      setDetailEntry(entry);
+      setDetailId(entry.id);
       return;
     }
     if (key === 'approve') {
       confirmAction({
-        title: 'Duyệt cache câu trả lời?',
-        content: 'Sinh viên sẽ tiếp tục nhận câu trả lời này từ cache semantic.',
-        okText: 'Duyệt',
-        onOk: () => onApprove?.(entry.id),
+        title: `${cacheApprovalLabel(entry)} cache câu trả lời?`,
+        content: 'Kiểm tra nội dung và nguồn theo giáo trình hiện tại trước khi xác nhận duyệt.',
+        okText: cacheApprovalLabel(entry),
+        onOk: async () => {
+          if (await onApprove?.(entry.id)) setDetailId(null);
+        },
       });
       return;
     }
@@ -96,18 +113,22 @@ export default function AnswerCacheTable({
     if (key === 'disable') {
       confirmDanger({
         title: 'Tắt cache câu trả lời?',
-        content: 'Sinh viên sẽ không còn nhận câu trả lời này từ cache semantic. Hệ thống vẫn gọi LLM khi có câu hỏi tương tự.',
+        content: 'Tạm ngừng tái sử dụng câu trả lời đã lưu. Bạn có thể bật lại bằng thao tác duyệt.',
         okText: 'Tắt cache',
-        onOk: () => onDisable?.(entry.id, ''),
+        onOk: async () => {
+          if (await onDisable?.(entry.id, '')) setDetailId(null);
+        },
       });
       return;
     }
     if (key === 'delete') {
       confirmDanger({
-        title: 'Xóa entry cache?',
-        content: 'Entry sẽ bị xóa vĩnh viễn khỏi cache. Sinh viên sẽ phải gọi LLM lại cho câu hỏi tương tự.',
+        title: 'Xóa mục cache?',
+        content: 'Thao tác này xóa vĩnh viễn bản ghi cache đã chọn.',
         okText: 'Xóa',
-        onOk: () => onDelete?.(entry.id),
+        onOk: async () => {
+          if (await onDelete?.(entry.id)) setDetailId(null);
+        },
       });
     }
   };
@@ -117,89 +138,87 @@ export default function AnswerCacheTable({
     const items = [
       { key: 'view', label: 'Xem chi tiết', icon: <Eye size={15} /> },
     ];
-    if (entry.reviewStatus !== 'SENIOR_APPROVED') {
-      items.push({ key: 'approve', label: 'Duyệt', icon: <CheckCircle2 size={15} /> });
+    const approvalLabel = cacheApprovalLabel(entry);
+    if (approvalLabel) {
+      items.push({ key: 'approve', label: approvalLabel, icon: <CheckCircle2 size={15} /> });
     }
     if (!disabled) {
       items.push({ key: 'correct', label: 'Sửa câu trả lời', icon: <Edit3 size={15} /> });
       items.push({ key: 'disable', label: 'Tắt cache', icon: <PowerOff size={15} />, danger: true });
     }
     items.push({ type: 'divider' });
-    items.push({ key: 'delete', label: 'Xóa entry', icon: <Trash2 size={15} />, danger: true });
+    items.push({ key: 'delete', label: 'Xóa mục cache', icon: <Trash2 size={15} />, danger: true });
     return items;
   };
 
   const handleDetailAction = (key) => {
     const entry = detailEntry;
-    setDetailEntry(null);
+    if (key === 'correct') setDetailId(null);
     handleAction(key, entry);
   };
 
   const columns = [
     {
       title: 'Câu hỏi',
-      dataIndex: 'question',
       key: 'question',
-      width: 280,
-      ellipsis: true,
-      render: (value) => <Text ellipsis={{ tooltip: value }}>{value || '—'}</Text>,
-    },
-    {
-      title: 'Mode',
-      dataIndex: 'mode',
-      key: 'mode',
-      width: 90,
-      render: (value) => <Tag>{value || 'RAG'}</Tag>,
-    },
-    {
-      title: 'Trạng thái',
-      dataIndex: 'reviewStatus',
-      key: 'reviewStatus',
-      width: 130,
-      render: (value) => <ReviewStatusTag status={value} />,
-    },
-    {
-      title: 'Độ tin cậy',
-      dataIndex: 'confidence',
-      key: 'confidence',
-      width: 110,
-      render: (value) => (Number.isFinite(value) ? `${Math.round(value * 100)}%` : '—'),
-    },
-    {
-      title: 'Semantic',
-      dataIndex: 'semanticReady',
-      key: 'semanticReady',
-      width: 100,
-      render: (value) => (
-        <Tag color={value ? 'success' : 'default'}>{value ? 'Sẵn sàng' : 'Chưa có'}</Tag>
+      render: (_, entry) => (
+        <div className="answer-cache-question">
+          <span className="answer-cache-question__text" title={entry.question}>{entry.question || '—'}</span>
+          <span className="answer-cache-question__meta">
+            {[entry.mode, entry.classId].filter(Boolean).join(' · ')}
+            {!entry.semanticReady && <span className="answer-cache-question__flag">Chưa có embedding</span>}
+          </span>
+          {!wideTable && <ReviewStatusTags entry={entry} />}
+        </div>
       ),
     },
     {
-      title: 'Đã tái sử dụng',
-      dataIndex: 'reuseCount',
-      key: 'reuseCount',
-      width: 120,
-      render: (value) => Number(value) || 0,
+      title: 'Trạng thái',
+      key: 'reviewStatus',
+      width: 168,
+      responsive: ['md'],
+      render: (_, entry) => <ReviewStatusTags entry={entry} />,
     },
     {
-      title: 'Dùng gần nhất',
-      dataIndex: 'lastReusedAt',
-      key: 'lastReusedAt',
-      width: 170,
-      render: formatDateTime,
+      title: 'Độ tin cậy',
+      key: 'confidence',
+      width: 104,
+      align: 'right',
+      responsive: ['lg'],
+      render: (_, entry) => <span className="answer-cache-num">{formatCachePercent(entry.confidence)}</span>,
+    },
+    {
+      title: 'Tái sử dụng',
+      key: 'reuse',
+      width: 148,
+      responsive: ['md'],
+      render: (_, entry) => (
+        <span className="answer-cache-stack">
+          <span className="answer-cache-num">{Number(entry.reuseCount) || 0} lần</span>
+          {entry.lastReusedAt && (
+            <Text type="secondary" title={formatDateTime(entry.lastReusedAt)}>
+              gần nhất {formatCacheShortTime(entry.lastReusedAt)}
+            </Text>
+          )}
+        </span>
+      ),
     },
     {
       title: 'Tạo lúc',
-      dataIndex: 'createdAt',
       key: 'createdAt',
-      width: 170,
-      render: formatDateTime,
+      width: 116,
+      responsive: ['xl'],
+      render: (_, entry) => (
+        <Text type="secondary" className="answer-cache-num" title={formatDateTime(entry.createdAt)}>
+          {formatCacheShortTime(entry.createdAt)}
+        </Text>
+      ),
     },
     {
       title: '',
       key: 'actions',
-      width: 64,
-      fixed: 'right',
+      width: 56,
+      fixed: wideTable ? 'right' : undefined,
       render: (_, entry) => (
         <EntityActionMenu
           ariaLabel="Thao tác cache"
@@ -211,20 +230,53 @@ export default function AnswerCacheTable({
     },
   ];
 
+  const statusOptions = CACHE_STATUS_FILTERS.map(({ value, label }) => ({
+    value,
+    label: (
+      <span className={`answer-cache-filter${value === 'REVIEW_NEEDED' && statusCounts[value] ? ' answer-cache-filter--warn' : ''}`}>
+        {label}
+        <span className="answer-cache-filter__count">{statusCounts[value]}</span>
+      </span>
+    ),
+  }));
+
   return (
     <>
-      <Card
-        className="answer-cache-table-card"
-        title="Cache câu trả lời AI"
-        extra={<Text type="secondary">{entries.length} entry</Text>}
-      >
+      <Card className="answer-cache-table-card" title="Câu trả lời đã lưu">
+        <div className="answer-cache-status-filter">
+          <Segmented
+            aria-label="Lọc theo trạng thái duyệt"
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={statusOptions}
+          />
+        </div>
         <SearchableTable
           rowKey="id"
           size="middle"
-          scroll={{ x: 1250 }}
-          loading={loading || anyMutationRunning}
-          dataSource={entries}
+          tableLayout="fixed"
+          // The page scrolls; a second scroll area inside the table cut the last rows off.
+          scroll={{ x: wideTable ? 860 : undefined, y: undefined }}
+          loading={loading}
+          dataSource={visibleEntries}
           columns={columns}
+          searchKeys={['question', 'classId', 'id']}
+          searchPlaceholder="Tìm theo câu hỏi, mã lớp"
+          rowClassName={(entry) => `answer-cache-row${entry.id === detailId ? ' is-open' : ''}`}
+          onRow={(entry) => ({
+            // The action menu (and its portal) handles its own clicks.
+            onClick: (event) => {
+              if (!event.target.closest?.('button, a, .ant-dropdown')) setDetailId(entry.id);
+            },
+            onKeyDown: (event) => {
+              if (event.key === 'Enter' && event.target === event.currentTarget) setDetailId(entry.id);
+            },
+            tabIndex: 0,
+          })}
+          locale={{
+            emptyText: error ? 'Không tải được danh sách cache.'
+              : statusFilter ? 'Không có mục nào ở trạng thái này.' : 'Không có mục cache phù hợp.',
+          }}
           pagination={{ pageSize: 10, showSizeChanger: true, pageSizeOptions: ['10', '20', '50'] }}
         />
       </Card>
@@ -233,21 +285,21 @@ export default function AnswerCacheTable({
         open={Boolean(detailEntry)}
         title="Chi tiết cache"
         width={920}
-        onCancel={() => setDetailEntry(null)}
+        onCancel={() => setDetailId(null)}
         footer={detailEntry && (
           <div className="answer-cache-detail-actions">
-            <ActionButton icon={<X size={15} />} onClick={() => setDetailEntry(null)}>
+            <ActionButton icon={<X size={15} />} onClick={() => setDetailId(null)}>
               Đóng
             </ActionButton>
             <Space wrap>
-              {detailEntry.reviewStatus !== 'SENIOR_APPROVED' && (
+              {cacheApprovalLabel(detailEntry) && (
                 <ActionButton
                   intent="primary"
                   icon={<CheckCircle2 size={15} />}
                   loading={mutationKey === `approve-${detailEntry.id}`}
                   onClick={() => handleDetailAction('approve')}
                 >
-                  Duyệt
+                  {cacheApprovalLabel(detailEntry)}
                 </ActionButton>
               )}
               {detailEntry.reviewStatus !== 'DISABLED' && (
@@ -261,18 +313,24 @@ export default function AnswerCacheTable({
                 </>
               )}
               <ActionButton intent="danger" icon={<Trash2 size={15} />} onClick={() => handleDetailAction('delete')}>
-                Xóa entry
+                Xóa mục cache
               </ActionButton>
             </Space>
           </div>
         )}
       >
         {detailEntry && (
-          <Space direction="vertical" size="middle" className="answer-cache-detail">
+          <Space orientation="vertical" size="middle" className="answer-cache-detail">
             <div>
               <Text type="secondary">Trạng thái</Text>
-              <div><ReviewStatusTag status={detailEntry.reviewStatus} /></div>
+              <div><ReviewStatusTags entry={detailEntry} /></div>
             </div>
+            {detailEntry.materialChangedAt && (
+              <Alert type="warning" showIcon
+                title="Học liệu đã thay đổi"
+                description={`Hệ thống dừng tái sử dụng mục này từ ${formatDateTime(detailEntry.materialChangedAt)}. Hãy đối chiếu nội dung với giáo trình hiện tại trước khi duyệt lại.`}
+              />
+            )}
             <div>
               <Text type="secondary">Câu hỏi</Text>
               <Paragraph>{detailEntry.question}</Paragraph>
@@ -287,9 +345,15 @@ export default function AnswerCacheTable({
               {detailEntry.classId && <Tag>Class: {detailEntry.classId}</Tag>}
               {detailEntry.linkedReviewId && <Tag>Review: {detailEntry.linkedReviewId}</Tag>}
               <Tag>Tái sử dụng: {detailEntry.reuseCount || 0} lần</Tag>
+              {Number.isFinite(detailEntry.confidence) && <Tag>Độ tin cậy {formatCachePercent(detailEntry.confidence)}</Tag>}
+              <Tag>{detailEntry.semanticReady ? 'Có embedding câu hỏi' : 'Chưa có embedding câu hỏi'}</Tag>
             </Space>
+            {detailEntry.createdAt && <Text type="secondary">Tạo lúc {formatDateTime(detailEntry.createdAt)}</Text>}
             {detailEntry.lastReusedAt && (
               <Text type="secondary">Lần dùng cache gần nhất: {formatDateTime(detailEntry.lastReusedAt)}</Text>
+            )}
+            {detailEntry.expiresAt && (
+              <Text type="secondary">Mốc hết hạn lưu trữ: {formatDateTime(detailEntry.expiresAt)}</Text>
             )}
             {(detailEntry.sources?.length > 0) && (
               <div>
@@ -303,7 +367,7 @@ export default function AnswerCacheTable({
             )}
             {detailEntry.seniorReviewerName && (
               <Text type="secondary">
-                Senior: {detailEntry.seniorReviewerName}
+                Người duyệt: {detailEntry.seniorReviewerName}
                 {detailEntry.seniorReviewedAt && ` · ${formatDateTime(detailEntry.seniorReviewedAt)}`}
               </Text>
             )}

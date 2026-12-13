@@ -22,6 +22,8 @@ public class AiMessageInfo {
     private List<String> sources;
     private List<RagSourceEvidence> sourceEvidence;
     private String groundingType;
+    /** {@link AnswerStatus} name; null when not checked against course material, or saved before it existed. */
+    private String answerStatus;
     private String questionEscalationId;
     private String tutorSessionId;
     private String sessionPhase;

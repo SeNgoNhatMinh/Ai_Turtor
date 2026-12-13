@@ -9,6 +9,7 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/utils/ai_chat_content.dart';
 import '../../core/utils/code_mentor_mode.dart';
 import '../../features/ai_tutor/data/guided_practice.dart';
+import '../models/answer_status.dart';
 import '../models/rag_source_evidence.dart';
 import '../models/rag_visual_evidence.dart';
 import 'ai_markdown_body.dart';
@@ -63,6 +64,7 @@ class ChatBubble extends StatelessWidget {
     this.mode,
     this.confidence,
     this.groundingType,
+    this.answerStatus,
     this.sources = const [],
     this.sourceEvidence = const [],
     this.visualEvidence = const [],
@@ -88,6 +90,9 @@ class ChatBubble extends StatelessWidget {
   final String? mode;
   final double? confidence;
   final String? groundingType;
+
+  /// Decides whether the material backs the answer; null (older messages) falls back to the text.
+  final AnswerStatus? answerStatus;
   final List<String> sources;
   final List<RagSourceEvidence> sourceEvidence;
   final List<RagVisualEvidence> visualEvidence;
@@ -111,7 +116,10 @@ class ChatBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final insufficientMaterial = reportsInsufficientCourseMaterial(content);
+    final materialSupport = answerHasMaterialSupport(answerStatus);
+    final insufficientMaterial = materialSupport == null
+        ? reportsInsufficientCourseMaterial(content)
+        : !materialSupport;
     final visibleSourceEvidence = insufficientMaterial
         ? const <RagSourceEvidence>[]
         : filterShortSourceEvidence(sourceEvidence);
@@ -227,6 +235,18 @@ class ChatBubble extends StatelessWidget {
                         color: isUser
                             ? AppColors.onOrange
                             : AppColors.textPrimary,
+                      ),
+                    ),
+                  // One quiet line after a lesson the grounding check shortened.
+                  if (!isUser && answerStatus == AnswerStatus.partial)
+                    Padding(
+                      padding: const EdgeInsets.only(top: Insets.sm),
+                      child: Text(
+                        partialAnswerNotice,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                          height: 1.4,
+                        ),
                       ),
                     ),
                   if (!isUser &&

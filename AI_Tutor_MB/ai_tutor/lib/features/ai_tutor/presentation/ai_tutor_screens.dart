@@ -2539,6 +2539,9 @@ class ChatScreen extends HookConsumerWidget {
                                     groundingType: hasUsableAssistantContent
                                         ? message.groundingType
                                         : null,
+                                    answerStatus: hasUsableAssistantContent
+                                        ? message.answerStatus
+                                        : null,
                                     confidence: hasUsableAssistantContent
                                         ? message.confidence
                                         : null,
@@ -3402,6 +3405,7 @@ class CodeMentorScreen extends HookConsumerWidget {
                             ],
                           ),
                     groundingType: answer.groundingType,
+                    answerStatus: answer.answerStatus,
                     confidence: answer.confidence,
                     sources: answer.sources,
                     sourceEvidence: answer.sourceEvidence,

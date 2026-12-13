@@ -21,16 +21,13 @@ export function useAnswerCacheScope({ courseId, setCourseId }) {
         .map(normalizeCourseOption)
         .filter((course) => course.id);
       setCourses(normalized);
-      if (normalized.length && !String(courseId || '').trim()) {
-        setCourseId?.(normalized[0].id);
-      }
     } catch (reason) {
       setCourses([]);
       setCoursesError(getUserFacingError(reason, 'Không thể tải danh sách môn học.'));
     } finally {
       setLoadingCourses(false);
     }
-  }, [courseId, setCourseId]);
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -38,6 +35,12 @@ export function useAnswerCacheScope({ courseId, setCourseId }) {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [loadCourses]);
+
+  useEffect(() => {
+    if (courses.length && !String(courseId || '').trim()) {
+      setCourseId?.(courses[0].id);
+    }
+  }, [courses, courseId, setCourseId]);
 
   const courseOptions = useMemo(() => courses.map((course) => ({
     value: course.id,
