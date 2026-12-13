@@ -14,4 +14,15 @@ export const studentProfileApi = {
       body: JSON.stringify(payload),
     });
   },
+
+  // ADMIN only: every student with the main profile fields.
+  async adminList({ signal } = {}) {
+    const response = await request(`${API_BASE_URL}/admin/student-profiles`, { signal });
+    return response?.students || [];
+  },
+
+  // ADMIN only: deletes the stored profile, not the account.
+  async remove(userId) {
+    return request(`${API_BASE_URL}/admin/student-profiles/${encodePath(userId)}`, { method: 'DELETE' });
+  },
 };

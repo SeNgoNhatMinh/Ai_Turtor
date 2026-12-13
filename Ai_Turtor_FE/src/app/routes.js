@@ -57,6 +57,13 @@ export const appRoutes = [
   { role: 'admin', tab: 'admin-feedback', path: '/admin/feedback', navigationPath: true },
   {
     role: 'admin',
+    tab: 'admin-student-profiles',
+    path: '/admin/student-profiles',
+    allowedAccountRoles: ['ADMIN'],
+    navigationPath: true,
+  },
+  {
+    role: 'admin',
     tab: 'admin-learning-statistics',
     path: '/admin/learning-statistics',
     allowedAccountRoles: ['ADMIN'],

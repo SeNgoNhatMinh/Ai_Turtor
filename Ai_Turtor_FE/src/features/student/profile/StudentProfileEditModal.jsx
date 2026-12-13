@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
-import { Button, Form, Input, Modal, Select, Switch } from 'antd';
+import { Alert, Button, Form, Input, Modal, Select, Switch } from 'antd';
 import { useProfile } from '../../../hooks/useProfile';
+import { getUserFacingError } from '../../../services/apiClient';
 import { GENDER_OPTIONS, STUDENT_PROFILE_SECTIONS } from './studentProfileFields';
 import { useStudentProfileDetails } from './useStudentProfileDetails';
 import './StudentProfileEditModal.css';
@@ -20,8 +21,11 @@ function FieldInput({ field, ...controlProps }) {
 // Student mode edits personal data; admin mode also edits the academic record.
 export default function StudentProfileEditModal({ isOpen, onClose, userId, isAdmin = false }) {
   const [form] = Form.useForm();
-  const { profile } = useProfile(userId);
-  const { details, save } = useStudentProfileDetails(userId);
+  const { profile, error: profileError } = useProfile(userId);
+  const { details, error: detailsError, save } = useStudentProfileDetails(userId);
+  const loadError = profileError || detailsError;
+  // Saving sends every field, so it must wait for the stored values: an unloaded form would blank them.
+  const isReady = Boolean(profile && details);
   const allowedEdits = useMemo(() => (isAdmin ? ['account', 'student', 'admin'] : ['account', 'student']), [isAdmin]);
   const sections = useMemo(() => STUDENT_PROFILE_SECTIONS
     .map((section) => ({ ...section, fields: section.fields.filter((field) => allowedEdits.includes(field.edit)) }))
@@ -36,6 +40,7 @@ export default function StudentProfileEditModal({ isOpen, onClose, userId, isAdm
   }, [details, form, isOpen, profile]);
 
   const handleSubmit = async (values) => {
+    if (!isReady) return;
     const accountPayload = Object.fromEntries(ACCOUNT_KEYS.map((key) => [key, values[key] ?? '']));
     const detailsPayload = {};
     sections.forEach((section) => section.fields.forEach((field) => {
@@ -55,6 +60,9 @@ export default function StudentProfileEditModal({ isOpen, onClose, userId, isAdm
       destroyOnHidden
       width={760}
     >
+      {loadError && (
+        <Alert type="error" showIcon title={getUserFacingError(loadError, 'Không tải được hồ sơ nên chưa thể sửa.')} />
+      )}
       <Form form={form} layout="vertical" onFinish={handleSubmit} className="student-profile-form">
         <h3>Thông tin cơ bản</h3>
         <div className="student-profile-form-grid">
@@ -88,7 +96,7 @@ export default function StudentProfileEditModal({ isOpen, onClose, userId, isAdm
         )}
         <div className="student-profile-form-actions">
           <Button onClick={onClose}>Hủy</Button>
-          <Button type="primary" htmlType="submit" loading={save.isPending}>Lưu thay đổi</Button>
+          <Button type="primary" htmlType="submit" disabled={!isReady} loading={save.isPending}>Lưu thay đổi</Button>
         </div>
       </Form>
     </Modal>

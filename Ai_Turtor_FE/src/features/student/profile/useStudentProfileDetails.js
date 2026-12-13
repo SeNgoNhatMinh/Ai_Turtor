@@ -5,6 +5,9 @@ import { getUserFacingError } from '../../../services/apiClient';
 import { profileApi } from '../../../services/profileApi';
 import { studentProfileApi } from '../../../services/studentProfileApi';
 
+/** Query key of the admin list of student profiles. */
+export const ADMIN_STUDENT_PROFILES_KEY = ['admin', 'student-profiles'];
+
 export function useStudentProfileDetails(userId) {
   const queryClient = useQueryClient();
   const resolvedUserId = String(userId || '').trim();
@@ -30,6 +33,7 @@ export function useStudentProfileDetails(userId) {
       if (account) {
         queryClient.setQueryData(queryKeys.profile(resolvedUserId), (current) => ({ ...(current || {}), ...account }));
       }
+      queryClient.invalidateQueries({ queryKey: ADMIN_STUDENT_PROFILES_KEY });
       message.success('Đã cập nhật hồ sơ sinh viên.');
     },
     onError: (error) => message.error(getUserFacingError(error, 'Không thể cập nhật hồ sơ sinh viên.')),
@@ -38,6 +42,7 @@ export function useStudentProfileDetails(userId) {
   return {
     details: detailsQuery.data || null,
     isLoading: detailsQuery.isPending,
+    error: detailsQuery.error,
     save,
   };
 }

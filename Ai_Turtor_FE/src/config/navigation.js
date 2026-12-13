@@ -164,6 +164,15 @@ const navigationItems = [
     ],
   },
   {
+    key: 'admin-student-profiles',
+    workspace: 'admin',
+    allowedAccountRoles: [ACCOUNT_ROLES.ADMIN],
+    group: 'Hệ thống',
+    label: 'Hồ sơ sinh viên',
+    description: 'Xem, tạo, sửa và xóa hồ sơ sinh viên.',
+    icon: GraduationCap,
+  },
+  {
     key: 'admin-users-mentors',
     workspace: 'admin',
     group: 'Hệ thống',
