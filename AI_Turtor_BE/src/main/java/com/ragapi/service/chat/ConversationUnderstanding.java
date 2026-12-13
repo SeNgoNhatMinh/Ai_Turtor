@@ -28,6 +28,8 @@ class ConversationUnderstanding {
     private final AdaptiveLearningReviewService adaptiveLearningReviewService;
     /** May be null (tests, or the feature disabled). */
     private final com.ragapi.harness.behavior.StrategyExperimentService strategyExperiments;
+    /** May be null; records answers only while the planned turn pipeline is switched on. */
+    private final com.ragapi.harness.turn.LearnerTurnStateService turnStates;
 
     public String buildRecentUnderstandingSignals(String conversationId, String userId) {
         String safeConversationId = conversations.trimToNull(conversationId);
@@ -185,6 +187,7 @@ class ConversationUnderstanding {
                 message.setUnderstandingAnsweredAt(attempt.getAnsweredAt());
             }
             message = messageRepository.save(message);
+            recordTurnStateAnswer(conversationId, message.getId(), quizIndex, attempt, check, key);
             // The answer is evidence for the strategy this explanation was taught in.
             if (strategyExperiments != null && message.getTeachingStrategy() != null) {
                 strategyExperiments.recordCheck(
@@ -218,6 +221,49 @@ class ConversationUnderstanding {
                 .explanation(check.getExplanation())
                 .answeredAt(attempt.getAnsweredAt())
                 .build();
+    }
+
+    /**
+     * Tells the conversation's turn state that an item was answered: it closes the matching open
+     * question and keeps a wrong answer as the error a re-teach aims at. Never breaks grading.
+     */
+    private void recordTurnStateAnswer(
+            String conversationId,
+            String messageId,
+            int quizIndex,
+            UnderstandingCheckAttempt attempt,
+            UnderstandingCheckPayload check,
+            String selectedKey
+    ) {
+        if (turnStates == null || !turnStates.enabled()) {
+            return;
+        }
+        try {
+            turnStates.recordAnswer(new com.ragapi.harness.turn.AnswerEvent(
+                    conversationId,
+                    messageId,
+                    quizIndex + 1,
+                    attempt.getAttemptId(),
+                    Boolean.TRUE.equals(attempt.getCorrect()),
+                    selectedKey,
+                    check.getCorrectKey(),
+                    optionText(check, selectedKey),
+                    optionText(check, check.getCorrectKey()),
+                    check.getQuestion()));
+        } catch (RuntimeException error) {
+            log.warn("Turn state answer not recorded for messageId={}: {}", messageId, error.getMessage());
+        }
+    }
+
+    private static String optionText(UnderstandingCheckPayload check, String key) {
+        if (check.getOptions() == null || key == null) {
+            return null;
+        }
+        return check.getOptions().stream()
+                .filter(option -> option.getKey() != null && key.trim().equalsIgnoreCase(option.getKey().trim()))
+                .map(UnderstandingCheckPayload.Option::getText)
+                .findFirst()
+                .orElse(null);
     }
 
     /**

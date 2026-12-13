@@ -52,4 +52,64 @@ class CanonicalTutorAnswerCacheServiceTest {
         org.junit.jupiter.api.Assertions.assertTrue(CanonicalTutorAnswerCacheService.sameStrategy(neutral, null));
         org.junit.jupiter.api.Assertions.assertFalse(CanonicalTutorAnswerCacheService.sameStrategy(current, null));
     }
+
+    private static com.ragapi.harness.turn.TurnPlan plan(com.ragapi.harness.turn.TutorAction action, boolean probe,
+                                                         boolean quiz, boolean shareable,
+                                                         com.ragapi.harness.turn.PendingItem respondsTo) {
+        return new com.ragapi.harness.turn.TurnPlan("turn-1", action, "JVM", "goal", null, null, "MEDIUM", "next",
+                respondsTo, null, null, probe, quiz, false, shareable, 4L, "rules", java.util.List.of());
+    }
+
+    /** A planned answer is written under another contract than the previous path's: the two keys never meet. */
+    @Test
+    void aPlannedAnswerHasItsOwnKeyPerActionAndActivity() {
+        String legacy = CanonicalTutorAnswerCacheService.ragKey("CEA201", null, "JVM là gì?", null);
+        String explainProbe = CanonicalTutorAnswerCacheService.plannedRagKey("CEA201", null, "JVM là gì?",
+                plan(com.ragapi.harness.turn.TutorAction.EXPLAIN, true, false, true, null));
+        String explainQuiz = CanonicalTutorAnswerCacheService.plannedRagKey("CEA201", null, "JVM là gì?",
+                plan(com.ragapi.harness.turn.TutorAction.EXPLAIN, false, true, true, null));
+        String lesson = CanonicalTutorAnswerCacheService.plannedRagKey("CEA201", null, "JVM là gì?",
+                plan(com.ragapi.harness.turn.TutorAction.TEACH_LESSON, true, false, true, null));
+
+        org.junit.jupiter.api.Assertions.assertNotEquals(legacy, explainProbe);
+        org.junit.jupiter.api.Assertions.assertNotEquals(explainProbe, explainQuiz);
+        org.junit.jupiter.api.Assertions.assertNotEquals(explainProbe, lesson);
+        assertEquals("tp" + CanonicalTutorAnswerCacheService.TURN_PIPELINE_REVISION + ":EXPLAIN+probe",
+                CanonicalTutorAnswerCacheService.turnVariant(plan(com.ragapi.harness.turn.TutorAction.EXPLAIN,
+                        true, false, true, null)));
+    }
+
+    @Test
+    void semanticLookupsNeverCrossBetweenThePreviousPathAndPlannedTurns() {
+        com.ragapi.harness.entity.CanonicalTutorAnswer previous = com.ragapi.harness.entity.CanonicalTutorAnswer.builder().build();
+        com.ragapi.harness.entity.CanonicalTutorAnswer planned = com.ragapi.harness.entity.CanonicalTutorAnswer.builder()
+                .turnVariant("tp1:EXPLAIN+probe").build();
+
+        org.junit.jupiter.api.Assertions.assertTrue(CanonicalTutorAnswerCacheService.sameTurnVariant(previous, null));
+        org.junit.jupiter.api.Assertions.assertFalse(CanonicalTutorAnswerCacheService.sameTurnVariant(previous, "tp1:EXPLAIN+probe"));
+        org.junit.jupiter.api.Assertions.assertFalse(CanonicalTutorAnswerCacheService.sameTurnVariant(planned, null));
+        org.junit.jupiter.api.Assertions.assertFalse(CanonicalTutorAnswerCacheService.sameTurnVariant(planned, "tp1:EXPLAIN+quiz"));
+    }
+
+    /** A hint for one student's open question must neither read nor fill the class's shared cache. */
+    @Test
+    void aTurnThatIsNotShareableNeitherReadsNorWritesTheSharedCache() {
+        CanonicalTutorAnswerCacheService cache = org.mockito.Mockito.mock(CanonicalTutorAnswerCacheService.class,
+                org.mockito.Mockito.CALLS_REAL_METHODS);
+        com.ragapi.harness.turn.PendingItem open = new com.ragapi.harness.turn.PendingItem(
+                com.ragapi.harness.turn.PendingItem.Kind.PROBE, "msg-1#1", "msg-1", 1, "JVM", 3L);
+        com.ragapi.harness.turn.TurnPlan hint = plan(com.ragapi.harness.turn.TutorAction.HINT, false, false, true, open);
+        com.ragapi.harness.turn.TurnPlan privateExplain = plan(com.ragapi.harness.turn.TutorAction.EXPLAIN, true, false,
+                false, null);
+
+        org.junit.jupiter.api.Assertions.assertFalse(hint.shareable(), "a hint is never shareable, whatever was asked");
+        org.junit.jupiter.api.Assertions.assertTrue(cache.lookupPlannedRagAnswer("CEA201", null, "JVM là gì?", hint, 0.9,
+                java.util.List.of()).isEmpty());
+        org.junit.jupiter.api.Assertions.assertTrue(cache.lookupPlannedRagAnswer("CEA201", null, "JVM là gì?",
+                privateExplain, 0.9, java.util.List.of()).isEmpty());
+        // Fields are null in this mock: reaching the store would throw.
+        cache.storePlannedRagAnswerAsync("CEA201", null, "JVM là gì?", new com.ragapi.dto.CourseRagAnswer(), hint);
+        cache.storePlannedRagAnswerAsync("CEA201", null, "JVM là gì?", new com.ragapi.dto.CourseRagAnswer(),
+                privateExplain);
+    }
 }

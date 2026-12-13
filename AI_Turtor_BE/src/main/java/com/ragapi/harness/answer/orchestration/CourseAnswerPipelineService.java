@@ -7,6 +7,7 @@ import com.ragapi.harness.model.CourseAnswerRequest;
 import com.ragapi.harness.model.RetrievedCourseChunk;
 import com.ragapi.harness.review.CanonicalTutorAnswerCacheService;
 import com.ragapi.harness.review.TutorCacheHitAuditService;
+import com.ragapi.harness.turn.TurnPlan;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -109,22 +110,37 @@ public class CourseAnswerPipelineService {
             return Optional.empty();
         }
         String classId = prepared.request().classId();
-        String strategy = prepared.request().teachingStrategyCode();
-        Optional<CourseRagAnswer> cachedAnswer = answerCacheService.lookupExactRagAnswer(
-                prepared.courseId(), classId, prepared.question(), strategy);
-        if (cachedAnswer.isEmpty()) {
-            cachedAnswer = answerCacheService.lookupEarlySemanticRagAnswer(
+        TurnPlan plan = prepared.request().turnPlan();
+        String strategy;
+        Optional<CourseRagAnswer> cachedAnswer;
+        if (plan != null) {
+            // A planned turn reads only its own variant, and only when its answer may be shared: a hint,
+            // a check of the student's attempt or a re-teach is never served from the shared cache.
+            if (!plan.shareable()) {
+                return Optional.empty();
+            }
+            strategy = plan.strategyCode();
+            cachedAnswer = answerCacheService.lookupPlannedRagAnswer(
+                    prepared.courseId(), classId, prepared.question(), plan,
+                    prepared.confidence(), prepared.sourceLabels());
+        } else {
+            strategy = prepared.request().teachingStrategyCode();
+            cachedAnswer = answerCacheService.lookupExactRagAnswer(
                     prepared.courseId(), classId, prepared.question(), strategy);
-        }
-        if (cachedAnswer.isEmpty()) {
-            cachedAnswer = answerCacheService.lookupSemanticRagAnswer(
-                    prepared.courseId(),
-                    classId,
-                    prepared.question(),
-                    prepared.confidence(),
-                    prepared.sourceLabels(),
-                    strategy
-            );
+            if (cachedAnswer.isEmpty()) {
+                cachedAnswer = answerCacheService.lookupEarlySemanticRagAnswer(
+                        prepared.courseId(), classId, prepared.question(), strategy);
+            }
+            if (cachedAnswer.isEmpty()) {
+                cachedAnswer = answerCacheService.lookupSemanticRagAnswer(
+                        prepared.courseId(),
+                        classId,
+                        prepared.question(),
+                        prepared.confidence(),
+                        prepared.sourceLabels(),
+                        strategy
+                );
+            }
         }
         if (cachedAnswer.isEmpty()) {
             return Optional.empty();

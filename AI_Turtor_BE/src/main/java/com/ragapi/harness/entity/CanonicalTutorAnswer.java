@@ -35,6 +35,11 @@ public class CanonicalTutorAnswer {
     /** Strategy prompt revision a strategy variant was written under; null for neutral and older entries. */
     private Integer strategyPromptRevision;
     /**
+     * Planned turn pipeline variant (revision, action and activities, e.g. {@code tp1:EXPLAIN+probe})
+     * the answer was written for; null for answers of the previous path. The two never mix.
+     */
+    private String turnVariant;
+    /**
      * The grounding policy fingerprint the answer was checked under (RAG answers only). Null for
      * entries stored before answers were checked fail-closed; those are not reused.
      */

@@ -10,6 +10,7 @@ import com.ragapi.dto.TutorCacheHitMetadata;
 import com.ragapi.harness.entity.CachedAnswerProvenance;
 import com.ragapi.harness.entity.CanonicalTutorAnswer;
 import com.ragapi.harness.repository.CanonicalTutorAnswerRepository;
+import com.ragapi.harness.turn.TurnPlan;
 import com.ragapi.util.EmbeddingSimilarityUtil;
 import com.ragapi.harness.util.QuestionOverlapUtil;
 import com.ragapi.harness.util.GroundingPromptRules;
@@ -260,8 +261,40 @@ public class CanonicalTutorAnswerCacheService {
      */
     public Optional<CourseRagAnswer> lookupExactRagAnswer(
             String courseId, String classId, String question, String teachingStrategy) {
+        return lookupExactByKey(ragKey(courseId, classId, question, teachingStrategy), courseId, classId);
+    }
+
+    /**
+     * Cached answer for a planned turn, looked up only among entries the planned pipeline wrote for
+     * the same action, activities and strategy. A plan that is not shareable (a hint, a check of the
+     * student's attempt, a re-teach, or a learner with open questions or personal context) reads nothing.
+     */
+    public Optional<CourseRagAnswer> lookupPlannedRagAnswer(
+            String courseId,
+            String classId,
+            String question,
+            TurnPlan plan,
+            double currentConfidence,
+            List<String> currentSources
+    ) {
+        if (plan == null || !plan.shareable()) {
+            return Optional.empty();
+        }
+        String variant = turnVariant(plan);
+        Optional<CourseRagAnswer> cached = lookupExactByKey(
+                plannedRagKey(courseId, classId, question, plan), courseId, classId);
+        if (cached.isEmpty()) {
+            cached = earlySemanticLookup(courseId, classId, question, plan.strategyCode(), variant);
+        }
+        if (cached.isEmpty()) {
+            cached = semanticLookup(courseId, classId, question, currentConfidence, currentSources,
+                    plan.strategyCode(), variant);
+        }
+        return cached;
+    }
+
+    private Optional<CourseRagAnswer> lookupExactByKey(String key, String courseId, String classId) {
         long lookupStartedNanos = System.nanoTime();
-        String key = ragKey(courseId, classId, question, teachingStrategy);
         Optional<CachedRagAnswer> redisAnswer = sharedRedisCache.get(
                 EXACT_RAG_CACHE, key, CachedRagAnswer.class);
         if (redisAnswer.isPresent()) {
@@ -326,10 +359,22 @@ public class CanonicalTutorAnswerCacheService {
      */
     public void storeVerifiedRagAnswer(
             String courseId, String classId, String question, CourseRagAnswer answer, String teachingStrategy) {
+        storeVerified(ragKey(courseId, classId, question, teachingStrategy),
+                courseId, classId, question, answer, teachingStrategy, null);
+    }
+
+    private void storeVerified(
+            String key,
+            String courseId,
+            String classId,
+            String question,
+            CourseRagAnswer answer,
+            String teachingStrategy,
+            String turnVariant
+    ) {
         if (!shouldStoreRagAnswer(answer)) {
             return;
         }
-        String key = ragKey(courseId, classId, question, teachingStrategy);
         CachedAnswerProvenance provenance = provenanceOf(answer);
         rememberExactRagAnswer(
                 key,
@@ -351,7 +396,8 @@ public class CanonicalTutorAnswerCacheService {
                 answer.getGroundingType(),
                 embedQuestion(question),
                 normalizeStrategy(teachingStrategy),
-                provenance
+                provenance,
+                turnVariant
         );
     }
 
@@ -375,10 +421,37 @@ public class CanonicalTutorAnswerCacheService {
     /** {@link #storeVerifiedRagAnswer} without waiting for MongoDB. */
     public void storeVerifiedRagAnswerAsync(
             String courseId, String classId, String question, CourseRagAnswer answer, String teachingStrategy) {
+        storeVerifiedAsync(ragKey(courseId, classId, question, teachingStrategy),
+                courseId, classId, question, answer, teachingStrategy, null);
+    }
+
+    /**
+     * Stores a checked answer of a planned turn under its own variant, without waiting for MongoDB.
+     * Does nothing for a plan that is not shareable, so a hint, a check of the student's attempt, a
+     * re-teach or an answer shaped by the learner's own state is never served to anyone else.
+     * Never call it for an answer whose lesson did not pass the grounding check.
+     */
+    public void storePlannedRagAnswerAsync(
+            String courseId, String classId, String question, CourseRagAnswer answer, TurnPlan plan) {
+        if (plan == null || !plan.shareable()) {
+            return;
+        }
+        storeVerifiedAsync(plannedRagKey(courseId, classId, question, plan),
+                courseId, classId, question, answer, plan.strategyCode(), turnVariant(plan));
+    }
+
+    private void storeVerifiedAsync(
+            String key,
+            String courseId,
+            String classId,
+            String question,
+            CourseRagAnswer answer,
+            String teachingStrategy,
+            String turnVariant
+    ) {
         if (!shouldStoreRagAnswer(answer)) {
             return;
         }
-        String key = ragKey(courseId, classId, question, teachingStrategy);
         CachedAnswerProvenance provenance = provenanceOf(answer);
         rememberExactRagAnswer(
                 key,
@@ -389,7 +462,7 @@ public class CanonicalTutorAnswerCacheService {
         );
         CompletableFuture.runAsync(() -> {
             try {
-                storeVerifiedRagAnswer(courseId, classId, question, answer, teachingStrategy);
+                storeVerified(key, courseId, classId, question, answer, teachingStrategy, turnVariant);
             } catch (Exception error) {
                 log.warn("Cannot persist tutor answer cache asynchronously for courseId={}: {}",
                         courseId, error.getMessage());
@@ -414,6 +487,7 @@ public class CanonicalTutorAnswerCacheService {
                 "AI_GENERAL_KNOWLEDGE",
                 hasText(code) ? null : embedQuestion(question),
                 null,
+                null,
                 null
         );
     }
@@ -428,6 +502,7 @@ public class CanonicalTutorAnswerCacheService {
         return lookupSemanticRagAnswer(courseId, classId, question, currentConfidence, currentSources, null);
     }
 
+    /** Semantic lookup among the previous path's entries; planned-pipeline entries are never returned here. */
     public Optional<CourseRagAnswer> lookupSemanticRagAnswer(
             String courseId,
             String classId,
@@ -435,6 +510,18 @@ public class CanonicalTutorAnswerCacheService {
             double currentConfidence,
             List<String> currentSources,
             String teachingStrategy
+    ) {
+        return semanticLookup(courseId, classId, question, currentConfidence, currentSources, teachingStrategy, null);
+    }
+
+    private Optional<CourseRagAnswer> semanticLookup(
+            String courseId,
+            String classId,
+            String question,
+            double currentConfidence,
+            List<String> currentSources,
+            String teachingStrategy,
+            String turnVariant
     ) {
         long lookupStartedNanos = System.nanoTime();
         if (!semanticEnabled || currentConfidence < MIN_STORE_CONFIDENCE) {
@@ -447,6 +534,7 @@ public class CanonicalTutorAnswerCacheService {
         List<CanonicalTutorAnswer> candidates = loadSemanticCandidates(courseId, classId, "RAG");
         Optional<CanonicalTutorAnswer> best = candidates.stream()
                 .filter(entry -> sameStrategy(entry, teachingStrategy))
+                .filter(entry -> sameTurnVariant(entry, turnVariant))
                 .filter(TutorAnswerCacheSeniorService::isUsableForStudents)
                 .filter(this::checkedForGrounding)
                 .filter(entry -> isAcademicRagCacheCandidate(entry, question, queryEmbedding, currentConfidence, currentSources))
@@ -484,11 +572,22 @@ public class CanonicalTutorAnswerCacheService {
         return lookupEarlySemanticRagAnswer(courseId, classId, question, null);
     }
 
+    /** Early semantic lookup among the previous path's entries; planned-pipeline entries are never returned here. */
     public Optional<CourseRagAnswer> lookupEarlySemanticRagAnswer(
             String courseId,
             String classId,
             String question,
             String teachingStrategy
+    ) {
+        return earlySemanticLookup(courseId, classId, question, teachingStrategy, null);
+    }
+
+    private Optional<CourseRagAnswer> earlySemanticLookup(
+            String courseId,
+            String classId,
+            String question,
+            String teachingStrategy,
+            String turnVariant
     ) {
         long lookupStartedNanos = System.nanoTime();
         if (!semanticEnabled) {
@@ -500,6 +599,7 @@ public class CanonicalTutorAnswerCacheService {
         }
         Optional<CanonicalTutorAnswer> best = loadSemanticCandidates(courseId, classId, "RAG").stream()
                 .filter(entry -> sameStrategy(entry, teachingStrategy))
+                .filter(entry -> sameTurnVariant(entry, turnVariant))
                 .filter(TutorAnswerCacheSeniorService::isUsableForStudents)
                 .filter(this::checkedForGrounding)
                 .filter(entry -> !StudentFacingMessages.isInsufficientMaterialAnswer(entry.getAnswer()))
@@ -651,7 +751,8 @@ public class CanonicalTutorAnswerCacheService {
             String groundingType,
             List<Float> questionEmbedding,
             String teachingStrategy,
-            CachedAnswerProvenance provenance
+            CachedAnswerProvenance provenance,
+            String turnVariant
     ) {
         if (!enabled) {
             return;
@@ -684,6 +785,11 @@ public class CanonicalTutorAnswerCacheService {
                 .setOnInsert("reviewStatus", TutorAnswerCacheSeniorService.STATUS_ACTIVE)
                 .setOnInsert("reuseCount", 0L)
                 .setOnInsert("createdAt", now);
+        if (turnVariant == null) {
+            update.unset("turnVariant");
+        } else {
+            update.set("turnVariant", turnVariant);
+        }
         mongoTemplate.upsert(Query.query(Criteria.where("_id").is(key)), update, CanonicalTutorAnswer.class);
         log.debug("Stored tutor answer cache key={} mode={} courseId={} semantic={}",
                 key,
@@ -816,6 +922,43 @@ public class CanonicalTutorAnswerCacheService {
         return teachingStrategy == null || teachingStrategy.isBlank()
                 ? null
                 : teachingStrategy.trim().toUpperCase(Locale.ROOT);
+    }
+
+    /** Revision of the planned turn pipeline's answers; raise it when its writer contract changes. */
+    static final int TURN_PIPELINE_REVISION = 1;
+
+    /**
+     * Cache variant of a planned turn: pipeline revision, action and the activities that change the
+     * answer's content (probe, long quiz, deep study). Null without a plan (the previous path).
+     */
+    static String turnVariant(TurnPlan plan) {
+        if (plan == null || plan.action() == null) {
+            return null;
+        }
+        StringBuilder variant = new StringBuilder("tp").append(TURN_PIPELINE_REVISION)
+                .append(':').append(plan.action().name());
+        if (plan.probeAllowed()) {
+            variant.append("+probe");
+        }
+        if (plan.longQuizRequested()) {
+            variant.append("+quiz");
+        }
+        if (plan.deepStudyRequested()) {
+            variant.append("+deep");
+        }
+        return variant.toString();
+    }
+
+    /** Exact key of a planned turn's answer: never equal to a key of the previous path. */
+    static String plannedRagKey(String courseId, String classId, String question, TurnPlan plan) {
+        String strategy = normalizeStrategy(plan.strategyCode());
+        return buildKey(courseId, classId, "RAG", question, "turn:" + turnVariant(plan)
+                + (strategy == null ? "" : ":strategy:" + strategy + ":r" + STRATEGY_PROMPT_REVISION));
+    }
+
+    /** Previous-path lookups (variant null) never return planned-pipeline entries, and the reverse. */
+    static boolean sameTurnVariant(CanonicalTutorAnswer entry, String turnVariant) {
+        return java.util.Objects.equals(entry.getTurnVariant(), turnVariant);
     }
 
     static boolean sameStrategy(CanonicalTutorAnswer entry, String teachingStrategy) {
