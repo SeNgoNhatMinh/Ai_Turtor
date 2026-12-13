@@ -1,7 +1,6 @@
 import {
   ArrowLeftRight,
   Award,
-  Barcode,
   BookOpen,
   Bookmark,
   Briefcase,
@@ -16,12 +15,9 @@ import {
   FileBadge,
   FileText,
   Flag,
-  GraduationCap,
   HeartHandshake,
   HeartPulse,
-  History,
   Hospital,
-  Hourglass,
   House,
   IdCard,
   Landmark,
@@ -39,7 +35,6 @@ import {
   User,
   UserRound,
   Users,
-  Wallet,
 } from 'lucide-react';
 
 // edit: who may change a field.
@@ -49,7 +44,6 @@ import {
 //   missing   → read-only or derived
 // input: 'date' | 'gender' | 'yesNo' | 'email' | 'phone' | 'idNumber'; plain text when missing.
 // sensitive: masked until the reader asks to see it.
-// optional: not counted as missing, because many students have nothing to enter.
 // notBefore: key of the date this one must not come before.
 export const STUDENT_PROFILE_SECTIONS = [
   {
@@ -99,11 +93,6 @@ export const STUDENT_PROFILE_SECTIONS = [
       { key: 'academicStatus', label: 'Trạng thái', icon: Award, edit: 'student' },
       { key: 'enrollmentStatus', label: 'Trạng thái vào/ra', icon: ArrowLeftRight, edit: 'student' },
       { key: 'startTerm', label: 'Khởi tạo kỳ', icon: CalendarCheck, edit: 'student' },
-      { key: 'maxTerm', label: '7 năm', icon: Hourglass, edit: 'student' },
-      { key: 'previousMajor', label: 'Ngành cũ', icon: History, edit: 'student', optional: true },
-      { key: 'financeType', label: 'Loại tài chính', icon: Wallet, edit: 'student' },
-      { key: 'examCode', label: 'Mã thi', icon: Barcode, edit: 'student' },
-      { key: 'highSchoolDiploma', label: 'Bằng tốt nghiệp THPT', icon: GraduationCap, edit: 'student' },
     ],
   },
   {

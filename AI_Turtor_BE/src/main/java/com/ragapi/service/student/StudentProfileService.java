@@ -28,7 +28,6 @@ public class StudentProfileService {
             "dateOfBirth", "gender", "ethnicity", "religion", "nationality", "parentShareConsent",
             "major", "specialization", "cohort", "programCode", "programDescription",
             "currentTerm", "trainingSystem", "academicStatus", "enrollmentStatus", "startTerm",
-            "maxTerm", "previousMajor", "financeType", "examCode", "highSchoolDiploma",
             "secondaryEmail", "homePhone", "ward",
             "idNumber", "idIssuedDate", "idIssuedPlace", "passportNumber", "passportExpiry",
             "parentName", "parentJob", "parentWorkplace", "parentPhone", "parentEmail", "parentAddress",

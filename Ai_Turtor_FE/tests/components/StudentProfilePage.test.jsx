@@ -58,17 +58,16 @@ describe('StudentProfilePage', () => {
   it('counts the filled fields and names the missing ones', async () => {
     renderPage();
     // Filled: phone, idNumber and cohort.
-    expect(await screen.findByText('Đã điền 3/40 ô')).toBeInTheDocument();
+    expect(await screen.findByText('Đã điền 3/36 ô')).toBeInTheDocument();
     expect(screen.getByText(/còn thiếu 4 ô: Ngày cấp, Nơi cấp, Hộ chiếu, Hết hạn HC/)).toBeInTheDocument();
     expect(screen.getByText('K16', { selector: '.student-profile-chip' })).toBeInTheDocument();
   });
 
-  it('treats blanks as missing and leaves the campus and the old major out', () => {
+  it('treats blanks as missing and leaves the campus out', () => {
     const completion = getProfileCompletion({ gender: 'Nam', religion: '  ', major: 'SE', campus: 'HCM' });
     expect(completion.filled).toBe(2);
     const missingLabels = completion.missing.flatMap((section) => section.labels);
     expect(missingLabels).toContain('Chuyên ngành');
-    expect(missingLabels).not.toContain('Ngành cũ');
     expect(missingLabels).not.toContain('Cơ sở');
   });
 

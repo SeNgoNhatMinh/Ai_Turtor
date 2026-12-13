@@ -30,11 +30,6 @@ public class UpdateStudentProfileRequest {
     private String academicStatus;
     private String enrollmentStatus;
     private String startTerm;
-    private String maxTerm;
-    private String previousMajor;
-    private String financeType;
-    private String examCode;
-    private String highSchoolDiploma;
 
     private String secondaryEmail;
     private String homePhone;

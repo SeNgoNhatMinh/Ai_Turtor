@@ -45,11 +45,6 @@ public class StudentProfile {
     private String academicStatus;
     private String enrollmentStatus;
     private String startTerm;
-    private String maxTerm;
-    private String previousMajor;
-    private String financeType;
-    private String examCode;
-    private String highSchoolDiploma;
 
     // Contact (student editable; email, phone, address and city stay on User)
     private String secondaryEmail;
