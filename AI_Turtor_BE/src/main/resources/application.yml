@@ -355,3 +355,12 @@ rag:
     max-context-chars: ${RAG_GENERATION_MAX_CONTEXT_CHARS:8000}
     ollama-max-context-chars: ${RAG_GENERATION_OLLAMA_MAX_CONTEXT_CHARS:6000}
     quality-fallback-enabled: ${RAG_GENERATION_QUALITY_FALLBACK_ENABLED:false}
+
+# Planned turn pipeline: W2 plans the turn, W1 writes, W3 verifies before anything is shown.
+# enabled=false keeps every request on the previous path (rollback).
+tutor:
+  turn-pipeline:
+    enabled: ${TUTOR_TURN_PIPELINE_ENABLED:false}
+    deadline-seconds: ${TUTOR_TURN_PIPELINE_DEADLINE_SECONDS:170}
+    max-repairs: ${TUTOR_TURN_PIPELINE_MAX_REPAIRS:1}
+    llm-planner-enabled: ${TUTOR_TURN_PIPELINE_LLM_PLANNER_ENABLED:false}
