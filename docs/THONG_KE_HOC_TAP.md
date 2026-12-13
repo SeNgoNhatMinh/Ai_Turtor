@@ -119,7 +119,7 @@ Trước đây sinh viên bấm vào tên chỉ thấy hộp "Hồ sơ & bảo m
 |---|---|---|
 | Định danh | MSSV, họ, đệm, tên, ngày sinh, giới tính, dân tộc, tôn giáo, quốc tịch | Được, trừ MSSV |
 | Khác | Cơ sở, đồng ý chia sẻ thông tin với phụ huynh, ngày tạo, ngày cập nhật | Chỉ ô đồng ý chia sẻ. Cơ sở do ADMIN nhập |
-| Học thuật | Ngành, chuyên ngành, khóa, lớp, chương trình, kỳ hiện tại, hệ đào tạo, trạng thái... | Được, trừ lớp (lấy từ ghi danh) |
+| Học thuật | Ngành, chuyên ngành, khóa, lớp, mã chương trình, mô tả, kỳ hiện tại, hệ đào tạo, trạng thái, trạng thái vào/ra, khởi tạo kỳ | Được, trừ lớp (lấy từ ghi danh) |
 | Cá nhân & liên hệ | Email, email khác, số điện thoại, điện thoại nhà, địa chỉ, tỉnh/TP, phường/xã | Được, trừ email đăng nhập |
 | CMND / Hộ chiếu | Số, ngày cấp, nơi cấp, hộ chiếu, ngày hết hạn | Được |
 | Phụ huynh | Họ tên, nghề, nơi làm việc, điện thoại, email, địa chỉ | Được |
@@ -127,7 +127,7 @@ Trước đây sinh viên bấm vào tên chỉ thấy hộp "Hồ sơ & bảo m
 
 - Nút **Cập nhật hồ sơ sinh viên**: mở form sửa.
 - Nút **Đổi mật khẩu**: mở thẳng tab Bảo mật.
-- Thẻ **Đã điền x/40 ô**: cho biết còn thiếu ô nào, theo từng nhóm. Chỉ đếm các ô sinh viên tự sửa được, không đếm ô đồng ý chia sẻ và ô Ngành cũ (chỉ người đã chuyển ngành mới có).
+- Thẻ **Đã điền x/36 ô**: cho biết còn thiếu ô nào, theo từng nhóm. Chỉ đếm các ô sinh viên tự sửa được, không đếm ô đồng ý chia sẻ.
 - Số **CMND/CCCD** bị che, chỉ hiện 3 số cuối. Bấm nút con mắt để hiện đủ. Trang của ADMIN cũng che như vậy.
 - Tải hồ sơ lỗi thì trang báo lỗi, không hiện như hồ sơ trống.
 - Sinh viên chưa có hồ sơ thì nhiều ô trống. Lưu lần đầu thì hồ sơ được tạo.
@@ -208,7 +208,7 @@ Frontend, đều là file mới trong `Ai_Turtor_FE/src/`:
 | `features/student/profile/studentProfileFields.js` | Danh sách các ô và ai sửa được |
 | `features/student/profile/EnrolledCourses.jsx` | Bảng Học phần đang ghi danh và bộ lọc |
 | `features/student/profile/enrollmentFilters.js` | Quy tắc lọc của bảng |
-| `features/student/profile/ProfileCompletion.jsx` | Thẻ Đã điền x/40 ô |
+| `features/student/profile/ProfileCompletion.jsx` | Thẻ Đã điền x/36 ô |
 | `features/student/profile/SensitiveValue.jsx` | Che số CMND/CCCD |
 | `features/student/profile/studentProfileRules.js` | Quy tắc nhập và đếm ô còn thiếu |
 | `features/student/profile/studentProfileFormat.js` | Tách họ tên, định dạng ngày |
@@ -260,6 +260,7 @@ Trước đó, ai đăng nhập cũng xem và sửa được thông tin của t�
 | 13/12 | `8962fa4b` | Sửa lỗi có sẵn: đổi mật khẩu trên web không dùng được, vì web gửi `oldPassword` còn backend đọc `currentPassword` |
 | 13/12 | `48caece6` | Sửa lỗi có sẵn: API tài khoản không kiểm tra người gọi có phải chủ tài khoản không |
 | 13/12 | `291a46c7` | Bảng học phần: thêm tìm kiếm, bộ lọc, tên môn, số câu hỏi, tỉ lệ đúng; bỏ cột Học kỳ. Cho sinh viên sửa phần Học thuật |
+| 13/12 | `1f21c6ae` | Bỏ 5 ô học thuật không dùng: 7 năm, Ngành cũ, Loại tài chính, Mã thi, Bằng tốt nghiệp THPT |
 
 ## 6. Đã kiểm tra (13/12, sau khi merge phase 3)
 
