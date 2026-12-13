@@ -26,11 +26,15 @@ export default function ProfileModal({ isOpen, onClose, userId, onProfileUpdated
   };
 
   const handleChangePassword = async (values) => {
-    await changePassword.mutateAsync({
-      oldPassword: values.oldPassword,
-      newPassword: values.newPassword
-    });
-    passwordForm.resetFields();
+    try {
+      await changePassword.mutateAsync({
+        currentPassword: values.oldPassword,
+        newPassword: values.newPassword
+      });
+      passwordForm.resetFields();
+    } catch {
+      // useProfile already shows the reason; keep the form so the user can correct it.
+    }
   };
 
   return (
