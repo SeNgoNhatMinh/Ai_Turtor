@@ -106,6 +106,27 @@ public final class PromptTokenBudget {
         return fitChars(prompt, Math.max(1, maxInputTokens) * Math.max(1, charsPerToken));
     }
 
+    /**
+     * As {@link #fit(String, int, int)} with a fractional ratio: the character budget is
+     * {@code floor(maxInputTokens * charsPerToken)}, so a whole ratio gives the same budget.
+     */
+    public static String fit(String prompt, int maxInputTokens, double charsPerToken) {
+        if (prompt == null || maxInputTokens <= 0) {
+            return prompt;
+        }
+        double ratio = Math.max(1.0d, charsPerToken);
+        return fitChars(prompt, (int) Math.max(1, Math.floor(Math.max(1, maxInputTokens) * ratio)));
+    }
+
+    /**
+     * The provider's own "Limit" and "Requested" counts from an oversize error, as
+     * {@code {limit, requested}}; null when the error does not carry both.
+     */
+    public static int[] reportedLimitAndRequested(String errorText) {
+        int[] parsed = parseLimitRequested(errorText);
+        return parsed == null ? null : parsed.clone();
+    }
+
     /** True for a material-grounded answer prompt, whose grounding rules must survive any fitting. */
     public static boolean isGroundedPrompt(String prompt) {
         return prompt != null && prompt.contains(GroundingPromptRules.HEADER);

@@ -147,6 +147,8 @@ llm:
   # 2026-12-11 from "LLM token usage" (promptChars / inputTokens, 31 calls, gpt-oss-120b/20b,
   # qwen3, gemma3): 3.37 to 4.17, median 3.7. 3 stays below the smallest ratio seen; 2 cut the
   # material to ~3,000 characters and Worker 1 refused core questions ("Servlet là gì?").
+  # A fraction such as 3.3 is accepted. With the turn pipeline on, gpt-oss prompts are counted
+  # with the o200k_base tokenizer instead and only other models use this estimate.
   prompt-chars-per-token: ${LLM_PROMPT_CHARS_PER_TOKEN:3}
   # Never used for course content or its grounding check (Worker 1, recovery retry, quiz, guided
   # practice, verifier): a router that picks a different model on every call. Comma-separated.
@@ -156,6 +158,31 @@ llm:
   temperature: ${LLM_TEMPERATURE:0.2}
   # Stops further cloud providers. The local Ollama fallback is still called after this.
   generation-deadline-seconds: ${LLM_GENERATION_DEADLINE_SECONDS:180}
+  # Turn pipeline only (tutor.turn-pipeline.enabled): a rate-limited call waits once for the
+  # provider's "try again in" when it is at most this long, then moves on.
+  rate-limit-retry-max-seconds: ${LLM_RATE_LIMIT_RETRY_MAX_SECONDS:8}
+  # Per-minute quota per group, read by the turn pipeline before it sends anything. A group is
+  # <family>:<model> unless llm.quota.groups.<providerId> names another: every Groq key of one
+  # model counts as one group, because nothing here can tell whether two keys share an
+  # organization. Keys are the group (or family:model) with other characters than a-z0-9 as "-".
+  # Groups without limits are tracked, not enforced.
+  quota:
+    groups: {}
+    limits:
+      # Groq free tier for gpt-oss (console.groq.com/docs/rate-limits; not re-checked in this
+      # change). A paid organization has higher limits: set them here, never guess them.
+      groq-openai-gpt-oss-120b:
+        tpm: ${LLM_QUOTA_GROQ_GPT_OSS_120B_TPM:8000}
+        rpm: ${LLM_QUOTA_GROQ_GPT_OSS_120B_RPM:30}
+      groq-openai-gpt-oss-20b:
+        tpm: ${LLM_QUOTA_GROQ_GPT_OSS_20B_TPM:8000}
+        rpm: ${LLM_QUOTA_GROQ_GPT_OSS_20B_RPM:30}
+  # Optional per-role ceilings on completion tokens (writer, reviewer, planner, quiz, utility),
+  # e.g. reviewer: 1536. Each call is also capped by max-output-tokens and the model's own limit.
+  completion-budgets: {}
+  # Optional profile overrides per provider id or model key: app-input-limit-tokens (can only lower
+  # max-input-tokens), context-window-tokens, completion-limit-tokens.
+  profiles: {}
   groq:
     enabled: ${GROQ_ENABLED:true}
     api-key: ${GROQ_API_KEY:}

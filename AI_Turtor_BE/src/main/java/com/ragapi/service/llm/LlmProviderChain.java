@@ -24,7 +24,22 @@ final class LlmProviderChain {
         String generate(String prompt) throws Exception;
     }
 
-    record Provider(String name, String model, Generator generator) {}
+    /** A provider call with its own completion budget; never streamed. */
+    @FunctionalInterface
+    interface SizedGenerator {
+        String generate(String prompt, int maxTokens) throws Exception;
+    }
+
+    record Provider(String name, String model, Generator generator, SizedGenerator sized) {
+        Provider(String name, String model, Generator generator) {
+            this(name, model, generator, null);
+        }
+
+        /** With {@code maxTokens > 0} and a sized generator, asks for that many completion tokens. */
+        String generate(String prompt, int maxTokens) throws Exception {
+            return sized != null && maxTokens > 0 ? sized.generate(prompt, maxTokens) : generator.generate(prompt);
+        }
+    }
 
     /** {@code prompt}: the prompt the answering provider was actually sent, after any shortening. */
     record Result(String text, String provider, String model, String prompt) {}
@@ -166,6 +181,14 @@ final class LlmProviderChain {
         if (preferredModels == null || preferredModels.isEmpty()) {
             return generateFromOrder(prompt, ordered, 0, ignored -> true);
         }
+        return generateFromOrder(prompt, preferredFirst(ordered, preferredModels), 0, ignored -> true);
+    }
+
+    /** Providers of the preferred models first, in that order, then the rest in their order. */
+    static List<Provider> preferredFirst(List<Provider> ordered, List<String> preferredModels) {
+        if (preferredModels == null || preferredModels.isEmpty()) {
+            return ordered;
+        }
         List<Provider> attemptOrder = new ArrayList<>();
         for (String preferred : preferredModels) {
             if (preferred == null || preferred.isBlank()) {
@@ -181,7 +204,100 @@ final class LlmProviderChain {
         ordered.stream()
                 .filter(provider -> !attemptOrder.contains(provider))
                 .forEach(attemptOrder::add);
-        return generateFromOrder(prompt, attemptOrder, 0, ignored -> true);
+        return attemptOrder;
+    }
+
+    /**
+     * The order a call tries providers in: cooling providers last, excluded models dropped,
+     * preferred models first. The same order the String entry points use.
+     */
+    List<Provider> attemptOrder(List<String> preferredModels, Set<String> excludedModels) {
+        return preferredFirst(withoutModels(orderedProviders(clock.instant()), excludedModels), preferredModels);
+    }
+
+    Duration generationDeadline() {
+        return generationDeadline;
+    }
+
+    void checkCancelled() {
+        cancelCheck.run();
+    }
+
+    /** A provider answered and the answer was used. */
+    void recordSuccess(Provider provider, long elapsedMs) {
+        ProviderMetrics providerMetrics = metricsOf(provider);
+        providerMetrics.attempts.incrementAndGet();
+        unavailableUntil.remove(provider.name());
+        providerMetrics.successes.incrementAndGet();
+        providerMetrics.lastSuccessAt = clock.instant();
+        providerMetrics.recordLatency(elapsedMs);
+        log.info("LLM provider attempt succeeded: provider={}, model={}, elapsedMs={}",
+                provider.name(), provider.model(), elapsedMs);
+    }
+
+    /** A provider answered, but the answer failed the caller's quality gate. */
+    void recordQualityRejection(Provider provider, long elapsedMs) {
+        ProviderMetrics providerMetrics = metricsOf(provider);
+        providerMetrics.attempts.incrementAndGet();
+        providerMetrics.qualityRejections.incrementAndGet();
+        providerMetrics.lastFailureAt = clock.instant();
+        providerMetrics.lastFailureKind = "QUALITY_REJECTED";
+        providerMetrics.recordLatency(elapsedMs);
+        log.warn("LLM provider answer rejected by quality gate: provider={}, model={}, elapsedMs={}",
+                provider.name(), provider.model(), elapsedMs);
+    }
+
+    /**
+     * A provider attempt failed: the same metrics and cooldown as the String entry points, except
+     * that a wait the provider named replaces the default quota cooldown.
+     */
+    FailureKind recordFailure(Provider provider, Throwable error, long elapsedMs, Duration providerWait) {
+        ProviderMetrics providerMetrics = metricsOf(provider);
+        providerMetrics.attempts.incrementAndGet();
+        Instant completedAt = clock.instant();
+        FailureKind failureKind = classifyFailure(error);
+        providerMetrics.failures.incrementAndGet();
+        providerMetrics.lastFailureAt = completedAt;
+        providerMetrics.lastFailureKind = failureKind.name();
+        providerMetrics.recordLatency(elapsedMs);
+        log.warn("LLM provider attempt failed: provider={}, model={}, elapsedMs={}, kind={}, error={}",
+                provider.name(), provider.model(), elapsedMs, failureKind, summarize(error));
+        if (failureKind == FailureKind.FATAL_REQUEST) {
+            return failureKind;
+        }
+        if (failureKind == FailureKind.QUOTA) {
+            providerMetrics.quotaFailures.incrementAndGet();
+            long strikes = quotaStrikes.computeIfAbsent(provider.name(), ignored -> new AtomicLong())
+                    .incrementAndGet();
+            if (reorderOnQuota) {
+                moveProviderToEnd(provider);
+            }
+            Duration standard = cooldownFor(error, failureKind, strikes);
+            applyCooldown(provider.name(), completedAt, providerWait != null && !providerWait.isNegative()
+                    && providerWait.compareTo(standard) < 0 && !standard.equals(dailyQuotaCooldown)
+                    ? providerWait : standard);
+        } else if (failureKind == FailureKind.AUTH) {
+            providerMetrics.authFailures.incrementAndGet();
+            applyCooldown(provider.name(), completedAt, dailyQuotaCooldown);
+            if (reorderOnQuota) {
+                moveProviderToEnd(provider);
+            }
+        } else {
+            applyCooldown(provider.name(), completedAt, cooldown);
+        }
+        return failureKind;
+    }
+
+    static FailureKind classify(Throwable error) {
+        return classifyFailure(error);
+    }
+
+    static boolean isLocal(Provider provider) {
+        return isLocalFallback(provider);
+    }
+
+    private ProviderMetrics metricsOf(Provider provider) {
+        return metrics.computeIfAbsent(provider.name(), ignored -> new ProviderMetrics(provider.model()));
     }
 
     private Result generate(String prompt, int providersToSkip, Predicate<String> acceptableAnswer) throws Exception {
@@ -438,7 +554,7 @@ final class LlmProviderChain {
         }
     }
 
-    private enum FailureKind { QUOTA, AUTH, TRANSIENT, FATAL_REQUEST }
+    enum FailureKind { QUOTA, AUTH, TRANSIENT, FATAL_REQUEST }
 
     private static final class ProviderMetrics {
         private final AtomicLong attempts = new AtomicLong();
