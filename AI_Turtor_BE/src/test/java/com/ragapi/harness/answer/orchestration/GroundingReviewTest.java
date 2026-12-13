@@ -330,7 +330,7 @@ class GroundingReviewTest {
     }
 
     @Test
-    void aQuizWithAnUnsupportedItemIsDroppedAndTheExerciseKept() {
+    void anUnsupportedQuizItemIsDroppedTheRestRenumberedAndTheExerciseKept() {
         String practice = "## Bài tập có hướng dẫn\n\n1. Servlet ghi đè ____ để xử lý yêu cầu GET.";
         String quiz = """
                 Q1.
@@ -349,6 +349,55 @@ class GroundingReviewTest {
         GroundingReview.Supplement result = review.reviewSupplement(practice, quiz, prepared());
 
         assertThat(result.practice()).isEqualTo(practice);
+        assertThat(result.quiz()).isEqualTo("""
+                Q1.
+                Servlet kế thừa lớp nào?
+                A. HttpServlet
+                B. Thread
+                Đáp án đúng: A""");
+    }
+
+    @Test
+    void aRemovedFirstQuizItemLeavesTheNextNumberedOne() {
+        String quiz = """
+                **Câu 1.** Servlet ra đời năm nào?
+                A. 1997
+                B. 2001
+                Đáp án đúng: A
+
+                **Câu 2.** Servlet kế thừa lớp nào?
+                A. HttpServlet
+                B. Thread
+                Đáp án đúng: A
+
+                **Câu 3.** Tomcat mặc định lắng nghe cổng nào?
+                A. 8080
+                B. 21
+                Đáp án đúng: A""";
+        when(model.generateGroundedUtility(anyString()))
+                .thenReturn("{\"units\": {\"C1\": \"U\", \"C2\": \"S E1\", \"C3\": \"S E1\"}}");
+
+        GroundingReview.Supplement result = review.reviewSupplement(null, quiz, prepared());
+
+        assertThat(result.quiz()).isEqualTo("""
+                **Câu 1.** Servlet kế thừa lớp nào?
+                A. HttpServlet
+                B. Thread
+                Đáp án đúng: A
+
+                **Câu 2.** Tomcat mặc định lắng nghe cổng nào?
+                A. 8080
+                B. 21
+                Đáp án đúng: A""");
+    }
+
+    @Test
+    void aQuizWithNoSupportedItemIsDropped() {
+        String quiz = "Q1.\nServlet ra đời năm nào?\nA. 1997\nB. 2001\nĐáp án đúng: A";
+        when(model.generateGroundedUtility(anyString())).thenReturn("{\"units\": {\"C1\": \"U\"}}");
+
+        GroundingReview.Supplement result = review.reviewSupplement(null, quiz, prepared());
+
         assertThat(result.quiz()).isNull();
     }
 

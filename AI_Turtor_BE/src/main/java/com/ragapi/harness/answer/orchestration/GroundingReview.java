@@ -178,8 +178,10 @@ final class GroundingReview {
     }
 
     /**
-     * Reject unsupported topics individually. The quiz and exercise are still kept or dropped
-     * whole. A batch without a valid verdict delivers none of its generated activities.
+     * Reject unsupported quiz items and topics individually; the remaining quiz items are
+     * renumbered, and the quiz is dropped only when none of its items is supported. Each item
+     * carries its own answer key, so removing one does not shift another's answer. The exercise
+     * is kept or dropped whole. A batch without a valid verdict delivers none of its activities.
      */
     Supplement reviewSupplement(String practice, String quiz, CourseAnswerPreparation prepared) {
         return reviewSupplement(practice, quiz, "", prepared);
@@ -208,24 +210,47 @@ final class GroundingReview {
             return Supplement.EMPTY;
         }
         boolean dropPractice = exercise != null && verification.rejected().contains(exercise.id());
-        boolean dropQuiz = quizItems.stream().anyMatch(item -> verification.rejected().contains(item.id()));
-        if (dropPractice || dropQuiz) {
-            log.warn("Grounding check dropped unsupported content: quiz={}, writtenPractice={}", dropQuiz, dropPractice);
+        List<VerificationUnit> supportedQuizItems = quizItems.stream()
+                .filter(item -> !verification.rejected().contains(item.id())).toList();
+        int droppedQuizItems = quizItems.size() - supportedQuizItems.size();
+        boolean dropQuiz = hasQuiz && supportedQuizItems.isEmpty();
+        if (dropPractice || droppedQuizItems > 0) {
+            log.warn("Grounding check dropped unsupported content: quizItems={}/{}, quiz={}, writtenPractice={}",
+                    droppedQuizItems, quizItems.size(), dropQuiz, dropPractice);
         }
         List<String> delivered = new ArrayList<>();
         if (exercise != null && !dropPractice) {
             delivered.add(exercise.id());
         }
-        if (!dropQuiz) {
-            quizItems.forEach(item -> delivered.add(item.id()));
-        }
+        supportedQuizItems.forEach(item -> delivered.add(item.id()));
+        String deliveredQuiz = dropQuiz ? null
+                : droppedQuizItems == 0 ? quiz : renumberQuizItems(supportedQuizItems);
         List<VerificationUnit> supportedTopics = topics.stream()
                 .filter(topic -> !verification.rejected().contains(topic.id())).toList();
         supportedTopics.forEach(topic -> delivered.add(topic.id()));
         String verifiedTopics = supportedTopics.stream().map(VerificationUnit::text)
                 .collect(java.util.stream.Collectors.joining("\n"));
-        return new Supplement(dropPractice ? null : practice, dropQuiz ? null : quiz, verifiedTopics,
+        return new Supplement(dropPractice ? null : practice, deliveredQuiz, verifiedTopics,
                 verification.citedFor(delivered), verification.fingerprints());
+    }
+
+    /** The first "Q<n>." or "Câu <n>." label of an item, after any heading or bold markers. */
+    private static final java.util.regex.Pattern QUIZ_ITEM_LABEL = java.util.regex.Pattern.compile(
+            "(?iu)(?<![\\p{L}\\p{N}])(Q|Câu[ \\t]*)\\d+(?=[ \\t]*[.:)])");
+
+    /** Joins the kept quiz items and numbers them 1..n again, so no gap shows where one was removed. */
+    static String renumberQuizItems(List<VerificationUnit> items) {
+        StringBuilder quiz = new StringBuilder();
+        for (int index = 0; index < items.size(); index++) {
+            String number = String.valueOf(index + 1);
+            String item = QUIZ_ITEM_LABEL.matcher(items.get(index).text())
+                    .replaceFirst(match -> java.util.regex.Matcher.quoteReplacement(match.group(1) + number));
+            if (quiz.length() > 0) {
+                quiz.append("\n\n");
+            }
+            quiz.append(item);
+        }
+        return quiz.toString();
     }
 
     /**
