@@ -14,7 +14,7 @@ Nhánh này thêm đúng **2 phần** so với code phase 3:
 | Hồ sơ sinh viên | STUDENT | Bấm vào tên trên header (`/student/profile`) | Xem hồ sơ của mình, sửa thông tin cá nhân, xem và lọc các môn đang học, đổi mật khẩu |
 | | ADMIN | Menu Hệ thống > Hồ sơ sinh viên (`/admin/student-profiles`) | Xem, tạo, sửa, xóa hồ sơ của mọi sinh viên |
 
-Khối lượng: 54 file, trong đó 44 file mới (gồm 9 file test và file này), 9 file frontend có sẵn được sửa nhẹ để gắn trang và 1 file backend có sẵn được sửa quyền truy cập.
+Khối lượng: 56 file, trong đó 44 file mới (gồm 10 file test và file này), 11 file frontend có sẵn được sửa nhẹ để gắn trang và 1 file backend có sẵn được sửa quyền truy cập.
 
 **Không đụng tới RAG.** Code AI (RAG, prompt, cấu hình AI) giống hệt nhánh phase 3. Backend chỉ sửa 1 file có sẵn là `UserController.java` (API tài khoản, không liên quan AI).
 
@@ -118,20 +118,19 @@ Trước đây sinh viên bấm vào tên chỉ thấy hộp "Hồ sơ & bảo m
 | Nhóm | Các ô | Sinh viên sửa được? |
 |---|---|---|
 | Định danh | MSSV, họ, đệm, tên, ngày sinh, giới tính, dân tộc, tôn giáo, quốc tịch | Được, trừ MSSV và họ tên |
-| Khác | Cơ sở, đồng ý chia sẻ thông tin với phụ huynh, ngày tạo, ngày cập nhật | Không |
+| Khác | Cơ sở, ngày tạo, ngày cập nhật | Không |
 | Học thuật | Ngành, chuyên ngành, khóa, lớp, mã chương trình, mô tả, kỳ hiện tại, hệ đào tạo, trạng thái, trạng thái vào/ra, khởi tạo kỳ | Không, chỉ ADMIN (riêng lớp lấy từ ghi danh) |
 | Cá nhân & liên hệ | Email, email khác, số điện thoại, điện thoại nhà, địa chỉ theo sổ hộ khẩu, tỉnh/TP, phường/xã | Số điện thoại, địa chỉ, tỉnh/TP, phường/xã |
-| CMND / Hộ chiếu | Số, ngày cấp, nơi cấp, hộ chiếu, ngày hết hạn | Được, trừ 2 ô hộ chiếu |
-| Phụ huynh | Họ tên, nghề, nơi làm việc, điện thoại, email, địa chỉ | Không |
-| Bảo hiểm y tế | Mã BHYT, cơ sở khám chữa bệnh, ngày hiệu lực, ngày hết hiệu lực | Được |
 
 ADMIN sửa được mọi ô trong bảng trên, trừ MSSV, email đăng nhập, lớp, ngày tạo và ngày cập nhật.
 
-- Nút **Cập nhật hồ sơ sinh viên**: mở form sửa, chỉ có 16 ô sinh viên được sửa. Đầu form hiện MSSV và họ tên để đối chiếu.
+**Theo yêu cầu của nhóm, hồ sơ không thêm: CMND/CCCD, hộ chiếu, bảo hiểm y tế, thông tin phụ huynh.** Hệ thống không hiện và không lưu các thông tin này.
+
+- Nút **Cập nhật hồ sơ sinh viên**: mở form sửa, chỉ có 9 ô sinh viên được sửa. Đầu form hiện MSSV và họ tên để đối chiếu.
 - Giới tính, dân tộc, tôn giáo, tỉnh/TP chọn từ danh sách (54 dân tộc, 34 tỉnh/thành phố). Phường/xã nhập tay.
+- Header: MSSV hiện ngay dưới tên sinh viên. Các vai trò khác không đổi.
 - Nút **Đổi mật khẩu**: chỉ mở form đổi mật khẩu, không còn tab Hồ sơ.
-- Thẻ **Đã điền x/16 ô**: cho biết còn thiếu ô nào, theo từng nhóm. Chỉ đếm các ô sinh viên tự sửa được.
-- Số **CMND/CCCD** bị che, chỉ hiện 3 số cuối. Bấm nút con mắt để hiện đủ. Trang của ADMIN cũng che như vậy.
+- Thẻ **Đã điền x/9 ô**: cho biết còn thiếu ô nào, theo từng nhóm. Chỉ đếm các ô sinh viên tự sửa được.
 - Tải hồ sơ lỗi thì trang báo lỗi, không hiện như hồ sơ trống.
 - Sinh viên chưa có hồ sơ thì nhiều ô trống. Lưu lần đầu thì hồ sơ được tạo.
 
@@ -169,9 +168,9 @@ Xóa hồ sơ chỉ xóa bản ghi trong `student_profiles`. Tài khoản, ghi d
 - Chỉ chính sinh viên đó hoặc ADMIN xem và sửa được. Danh sách và xóa chỉ dành cho ADMIN. Người khác bị chặn (403).
 - API tài khoản (xem, sửa thông tin, đổi mật khẩu) cũng chỉ cho chính chủ hoặc ADMIN. Đổi mật khẩu vẫn phải nhập đúng mật khẩu hiện tại.
 - Form sửa chỉ cho lưu khi đã tải xong hồ sơ cũ, để không ghi đè dữ liệu cũ bằng ô trống.
-- Sinh viên gửi thay đổi ô của ADMIN (học thuật, cơ sở, phụ huynh, hộ chiếu...) thì bị từ chối (403), không lưu gì.
-- Số điện thoại: bắt đầu bằng 0 (10 hoặc 11 chữ số) hoặc +84. CMND: 9 chữ số. CCCD: 12 chữ số. Dấu cách, dấu chấm, dấu gạch được tự bỏ khi lưu.
-- Ngày sinh phải trước hôm nay. Ngày cấp không được sau hôm nay. Ngày hết hiệu lực BHYT không được trước ngày hiệu lực.
+- Sinh viên gửi thay đổi ô của ADMIN (học thuật, cơ sở, email khác, điện thoại nhà) thì bị từ chối (403), không lưu gì.
+- Số điện thoại: bắt đầu bằng 0 (10 hoặc 11 chữ số) hoặc +84. Dấu cách, dấu chấm, dấu gạch được tự bỏ khi lưu.
+- Ngày sinh phải trước hôm nay.
 - Email phải đúng dạng, mỗi ô tối đa 300 ký tự.
 - Form báo lỗi ngay tại ô nhập sai. Backend cũng kiểm tra và trả lỗi 400, trừ ô Số điện thoại chính: ô này lưu qua API tài khoản có sẵn nên chỉ được kiểm tra trên web.
 - Hồ sơ lưu trong collection mới `student_profiles`. Họ tên, số điện thoại, địa chỉ, tỉnh/TP vẫn lưu ở tài khoản như cũ, qua API hồ sơ có sẵn.
@@ -212,8 +211,7 @@ Frontend, đều là file mới trong `Ai_Turtor_FE/src/`:
 | `features/student/profile/studentProfileOptions.js` | Danh sách dân tộc, tôn giáo, tỉnh/thành phố |
 | `features/student/profile/EnrolledCourses.jsx` | Bảng Học phần đang ghi danh và bộ lọc |
 | `features/student/profile/enrollmentFilters.js` | Quy tắc lọc của bảng |
-| `features/student/profile/ProfileCompletion.jsx` | Thẻ Đã điền x/16 ô |
-| `features/student/profile/SensitiveValue.jsx` | Che số CMND/CCCD |
+| `features/student/profile/ProfileCompletion.jsx` | Thẻ Đã điền x/9 ô |
 | `features/student/profile/studentProfileRules.js` | Quy tắc nhập và đếm ô còn thiếu |
 | `features/student/profile/studentProfileFormat.js` | Tách họ tên, định dạng ngày |
 | `features/student/profile/useStudentProfileDetails.js` | Tải và lưu hồ sơ |
@@ -230,8 +228,10 @@ Frontend, trong `Ai_Turtor_FE/src/`:
 | `app/workspaces/AdminWorkspace.jsx` | Gắn 2 trang ADMIN | Cả hai |
 | `app/workspaces/StudentWorkspace.jsx` | Gắn trang Hồ sơ | Hồ sơ |
 | `app/queryKeys.js` | Thêm 2 khóa dữ liệu | Hồ sơ |
-| `app/layouts/AuthedLayout.jsx` | Sinh viên bấm tên thì mở trang Hồ sơ | Hồ sơ |
-| `components/Header.jsx` | Như trên | Hồ sơ |
+| `app/layouts/AuthedLayout.jsx` | Sinh viên bấm tên thì mở trang Hồ sơ; lấy MSSV cho header | Hồ sơ |
+| `components/Header.jsx` | Như trên; hiện MSSV dưới tên sinh viên | Hồ sơ |
+| `app/layouts/AppShell.css` | Kiểu hiển thị tên và MSSV của sinh viên trên header | Hồ sơ |
+| `components/MobileNavigationDrawer.jsx` | Hiện MSSV trong menu trên màn hình nhỏ | Hồ sơ |
 | `components/common/ProfileModal.jsx` | Sinh viên chỉ thấy form đổi mật khẩu; sửa lỗi đổi mật khẩu | Hồ sơ |
 | `services/profileApi.js` | Nhập sai mật khẩu hiện tại thì báo lỗi, không bị đăng xuất | Hồ sơ |
 
@@ -266,15 +266,16 @@ Trước đó, ai đăng nhập cũng xem và sửa được thông tin của t�
 | 13/12 | `291a46c7` | Bảng học phần: thêm tìm kiếm, bộ lọc, tên môn, số câu hỏi, tỉ lệ đúng; bỏ cột Học kỳ. Cho sinh viên sửa phần Học thuật |
 | 13/12 | `1f21c6ae` | Bỏ 5 ô học thuật không dùng: 7 năm, Ngành cũ, Loại tài chính, Mã thi, Bằng tốt nghiệp THPT |
 | 13/12 | `ae726fd0` | Sinh viên chỉ sửa 16 ô thông tin cá nhân, các ô khác chỉ ADMIN sửa. Hộp Đổi mật khẩu bỏ tab Hồ sơ |
+| 13/12 | `68125009` | Bỏ CMND/CCCD, hộ chiếu, bảo hiểm y tế, thông tin phụ huynh, vì nhóm yêu cầu không thêm. Sinh viên còn sửa 9 ô. Hiện MSSV dưới tên trên header |
 
 ## 6. Đã kiểm tra (13/12, sau khi merge phase 3)
 
 | Kiểm tra | Kết quả |
 |---|---|
-| Test backend mới của 2 phần này | 31 test, đều đạt (thống kê 14, hồ sơ 13, quyền tài khoản 4) |
-| Test giao diện mới | 17 test, đều đạt (trang quản lý của ADMIN 4, trang sinh viên 11, đổi mật khẩu 2) |
-| Toàn bộ test backend | 1009 test, 1 lỗi, 3 bỏ qua |
-| Unit test frontend | 289 đạt |
+| Test backend mới của 2 phần này | 29 test, đều đạt (thống kê 14, hồ sơ 11, quyền tài khoản 4) |
+| Test giao diện mới | 18 test, đều đạt (trang quản lý của ADMIN 4, trang sinh viên 10, đổi mật khẩu 2, MSSV trên header 2) |
+| Toàn bộ test backend | 1007 test, 1 lỗi, 3 bỏ qua |
+| Unit test frontend | 290 đạt |
 | Contract test frontend | 231 đạt |
 | `eslint`, `vite build` | Không lỗi |
 
