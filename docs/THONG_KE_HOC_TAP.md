@@ -11,9 +11,10 @@ Nhánh này thêm đúng **2 phần** so với code phase 3:
 | Phần | Ai dùng | Ở đâu | Làm được gì |
 |---|---|---|---|
 | Thống kê học tập | Chỉ ADMIN | Menu Hệ thống > Thống kê học tập (`/admin/learning-statistics`) | Xem số liệu theo môn, sinh viên, giảng viên, Senior; lọc, tìm, xuất CSV |
-| Hồ sơ sinh viên | STUDENT | Bấm vào tên trên header (`/student/profile`) | Xem và sửa hồ sơ, đổi mật khẩu |
+| Hồ sơ sinh viên | STUDENT | Bấm vào tên trên header (`/student/profile`) | Xem và sửa hồ sơ của mình, đổi mật khẩu |
+| | ADMIN | Menu Hệ thống > Hồ sơ sinh viên (`/admin/student-profiles`) | Xem, tạo, sửa, xóa hồ sơ của mọi sinh viên |
 
-Khối lượng: 35 file, trong đó 27 file mới (gồm 3 file test và file này) và 8 file frontend có sẵn được sửa nhẹ để gắn trang.
+Khối lượng: 41 file, trong đó 33 file mới (gồm 5 file test và file này) và 8 file frontend có sẵn được sửa nhẹ để gắn trang.
 
 **Không đụng tới RAG.** Code AI (RAG, prompt, cấu hình AI) giống hệt nhánh phase 3. Backend không sửa file có sẵn nào.
 
@@ -22,7 +23,7 @@ Khối lượng: 35 file, trong đó 27 file mới (gồm 3 file test và file n
 | Dữ liệu | Thêm | Xem | Sửa | Xóa |
 |---|---|---|---|---|
 | Thống kê | Không có | ADMIN | Không có | Không có |
-| Hồ sơ sinh viên | Tự tạo khi lưu lần đầu | Chính sinh viên, ADMIN (qua API) | Sinh viên sửa trên web; ADMIN sửa qua API | Xóa được nội dung từng ô, không xóa cả hồ sơ |
+| Hồ sơ sinh viên | ADMIN bấm Tạo hồ sơ, hoặc sinh viên lưu lần đầu | ADMIN xem mọi sinh viên, sinh viên xem của mình | ADMIN sửa mọi ô, sinh viên sửa các ô được phép | Chỉ ADMIN xóa cả hồ sơ. Sinh viên chỉ xóa nội dung từng ô |
 | Tài khoản, môn, lớp, ghi danh | Có sẵn ở Admin > Tài khoản và Admin > Đào tạo, không làm lại | | | |
 
 Thống kê chỉ có xem, vì số liệu được tính từ hoạt động thật của sinh viên. Sửa tay thì số liệu sẽ sai.
@@ -108,7 +109,7 @@ Frontend, đều là file mới trong `Ai_Turtor_FE/src/`:
 
 Code thống kê có các dòng `import com.ragapi.harness.entity...`. Đó là để **đọc** buổi học, câu chuyển lên và kết quả duyệt đã có trong database. Code này không gọi AI và không ghi dữ liệu.
 
-## 3. Phần 2: Hồ sơ sinh viên (STUDENT)
+## 3. Phần 2: Hồ sơ sinh viên (STUDENT và ADMIN)
 
 Trước đây sinh viên bấm vào tên chỉ thấy hộp "Hồ sơ & bảo mật" với họ tên và email. Bây giờ sinh viên thấy trang hồ sơ đầy đủ. Các vai trò khác vẫn dùng hộp cũ.
 
@@ -128,27 +129,46 @@ Trước đây sinh viên bấm vào tên chỉ thấy hộp "Hồ sơ & bảo m
 - Nút **Đổi mật khẩu**: mở thẳng tab Bảo mật.
 - Sinh viên chưa có hồ sơ thì nhiều ô trống. Lưu lần đầu thì hồ sơ được tạo.
 
-### 3.2 Quy tắc
+### 3.2 Trang quản lý của ADMIN
 
-- Chỉ chính sinh viên đó hoặc ADMIN xem và sửa được. Người khác bị chặn (403).
+Danh sách mọi sinh viên, cho biết ai đã có hồ sơ và ai chưa.
+
+| Việc | Cách làm |
+|---|---|
+| Tìm, lọc | Tìm theo MSSV, họ tên, email, ngành, khóa. Lọc Đã có / Chưa có hồ sơ |
+| Xem | Nút con mắt: mở toàn bộ hồ sơ |
+| Tạo | Nút dấu cộng, ở sinh viên chưa có hồ sơ |
+| Sửa | Nút bút chì: sửa được mọi ô, gồm cả ô học thuật (ngành, khóa, kỳ...) |
+| Xóa | Nút thùng rác, có hỏi lại trước khi xóa |
+
+Xóa hồ sơ chỉ xóa bản ghi trong `student_profiles`. Tài khoản, ghi danh và lịch sử học vẫn giữ nguyên. Hồ sơ đã xóa không khôi phục được.
+
+### 3.3 Quy tắc
+
+- Chỉ chính sinh viên đó hoặc ADMIN xem và sửa được. Danh sách và xóa chỉ dành cho ADMIN. Người khác bị chặn (403).
+- Form sửa chỉ cho lưu khi đã tải xong hồ sơ cũ, để không ghi đè dữ liệu cũ bằng ô trống.
 - Sinh viên gửi thay đổi ô học thuật thì bị từ chối (403).
 - Ngày phải đúng dạng `yyyy-MM-dd`, ngày sinh phải ở quá khứ, email phải đúng dạng, mỗi ô tối đa 300 ký tự. Sai thì báo lỗi 400.
 - Hồ sơ lưu trong collection mới `student_profiles`. Họ tên, số điện thoại, địa chỉ, tỉnh/TP vẫn lưu ở tài khoản như cũ, qua API hồ sơ có sẵn.
 
-### 3.3 API
+### 3.4 API
 
 | API | Nội dung |
 |---|---|
 | `GET /api/students/{userId}/profile-details` | Xem hồ sơ |
-| `PUT /api/students/{userId}/profile-details` | Sửa hồ sơ, chỉ gửi các ô cần đổi |
+| `PUT /api/students/{userId}/profile-details` | Tạo hoặc sửa hồ sơ |
+| `GET /api/admin/student-profiles` | Danh sách sinh viên và hồ sơ (chỉ ADMIN) |
+| `DELETE /api/admin/student-profiles/{userId}` | Xóa hồ sơ (chỉ ADMIN) |
 
-### 3.4 File đã viết
+### 3.5 File đã viết
 
 Backend, đều là file mới trong `AI_Turtor_BE/src/main/java/com/ragapi/`:
 
 | File | Nội dung |
 |---|---|
-| `controller/StudentProfileController.java` | 2 API ở trên, kiểm tra quyền |
+| `controller/StudentProfileController.java` | API xem và sửa, kiểm tra quyền |
+| `controller/AdminStudentProfileController.java` | API danh sách và xóa cho ADMIN |
+| `service/student/AdminStudentProfileService.java` | Lấy danh sách, xóa hồ sơ |
 | `service/student/StudentProfileService.java` | Kiểm tra dữ liệu, phân quyền từng ô, lưu |
 | `entity/StudentProfile.java` | Cấu trúc hồ sơ trong database |
 | `repository/StudentProfileRepository.java` | Đọc / ghi `student_profiles` |
@@ -158,19 +178,21 @@ Frontend, đều là file mới trong `Ai_Turtor_FE/src/`:
 
 | File | Nội dung |
 |---|---|
-| `features/student/profile/StudentProfilePage.jsx`, `.css` | Trang hồ sơ |
-| `features/student/profile/StudentProfileEditModal.jsx`, `.css` | Form sửa |
+| `features/admin/student-profiles/AdminStudentProfilesPage.jsx` | Trang quản lý của ADMIN |
+| `features/student/profile/StudentProfilePage.jsx`, `.css` | Trang hồ sơ của sinh viên |
+| `features/student/profile/StudentProfileEditModal.jsx`, `.css` | Form sửa, dùng chung cho sinh viên và ADMIN |
 | `features/student/profile/studentProfileFields.js` | Danh sách các ô và ai sửa được |
+| `features/student/profile/studentProfileFormat.js` | Tách họ tên, định dạng ngày |
 | `features/student/profile/useStudentProfileDetails.js` | Tải và lưu hồ sơ |
-| `services/studentProfileApi.js` | Gọi 2 API |
+| `services/studentProfileApi.js` | Gọi 4 API |
 
 ## 4. File có sẵn được sửa (chỉ frontend)
 
 | File | Sửa gì | Cho phần |
 |---|---|---|
-| `app/routes.js` | Thêm 2 đường dẫn | Cả hai |
-| `config/navigation.js` | Thêm mục menu Thống kê học tập | Thống kê |
-| `app/workspaces/AdminWorkspace.jsx` | Gắn trang Thống kê | Thống kê |
+| `app/routes.js` | Thêm 3 đường dẫn | Cả hai |
+| `config/navigation.js` | Thêm 2 mục menu ADMIN: Hồ sơ sinh viên, Thống kê học tập | Cả hai |
+| `app/workspaces/AdminWorkspace.jsx` | Gắn 2 trang ADMIN | Cả hai |
 | `app/workspaces/StudentWorkspace.jsx` | Gắn trang Hồ sơ | Hồ sơ |
 | `app/queryKeys.js` | Thêm 1 khóa dữ liệu | Hồ sơ |
 | `app/layouts/AuthedLayout.jsx` | Sinh viên bấm tên thì mở trang Hồ sơ | Hồ sơ |
@@ -188,30 +210,34 @@ Frontend, đều là file mới trong `Ai_Turtor_FE/src/`:
 | 13/12 | `81791506` | Gỡ hết phần RAG, vì phần đó do thành viên khác phụ trách |
 | 13/12 | `5e1be3a2` | Merge code phase 3 vào nhánh |
 | 13/12 | `d7258790` | Sửa nút Đổi mật khẩu mở đúng tab Bảo mật |
+| 13/12 | `bedcb3aa` | Thêm trang ADMIN quản lý hồ sơ sinh viên (xem, tạo, sửa, xóa) |
 
 ## 6. Đã kiểm tra (13/12, sau khi merge phase 3)
 
 | Kiểm tra | Kết quả |
 |---|---|
-| Test mới của 2 phần này | 16 test, đều đạt (thống kê 10, hồ sơ 6) |
-| Toàn bộ test backend | 994 test, 1 lỗi, 3 bỏ qua |
-| Unit test frontend | 272 đạt |
+| Test backend mới của 2 phần này | 20 test, đều đạt (thống kê 10, hồ sơ 10) |
+| Test giao diện mới | 4 test trang quản lý hồ sơ, đều đạt |
+| Toàn bộ test backend | 998 test, 1 lỗi, 3 bỏ qua |
+| Unit test frontend | 276 đạt |
 | Contract test frontend | 231 đạt |
 | `eslint`, `vite build` | Không lỗi |
 
 Test lỗi là `GuidedPracticeAndVoiceTest.keepsTheBlankWhenOnlyItsHintQuotesTheAnswer`. Test này **cũng lỗi trên main** và không liên quan đến 2 phần trên.
 
-Chưa kiểm tra: đăng nhập và bấm thử từng trang trên trình duyệt sau khi merge phase 3.
+Chưa kiểm tra: đăng nhập và bấm thử từng trang trên trình duyệt.
 
 ## 7. Cách xem thử
 
 1. Đăng nhập ADMIN, vào menu Hệ thống > Thống kê học tập. Mở tab Theo môn, bấm nút con mắt để xem từng sinh viên.
 2. Đăng nhập sinh viên, bấm vào tên trên header, bấm Cập nhật hồ sơ sinh viên, điền rồi lưu.
-3. Đăng nhập giảng viên hoặc Senior: không thấy menu Thống kê học tập.
+3. Đăng nhập ADMIN, vào Hệ thống > Hồ sơ sinh viên. Chọn một sinh viên, sửa ngành và khóa rồi lưu. Đăng nhập lại bằng sinh viên đó để thấy ngành và khóa mới.
+4. Vẫn ở trang đó, xóa hồ sơ của một sinh viên thử. Cột Hồ sơ đổi thành Chưa có.
+5. Đăng nhập giảng viên hoặc Senior: không thấy 2 menu trên.
 
 ## 8. Hạn chế
 
-- ADMIN chưa có màn hình để sửa hồ sơ sinh viên, hiện chỉ sửa qua API.
+- Sinh viên không tự xóa được cả hồ sơ, vì trong đó có các ô học thuật do nhà trường quản lý.
 - Mỗi lần mở tab, trang thống kê đọc dữ liệu toàn hệ thống. Dữ liệu lớn thì tải chậm hơn.
 - Câu chuyển sang mentor ngoài lớp (sau khi môn kết thúc) được tính cho mentor đó, không tính cho giảng viên của lớp.
 - Nhánh chưa có 2 commit dọn code mobile mới nhất trên main (13/12).
