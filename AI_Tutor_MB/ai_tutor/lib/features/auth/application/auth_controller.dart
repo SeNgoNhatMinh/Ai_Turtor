@@ -180,10 +180,6 @@ final currentUserIdProvider = Provider<String>((ref) {
   return session.userId;
 });
 
-final currentUserRoleProvider = Provider<String>((ref) {
-  return ref.watch(authControllerProvider).valueOrNull?.role ?? 'STUDENT';
-});
-
 final currentAuthTokenProvider = Provider<String?>((ref) {
   return ref.watch(authControllerProvider).valueOrNull?.token;
 });

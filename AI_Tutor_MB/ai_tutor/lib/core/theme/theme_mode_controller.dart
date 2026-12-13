@@ -22,16 +22,6 @@ class ThemeModeController extends Notifier<ThemeMode> {
       _ => ThemeMode.system,
     };
   }
-
-  Future<void> setMode(ThemeMode mode) async {
-    state = mode;
-    final value = switch (mode) {
-      ThemeMode.light => 'light',
-      ThemeMode.dark => 'dark',
-      ThemeMode.system => 'system',
-    };
-    await _storage.write(key: _themeModeKey, value: value);
-  }
 }
 
 final themeModeControllerProvider =

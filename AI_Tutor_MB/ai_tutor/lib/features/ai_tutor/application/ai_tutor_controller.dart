@@ -44,104 +44,6 @@ Course? _activeCourseForChat(Ref ref) {
   return selected ?? courses?.firstOrNull;
 }
 
-Future<TutorSessionOpenResult?> _openTutorSessionBestEffort({
-  required AiTutorRepository repo,
-  required String studentId,
-  Course? course,
-  String? courseId,
-  String? classId,
-}) async {
-  for (final attempt in tutorSessionOpenAttempts(
-    course: course,
-    courseId: courseId,
-    classId: classId,
-  )) {
-    try {
-      final opened = await repo.openTutorSession(
-        studentId: studentId,
-        courseId: attempt.$1,
-        classId: attempt.$2,
-      );
-      if (opened.openingMessage != null ||
-          opened.conversationId.isNotEmpty ||
-          opened.session != null) {
-        return opened;
-      }
-    } catch (_) {}
-  }
-  return null;
-}
-
-Future<List<String>> _openingLessonStartersForCourse({
-  required AiTutorRepository repo,
-  Course? course,
-  String? courseCode,
-}) async {
-  final keys = <String>{
-    if ((course?.id ?? '').trim().isNotEmpty) course!.id.trim(),
-    if ((course?.code ?? '').trim().isNotEmpty) course!.code.trim(),
-    if ((courseCode ?? '').trim().isNotEmpty) courseCode!.trim(),
-  };
-  for (final key in keys) {
-    final titles = await repo.fetchSuggestedChapterTitles(key);
-    final picked = pickOpeningLessonStarters(titles);
-    if (picked.isNotEmpty) return picked;
-  }
-  return const [];
-}
-
-Future<({AiMessage opening, TutorSessionOpenResult? session})>
-_resolveFirstVisitOpeningBundle({
-  required AiTutorRepository repo,
-  required String userId,
-  Course? course,
-  String? courseCode,
-  String? classId,
-}) async {
-  final opened = await _openTutorSessionBestEffort(
-    repo: repo,
-    studentId: userId,
-    course: course,
-    courseId: courseCode,
-    classId: classId,
-  );
-  if (opened?.openingMessage != null) {
-    return (opening: opened!.openingMessage!, session: opened);
-  }
-  if (opened != null && opened.conversationId.isNotEmpty) {
-    try {
-      final persisted = await repo.fetchMessages(
-        conversationId: opened.conversationId,
-        userId: userId,
-      );
-      for (final message in persisted) {
-        if (!message.isUser && isWelcomeTutorTurn(message)) {
-          return (opening: message, session: opened);
-        }
-      }
-      for (final message in persisted) {
-        if (!message.isUser) {
-          return (opening: message, session: opened);
-        }
-      }
-    } catch (_) {}
-  }
-
-  final starters = await _openingLessonStartersForCourse(
-    repo: repo,
-    course: course,
-    courseCode: courseCode,
-  );
-  final opening = buildCourseWelcomeOpening(
-    courseLabel: (courseCode ?? '').trim().isNotEmpty
-        ? courseCode!.trim()
-        : (course?.code ?? course?.id ?? 'môn học'),
-    courseName: course?.name,
-    lessonStarters: starters,
-  );
-  return (opening: opening, session: opened);
-}
-
 /// Các suggestion đã bấm "Học ngay" trong một cuộc trò chuyện.
 final consumedSuggestionKeysProvider = StateProvider.autoDispose
     .family<Set<String>, String>((ref, conversationId) => {});
@@ -250,69 +152,6 @@ class ConversationsController
     ref.invalidate(chatControllerProvider(conversation.id));
     ref.invalidateSelf();
     return conversation;
-  }
-
-  Future<AiConversation> openTutorSessionOrCreate({
-    String? courseId,
-    String? classId,
-  }) async {
-    final userId = ref.read(currentUserIdProvider);
-    final active = _activeCourseForChat(ref);
-    final resolvedCourseId = (courseId ?? active?.code ?? '').trim();
-    final resolvedClassId = resolveTutorClassId(
-      classId: classId ?? active?.classId,
-      className: active?.className,
-    );
-    if (resolvedCourseId.isEmpty) {
-      return createNew(
-        courseId: courseId,
-        classId: resolvedClassId.isEmpty ? classId : resolvedClassId,
-        reuseUnused: false,
-        clearTutorContext: false,
-      );
-    }
-
-    final repo = ref.read(aiTutorRepositoryProvider);
-    final bundle = await _resolveFirstVisitOpeningBundle(
-      repo: repo,
-      userId: userId,
-      course: active,
-      courseCode: resolvedCourseId,
-      classId: resolvedClassId,
-    );
-    final opened = bundle.session;
-    ref.read(tutorSessionControllerProvider.notifier).applyOpened(opened);
-    if (opened == null || opened.conversationId.isEmpty) {
-      final created = await createNew(
-        courseId: active?.id ?? resolvedCourseId,
-        classId: resolvedClassId,
-        reuseUnused: false,
-        clearTutorContext: false,
-      );
-      ref
-          .read(tutorOpeningHandoffProvider.notifier)
-          .state = TutorSessionOpenResult(
-        conversationId: created.id,
-        openingMessage: bundle.opening,
-        session: opened?.session,
-      );
-      return created;
-    }
-    ref
-        .read(tutorOpeningHandoffProvider.notifier)
-        .state = TutorSessionOpenResult(
-      conversationId: opened.conversationId,
-      openingMessage: bundle.opening,
-      resumed: opened.resumed,
-      session: opened.session,
-    );
-    ref.invalidateSelf();
-    return AiConversation(
-      id: opened.conversationId,
-      title: 'Buổi học cùng AI Tutor',
-      courseId: resolvedCourseId,
-      classId: resolvedClassId,
-    );
   }
 
   Future<void> deleteConversation(String id) async {
@@ -1302,86 +1141,6 @@ class ChatController
     }
   }
 
-  Future<void> learnFromSuggestionInChat({
-    required String conversationId,
-    required String courseId,
-    String? classId,
-    required ImproveSuggestionItem suggestion,
-  }) async {
-    ref.read(chatPendingProvider(conversationId).notifier).state = true;
-    final userId = ref.read(currentUserIdProvider);
-    final repo = ref.read(aiTutorRepositoryProvider);
-    final improveRepo = ref.read(improvePlanRepositoryProvider);
-
-    try {
-      final result = await improveRepo.learnFromSuggestion(
-        studentId: userId,
-        courseId: courseId,
-        classId: classId,
-        conversationId: conversationId,
-        topic: suggestion.effectiveTopic,
-        suggestionText: suggestion.effectiveText,
-        suggestionKey: suggestion.key,
-      );
-
-      ref
-          .read(consumedSuggestionKeysProvider(conversationId).notifier)
-          .update((keys) => {...keys, suggestion.key});
-
-      final nextSuggestions = result.nextImproveSuggestions.isNotEmpty
-          ? ImproveSuggestionItem.actionableChips(result.nextImproveSuggestions)
-          : <ImproveSuggestionItem>[];
-
-      try {
-        final messages = await repo.fetchMessages(
-          conversationId: conversationId,
-          userId: userId,
-        );
-        state = AsyncData(
-          _attachSuggestionsToLastAi(
-            _preserveImproveSuggestions(
-              previous: state.valueOrNull ?? [],
-              fetched: messages,
-            ),
-            nextSuggestions,
-            result.answer,
-          ),
-        );
-      } catch (_) {
-        final previous = state.valueOrNull ?? [];
-        final userMsg = AiMessage(
-          id:
-              result.userMessageId ??
-              'local-${DateTime.now().millisecondsSinceEpoch}',
-          content: suggestion.effectiveText,
-          isUser: true,
-          createdAt: DateTime.now(),
-        );
-        final aiMsg = AiMessage(
-          id:
-              result.assistantMessageId ??
-              'ai-${DateTime.now().millisecondsSinceEpoch}',
-          content: sanitizeAiChatContent(result.answer ?? ''),
-          isUser: false,
-          improveSuggestions: nextSuggestions,
-          createdAt: DateTime.now(),
-        );
-        state = AsyncData([...previous, userMsg, aiMsg]);
-      }
-
-      ref.invalidate(conversationsControllerProvider);
-    } on DioException catch (e) {
-      if (e.response?.statusCode == 409) {
-        ref
-            .read(consumedSuggestionKeysProvider(conversationId).notifier)
-            .update((keys) => {...keys, suggestion.key});
-      }
-      rethrow;
-    } finally {
-      ref.read(chatPendingProvider(conversationId).notifier).state = false;
-    }
-  }
-
   /// Copies the teaching strategy of each saved assistant message onto the
   /// shown message with the same id (web reads it from history).
   void _adoptServerTeachingStrategies(List<AiMessage> fetched) {
@@ -1458,27 +1217,6 @@ class ChatController
             previousMessage.hasNextImproveSuggestionsPayload,
       );
     }).toList();
-  }
-
-  static List<AiMessage> _attachSuggestionsToLastAi(
-    List<AiMessage> messages,
-    List<ImproveSuggestionItem> suggestions,
-    String? answerFallback,
-  ) {
-    if (messages.isEmpty) return messages;
-    final aiIndex = messages.lastIndexWhere((m) => !m.isUser);
-    if (aiIndex < 0) return messages;
-
-    final merged = List<AiMessage>.from(messages);
-    final current = merged[aiIndex];
-    merged[aiIndex] = current.copyWith(
-      content: answerFallback != null && answerFallback.trim().isNotEmpty
-          ? sanitizeAiChatContent(answerFallback)
-          : current.content,
-      improveSuggestions: suggestions,
-      hasNextImproveSuggestionsPayload: true,
-    );
-    return merged;
   }
 
   /// Gắn id server cho tin AI nhưng ưu tiên nội dung từ `/api/ai/query`.
@@ -1690,38 +1428,6 @@ class PinnedMessageEntry {
   final AiMessage message;
   final String conversationTitle;
 }
-
-/// Tin ghim hiển thị UI: gộp API + trạng thái local trong cuộc trò chuyện.
-final effectivePinnedMessagesProvider = Provider.autoDispose
-    .family<List<AiMessage>, String>((ref, conversationId) {
-      final chatPinned =
-          ref
-              .watch(chatControllerProvider(conversationId))
-              .valueOrNull
-              ?.where((m) => m.pinned && !m.isUser)
-              .toList() ??
-          [];
-      final apiPinned =
-          ref
-              .watch(pinnedMessagesControllerProvider(conversationId))
-              .valueOrNull ??
-          [];
-
-      final merged = <String, AiMessage>{for (final m in apiPinned) m.id: m};
-      for (final m in chatPinned) {
-        merged[m.id] = m;
-      }
-
-      final list = merged.values.toList();
-      list.sort((a, b) {
-        final ta =
-            a.pinnedAt ?? a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-        final tb =
-            b.pinnedAt ?? b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-        return tb.compareTo(ta);
-      });
-      return list;
-    });
 
 final chatControllerProvider =
     AutoDisposeAsyncNotifierProviderFamily<

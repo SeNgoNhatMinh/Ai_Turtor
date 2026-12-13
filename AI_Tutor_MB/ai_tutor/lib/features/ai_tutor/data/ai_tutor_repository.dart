@@ -517,26 +517,6 @@ class AiTutorRepository {
     );
   }
 
-  Future<List<String>> fetchSuggestedChapterTitles(String courseId) async {
-    final trimmed = courseId.trim();
-    if (trimmed.isEmpty) return const [];
-    try {
-      final response = await _spring.get<dynamic>(
-        '/api/v2/expert-training/chapters/suggested',
-        queryParameters: {'courseId': trimmed},
-        options: Options(extra: const {skipUnauthorizedRedirectExtra: true}),
-      );
-      final chapters = unwrapList(response.data, ['chapters']);
-      return chapters
-          .whereType<Map>()
-          .map((item) => (item['title'] ?? '').toString().trim())
-          .where((title) => title.isNotEmpty)
-          .toList();
-    } catch (_) {
-      return const [];
-    }
-  }
-
   Future<TutorSessionOpenResult> openTutorSession({
     required String studentId,
     required String courseId,
