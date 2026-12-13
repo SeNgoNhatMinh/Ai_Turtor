@@ -1,6 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import {
-  BadgeCheck,
   Building2,
   CalendarPlus,
   Hash,
@@ -136,7 +135,6 @@ export default function StudentProfilePage({ currentUser, switchTab, enrollment 
 
         <ProfileSection title="Tài khoản" span="side" columns={1}>
           <InfoTile icon={ShieldCheck} label="Vai trò" value={roleLabel} />
-          <InfoTile icon={BadgeCheck} label="Xác thực email" value={info.isEmailVerified ? 'Đã xác thực' : 'Chưa xác thực'} />
           <InfoTile icon={LogIn} label="Đăng nhập gần nhất" value={formatDate(info.lastLoginAt, true)} />
         </ProfileSection>
 
