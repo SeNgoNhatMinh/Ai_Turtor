@@ -23,7 +23,7 @@ public class StudentProfile {
     @Id
     private String id;
 
-    // Identity (student editable)
+    // Identity
     private String dateOfBirth;
     private String gender;
     private String ethnicity;
@@ -31,10 +31,10 @@ public class StudentProfile {
     private String nationality;
     private Boolean parentShareConsent;
 
-    // Admin only
+    // Set by the school
     private String campus;
 
-    // Academic (student editable)
+    // Academic
     private String major;
     private String specialization;
     private String cohort;
@@ -46,19 +46,19 @@ public class StudentProfile {
     private String enrollmentStatus;
     private String startTerm;
 
-    // Contact (student editable; email, phone, address and city stay on User)
+    // Contact (email, phone, address and city stay on User)
     private String secondaryEmail;
     private String homePhone;
     private String ward;
 
-    // ID card / passport (student editable)
+    // ID card / passport
     private String idNumber;
     private String idIssuedDate;
     private String idIssuedPlace;
     private String passportNumber;
     private String passportExpiry;
 
-    // Parent (student editable)
+    // Parent
     private String parentName;
     private String parentJob;
     private String parentWorkplace;
@@ -66,7 +66,7 @@ public class StudentProfile {
     private String parentEmail;
     private String parentAddress;
 
-    // Health insurance (student editable)
+    // Health insurance
     private String healthInsuranceCode;
     private String healthInsuranceHospital;
     private String healthInsuranceFrom;

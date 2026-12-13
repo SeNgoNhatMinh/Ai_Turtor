@@ -36,13 +36,15 @@ import {
   UserRound,
   Users,
 } from 'lucide-react';
+import { CITY_OPTIONS, ETHNICITY_OPTIONS, GENDER_OPTIONS, RELIGION_OPTIONS } from './studentProfileOptions';
 
 // edit: who may change a field.
 //   'account' → saved through the user profile API (name, phone, address, city)
 //   'student' → the student or an admin, via the student profile API
-//   'admin'   → admin only (set by the school)
+//   'admin'   → admin only; the student can read it
 //   missing   → read-only or derived
-// input: 'date' | 'gender' | 'yesNo' | 'email' | 'phone' | 'idNumber'; plain text when missing.
+// options: choices of a drop-down field.
+// input: 'date' | 'yesNo' | 'email' | 'phone' | 'idNumber'; plain text when missing.
 // sensitive: masked until the reader asks to see it.
 // notBefore: key of the date this one must not come before.
 export const STUDENT_PROFILE_SECTIONS = [
@@ -55,9 +57,9 @@ export const STUDENT_PROFILE_SECTIONS = [
       { key: 'middleName', label: 'Đệm', icon: Smile },
       { key: 'firstName', label: 'Tên', icon: UserRound },
       { key: 'dateOfBirth', label: 'Ngày sinh', icon: CalendarDays, edit: 'student', input: 'date' },
-      { key: 'gender', label: 'Giới tính', icon: Mars, edit: 'student', input: 'gender' },
-      { key: 'ethnicity', label: 'Dân tộc', icon: Users, edit: 'student' },
-      { key: 'religion', label: 'Tôn giáo', icon: Sparkles, edit: 'student' },
+      { key: 'gender', label: 'Giới tính', icon: Mars, edit: 'student', options: GENDER_OPTIONS },
+      { key: 'ethnicity', label: 'Dân tộc', icon: Users, edit: 'student', options: ETHNICITY_OPTIONS },
+      { key: 'religion', label: 'Tôn giáo', icon: Sparkles, edit: 'student', options: RELIGION_OPTIONS },
       { key: 'nationality', label: 'Quốc tịch', icon: Flag, edit: 'student' },
     ],
   },
@@ -71,7 +73,7 @@ export const STUDENT_PROFILE_SECTIONS = [
         key: 'parentShareConsent',
         label: 'Đồng ý chia sẻ thông tin với phụ huynh',
         icon: HeartHandshake,
-        edit: 'student',
+        edit: 'admin',
         input: 'yesNo',
       },
       { key: 'createdAt', label: 'Ngày tạo', icon: Clock, input: 'date' },
@@ -82,17 +84,17 @@ export const STUDENT_PROFILE_SECTIONS = [
     title: 'Học thuật',
     span: 'full',
     fields: [
-      { key: 'major', label: 'Ngành', icon: BookOpen, edit: 'student' },
-      { key: 'specialization', label: 'Chuyên ngành', icon: Bookmark, edit: 'student' },
-      { key: 'cohort', label: 'Khóa', icon: ChartColumn, edit: 'student' },
+      { key: 'major', label: 'Ngành', icon: BookOpen, edit: 'admin' },
+      { key: 'specialization', label: 'Chuyên ngành', icon: Bookmark, edit: 'admin' },
+      { key: 'cohort', label: 'Khóa', icon: ChartColumn, edit: 'admin' },
       { key: 'classNames', label: 'Lớp', icon: Users },
-      { key: 'programCode', label: 'Mã chương trình', icon: ListChecks, edit: 'student' },
-      { key: 'programDescription', label: 'Mô tả', icon: FileText, edit: 'student' },
-      { key: 'currentTerm', label: 'Kỳ hiện tại', icon: Clock, edit: 'student' },
-      { key: 'trainingSystem', label: 'Hệ đào tạo', icon: Landmark, edit: 'student' },
-      { key: 'academicStatus', label: 'Trạng thái', icon: Award, edit: 'student' },
-      { key: 'enrollmentStatus', label: 'Trạng thái vào/ra', icon: ArrowLeftRight, edit: 'student' },
-      { key: 'startTerm', label: 'Khởi tạo kỳ', icon: CalendarCheck, edit: 'student' },
+      { key: 'programCode', label: 'Mã chương trình', icon: ListChecks, edit: 'admin' },
+      { key: 'programDescription', label: 'Mô tả', icon: FileText, edit: 'admin' },
+      { key: 'currentTerm', label: 'Kỳ hiện tại', icon: Clock, edit: 'admin' },
+      { key: 'trainingSystem', label: 'Hệ đào tạo', icon: Landmark, edit: 'admin' },
+      { key: 'academicStatus', label: 'Trạng thái', icon: Award, edit: 'admin' },
+      { key: 'enrollmentStatus', label: 'Trạng thái vào/ra', icon: ArrowLeftRight, edit: 'admin' },
+      { key: 'startTerm', label: 'Khởi tạo kỳ', icon: CalendarCheck, edit: 'admin' },
     ],
   },
   {
@@ -100,11 +102,11 @@ export const STUDENT_PROFILE_SECTIONS = [
     span: 'half',
     fields: [
       { key: 'email', label: 'Email', icon: Mail },
-      { key: 'secondaryEmail', label: 'Email khác', icon: MailPlus, edit: 'student', input: 'email' },
+      { key: 'secondaryEmail', label: 'Email khác', icon: MailPlus, edit: 'admin', input: 'email' },
       { key: 'phone', label: 'Số điện thoại', icon: Smartphone, edit: 'account', input: 'phone' },
-      { key: 'homePhone', label: 'Điện thoại nhà', icon: Phone, edit: 'student', input: 'phone' },
-      { key: 'address', label: 'Địa chỉ', icon: MapPin, edit: 'account' },
-      { key: 'city', label: 'Tỉnh/TP', icon: Building, edit: 'account' },
+      { key: 'homePhone', label: 'Điện thoại nhà', icon: Phone, edit: 'admin', input: 'phone' },
+      { key: 'address', label: 'Địa chỉ theo sổ hộ khẩu', icon: MapPin, edit: 'account' },
+      { key: 'city', label: 'Tỉnh/TP', icon: Building, edit: 'account', options: CITY_OPTIONS },
       { key: 'ward', label: 'Phường/Xã', icon: House, edit: 'student' },
     ],
   },
@@ -115,20 +117,20 @@ export const STUDENT_PROFILE_SECTIONS = [
       { key: 'idNumber', label: 'CMND/CCCD', icon: CreditCard, edit: 'student', input: 'idNumber', sensitive: true },
       { key: 'idIssuedDate', label: 'Ngày cấp', icon: CalendarDays, edit: 'student', input: 'date' },
       { key: 'idIssuedPlace', label: 'Nơi cấp', icon: Map, edit: 'student' },
-      { key: 'passportNumber', label: 'Hộ chiếu', icon: FileBadge, edit: 'student' },
-      { key: 'passportExpiry', label: 'Hết hạn HC', icon: CalendarX, edit: 'student', input: 'date' },
+      { key: 'passportNumber', label: 'Hộ chiếu', icon: FileBadge, edit: 'admin' },
+      { key: 'passportExpiry', label: 'Hết hạn HC', icon: CalendarX, edit: 'admin', input: 'date' },
     ],
   },
   {
     title: 'Phụ huynh',
     span: 'half',
     fields: [
-      { key: 'parentName', label: 'Họ tên PH', icon: Users, edit: 'student' },
-      { key: 'parentJob', label: 'Nghề', icon: Briefcase, edit: 'student' },
-      { key: 'parentWorkplace', label: 'Nơi làm việc', icon: Building2, edit: 'student' },
-      { key: 'parentPhone', label: 'Điện thoại PH', icon: Phone, edit: 'student', input: 'phone' },
-      { key: 'parentEmail', label: 'Email PH', icon: Mail, edit: 'student', input: 'email' },
-      { key: 'parentAddress', label: 'Địa chỉ PH', icon: House, edit: 'student' },
+      { key: 'parentName', label: 'Họ tên PH', icon: Users, edit: 'admin' },
+      { key: 'parentJob', label: 'Nghề', icon: Briefcase, edit: 'admin' },
+      { key: 'parentWorkplace', label: 'Nơi làm việc', icon: Building2, edit: 'admin' },
+      { key: 'parentPhone', label: 'Điện thoại PH', icon: Phone, edit: 'admin', input: 'phone' },
+      { key: 'parentEmail', label: 'Email PH', icon: Mail, edit: 'admin', input: 'email' },
+      { key: 'parentAddress', label: 'Địa chỉ PH', icon: House, edit: 'admin' },
     ],
   },
   {
@@ -150,5 +152,3 @@ export const STUDENT_PROFILE_SECTIONS = [
     ],
   },
 ];
-
-export const GENDER_OPTIONS = ['Nam', 'Nữ', 'Khác'].map((value) => ({ value, label: value }));

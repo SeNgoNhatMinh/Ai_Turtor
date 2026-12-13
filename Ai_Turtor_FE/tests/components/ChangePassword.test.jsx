@@ -30,7 +30,7 @@ function submit() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <ProfileModal isOpen onClose={() => {}} userId="u1" initialTab="security" />
+      <ProfileModal isOpen onClose={() => {}} userId="u1" securityOnly />
     </QueryClientProvider>,
   );
   const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });

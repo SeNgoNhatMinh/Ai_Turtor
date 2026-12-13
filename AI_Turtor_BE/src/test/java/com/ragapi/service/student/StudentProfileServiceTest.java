@@ -11,6 +11,7 @@ import org.springframework.security.access.AccessDeniedException;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -59,37 +60,32 @@ class StudentProfileServiceTest {
                 .build()));
         UpdateStudentProfileRequest request = new UpdateStudentProfileRequest();
         request.setDateOfBirth("2003-05-20");
-        request.setParentName("  Nguyen Van A  ");
+        request.setWard("  Phường Long Khánh  ");
         request.setReligion("");
-        request.setParentShareConsent(true);
 
         Map<String, Object> response = service.updateProfile("student-1", request, false);
 
         assertEquals("2003-05-20", response.get("dateOfBirth"));
-        assertEquals("Nguyen Van A", response.get("parentName"));
+        assertEquals("Phường Long Khánh", response.get("ward"));
         assertNull(response.get("religion"));
-        assertEquals(true, response.get("parentShareConsent"));
     }
 
     @Test
-    void studentUpdatesAcademicFields() {
-        when(profileRepository.findById("student-1")).thenReturn(Optional.empty());
-        UpdateStudentProfileRequest request = new UpdateStudentProfileRequest();
-        request.setMajor("Software Engineering");
-        request.setCurrentTerm("7");
+    void studentCannotUpdateSchoolManagedFields() {
+        Map<String, Consumer<UpdateStudentProfileRequest>> changes = Map.of(
+                "major", request -> request.setMajor("Software Engineering"),
+                "currentTerm", request -> request.setCurrentTerm("7"),
+                "campus", request -> request.setCampus("HCM"),
+                "parentName", request -> request.setParentName("Nguyen Van A"),
+                "passportNumber", request -> request.setPassportNumber("B1234567"),
+                "secondaryEmail", request -> request.setSecondaryEmail("a@example.com"),
+                "parentShareConsent", request -> request.setParentShareConsent(true));
 
-        Map<String, Object> response = service.updateProfile("student-1", request, false);
-
-        assertEquals("Software Engineering", response.get("major"));
-        assertEquals("7", response.get("currentTerm"));
-    }
-
-    @Test
-    void studentCannotUpdateCampus() {
-        UpdateStudentProfileRequest request = new UpdateStudentProfileRequest();
-        request.setCampus("HCM");
-
-        assertThrows(AccessDeniedException.class, () -> service.updateProfile("student-1", request, false));
+        changes.forEach((field, change) -> {
+            UpdateStudentProfileRequest request = new UpdateStudentProfileRequest();
+            change.accept(request);
+            assertThrows(AccessDeniedException.class, () -> service.updateProfile("student-1", request, false), field);
+        });
         verify(profileRepository, never()).save(any());
     }
 
@@ -117,7 +113,7 @@ class StudentProfileServiceTest {
         when(profileRepository.findById("student-1")).thenReturn(Optional.empty());
 
         assertThrows(IllegalArgumentException.class, () -> service.updateProfile("student-1", badDate, false));
-        assertThrows(IllegalArgumentException.class, () -> service.updateProfile("student-1", badEmail, false));
+        assertThrows(IllegalArgumentException.class, () -> service.updateProfile("student-1", badEmail, true));
     }
 
     @Test
@@ -136,7 +132,7 @@ class StudentProfileServiceTest {
         for (String phone : new String[]{"abc", "12345", "090123456x"}) {
             UpdateStudentProfileRequest bad = new UpdateStudentProfileRequest();
             bad.setParentPhone(phone);
-            assertThrows(IllegalArgumentException.class, () -> service.updateProfile("student-1", bad, false));
+            assertThrows(IllegalArgumentException.class, () -> service.updateProfile("student-1", bad, true));
         }
         for (String id : new String[]{"abcdefghi", "1234567890", "01234567890123"}) {
             UpdateStudentProfileRequest bad = new UpdateStudentProfileRequest();
@@ -149,7 +145,7 @@ class StudentProfileServiceTest {
         good.setParentPhone("0901 234.567");
         good.setHomePhone("+84 28 3822 1234");
         good.setIdNumber("012 345 678 901");
-        Map<String, Object> saved = service.updateProfile("student-1", good, false);
+        Map<String, Object> saved = service.updateProfile("student-1", good, true);
 
         assertEquals("0901234567", saved.get("parentPhone"));
         assertEquals("+842838221234", saved.get("homePhone"));

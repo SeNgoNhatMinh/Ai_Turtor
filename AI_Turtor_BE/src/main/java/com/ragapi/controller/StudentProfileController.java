@@ -44,7 +44,7 @@ public class StudentProfileController {
     }
 
     @PutMapping
-    @Operation(summary = "Update the extended profile; the campus requires an admin")
+    @Operation(summary = "Update the extended profile; a student may change only their own personal fields")
     public ResponseEntity<?> updateProfile(
             @PathVariable String userId,
             @RequestBody UpdateStudentProfileRequest request,

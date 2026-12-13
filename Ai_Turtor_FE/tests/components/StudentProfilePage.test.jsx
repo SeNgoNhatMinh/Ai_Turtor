@@ -57,17 +57,18 @@ beforeEach(() => {
 describe('StudentProfilePage', () => {
   it('counts the filled fields and names the missing ones', async () => {
     renderPage();
-    // Filled: phone, idNumber and cohort.
-    expect(await screen.findByText('Đã điền 3/36 ô')).toBeInTheDocument();
-    expect(screen.getByText(/còn thiếu 4 ô: Ngày cấp, Nơi cấp, Hộ chiếu, Hết hạn HC/)).toBeInTheDocument();
+    // Filled: phone and idNumber.
+    expect(await screen.findByText('Đã điền 2/16 ô')).toBeInTheDocument();
+    expect(screen.getByText(/còn thiếu 2 ô: Ngày cấp, Nơi cấp/)).toBeInTheDocument();
     expect(screen.getByText('K16', { selector: '.student-profile-chip' })).toBeInTheDocument();
   });
 
-  it('treats blanks as missing and leaves the campus out', () => {
+  it('treats blanks as missing and leaves school-managed fields out', () => {
     const completion = getProfileCompletion({ gender: 'Nam', religion: '  ', major: 'SE', campus: 'HCM' });
-    expect(completion.filled).toBe(2);
+    expect(completion.filled).toBe(1);
     const missingLabels = completion.missing.flatMap((section) => section.labels);
-    expect(missingLabels).toContain('Chuyên ngành');
+    expect(missingLabels).toContain('Tôn giáo');
+    expect(missingLabels).not.toContain('Chuyên ngành');
     expect(missingLabels).not.toContain('Cơ sở');
   });
 
@@ -91,7 +92,7 @@ describe('StudentProfilePage', () => {
 
   it('refuses bad phone, ID number and insurance dates', async () => {
     await openForm();
-    type('Điện thoại PH', 'abc');
+    type('Số điện thoại', 'abc');
     type('CMND/CCCD', '12345');
     type('Hiệu lực từ', '2026-06-01');
     type('Hết hiệu lực', '2026-05-31');
@@ -104,15 +105,33 @@ describe('StudentProfilePage', () => {
     expect(profileApi.update).not.toHaveBeenCalled();
   });
 
-  it('lets the student fill the academic fields but not the campus', async () => {
+  it('offers the student only their personal fields and sends nothing else', async () => {
     await openForm();
-    type('Ngành', 'SE');
-    type('Kỳ hiện tại', '7');
-    expect(screen.queryByLabelText('Cơ sở')).not.toBeInTheDocument();
+    expect(screen.getByText('MSSV:', { exact: false })).toHaveTextContent('Họ tên: Nguyễn Văn An');
+    const labels = [...document.querySelectorAll('.student-profile-form label')].map((label) => label.textContent);
+    expect(labels).toEqual([
+      'Ngày sinh', 'Giới tính', 'Dân tộc', 'Tôn giáo', 'Quốc tịch',
+      'Số điện thoại', 'Địa chỉ theo sổ hộ khẩu', 'Tỉnh/TP', 'Phường/Xã',
+      'CMND/CCCD', 'Ngày cấp', 'Nơi cấp',
+      'Mã BHYT', 'Cơ sở khám chữa bệnh', 'Hiệu lực từ', 'Hết hiệu lực',
+    ]);
+    type('Phường/Xã', 'Phường Long Khánh');
     save();
 
-    await waitFor(() => expect(studentProfileApi.update).toHaveBeenCalledWith('u1', expect.objectContaining({ major: 'SE', currentTerm: '7', cohort: 'K16' })));
-    expect(studentProfileApi.update.mock.calls[0][1]).not.toHaveProperty('campus');
+    await waitFor(() => expect(studentProfileApi.update).toHaveBeenCalled());
+    const details = studentProfileApi.update.mock.calls[0][1];
+    expect(details.ward).toBe('Phường Long Khánh');
+    // The server rejects the whole request when a student sends an admin field.
+    ['major', 'cohort', 'campus', 'parentName', 'passportNumber', 'secondaryEmail', 'parentShareConsent']
+      .forEach((key) => expect(details).not.toHaveProperty(key));
+    expect(Object.keys(profileApi.update.mock.calls[0][1]).sort()).toEqual(['address', 'city', 'phone']);
+  });
+
+  it('opens only the password form from the change password button', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: /Đổi mật khẩu/ }));
+    expect(await screen.findByLabelText('Mật khẩu hiện tại')).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Hồ sơ/ })).not.toBeInTheDocument();
   });
 
   it('saves phone and ID numbers without separators', async () => {

@@ -24,18 +24,20 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class StudentProfileService {
 
+    // What a student may change. Phone, address and city are saved on the account.
     static final List<String> STUDENT_FIELDS = List.of(
-            "dateOfBirth", "gender", "ethnicity", "religion", "nationality", "parentShareConsent",
-            "major", "specialization", "cohort", "programCode", "programDescription",
-            "currentTerm", "trainingSystem", "academicStatus", "enrollmentStatus", "startTerm",
-            "secondaryEmail", "homePhone", "ward",
-            "idNumber", "idIssuedDate", "idIssuedPlace", "passportNumber", "passportExpiry",
-            "parentName", "parentJob", "parentWorkplace", "parentPhone", "parentEmail", "parentAddress",
+            "dateOfBirth", "gender", "ethnicity", "religion", "nationality", "ward",
+            "idNumber", "idIssuedDate", "idIssuedPlace",
             "healthInsuranceCode", "healthInsuranceHospital", "healthInsuranceFrom", "healthInsuranceTo"
     );
 
-    // Set by the school: only an admin may change it.
-    static final List<String> ADMIN_FIELDS = List.of("campus");
+    static final List<String> ADMIN_FIELDS = List.of(
+            "campus", "parentShareConsent", "secondaryEmail", "homePhone",
+            "major", "specialization", "cohort", "programCode", "programDescription",
+            "currentTerm", "trainingSystem", "academicStatus", "enrollmentStatus", "startTerm",
+            "passportNumber", "passportExpiry",
+            "parentName", "parentJob", "parentWorkplace", "parentPhone", "parentEmail", "parentAddress"
+    );
 
     private static final Set<String> DATE_FIELDS = Set.of(
             "dateOfBirth", "idIssuedDate", "passportExpiry", "healthInsuranceFrom", "healthInsuranceTo"

@@ -175,7 +175,7 @@ export default function StudentProfilePage({ currentUser, switchTab, enrollment 
           <StudentProfileEditModal isOpen onClose={() => setOpenModal('')} userId={userId} />
         )}
         {openModal === 'security' && (
-          <ProfileModal isOpen onClose={() => setOpenModal('')} userId={userId} initialTab="security" />
+          <ProfileModal isOpen onClose={() => setOpenModal('')} userId={userId} securityOnly />
         )}
       </Suspense>
     </main>

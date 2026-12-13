@@ -4,21 +4,21 @@ import { User, Lock } from 'lucide-react';
 import { useProfile } from '../../hooks/useProfile';
 import AppTabs from './AppTabs';
 
-export default function ProfileModal({ isOpen, onClose, userId, onProfileUpdated, initialTab = 'profile' }) {
-  const [activeTab, setActiveTab] = useState(initialTab);
+export default function ProfileModal({ isOpen, onClose, userId, onProfileUpdated, securityOnly = false }) {
+  const [activeTab, setActiveTab] = useState('profile');
   const [profileForm] = Form.useForm();
   const [passwordForm] = Form.useForm();
   
   const { profile, updateProfile, changePassword } = useProfile(userId);
 
   useEffect(() => {
-    if (profile && isOpen) {
+    if (profile && isOpen && !securityOnly) {
       profileForm.setFieldsValue({
         fullName: profile.fullName || '',
         email: profile.email || '',
       });
     }
-  }, [profile, isOpen, profileForm]);
+  }, [profile, isOpen, profileForm, securityOnly]);
 
   const handleUpdateProfile = async (values) => {
     const updated = await updateProfile.mutateAsync(values);
@@ -37,15 +37,67 @@ export default function ProfileModal({ isOpen, onClose, userId, onProfileUpdated
     }
   };
 
+  const passwordPanel = (
+    <Form
+      form={passwordForm}
+      layout="vertical"
+      onFinish={handleChangePassword}
+      style={{ marginTop: 16 }}
+    >
+      <Form.Item
+        name="oldPassword"
+        label="Mật khẩu hiện tại"
+        rules={[{ required: true, message: 'Hãy nhập mật khẩu hiện tại.' }]}
+      >
+        <Input.Password placeholder="••••••••" />
+      </Form.Item>
+      <Form.Item
+        name="newPassword"
+        label="Mật khẩu mới"
+        rules={[
+          { required: true, message: 'Hãy nhập mật khẩu mới.' },
+          { min: 6, message: 'Mật khẩu phải có ít nhất 6 ký tự.' },
+          { max: 128, message: 'Mật khẩu tối đa 128 ký tự.' },
+        ]}
+      >
+        <Input.Password placeholder="••••••••" maxLength={128} />
+      </Form.Item>
+      <Form.Item
+        name="confirmPassword"
+        label="Xác nhận mật khẩu mới"
+        dependencies={['newPassword']}
+        rules={[
+          { required: true, message: 'Hãy xác nhận mật khẩu mới.' },
+          ({ getFieldValue }) => ({
+            validator(_, value) {
+              if (!value || getFieldValue('newPassword') === value) {
+                return Promise.resolve();
+              }
+              return Promise.reject(new Error('Mật khẩu xác nhận không khớp.'));
+            },
+          }),
+        ]}
+      >
+        <Input.Password placeholder="••••••••" />
+      </Form.Item>
+      <Form.Item>
+        <Button type="primary" htmlType="submit" loading={changePassword.isPending}>
+          Đổi mật khẩu
+        </Button>
+      </Form.Item>
+    </Form>
+  );
+
   return (
     <Modal
-      title="Hồ sơ & bảo mật"
+      title={securityOnly ? 'Đổi mật khẩu' : 'Hồ sơ & bảo mật'}
       open={isOpen}
       onCancel={onClose}
       footer={null}
       destroyOnHidden
       width={500}
     >
+      {securityOnly ? passwordPanel : (
       <AppTabs
         activeKey={activeTab}
         onChange={setActiveTab}
@@ -102,59 +154,11 @@ export default function ProfileModal({ isOpen, onClose, userId, onProfileUpdated
                 Bảo mật
               </span>
             ),
-            children: (
-              <Form
-                form={passwordForm}
-                layout="vertical"
-                onFinish={handleChangePassword}
-                style={{ marginTop: 16 }}
-              >
-                <Form.Item
-                  name="oldPassword"
-                  label="Mật khẩu hiện tại"
-                  rules={[{ required: true, message: 'Hãy nhập mật khẩu hiện tại.' }]}
-                >
-                  <Input.Password placeholder="••••••••" />
-                </Form.Item>
-                <Form.Item
-                  name="newPassword"
-                  label="Mật khẩu mới"
-                  rules={[
-                    { required: true, message: 'Hãy nhập mật khẩu mới.' },
-                    { min: 6, message: 'Mật khẩu phải có ít nhất 6 ký tự.' },
-                    { max: 128, message: 'Mật khẩu tối đa 128 ký tự.' },
-                  ]}
-                >
-                  <Input.Password placeholder="••••••••" maxLength={128} />
-                </Form.Item>
-                <Form.Item
-                  name="confirmPassword"
-                  label="Xác nhận mật khẩu mới"
-                  dependencies={['newPassword']}
-                  rules={[
-                    { required: true, message: 'Hãy xác nhận mật khẩu mới.' },
-                    ({ getFieldValue }) => ({
-                      validator(_, value) {
-                        if (!value || getFieldValue('newPassword') === value) {
-                          return Promise.resolve();
-                        }
-                        return Promise.reject(new Error('Mật khẩu xác nhận không khớp.'));
-                      },
-                    }),
-                  ]}
-                >
-                  <Input.Password placeholder="••••••••" />
-                </Form.Item>
-                <Form.Item>
-                  <Button type="primary" htmlType="submit" loading={changePassword.isPending}>
-                    Đổi mật khẩu
-                  </Button>
-                </Form.Item>
-              </Form>
-            )
+            children: passwordPanel,
           }
         ]}
       />
+      )}
     </Modal>
   );
 }

@@ -2,18 +2,24 @@ import { useEffect, useMemo } from 'react';
 import { Alert, Button, Form, Input, Modal, Select, Switch } from 'antd';
 import { useProfile } from '../../../hooks/useProfile';
 import { getUserFacingError } from '../../../services/apiClient';
-import { GENDER_OPTIONS, STUDENT_PROFILE_SECTIONS } from './studentProfileFields';
+import { STUDENT_PROFILE_SECTIONS } from './studentProfileFields';
 import { getFieldRules, isSeparatedNumber, stripSeparators } from './studentProfileRules';
 import { useStudentProfileDetails } from './useStudentProfileDetails';
 import './StudentProfileEditModal.css';
 
-const ACCOUNT_KEYS = ['fullName', 'phone', 'address', 'city'];
-
 // Form.Item injects value/checked and onChange; they must reach the real control.
 function FieldInput({ field, ...controlProps }) {
   if (field.input === 'date') return <Input type="date" {...controlProps} />;
-  if (field.input === 'gender') {
-    return <Select allowClear options={GENDER_OPTIONS} placeholder="Chọn giới tính" {...controlProps} />;
+  if (field.options) {
+    return (
+      <Select
+        allowClear
+        showSearch
+        options={field.options}
+        placeholder={`Chọn ${field.label.toLowerCase()}`}
+        {...controlProps}
+      />
+    );
   }
   if (field.input === 'yesNo') return <Switch checkedChildren="Có" unCheckedChildren="Không" {...controlProps} />;
   if (field.input === 'phone') return <Input allowClear inputMode="tel" maxLength={20} {...controlProps} />;
@@ -21,7 +27,7 @@ function FieldInput({ field, ...controlProps }) {
   return <Input allowClear maxLength={300} {...controlProps} />;
 }
 
-// The student edits every section here; only an admin also sets the campus.
+// The student edits only their personal fields; an admin edits every field.
 export default function StudentProfileEditModal({ isOpen, onClose, userId, isAdmin = false }) {
   const [form] = Form.useForm();
   const { profile, error: profileError } = useProfile(userId);
@@ -44,14 +50,13 @@ export default function StudentProfileEditModal({ isOpen, onClose, userId, isAdm
 
   const handleSubmit = async (values) => {
     if (!isReady) return;
-    const accountPayload = Object.fromEntries(ACCOUNT_KEYS.map((key) => [key, values[key] ?? '']));
-    accountPayload.phone = stripSeparators(accountPayload.phone);
+    const accountPayload = isAdmin ? { fullName: values.fullName } : {};
     const detailsPayload = {};
     sections.forEach((section) => section.fields.forEach((field) => {
-      if (field.edit === 'account') return;
+      const payload = field.edit === 'account' ? accountPayload : detailsPayload;
       const value = values[field.key] ?? '';
-      if (field.input === 'yesNo') detailsPayload[field.key] = Boolean(value);
-      else detailsPayload[field.key] = isSeparatedNumber(field) ? stripSeparators(value) : value;
+      if (field.input === 'yesNo') payload[field.key] = Boolean(value);
+      else payload[field.key] = isSeparatedNumber(field) ? stripSeparators(value) : value;
     }));
     await save.mutateAsync({ accountPayload, detailsPayload });
     onClose?.();
@@ -70,15 +75,23 @@ export default function StudentProfileEditModal({ isOpen, onClose, userId, isAdm
         <Alert type="error" showIcon title={getUserFacingError(loadError, 'Không tải được hồ sơ nên chưa thể sửa.')} />
       )}
       <Form form={form} layout="vertical" onFinish={handleSubmit} scrollToFirstError className="student-profile-form">
-        <h3>Thông tin cơ bản</h3>
-        <div className="student-profile-form-grid">
-          <Form.Item name="fullName" label="Họ và tên" rules={[{ required: true, whitespace: true, message: 'Nhập họ và tên' }]}>
-            <Input maxLength={120} />
-          </Form.Item>
-          <Form.Item label="Email">
-            <Input disabled value={profile?.email} />
-          </Form.Item>
-        </div>
+        {isAdmin ? (
+          <>
+            <h3>Thông tin cơ bản</h3>
+            <div className="student-profile-form-grid">
+              <Form.Item name="fullName" label="Họ và tên" rules={[{ required: true, whitespace: true, message: 'Nhập họ và tên' }]}>
+                <Input maxLength={120} />
+              </Form.Item>
+              <Form.Item label="Email">
+                <Input disabled value={profile?.email} />
+              </Form.Item>
+            </div>
+          </>
+        ) : (
+          <p className="student-profile-form-identity">
+            MSSV: <strong>{details?.studentCode || '-'}</strong> | Họ tên: <strong>{profile?.fullName || '-'}</strong>
+          </p>
+        )}
         {sections.map((section) => (
           <div key={section.title}>
             <h3>{section.title}</h3>
@@ -99,7 +112,7 @@ export default function StudentProfileEditModal({ isOpen, onClose, userId, isAdm
           </div>
         ))}
         {!isAdmin && (
-          <p className="student-profile-form-note">Cơ sở do quản trị viên cập nhật. Lớp lấy từ danh sách ghi danh.</p>
+          <p className="student-profile-form-note">Họ tên, thông tin học thuật, hộ chiếu, phụ huynh và các thông tin khác do quản trị viên cập nhật.</p>
         )}
         <div className="student-profile-form-actions">
           <Button onClick={onClose}>Hủy</Button>

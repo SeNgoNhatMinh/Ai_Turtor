@@ -41,14 +41,13 @@ export function getFieldRules(field) {
 const isBlank = (value) => value === undefined || value === null || String(value).trim() === '';
 
 /**
- * How much of the profile the student has filled. Only fields the student may edit are counted;
- * the yes/no consent is left out because "Không" is also an answer.
+ * How much of the profile the student has filled. Only fields the student may edit are counted.
  */
 export function getProfileCompletion(info) {
   const sections = STUDENT_PROFILE_SECTIONS
     .map((section) => ({
       title: section.title,
-      fields: section.fields.filter((field) => ['student', 'account'].includes(field.edit) && field.input !== 'yesNo'),
+      fields: section.fields.filter((field) => ['student', 'account'].includes(field.edit)),
     }))
     .filter((section) => section.fields.length > 0);
   const total = sections.reduce((sum, section) => sum + section.fields.length, 0);

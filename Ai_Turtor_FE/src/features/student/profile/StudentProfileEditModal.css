@@ -22,6 +22,10 @@
   margin-bottom: 12px;
 }
 
+.student-profile-form-identity {
+  margin: 4px 0 14px;
+}
+
 .student-profile-form-note {
   margin: 8px 0 0;
   color: #6b7a90;
