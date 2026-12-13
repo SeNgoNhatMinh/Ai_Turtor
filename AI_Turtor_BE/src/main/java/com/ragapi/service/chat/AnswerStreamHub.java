@@ -15,7 +15,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Live preview of the answer the LLM is writing, keyed by the chat trace id.
+ * Live preview of the answer the LLM is writing, keyed by the chat trace id. A planned turn
+ * (the turn pipeline) never shows its draft: subscribers get {@code progress} events while it is
+ * written and checked, then the checked answer as one {@code snapshot} and {@code done}.
  *
  * The student's browser subscribes when it sends a question; the provider chain
  * pushes tokens here while it generates. The n8n response is still the answer of
@@ -52,6 +54,8 @@ public class AnswerStreamHub {
         synchronized (stream) {
             stream.touched = Instant.now();
             if (!send(emitter, "snapshot", Map.of("text", stream.visible))) return emitter;
+            if (stream.stage != null && !stream.finished
+                    && !send(emitter, "progress", Map.of("stage", stream.stage))) return emitter;
             if (stream.finished) {
                 send(emitter, "done", Map.of());
                 emitter.complete();
@@ -69,6 +73,8 @@ public class AnswerStreamHub {
         Stream stream = streams.computeIfAbsent(key, ignored -> new Stream(ownerId.trim()));
         if (!stream.owner.equals(ownerId.trim())) return;
         synchronized (stream) {
+            // A planned turn shows only its checked answer: a provider attempt changes nothing on screen.
+            if (stream.draftsHeld) return;
             boolean restart = stream.attempts > 0;
             stream.attempts++;
             stream.producing = true;
@@ -92,6 +98,7 @@ public class AnswerStreamHub {
         Stream stream = streams.get(key);
         if (stream == null || ownerId == null || !stream.owner.equals(ownerId.trim())) return;
         synchronized (stream) {
+            if (stream.draftsHeld) return;
             stream.producing = false;
             stream.raw.setLength(0);
             stream.touched = Instant.now();
@@ -108,7 +115,7 @@ public class AnswerStreamHub {
         Stream stream = streams.get(key);
         if (stream == null) return;
         synchronized (stream) {
-            if (!stream.producing || stream.raw.length() >= MAX_CHARS) return;
+            if (!stream.producing || stream.draftsHeld || stream.raw.length() >= MAX_CHARS) return;
             stream.raw.append(token);
             stream.touched = Instant.now();
             String next = visibleText(stream.raw);
@@ -121,6 +128,56 @@ public class AnswerStreamHub {
                 broadcast(stream, "snapshot", Map.of("text", next));
             }
         }
+    }
+
+    /**
+     * A planned turn shows the student only an answer that passed its check: from now on, tokens the
+     * provider layer pushes for this trace are ignored, and a provider restart clears or announces nothing.
+     */
+    public void holdDrafts(String traceId, String ownerId) {
+        String key = safeKey(traceId);
+        if (key == null || ownerId == null || ownerId.isBlank()) return;
+        if (streams.size() >= MAX_STREAMS && !streams.containsKey(key)) evict(Instant.now());
+        Stream stream = streams.computeIfAbsent(key, ignored -> new Stream(ownerId.trim()));
+        if (!stream.owner.equals(ownerId.trim())) return;
+        synchronized (stream) {
+            stream.draftsHeld = true;
+            stream.producing = false;
+            stream.raw.setLength(0);
+            stream.touched = Instant.now();
+        }
+    }
+
+    /** Tells subscribers which step the turn is on (event {@code progress}); the text they see is unchanged. */
+    public void progress(String traceId, String stage) {
+        String key = safeKey(traceId);
+        if (key == null || stage == null || stage.isBlank()) return;
+        Stream stream = streams.get(key);
+        if (stream == null) return;
+        synchronized (stream) {
+            if (stream.finished) return;
+            stream.stage = stage;
+            stream.touched = Instant.now();
+            broadcast(stream, "progress", Map.of("stage", stage));
+        }
+    }
+
+    /** Shows the checked answer as one {@code snapshot}, then ends the stream with {@code done}. */
+    public void publishVerified(String traceId, String ownerId, String text) {
+        String key = safeKey(traceId);
+        if (key == null || ownerId == null) return;
+        Stream stream = streams.get(key);
+        if (stream == null || !stream.owner.equals(ownerId.trim())) return;
+        synchronized (stream) {
+            if (stream.finished) return;
+            String visible = text == null ? "" : text.length() > MAX_CHARS ? text.substring(0, MAX_CHARS) : text;
+            stream.producing = false;
+            stream.raw.setLength(0);
+            stream.visible = visible;
+            stream.touched = Instant.now();
+            broadcast(stream, "snapshot", Map.of("text", visible));
+        }
+        complete(traceId);
     }
 
     /** The request that owned this trace is over: close every subscriber. */
@@ -232,6 +289,10 @@ public class AnswerStreamHub {
         private volatile String visible = "";
         private volatile boolean producing;
         private volatile boolean finished;
+        /** Set for a planned turn: only its checked answer is shown. */
+        private volatile boolean draftsHeld;
+        /** The planned turn's current step, sent to a subscriber that joins late. */
+        private volatile String stage;
         private int attempts;
         private volatile Instant touched = Instant.now();
 
