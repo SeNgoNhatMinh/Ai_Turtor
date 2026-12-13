@@ -52,5 +52,22 @@ public class AiMessage {
     /** Student-facing reason: still being tried, or proven for this student. */
     private String teachingStrategyReason;
     private Boolean teachingStrategyExploring;
+    /*
+     * Planned turn pipeline (absent on messages from the previous path). The four strategy states
+     * are kept apart: the student-facing fields above are set only when the strategy was selected,
+     * reached the prompt and the answer was delivered.
+     */
+    /** The turn (AI trace) id that wrote this answer. */
+    private String turnId;
+    /** {@link com.ragapi.harness.turn.TutorAction} name of that turn. */
+    private String turnAction;
+    /** Strategy code chosen for the turn, even when it was not shown. */
+    private String teachingStrategySelected;
+    /** The strategy directive was in the prompt the answering provider received. */
+    private Boolean teachingStrategyDirectiveIncluded;
+    /** The student received a usable answer. */
+    private Boolean teachingStrategyDelivered;
+    /** The answer shows the strategy's structure; null when no detector exists for it. */
+    private Boolean teachingStrategyAdherence;
     private LocalDateTime createdAt;
 }

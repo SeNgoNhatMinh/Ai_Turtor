@@ -637,8 +637,17 @@ public class AiConversationService {
         this.strategyExperiments = strategyExperiments;
     }
 
+    /** Optional: the planned turn pipeline's learner state, told about each graded answer. */
+    private com.ragapi.harness.turn.LearnerTurnStateService learnerTurnStates;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setLearnerTurnStates(com.ragapi.harness.turn.LearnerTurnStateService learnerTurnStates) {
+        this.learnerTurnStates = learnerTurnStates;
+    }
+
     private ConversationUnderstanding understanding() {
-        return new ConversationUnderstanding(this, messageRepository, adaptiveLearningReviewService, strategyExperiments);
+        return new ConversationUnderstanding(
+                this, messageRepository, adaptiveLearningReviewService, strategyExperiments, learnerTurnStates);
     }
 
     public AiMessageInfo unpinMessage(String conversationId, String messageId, String userId) {

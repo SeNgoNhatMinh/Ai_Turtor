@@ -236,6 +236,18 @@ public class StrategyExperimentService {
         markUsed(studentId.trim(), courseId.trim(), TeachingStrategyCatalog.fromCode(strategyCode).get().code());
     }
 
+    /**
+     * Counts a planned turn's answer for its strategy only when the strategy was selected, its
+     * directive reached the prompt and the answer was delivered: a strategy cut from the prompt
+     * never wrote the answer, so it gets no use and no later check credit.
+     */
+    public void recordUse(String studentId, String courseId, com.ragapi.harness.turn.StrategyTrace trace) {
+        if (trace == null || !trace.showToStudent()) {
+            return;
+        }
+        recordUse(studentId, courseId, trace.strategyCode());
+    }
+
     private void markUsed(String studentId, String courseId, String strategyCode) {
         try {
             LocalDateTime now = LocalDateTime.now();
