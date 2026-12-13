@@ -170,6 +170,35 @@ public class CourseAnswerService implements CourseAnswerGateway {
                 .build());
     }
 
+    @Override
+    public CourseRagAnswer askPlannedTurn(
+            String question,
+            String courseId,
+            String classId,
+            String pedagogicalContext,
+            String learnerMemoryContext,
+            String teachingMode,
+            String retrievalHint,
+            com.ragapi.harness.behavior.plan.TeachingPlan teachingPlan,
+            com.ragapi.harness.turn.TurnPlan turnPlan
+    ) throws IOException {
+        boolean shared = turnPlan != null && turnPlan.shareable();
+        return pipelineService.answer(CourseAnswerRequest.builder()
+                .question(question)
+                .courseId(courseId)
+                .classId(classId)
+                // A shareable answer is reused by classmates: it must not be written from this learner's notes.
+                .pedagogicalContext(shared ? null : pedagogicalContext)
+                .learnerMemoryContext(shared ? null : learnerMemoryContext)
+                .teachingMode(teachingMode)
+                .retrievalHint(retrievalHint)
+                .teachingPlan(shared ? null : teachingPlan)
+                .teachingStrategyCode(turnPlan == null ? null : turnPlan.strategyCode())
+                .teachingStrategyInstruction(turnPlan == null ? null : turnPlan.strategyInstruction())
+                .turnPlan(turnPlan)
+                .build());
+    }
+
     public CourseRagAnswer retrieveLearningPath(
             String question,
             String courseId,

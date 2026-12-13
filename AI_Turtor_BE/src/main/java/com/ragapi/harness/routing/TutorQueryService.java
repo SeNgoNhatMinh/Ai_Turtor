@@ -94,6 +94,18 @@ public class TutorQueryService {
     /** Optional: code names a question asks about that the course material never mentions. */
     com.ragapi.harness.retrieval.CourseMaterialNameLookup nameLookup;
 
+    /** Optional: feature flag of the planned turn pipeline; absent means the previous path. */
+    com.ragapi.harness.turn.TutorTurnPipelineSettings turnPipelineSettings;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setTurnPipelineSettings(com.ragapi.harness.turn.TutorTurnPipelineSettings turnPipelineSettings) {
+        this.turnPipelineSettings = turnPipelineSettings;
+    }
+
+    boolean turnPipelineEnabled() {
+        return turnPipelineSettings != null && turnPipelineSettings.enabled();
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setNameLookup(com.ragapi.harness.retrieval.CourseMaterialNameLookup nameLookup) {
         this.nameLookup = nameLookup;

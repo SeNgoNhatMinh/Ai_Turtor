@@ -3,6 +3,7 @@ package com.ragapi.harness.gateway;
 import com.ragapi.dto.CourseRagAnswer;
 import com.ragapi.dto.RagQueryIntent;
 import com.ragapi.harness.behavior.plan.TeachingPlan;
+import com.ragapi.harness.turn.TurnPlan;
 
 import java.io.IOException;
 
@@ -28,6 +29,26 @@ public interface CourseAnswerGateway {
             String strategyInstruction
     ) throws IOException {
         return askWithConfidence(question, courseId, classId, teachingMode, null);
+    }
+
+    /**
+     * A turn of the planned pipeline: the plan travels with the request. A shareable plan carries
+     * no learner context, so its answer may be reused by classmates. Gateways that do not know the
+     * pipeline answer on the personalized path and ignore the plan.
+     */
+    default CourseRagAnswer askPlannedTurn(
+            String question,
+            String courseId,
+            String classId,
+            String pedagogicalContext,
+            String learnerMemoryContext,
+            String teachingMode,
+            String retrievalHint,
+            TeachingPlan teachingPlan,
+            TurnPlan turnPlan
+    ) throws IOException {
+        return askWithPersonalizedTutorContext(question, courseId, classId, pedagogicalContext,
+                learnerMemoryContext, teachingMode, retrievalHint, teachingPlan);
     }
 
     CourseRagAnswer answerTutorInteraction(
