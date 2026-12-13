@@ -31,6 +31,9 @@ public class CourseRagAnswer {
      */
     @JsonIgnore
     private boolean teachingStrategyApplied;
+    /** What a planned turn did (writer prompt, check, repairs); null on the previous path. Internal. */
+    @JsonIgnore
+    private TurnPipelineTrace turnTrace;
 
     @Builder
     public CourseRagAnswer(

@@ -34,6 +34,21 @@ public final class GroundingPromptRules {
             """;
 
     /**
+     * Examples in a planned turn come from the material unchanged: the check accepts code, table rows
+     * and examples only when every name and value appears in the material, so an example "with new
+     * values" is removed after it was written. Used by the turn pipeline; the previous prompts keep
+     * their own wording.
+     */
+    public static final String SOURCE_ONLY_EXAMPLES = """
+            EXAMPLES COME FROM THE MATERIAL ONLY:
+            - Every example, code line, table row, name and value you show must appear in COURSE MATERIAL
+              CONTEXT exactly as written there. Do not make up new example values, names, data or code.
+            - When the material has no example for a point, explain the point without one.
+            - A practice task or check question may reword a sentence, but it keeps the material's own
+              examples, names and values.
+            """;
+
+    /**
      * Starts the grounding check's instructions. {@link PromptTokenBudget} never shortens a prompt
      * that carries it: a check that does not fit is not sent.
      */

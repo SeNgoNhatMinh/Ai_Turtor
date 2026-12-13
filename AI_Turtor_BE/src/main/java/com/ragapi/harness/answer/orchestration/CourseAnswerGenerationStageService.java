@@ -84,8 +84,41 @@ public class CourseAnswerGenerationStageService {
     @Value("${rag.generation.grounding-check-enabled:true}")
     private boolean groundingCheckEnabled = true;
 
+    /** The planned turn pipeline's switch and limits; absent in plain unit tests (previous path only). */
+    private com.ragapi.harness.turn.TutorTurnPipelineSettings turnPipelineSettings;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setTurnPipelineSettings(com.ragapi.harness.turn.TutorTurnPipelineSettings turnPipelineSettings) {
+        this.turnPipelineSettings = turnPipelineSettings;
+    }
+
+    /** Chapter titles of the course for a planned turn's deep-study topics; absent in plain unit tests. */
+    private com.ragapi.harness.curriculum.CourseChapterExcerptCache chapterCatalog;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setChapterCatalog(com.ragapi.harness.curriculum.CourseChapterExcerptCache chapterCatalog) {
+        this.chapterCatalog = chapterCatalog;
+    }
+
+    /** The student's live view: a planned turn sends progress there, then only its checked answer. */
+    private com.ragapi.service.chat.AnswerStreamHub answerStreams;
+    private com.ragapi.service.chat.ChatGenerationGate generationGate;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setAnswerStreams(com.ragapi.service.chat.AnswerStreamHub answerStreams,
+                          com.ragapi.service.chat.ChatGenerationGate generationGate) {
+        this.answerStreams = answerStreams;
+        this.generationGate = generationGate;
+    }
+
+    @Value("${llm.answer-streaming.enabled:false}")
+    private boolean answerStreamingEnabled;
+
     public CourseRagAnswer generate(CourseAnswerPreparation prepared) {
         CourseAnswerRequest request = prepared.request();
+        if (request.turnPlan() != null && turnPipelineSettings != null && turnPipelineSettings.enabled()) {
+            return turnPipeline().generate(prepared);
+        }
         boolean workReview = CourseAnswerRequestPolicyService.isFinishedWorkReview(prepared.question());
         LessonActivities activities = LessonActivities.forTurn(prepared, workReview);
         String prompt = buildPrompt(
@@ -379,7 +412,7 @@ public class CourseAnswerGenerationStageService {
     }
 
     /** Removes a markdown section so Worker 3 can own the deep-study title list. */
-    private String stripSection(String markdown, String headingKey) {
+    String stripSection(String markdown, String headingKey) {
         if (!hasText(markdown) || !hasText(headingKey)) {
             return markdown == null ? "" : markdown;
         }
@@ -463,7 +496,7 @@ public class CourseAnswerGenerationStageService {
      * Quiz and deep-study sections are stripped before measuring so a Worker 1
      * reply consisting solely of its own quiz also counts as missing.
      */
-    private boolean hasTeachableBody(String answer) {
+    boolean hasTeachableBody(String answer) {
         if (!hasText(answer)) {
             return false;
         }
@@ -527,7 +560,7 @@ public class CourseAnswerGenerationStageService {
      * source sections are stripped before measuring, exactly like
      * {@link #hasTeachableBody}.
      */
-    private boolean hasExplanationBeforeQuiz(String answer) {
+    boolean hasExplanationBeforeQuiz(String answer) {
         if (!hasText(answer)) {
             return false;
         }
@@ -619,7 +652,7 @@ public class CourseAnswerGenerationStageService {
      * chapter is the material) stays with the tutor and gets the busy message; any other question
      * goes to the teacher. Neither path delivers content the material does not support.
      */
-    private CourseRagAnswer cannotTeachFromMaterial(CourseAnswerRequest request, CourseAnswerPreparation prepared) {
+    CourseRagAnswer cannotTeachFromMaterial(CourseAnswerRequest request, CourseAnswerPreparation prepared) {
         if (pinnedLesson(request, prepared)) {
             return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY, prepared.sourceLabels(),
                     AnswerStatus.INSUFFICIENT_MATERIAL);
@@ -665,7 +698,7 @@ public class CourseAnswerGenerationStageService {
      * The model should answer when the excerpt matches that line, even if the
      * student's sentence uses different words.
      */
-    private String questionWithTextbookWording(CourseAnswerPreparation prepared) {
+    String questionWithTextbookWording(CourseAnswerPreparation prepared) {
         String question = prepared.question() == null ? "" : prepared.question();
         String retrieval = prepared.retrievalQuestion();
         if (retrieval == null || retrieval.isBlank() || retrieval.equals(question)) {
@@ -825,6 +858,38 @@ public class CourseAnswerGenerationStageService {
 
 
     /** A shared answer's strategy instruction leads the pedagogical context, like a personal one does. */
+    /** A planned turn: W1 writes from its compiled context, W3 checks the answer and its probe. */
+    TurnAnswerPipeline turnPipeline() {
+        return new TurnAnswerPipeline(this, generationService, sections, evidenceService, answerCacheService,
+                resultService, traceService, workerOrchestrator, turnPipelineSettings, generationEvidenceLog,
+                deepStudyTopics(), streamTarget());
+    }
+
+    private DeepStudyCatalogTopics deepStudyTopics() {
+        com.ragapi.harness.curriculum.CourseChapterExcerptCache catalog = chapterCatalog;
+        if (catalog == null) {
+            return DeepStudyCatalogTopics.NONE;
+        }
+        return new DeepStudyCatalogTopics(courseId -> {
+            catalog.loadCourse(courseId);
+            return catalog.chapters(courseId).stream()
+                    .map(com.ragapi.harness.curriculum.CourseChapterExcerptCache.ChapterExcerpt::title)
+                    .toList();
+        });
+    }
+
+    /** Null when streaming is off or the turn is not bound to a student's chat request. */
+    private TurnAnswerPipeline.StreamTarget streamTarget() {
+        if (!answerStreamingEnabled || answerStreams == null || generationGate == null) {
+            return null;
+        }
+        com.ragapi.service.chat.ChatGenerationGate.Owner owner = generationGate.currentOwner();
+        if (owner == null || !hasText(owner.studentId()) || !hasText(owner.traceId())) {
+            return null;
+        }
+        return new TurnAnswerPipeline.StreamTarget(answerStreams, owner.traceId(), owner.studentId());
+    }
+
     static String withStrategyInstruction(CourseAnswerRequest request) {
         String instruction = request.teachingStrategyInstruction();
         String pedagogical = request.pedagogicalContext();

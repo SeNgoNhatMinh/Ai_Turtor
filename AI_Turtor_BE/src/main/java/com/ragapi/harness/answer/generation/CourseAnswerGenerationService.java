@@ -1,7 +1,13 @@
 package com.ragapi.harness.answer.generation;
 
 import com.ragapi.dto.CourseRagAnswer;
+import com.ragapi.harness.context.ContextOverflowException;
+import com.ragapi.harness.context.PromptSource;
+import com.ragapi.harness.gateway.CompletionBudgets;
 import com.ragapi.harness.gateway.CourseAnswerModelGateway;
+import com.ragapi.harness.gateway.LlmCall;
+import com.ragapi.harness.gateway.LlmReply;
+import com.ragapi.harness.gateway.LlmRole;
 import com.ragapi.service.chat.ChatGenerationGate;
 import com.ragapi.harness.answer.grounding.verification.GroundingVerdictParser;
 import com.ragapi.harness.answer.grounding.verification.UnitVerdict;
@@ -266,6 +272,55 @@ public class CourseAnswerGenerationService {
             log.warn("Grounding check attempt {} of {} was rejected: {}", attempt, VERIFY_ATTEMPTS, verdict.problem());
         }
         return verdict;
+    }
+
+    /**
+     * {@link #verifyUnits(VerificationRequest)} for a planned turn: the same prompt, never shortened,
+     * sent as a reviewer call that carries the turn id, an output budget sized to the units to judge,
+     * and the turn deadline. A prompt too large for the provider is not sent: the check fails closed.
+     */
+    public UnitVerdict verifyUnits(VerificationRequest request, TurnCallContext context) {
+        if (context == null) {
+            return verifyUnits(request);
+        }
+        if (request == null || request.units().isEmpty() || request.evidence().isEmpty()) {
+            return UnitVerdict.invalid("nothing to check", null);
+        }
+        PromptSource source = PromptSource.exact("verify.units", VerificationPrompt.build(request));
+        int outputBudget = CompletionBudgets.reviewer(request.units().size());
+        UnitVerdict verdict = UnitVerdict.invalid("not run", null);
+        for (int attempt = 1; attempt <= VERIFY_ATTEMPTS; attempt++) {
+            if (context.expired()) {
+                log.warn("Grounding check not started: the turn deadline has passed");
+                return UnitVerdict.invalid("turn deadline passed", null);
+            }
+            String raw;
+            try {
+                LlmReply reply = chatService.call(context.call(
+                        LlmRole.REVIEWER, "verify.units", source, null, outputBudget));
+                raw = reply == null ? null : reply.text();
+            } catch (ChatGenerationGate.GenerationCancelledException cancelled) {
+                throw cancelled;
+            } catch (ContextOverflowException tooLarge) {
+                log.warn("Grounding check prompt needs {} tokens, over the {}-token budget; it is not sent shortened",
+                        tooLarge.protectedTokens(), tooLarge.budgetTokens());
+                return UnitVerdict.invalid("check prompt too large", null);
+            } catch (RuntimeException error) {
+                log.warn("Grounding check call failed: {}", error.getMessage());
+                raw = null;
+            }
+            verdict = GroundingVerdictParser.parse(raw, request);
+            if (verdict.valid()) {
+                return verdict;
+            }
+            log.warn("Grounding check attempt {} of {} was rejected: {}", attempt, VERIFY_ATTEMPTS, verdict.problem());
+        }
+        return verdict;
+    }
+
+    /** A planned-turn writer call; the gateway renders the source again for every provider attempt. */
+    public LlmReply callModel(LlmCall call) {
+        return chatService.call(call);
     }
 
     private static String clip(String value, int max) {

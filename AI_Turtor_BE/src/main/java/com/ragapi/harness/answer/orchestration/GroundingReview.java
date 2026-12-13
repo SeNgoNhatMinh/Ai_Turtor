@@ -2,6 +2,7 @@ package com.ragapi.harness.answer.orchestration;
 
 import com.ragapi.harness.aiworker.AiWorkerTraceService;
 import com.ragapi.harness.answer.generation.CourseAnswerGenerationService;
+import com.ragapi.harness.answer.generation.TurnCallContext;
 import com.ragapi.harness.answer.grounding.verification.CitationAnchorCheck;
 import com.ragapi.harness.answer.grounding.verification.ContentSegmenter;
 import com.ragapi.harness.answer.grounding.verification.EvidenceSnapshot;
@@ -74,6 +75,15 @@ final class GroundingReview {
         static final Supplement EMPTY = new Supplement(null, null, null, List.of(), List.of());
     }
 
+    /**
+     * A planned turn's answer and its one probe question, checked in the same call.
+     * {@code probe}: the probe to deliver, null when there was none or the check did not accept it;
+     * {@code probeDropped}: a probe was written and is not delivered; {@code rejectedTexts}: the answer
+     * statements the check did not accept, for the one repair request.
+     */
+    record CheckedTurn(Lesson lesson, String probe, boolean probeDropped, List<String> rejectedTexts) {
+    }
+
     private enum Status { CHECKED, NOT_COVERED, FAILED }
 
     /**
@@ -105,6 +115,8 @@ final class GroundingReview {
     private final AiWorkerTraceService traceService;
     /** What the calls that wrote the lesson read, for the trace; empty when it was not recorded. */
     private final List<GenerationEvidence> generations;
+    /** Set for a planned turn: its checks carry the turn id, an output budget and the deadline. */
+    private final TurnCallContext callContext;
 
     GroundingReview(CourseAnswerGenerationService generationService, AiWorkerTraceService traceService) {
         this(generationService, traceService, List.of());
@@ -112,31 +124,93 @@ final class GroundingReview {
 
     GroundingReview(CourseAnswerGenerationService generationService, AiWorkerTraceService traceService,
                     List<GenerationEvidence> generations) {
+        this(generationService, traceService, generations, null);
+    }
+
+    /** {@code callContext}: a planned turn's checks are reviewer calls with its id, budget and deadline. */
+    GroundingReview(CourseAnswerGenerationService generationService, AiWorkerTraceService traceService,
+                    List<GenerationEvidence> generations, TurnCallContext callContext) {
         this.generationService = generationService;
         this.traceService = traceService;
         this.generations = generations == null ? List.of() : List.copyOf(generations);
+        this.callContext = callContext;
     }
 
     Lesson reviewLesson(String lesson, CourseAnswerPreparation prepared, Predicate<String> teachable) {
         SegmentedContent content = new ContentSegmenter().lesson(lesson);
         Verification verification = verify(content.units(), prepared, true, true,
                 "grounding-check", "Kiểm tra câu trả lời bám tài liệu");
-        int units = content.units().size();
+        return lessonOutcome(lesson, content, verification, teachable, true, content.units().size(), List.of());
+    }
+
+    /**
+     * Checks a planned turn's answer and its probe question in one call: the probe's units join the
+     * answer's batch. Removing an answer unit follows {@link #reviewLesson}; a probe the check did not
+     * accept is dropped and the answer is kept. Only the first probe item is checked or delivered.
+     * {@code assessCoverage}: ask whether the material teaches what was asked (lesson-shaped actions);
+     * a hint or a diagnostic question is judged unit by unit only.
+     */
+    CheckedTurn reviewLessonWithProbe(String lesson, String probe, CourseAnswerPreparation prepared,
+                                      Predicate<String> teachable, boolean assessCoverage) {
+        ContentSegmenter segmenter = new ContentSegmenter();
+        SegmentedContent content = segmenter.lesson(lesson);
+        List<VerificationUnit> probeItems = hasText(probe) ? segmenter.quizItems(probe) : List.of();
+        VerificationUnit probeUnit = probeItems.isEmpty() ? null : probeItems.get(0);
+        if (probeItems.size() > 1) {
+            log.warn("Worker 1 wrote {} probe items; only the first is checked", probeItems.size());
+        }
+        List<VerificationUnit> units = new ArrayList<>(content.units());
+        if (probeUnit != null) {
+            units.add(probeUnit);
+        }
+        Verification verification = verify(units, prepared, assessCoverage, true,
+                "grounding-check", "Kiểm tra câu trả lời và câu hỏi kiểm tra bám tài liệu");
+        boolean probeKept = probeUnit != null && verification.status() == Status.CHECKED
+                && !verification.rejected().contains(probeUnit.id());
+        Lesson checked = lessonOutcome(lesson, content, verification, teachable, assessCoverage, units.size(),
+                probeKept ? List.of(probeUnit.id()) : List.of());
+        boolean delivered = checked.outcome() == Outcome.DELIVER;
+        if (probeUnit != null) {
+            traceService.recordOutput(traceService.currentTraceId(), "grounding-outcome-probe",
+                    "Kết quả kiểm tra câu hỏi kiểm tra", "VERIFY_GROUNDING",
+                    "{\"part\":\"probe\",\"unit\":\"" + probeUnit.id() + "\",\"kept\":" + (probeKept && delivered) + "}",
+                    null);
+        }
+        List<String> rejectedTexts = content.units().stream()
+                .filter(unit -> verification.rejected().contains(unit.id()))
+                .map(VerificationUnit::text)
+                .toList();
+        return new CheckedTurn(checked, probeKept && delivered ? probeUnit.text() : null,
+                probeUnit != null && !(probeKept && delivered), rejectedTexts);
+    }
+
+    /**
+     * What one check of a lesson's units decided. {@code extraDelivered}: ids of units checked with the
+     * lesson and delivered after it (a planned turn's probe), whose cited passages count as the lesson's.
+     */
+    private Lesson lessonOutcome(String lesson, SegmentedContent content, Verification verification,
+                                 Predicate<String> teachable, boolean lessonShaped, int units,
+                                 List<String> extraDelivered) {
         if (verification.status() == Status.FAILED) {
             return recordOutcome(new Lesson(Outcome.CHECK_FAILED, lesson, 0), units, Set.of());
         }
         if (verification.status() == Status.NOT_COVERED) {
             return recordOutcome(new Lesson(Outcome.NOT_COVERED, lesson, 0), units, Set.of());
         }
-        if (supportedUnitsLookUnrelated(content, verification)) {
+        if (lessonShaped && supportedUnitsLookUnrelated(content, verification)) {
             log.warn("Grounding check accepted units whose technical terms the material never uses; not covered");
             return recordOutcome(new Lesson(Outcome.NOT_COVERED, lesson, 0), units, Set.of());
         }
-        Set<String> removed = content.withDependents(verification.rejected());
-        List<String> delivered = content.units().stream()
+        Set<String> lessonIds = new LinkedHashSet<>();
+        content.units().forEach(unit -> lessonIds.add(unit.id()));
+        Set<String> rejectedInLesson = new LinkedHashSet<>(verification.rejected());
+        rejectedInLesson.retainAll(lessonIds);
+        Set<String> removed = content.withDependents(rejectedInLesson);
+        List<String> delivered = new ArrayList<>(content.units().stream()
                 .map(VerificationUnit::id)
                 .filter(id -> !removed.contains(id))
-                .toList();
+                .toList());
+        delivered.addAll(extraDelivered);
         List<EvidenceSnapshot.Passage> cited = verification.citedFor(delivered);
         if (removed.isEmpty()) {
             return recordOutcome(new Lesson(Outcome.DELIVER, lesson, 0, cited, verification.fingerprints(),
@@ -287,7 +361,9 @@ final class GroundingReview {
             Set<String> unread = writtenFromPrompt && !generations.isEmpty()
                     ? GenerationEvidence.unread(request.evidence(), generations) : null;
             recordEvidence(key, request.evidence(), prepared, writtenFromPrompt, unread);
-            UnitVerdict verdict = generationService.verifyUnits(request);
+            UnitVerdict verdict = callContext == null
+                    ? generationService.verifyUnits(request)
+                    : generationService.verifyUnits(request, callContext);
             if (verdict == null || !verdict.valid()) {
                 recordVerdict(key, traceLabel, request, "FAILED: " + (verdict == null ? "no verdict" : verdict.problem())
                         + "\n" + (verdict == null || verdict.raw() == null ? "" : verdict.raw()));

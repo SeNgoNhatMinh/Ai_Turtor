@@ -20,7 +20,6 @@ import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.core.task.TaskTimeoutException;
@@ -30,7 +29,6 @@ import org.springframework.core.task.TaskTimeoutException;
  * A pipeline belongs to one turn; the primary and follow-up batches share its time budget.
  */
 @Slf4j
-@RequiredArgsConstructor
 class CourseAnswerWorkerPipeline {
 
     private static final int REQUIRED_FOLLOW_UP_ATTEMPTS = 3;
@@ -42,6 +40,26 @@ class CourseAnswerWorkerPipeline {
     private final AiWorkerOrchestrator workerOrchestrator;
 
     private final CourseAnswerPreparation prepared;
+    /** Time the whole turn may take, counted from when preparation began. */
+    private final Duration wait;
+    /** Reworded practice and re-check items keep the material's own examples (the turn pipeline). */
+    private final boolean sourceOnlyExamples;
+
+    CourseAnswerWorkerPipeline(CourseAnswerGenerationService generationService, AiWorkerTraceService traceService,
+                               AiWorkerOrchestrator workerOrchestrator, CourseAnswerPreparation prepared) {
+        this(generationService, traceService, workerOrchestrator, prepared, LOCAL_FALLBACK_WAIT, false);
+    }
+
+    CourseAnswerWorkerPipeline(CourseAnswerGenerationService generationService, AiWorkerTraceService traceService,
+                               AiWorkerOrchestrator workerOrchestrator, CourseAnswerPreparation prepared,
+                               Duration wait, boolean sourceOnlyExamples) {
+        this.generationService = generationService;
+        this.traceService = traceService;
+        this.workerOrchestrator = workerOrchestrator;
+        this.prepared = prepared;
+        this.wait = wait == null ? LOCAL_FALLBACK_WAIT : wait;
+        this.sourceOnlyExamples = sourceOnlyExamples;
+    }
 
     record FollowUps(String quiz, String practice, String deepStudy) {
         static final FollowUps NONE = new FollowUps(null, null, null);
@@ -50,14 +68,27 @@ class CourseAnswerWorkerPipeline {
     /** Both worker batches, queued tasks and retries use the time left since preparation began. */
     Duration remainingWait() {
         workerOrchestrator.checkCancellation();
-        Duration remaining = LOCAL_FALLBACK_WAIT.minusNanos(System.nanoTime() - prepared.backendStartedNanos());
+        Duration remaining = wait.minusNanos(System.nanoTime() - prepared.backendStartedNanos());
         if (remaining.toMillis() <= 0) {
             throw new TaskTimeoutException("Course answer deadline exceeded");
         }
         return remaining;
     }
 
+    /** The work-review practice line as the previous prompt words it, and the source-only wording. */
+    static final String LEGACY_REVIEW_LINE = "PARAPHRASED (same knowledge, new wording,\n    new example values), never copied;";
+    static final String SOURCE_ONLY_REVIEW_LINE = "PARAPHRASED (same knowledge, new wording), never copied;\n"
+            + "    every example, name and value stays exactly as COURSE MATERIAL CONTEXT writes it;";
+    static final String LEGACY_RECHECK_LINE = "fully paraphrased: new wording, new example, reordered options.";
+    static final String SOURCE_ONLY_RECHECK_LINE = "fully reworded with reordered options; every example, name and"
+            + " value stays exactly as COURSE MATERIAL CONTEXT writes it.";
+
     String primaryPrompt(String answerPrompt, boolean workReview) {
+        String prompt = legacyPrimaryPrompt(answerPrompt, workReview);
+        return sourceOnlyExamples ? prompt.replace(LEGACY_REVIEW_LINE, SOURCE_ONLY_REVIEW_LINE) : prompt;
+    }
+
+    private String legacyPrimaryPrompt(String answerPrompt, boolean workReview) {
         boolean remediation = prepared.understandingRemediation();
         SupportLevelPrompt supportLevel = resolveSupportLevel(prepared.request());
         return answerPrompt
@@ -168,6 +199,9 @@ class CourseAnswerWorkerPipeline {
                 """.formatted(resolveSupportLevel(prepared.request()).quizCountInstruction(), QUIZ_ITEM_FORMAT,
                         CourseAnswerRequestPolicyService.reviewConcept(prepared.question()),
                         hasText(reviewMistakes) ? reviewMistakes : "(none)", limitWorkerContext(prepared.context())) + TutorAddress.RULE;
+        if (sourceOnlyExamples) {
+            prompt = prompt.replace(LEGACY_RECHECK_LINE, SOURCE_ONLY_RECHECK_LINE);
+        }
         return runActivities(prompt, null, null);
     }
 

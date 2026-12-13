@@ -177,6 +177,31 @@ public class CourseAnswerPromptSections {
                 """;
     }
 
+    /** Review practice that keeps the material's examples: the turn pipeline's wording. */
+    static final String LEGACY_REVIEW_PRACTICE = "(same knowledge, new wording, new example\nvalues)";
+    static final String SOURCE_ONLY_REVIEW_PRACTICE =
+            "(same knowledge, new wording; every example, name and value stays exactly as COURSE MATERIAL CONTEXT writes it)";
+
+    /**
+     * {@link #responseFormatBlock(boolean, boolean, boolean, boolean, boolean, SupportLevelPrompt, boolean)}
+     * where a reviewed blank comes back reworded but with the material's own examples and values, so the
+     * grounding check, which accepts an example only when its values are in the material, keeps it.
+     */
+    public String responseFormatBlock(
+            boolean learningPath,
+            boolean lessonTeach,
+            boolean lessonDeepPath,
+            boolean understandingRemediation,
+            boolean workReview,
+            SupportLevelPrompt supportLevel,
+            boolean guidedPractice,
+            boolean sourceOnlyExamples
+    ) {
+        String block = responseFormatBlock(learningPath, lessonTeach, lessonDeepPath, understandingRemediation,
+                workReview, supportLevel, guidedPractice);
+        return sourceOnlyExamples ? block.replace(LEGACY_REVIEW_PRACTICE, SOURCE_ONLY_REVIEW_PRACTICE) : block;
+    }
+
     public String responseFormatBlock(
             boolean learningPath,
             boolean lessonTeach,
