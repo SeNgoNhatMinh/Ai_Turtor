@@ -14,9 +14,9 @@ Nhánh này thêm đúng **2 phần** so với code phase 3:
 | Hồ sơ sinh viên | STUDENT | Bấm vào tên trên header (`/student/profile`) | Xem và sửa hồ sơ của mình, đổi mật khẩu |
 | | ADMIN | Menu Hệ thống > Hồ sơ sinh viên (`/admin/student-profiles`) | Xem, tạo, sửa, xóa hồ sơ của mọi sinh viên |
 
-Khối lượng: 47 file, trong đó 38 file mới (gồm 7 file test và file này) và 9 file frontend có sẵn được sửa nhẹ để gắn trang.
+Khối lượng: 49 file, trong đó 39 file mới (gồm 8 file test và file này), 9 file frontend có sẵn được sửa nhẹ để gắn trang và 1 file backend có sẵn được sửa quyền truy cập.
 
-**Không đụng tới RAG.** Code AI (RAG, prompt, cấu hình AI) giống hệt nhánh phase 3. Backend không sửa file có sẵn nào.
+**Không đụng tới RAG.** Code AI (RAG, prompt, cấu hình AI) giống hệt nhánh phase 3. Backend chỉ sửa 1 file có sẵn là `UserController.java` (API tài khoản, không liên quan AI).
 
 ### Thêm / xem / sửa / xóa
 
@@ -149,6 +149,7 @@ Xóa hồ sơ chỉ xóa bản ghi trong `student_profiles`. Tài khoản, ghi d
 ### 3.3 Quy tắc
 
 - Chỉ chính sinh viên đó hoặc ADMIN xem và sửa được. Danh sách và xóa chỉ dành cho ADMIN. Người khác bị chặn (403).
+- API tài khoản (xem, sửa thông tin, đổi mật khẩu) cũng chỉ cho chính chủ hoặc ADMIN. Đổi mật khẩu vẫn phải nhập đúng mật khẩu hiện tại.
 - Form sửa chỉ cho lưu khi đã tải xong hồ sơ cũ, để không ghi đè dữ liệu cũ bằng ô trống.
 - Sinh viên gửi thay đổi ô học thuật thì bị từ chối (403).
 - Số điện thoại: bắt đầu bằng 0 (10 hoặc 11 chữ số) hoặc +84. CMND: 9 chữ số. CCCD: 12 chữ số. Dấu cách, dấu chấm, dấu gạch được tự bỏ khi lưu.
@@ -195,7 +196,9 @@ Frontend, đều là file mới trong `Ai_Turtor_FE/src/`:
 | `features/student/profile/useStudentProfileDetails.js` | Tải và lưu hồ sơ |
 | `services/studentProfileApi.js` | Gọi 4 API |
 
-## 4. File có sẵn được sửa (chỉ frontend)
+## 4. File có sẵn được sửa
+
+Frontend, trong `Ai_Turtor_FE/src/`:
 
 | File | Sửa gì | Cho phần |
 |---|---|---|
@@ -208,6 +211,19 @@ Frontend, đều là file mới trong `Ai_Turtor_FE/src/`:
 | `components/Header.jsx` | Như trên | Hồ sơ |
 | `components/common/ProfileModal.jsx` | Cho phép mở thẳng tab Bảo mật; sửa lỗi đổi mật khẩu | Hồ sơ |
 | `services/profileApi.js` | Nhập sai mật khẩu hiện tại thì báo lỗi, không bị đăng xuất | Hồ sơ |
+
+Backend, trong `AI_Turtor_BE/src/main/java/com/ragapi/`:
+
+| File | Sửa gì | Cho phần |
+|---|---|---|
+| `controller/UserController.java` | 4 API dưới đây chỉ cho chính chủ hoặc ADMIN, người khác bị chặn (403) | Hồ sơ |
+
+- `GET /api/users/{userId}/profile`
+- `GET /api/users/profile?userId=`
+- `PUT /api/users/{userId}/profile`
+- `PUT /api/users/{userId}/password`
+
+Trước đó, ai đăng nhập cũng xem và sửa được thông tin của tài khoản khác. Web và mobile chỉ gọi các API này cho tài khoản đang đăng nhập, trừ trang quản lý của ADMIN, nên không bị ảnh hưởng.
 
 ## 5. Các bước đã làm
 
@@ -223,14 +239,15 @@ Frontend, đều là file mới trong `Ai_Turtor_FE/src/`:
 | 13/12 | `bedcb3aa` | Thêm trang ADMIN quản lý hồ sơ sinh viên (xem, tạo, sửa, xóa) |
 | 13/12 | `f7f3e7a1` | Kiểm tra số điện thoại, CCCD, ngày; che CCCD; báo ô còn thiếu |
 | 13/12 | `8962fa4b` | Sửa lỗi có sẵn: đổi mật khẩu trên web không dùng được, vì web gửi `oldPassword` còn backend đọc `currentPassword` |
+| 13/12 | `48caece6` | Sửa lỗi có sẵn: API tài khoản không kiểm tra người gọi có phải chủ tài khoản không |
 
 ## 6. Đã kiểm tra (13/12, sau khi merge phase 3)
 
 | Kiểm tra | Kết quả |
 |---|---|
-| Test backend mới của 2 phần này | 23 test, đều đạt (thống kê 10, hồ sơ 13) |
+| Test backend mới của 2 phần này | 27 test, đều đạt (thống kê 10, hồ sơ 13, quyền tài khoản 4) |
 | Test giao diện mới | 12 test, đều đạt (trang quản lý của ADMIN 4, trang sinh viên 6, đổi mật khẩu 2) |
-| Toàn bộ test backend | 1001 test, 1 lỗi, 3 bỏ qua |
+| Toàn bộ test backend | 1005 test, 1 lỗi, 3 bỏ qua |
 | Unit test frontend | 284 đạt |
 | Contract test frontend | 231 đạt |
 | `eslint`, `vite build` | Không lỗi |
@@ -249,7 +266,7 @@ Trang hồ sơ sinh viên đã xem trên trình duyệt với dữ liệu giả 
 
 ## 8. Hạn chế
 
-- API tài khoản có sẵn `/api/users/{id}/profile` chưa kiểm tra người gọi có phải chủ tài khoản không. Lỗi này có sẵn trên main.
+- Lỗi quyền của API tài khoản mới được sửa ở nhánh này. Main vẫn còn lỗi.
 - Sinh viên không tự xóa được cả hồ sơ, vì trong đó có các ô học thuật do nhà trường quản lý.
 - Mỗi lần mở tab, trang thống kê đọc dữ liệu toàn hệ thống. Dữ liệu lớn thì tải chậm hơn.
 - Câu chuyển sang mentor ngoài lớp (sau khi môn kết thúc) được tính cho mentor đó, không tính cho giảng viên của lớp.
