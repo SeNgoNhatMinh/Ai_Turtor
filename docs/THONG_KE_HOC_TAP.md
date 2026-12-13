@@ -14,7 +14,7 @@ Nhánh này thêm đúng **2 phần** so với code phase 3:
 | Hồ sơ sinh viên | STUDENT | Bấm vào tên trên header (`/student/profile`) | Xem và sửa hồ sơ của mình, đổi mật khẩu |
 | | ADMIN | Menu Hệ thống > Hồ sơ sinh viên (`/admin/student-profiles`) | Xem, tạo, sửa, xóa hồ sơ của mọi sinh viên |
 
-Khối lượng: 45 file, trong đó 37 file mới (gồm 6 file test và file này) và 8 file frontend có sẵn được sửa nhẹ để gắn trang.
+Khối lượng: 47 file, trong đó 38 file mới (gồm 7 file test và file này) và 9 file frontend có sẵn được sửa nhẹ để gắn trang.
 
 **Không đụng tới RAG.** Code AI (RAG, prompt, cấu hình AI) giống hệt nhánh phase 3. Backend không sửa file có sẵn nào.
 
@@ -206,7 +206,8 @@ Frontend, đều là file mới trong `Ai_Turtor_FE/src/`:
 | `app/queryKeys.js` | Thêm 1 khóa dữ liệu | Hồ sơ |
 | `app/layouts/AuthedLayout.jsx` | Sinh viên bấm tên thì mở trang Hồ sơ | Hồ sơ |
 | `components/Header.jsx` | Như trên | Hồ sơ |
-| `components/common/ProfileModal.jsx` | Cho phép mở thẳng tab Bảo mật | Hồ sơ |
+| `components/common/ProfileModal.jsx` | Cho phép mở thẳng tab Bảo mật; sửa lỗi đổi mật khẩu | Hồ sơ |
+| `services/profileApi.js` | Nhập sai mật khẩu hiện tại thì báo lỗi, không bị đăng xuất | Hồ sơ |
 
 ## 5. Các bước đã làm
 
@@ -221,15 +222,16 @@ Frontend, đều là file mới trong `Ai_Turtor_FE/src/`:
 | 13/12 | `d7258790` | Sửa nút Đổi mật khẩu mở đúng tab Bảo mật |
 | 13/12 | `bedcb3aa` | Thêm trang ADMIN quản lý hồ sơ sinh viên (xem, tạo, sửa, xóa) |
 | 13/12 | `f7f3e7a1` | Kiểm tra số điện thoại, CCCD, ngày; che CCCD; báo ô còn thiếu |
+| 13/12 | `8962fa4b` | Sửa lỗi có sẵn: đổi mật khẩu trên web không dùng được, vì web gửi `oldPassword` còn backend đọc `currentPassword` |
 
 ## 6. Đã kiểm tra (13/12, sau khi merge phase 3)
 
 | Kiểm tra | Kết quả |
 |---|---|
 | Test backend mới của 2 phần này | 23 test, đều đạt (thống kê 10, hồ sơ 13) |
-| Test giao diện mới | 10 test, đều đạt (trang quản lý của ADMIN 4, trang sinh viên 6) |
+| Test giao diện mới | 12 test, đều đạt (trang quản lý của ADMIN 4, trang sinh viên 6, đổi mật khẩu 2) |
 | Toàn bộ test backend | 1001 test, 1 lỗi, 3 bỏ qua |
-| Unit test frontend | 282 đạt |
+| Unit test frontend | 284 đạt |
 | Contract test frontend | 231 đạt |
 | `eslint`, `vite build` | Không lỗi |
 
@@ -247,7 +249,6 @@ Trang hồ sơ sinh viên đã xem trên trình duyệt với dữ liệu giả 
 
 ## 8. Hạn chế
 
-- Đổi mật khẩu trên web chưa dùng được. Web gửi trường `oldPassword`, backend đọc `currentPassword`. Lỗi này có sẵn trên main.
 - API tài khoản có sẵn `/api/users/{id}/profile` chưa kiểm tra người gọi có phải chủ tài khoản không. Lỗi này có sẵn trên main.
 - Sinh viên không tự xóa được cả hồ sơ, vì trong đó có các ô học thuật do nhà trường quản lý.
 - Mỗi lần mở tab, trang thống kê đọc dữ liệu toàn hệ thống. Dữ liệu lớn thì tải chậm hơn.
