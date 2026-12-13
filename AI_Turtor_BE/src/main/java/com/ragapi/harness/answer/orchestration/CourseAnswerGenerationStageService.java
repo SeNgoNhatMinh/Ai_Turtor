@@ -100,20 +100,6 @@ public class CourseAnswerGenerationStageService {
         this.chapterCatalog = chapterCatalog;
     }
 
-    /** The student's live view: a planned turn sends progress there, then only its checked answer. */
-    private com.ragapi.service.chat.AnswerStreamHub answerStreams;
-    private com.ragapi.service.chat.ChatGenerationGate generationGate;
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    void setAnswerStreams(com.ragapi.service.chat.AnswerStreamHub answerStreams,
-                          com.ragapi.service.chat.ChatGenerationGate generationGate) {
-        this.answerStreams = answerStreams;
-        this.generationGate = generationGate;
-    }
-
-    @Value("${llm.answer-streaming.enabled:false}")
-    private boolean answerStreamingEnabled;
-
     public CourseRagAnswer generate(CourseAnswerPreparation prepared) {
         CourseAnswerRequest request = prepared.request();
         if (request.turnPlan() != null && turnPipelineSettings != null && turnPipelineSettings.enabled()) {
@@ -857,12 +843,11 @@ public class CourseAnswerGenerationStageService {
     }
 
 
-    /** A shared answer's strategy instruction leads the pedagogical context, like a personal one does. */
     /** A planned turn: W1 writes from its compiled context, W3 checks the answer and its probe. */
     TurnAnswerPipeline turnPipeline() {
         return new TurnAnswerPipeline(this, generationService, sections, evidenceService, answerCacheService,
                 resultService, traceService, workerOrchestrator, turnPipelineSettings, generationEvidenceLog,
-                deepStudyTopics(), streamTarget());
+                deepStudyTopics());
     }
 
     private DeepStudyCatalogTopics deepStudyTopics() {
@@ -878,18 +863,7 @@ public class CourseAnswerGenerationStageService {
         });
     }
 
-    /** Null when streaming is off or the turn is not bound to a student's chat request. */
-    private TurnAnswerPipeline.StreamTarget streamTarget() {
-        if (!answerStreamingEnabled || answerStreams == null || generationGate == null) {
-            return null;
-        }
-        com.ragapi.service.chat.ChatGenerationGate.Owner owner = generationGate.currentOwner();
-        if (owner == null || !hasText(owner.studentId()) || !hasText(owner.traceId())) {
-            return null;
-        }
-        return new TurnAnswerPipeline.StreamTarget(answerStreams, owner.traceId(), owner.studentId());
-    }
-
+    /** A shared answer's strategy instruction leads the pedagogical context, like a personal one does. */
     static String withStrategyInstruction(CourseAnswerRequest request) {
         String instruction = request.teachingStrategyInstruction();
         String pedagogical = request.pedagogicalContext();

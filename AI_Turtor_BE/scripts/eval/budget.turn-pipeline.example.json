@@ -1,0 +1,17 @@
+{
+  "approved_by": "",
+  "approved_at": "",
+  "note": "Turn pipeline run (TUTOR_TURN_PIPELINE_ENABLED=true). Copy to eval-data/budget.approved.json, fill every field and have the team sign it off before any --live run. calls_per_case.e2e is counted from the code; see docs/turn-pipeline/LIVE_RUN_PLAN.md.",
+  "max_cases": 0,
+  "max_logical_calls": 0,
+  "max_estimated_tokens": 0,
+  "deadline_minutes": 0,
+  "min_interval_seconds": 20,
+  "max_provider_attempts_per_call": 8,
+  "calls_per_case": {"e2e": {"expected": 5, "max": 30}},
+  "per_call_tokens": {"input_expected": 3500, "input_max": 5000, "output_expected": 600, "output_max": 2048},
+  "provider_limits": {
+    "groq-openai-gpt-oss-120b": {"tpm": 8000, "rpm": 30, "note": "free-tier default from application.yml; verify on the Groq console for this organization"}
+  },
+  "cost_per_million_tokens_usd": {"input": 0, "output": 0}
+}

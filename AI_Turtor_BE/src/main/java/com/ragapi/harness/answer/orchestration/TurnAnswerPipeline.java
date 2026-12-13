@@ -40,7 +40,6 @@ import com.ragapi.harness.util.StudentAnswerCompletenessGuard;
 import com.ragapi.harness.util.StudentChatIntentDetector;
 import com.ragapi.harness.util.StudentFacingMessages;
 import com.ragapi.harness.util.StudentVoiceFilter;
-import com.ragapi.service.chat.AnswerStreamHub;
 import com.ragapi.service.chat.ChatGenerationGate;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.task.TaskTimeoutException;
@@ -60,26 +59,11 @@ import java.util.function.Supplier;
  * same call as the answer. An answer that breaks its action's rules, or loses its teachable body to
  * the check, gets one repair, and the repaired answer is checked again from the start. Worker 2's long
  * quiz runs only when the plan asks for it; deep-study topics come from the chapter catalog. Every wait
- * and model call uses the turn deadline, and the student's live view shows progress, then only the
- * checked answer. Telemetry holds ids, counts and hashes, never prompt text or student data.
+ * and model call uses the turn deadline, and only the checked answer leaves the pipeline. Telemetry
+ * holds ids, counts and hashes, never prompt text or student data.
  */
 @Slf4j
 final class TurnAnswerPipeline {
-
-    /** The student's live view of this turn; absent when answer streaming is off. */
-    record StreamTarget(AnswerStreamHub hub, String traceId, String ownerId) {
-        void hold() {
-            hub.holdDrafts(traceId, ownerId);
-        }
-
-        void progress(String stage) {
-            hub.progress(traceId, stage);
-        }
-
-        void publish(String text) {
-            hub.publishVerified(traceId, ownerId, text);
-        }
-    }
 
     private static final int REPAIR_NOTE_ITEMS = 6;
     private static final int REPAIR_NOTE_ITEM_CHARS = 240;
@@ -95,7 +79,6 @@ final class TurnAnswerPipeline {
     private final TutorTurnPipelineSettings settings;
     private final GenerationEvidenceLog generationEvidenceLog;
     private final DeepStudyCatalogTopics deepStudyTopics;
-    private final StreamTarget stream;
 
     TurnAnswerPipeline(CourseAnswerGenerationStageService stage,
                        CourseAnswerGenerationService generationService,
@@ -107,8 +90,7 @@ final class TurnAnswerPipeline {
                        AiWorkerOrchestrator workerOrchestrator,
                        TutorTurnPipelineSettings settings,
                        GenerationEvidenceLog generationEvidenceLog,
-                       DeepStudyCatalogTopics deepStudyTopics,
-                       StreamTarget stream) {
+                       DeepStudyCatalogTopics deepStudyTopics) {
         this.stage = stage;
         this.generationService = generationService;
         this.sections = sections;
@@ -120,7 +102,6 @@ final class TurnAnswerPipeline {
         this.settings = settings;
         this.generationEvidenceLog = generationEvidenceLog;
         this.deepStudyTopics = deepStudyTopics == null ? DeepStudyCatalogTopics.NONE : deepStudyTopics;
-        this.stream = stream;
     }
 
     CourseRagAnswer generate(CourseAnswerPreparation prepared) {
@@ -129,10 +110,6 @@ final class TurnAnswerPipeline {
         TurnDeadline deadline = new TurnDeadline(prepared.backendStartedNanos(), settings.deadlineSeconds());
         String turnId = hasText(plan.turnId()) ? plan.turnId() : traceService.currentTraceId();
         Trace trace = new Trace(turnId, plan);
-        if (stream != null) {
-            stream.hold();
-        }
-        progress("planned");
         CourseRagAnswer result;
         try {
             deadline.remaining();
@@ -158,7 +135,6 @@ final class TurnAnswerPipeline {
             result.setTurnTrace(record);
         }
         logTelemetry(record);
-        progress("done");
         return result;
     }
 
@@ -177,7 +153,6 @@ final class TurnAnswerPipeline {
         while (true) {
             workerOrchestrator.checkCancellation();
             deadline.remaining();
-            progress(repairNote == null ? "writing" : "repairing");
             ContextPack pack = assembler.assemble(prepared, plan, question, compactLocal, probeAllowed, repairNote);
             LlmReply reply;
             try {
@@ -220,7 +195,6 @@ final class TurnAnswerPipeline {
                 trace.verification = "REFUSED";
                 return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY, prepared.sourceLabels());
             }
-            progress("checking");
             deadline.remaining();
             GroundingReview review = new GroundingReview(generationService, traceService, writers(), calls);
             GroundingReview.CheckedTurn checked = review.reviewLessonWithProbe(body, probe, prepared, keepsShape,
@@ -318,7 +292,6 @@ final class TurnAnswerPipeline {
                 && "LESSON_DEEP_PATH".equalsIgnoreCase(request.teachingMode());
         GroundingReview.Supplement supplement = GroundingReview.Supplement.EMPTY;
         if (longQuiz || practice || deepPathTitles) {
-            progress("activities");
             CourseAnswerWorkerPipeline workers = new CourseAnswerWorkerPipeline(generationService, traceService,
                     workerOrchestrator, prepared, deadline.budget(), true);
             CourseAnswerWorkerPipeline.FollowUps followUps = workers.generateLessonActivities(lesson,
@@ -385,14 +358,12 @@ final class TurnAnswerPipeline {
                 Instant.now(),
                 MaterialVersionService.versionsOf(alignedChunks, prepared.materialsById())));
         trace.verification = lesson.removed() > 0 ? "DELIVERED_WITH_REMOVALS" : "DELIVERED";
-        // Only an answer that depends on nothing but the question and the material is shared with classmates.
+        // Only an answer that depends on nothing but the question and the material is shared with
+        // classmates, under the plan's own variant (action, activities, strategy); a plan that is not
+        // shareable stores nothing. The strategy unit is protected, so a delivered answer was written in it.
         if (plan.shareable() && !prepared.skipAnswerCache()) {
-            // INTEGRATION: agent B overload
-            answerCacheService.storeVerifiedRagAnswerAsync(prepared.courseId(), request.classId(),
-                    prepared.question(), generated, strategyIncluded ? strategyCode(plan, request) : null);
-        }
-        if (stream != null) {
-            stream.publish(answer);
+            answerCacheService.storePlannedRagAnswerAsync(prepared.courseId(), request.classId(),
+                    prepared.question(), generated, plan);
         }
         return generated;
     }
@@ -414,18 +385,8 @@ final class TurnAnswerPipeline {
         return note.toString();
     }
 
-    private static String strategyCode(TurnPlan plan, CourseAnswerRequest request) {
-        return hasText(plan.strategyCode()) ? plan.strategyCode() : request.teachingStrategyCode();
-    }
-
     private List<GenerationEvidence> writers() {
         return generationEvidenceLog == null ? List.of() : generationEvidenceLog.forTrace(traceService.currentTraceId());
-    }
-
-    private void progress(String step) {
-        if (stream != null) {
-            stream.progress(step);
-        }
     }
 
     private static List<String> passageTexts(List<EvidenceSnapshot.Passage> passages) {

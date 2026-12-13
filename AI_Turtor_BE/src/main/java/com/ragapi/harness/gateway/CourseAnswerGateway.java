@@ -51,6 +51,25 @@ public interface CourseAnswerGateway {
                 learnerMemoryContext, teachingMode, retrievalHint, teachingPlan);
     }
 
+    /**
+     * {@link #askWithImprovePlanContext(String, String, String, String, String, RagQueryIntent, TeachingPlan)}
+     * for a planned turn (an improve-plan item, a clicked source, or re-learning after a wrong check
+     * answer): the plan travels with the request. Gateways that do not know the pipeline ignore it.
+     */
+    default CourseRagAnswer askPlannedProvenanceTurn(
+            String question,
+            String courseId,
+            String classId,
+            String pedagogicalContext,
+            String learnerMemoryContext,
+            RagQueryIntent ragQueryIntent,
+            TeachingPlan teachingPlan,
+            TurnPlan turnPlan
+    ) throws IOException {
+        return askWithImprovePlanContext(question, courseId, classId, pedagogicalContext, learnerMemoryContext,
+                ragQueryIntent, teachingPlan);
+    }
+
     CourseRagAnswer answerTutorInteraction(
             String question,
             String courseId,

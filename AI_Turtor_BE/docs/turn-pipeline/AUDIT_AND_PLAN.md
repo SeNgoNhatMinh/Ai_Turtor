@@ -46,9 +46,37 @@ Model: `OpenRouterCourseAnswerModelAdapter` → `OpenRouterChatService` → `Llm
    trạng thái, metadata strategy 4 trạng thái.
 4. **C – pipeline/verify**: W1 viết theo action (HINT/CHECK_ATTEMPT không bị ép dạy trước),
    tối đa một câu probe ngắn kiểm cùng bài, quiz dài chỉ khi yêu cầu, sửa tối đa một lần và
-   kiểm lại, deadline cấu hình được, chỉ phát bài đã kiểm (sự kiện tiến độ, không stream nháp),
+   kiểm lại, deadline cấu hình được, chỉ phát bài đã kiểm qua HTTP response (không stream nháp;
+   sự kiện tiến độ qua SSE đã bỏ cùng `AnswerStreamHub` theo yêu cầu của người dùng),
    ví dụ chỉ lấy từ tài liệu, chủ đề học sâu lấy từ danh mục chương.
 5. **Tích hợp**: `TutorQueryTurn` gọi planner, truyền `TurnPlan` vào request, cập nhật trạng
    thái sau khi lưu tin nhắn; chạy toàn bộ test offline.
 
 Không gọi model thật, không push, không restart môi trường đang chạy.
+
+## Trạng thái sau triển khai (2026-12-13, commit tích hợp ngay sau `993c1466`)
+
+Mỗi dòng ghi phát hiện (theo bảng trên và theo danh sách lịch sử trong yêu cầu) và cách xử lý
+trên đường mới (cờ bật). Đường cũ (cờ tắt) giữ nguyên hành vi trước, trừ mục 10 và mục 13.
+
+| Phát hiện | Xử lý | Ở đâu |
+|---|---|---|
+| 1. Prompt đã cắt mang sang provider sau | Mỗi lần thử provider render lại từ `PromptSource` bất biến theo profile của provider đó | `service/llm/SourceGeneration.render` |
+| 2. Ước lượng ký tự, hệ số int | gpt-oss đếm bằng o200k_base (jtokkit 1.1.0); model khác ước lượng có nhãn `estimated`; hệ số nhận số thập phân | `harness/context/ModelTokenCounters`, `PromptTokenBudget` |
+| 3. Một `maxTokens` cho mọi vai trò | Completion theo vai trò và action; reviewer tăng theo số unit | `harness/gateway/CompletionBudgets` |
+| 5. Chờ local 6 giờ | Lượt mới có deadline cấu hình được (mặc định 170 s) | `TutorTurnPipelineSettings`, `TurnDeadline` |
+| 6. TEACH FIRST cho mọi lượt | Validator theo action; HINT/CHECK_ATTEMPT không bị ép bài giảng | `ActionOutputValidator`, `TutorAction.teachesFirst` |
+| 7. Ví dụ mới vs verifier | Luật ví dụ chỉ lấy từ tài liệu trong prompt W1 | `GroundingPromptRules`, `TurnContextAssembler` |
+| 8/9. Shared bỏ qua trạng thái; không có trạng thái lượt | Planner luật + trạng thái có version (`harness_turn_states`); đọc/ghi cache chung chỉ khi `plan.shareable()` | `TurnPlanner`, `LearnerTurnStateService`, `CourseAnswerPipelineService`, `TurnAnswerPipeline` |
+| 10. Stream nháp trước khi kiểm | **Đã bỏ `AnswerStreamHub`** cùng endpoint SSE, streaming model và block Caddy; không đường nào stream nháp nữa | `TutorController`, `OpenRouterChatService`, `ChatGenerationGate`, `Ai_Turtor_FE/Caddyfile` |
+| 11. Quota | Quota group theo `<family>:<model>`, có thể gộp bằng `llm.quota.groups`; giới hạn chưa biết thì chỉ theo dõi; writer giữ chỗ cho review bắt buộc trước khi gửi | `QuotaLedger`, `SourceGeneration.reviewRoom`, `application.yml llm.quota` |
+| Strategy chưa chứng minh được áp dụng | 4 trạng thái tách riêng; chỉ gắn nhãn khi mục `plan:strategy` có trong prompt thực gửi và bài được giao | `StrategyTrace`, `TurnAnswerPipeline.deliver` |
+| 12. (mới) `Set.of` có "dung" hai lần | Lớp không nạp được, mọi lượt có kế hoạch sẽ lỗi; đã bỏ phần tử trùng | `ActionOutputValidator.COMMON_WORDS` |
+| 13. (lịch sử #7) Cắt mù 8.000 ký tự đầu bài cho quiz/tiêu đề học sâu | Cắt ở cuối khối markdown hoặc cuối dòng, không bao giờ trong khối code/công thức; vẫn tính bằng ký tự, provider layer đếm token | `CourseAnswerWorkerPipeline.limitWorkerContext` |
+| W3 chọn tài liệu 8.000 ký tự | Đã chọn nguyên đoạn (`CheckerMaterialSelector`), không cắt giữa đoạn; giữ nguyên | `GroundingReview.checkerBlocks` |
+
+Giới hạn còn lại:
+- Sổ quota nằm trong bộ nhớ của từng tiến trình: nhiều instance backend dùng chung một key
+  không thấy mức dùng của nhau.
+- `tutor.turn-pipeline.llm-planner-enabled` chưa có `TurnPlanRefiner` nào: bật cũng không đổi gì.
+- `/api/admin/eval/frozen-answer` không truyền `TurnPlan`, nên chỉ đo đường cũ.

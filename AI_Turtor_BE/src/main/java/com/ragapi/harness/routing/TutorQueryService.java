@@ -106,6 +106,27 @@ public class TutorQueryService {
         return turnPipelineSettings != null && turnPipelineSettings.enabled();
     }
 
+    /** Optional: Worker 2, the rule planner of the turn pipeline. */
+    com.ragapi.harness.turn.TurnPlanner turnPlanner;
+
+    /** Optional: the conversation's learner turn state (open questions, last wrong answer, version). */
+    com.ragapi.harness.turn.LearnerTurnStateService learnerTurnStates;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setTurnPlanner(com.ragapi.harness.turn.TurnPlanner turnPlanner) {
+        this.turnPlanner = turnPlanner;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setLearnerTurnStates(com.ragapi.harness.turn.LearnerTurnStateService learnerTurnStates) {
+        this.learnerTurnStates = learnerTurnStates;
+    }
+
+    /** The turn pipeline runs only with its flag on and both its planner and its state store present. */
+    boolean plansTurns() {
+        return turnPipelineEnabled() && turnPlanner != null && learnerTurnStates != null;
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setNameLookup(com.ragapi.harness.retrieval.CourseMaterialNameLookup nameLookup) {
         this.nameLookup = nameLookup;

@@ -1,5 +1,4 @@
 package com.ragapi.service.llm;
-import com.ragapi.service.chat.AnswerStreamHub;
 import com.ragapi.service.chat.ChatGenerationGate;
 import com.ragapi.service.llm.LlmProviderChain.Provider;
 
@@ -18,13 +17,9 @@ import com.ragapi.harness.util.VietnameseOutputEnforcer;
 import com.ragapi.harness.util.RagStageTimer;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.UserMessage;
-import dev.langchain4j.model.StreamingResponseHandler;
 import dev.langchain4j.model.chat.ChatLanguageModel;
-import dev.langchain4j.model.chat.StreamingChatLanguageModel;
 import dev.langchain4j.model.openai.OpenAiChatModel;
-import dev.langchain4j.model.openai.OpenAiStreamingChatModel;
 import dev.langchain4j.model.ollama.OllamaChatModel;
-import dev.langchain4j.model.ollama.OllamaStreamingChatModel;
 import dev.langchain4j.model.output.Response;
 import dev.langchain4j.model.output.TokenUsage;
 import jakarta.annotation.PostConstruct;
@@ -43,11 +38,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 @Slf4j
 @Service
@@ -56,11 +46,7 @@ public class OpenRouterChatService {
     private final PrivacySanitizer privacySanitizer;
     private final LlmProviderAdminService providerAdminService;
     private final ChatGenerationGate generationGate;
-    private AnswerStreamHub answerStreams;
     private GenerationObserver generationObserver;
-
-    /** Set only around a student-facing answer: where its tokens are previewed. */
-    private static final ThreadLocal<ChatGenerationGate.Owner> STREAM_TARGET = new ThreadLocal<>();
 
     /** The token usage the last blocking provider call on this thread reported. */
     private static final ThreadLocal<TokenUsage> LAST_USAGE = new ThreadLocal<>();
@@ -73,11 +59,6 @@ public class OpenRouterChatService {
         this.privacySanitizer = privacySanitizer;
         this.providerAdminService = providerAdminService;
         this.generationGate = generationGate;
-    }
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    void setAnswerStreams(AnswerStreamHub answerStreams) {
-        this.answerStreams = answerStreams;
     }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -103,9 +84,6 @@ public class OpenRouterChatService {
             log.warn("Generation observer failed: {}", failed.getClass().getSimpleName());
         }
     }
-
-    @Value("${llm.answer-streaming.enabled:false}")
-    private boolean answerStreamingEnabled;
 
     @Value("${llm.cooldown-seconds:60}")
     private int providerCooldownSeconds;
@@ -311,12 +289,11 @@ public class OpenRouterChatService {
             LlmProviderChain.Result result;
             if (turnPipelineEnabled) {
                 String sanitized = privacySanitizer.sanitize(wrapped);
-                result = withAnswerStream(() -> renderedLegacy(chain, LlmRole.WRITER, "worker-1-answer", sanitized,
-                        chain.attemptOrder(worker1Models(), groundedExcludedModels()), 0, ignored -> true));
+                result = renderedLegacy(chain, LlmRole.WRITER, "worker-1-answer", sanitized,
+                        chain.attemptOrder(worker1Models(), groundedExcludedModels()), 0, ignored -> true);
             } else {
                 String safePrompt = fitPrompt(privacySanitizer.sanitize(wrapped));
-                result = withAnswerStream(
-                        () -> chain.generatePreferringModels(safePrompt, worker1Models(), groundedExcludedModels()));
+                result = chain.generatePreferringModels(safePrompt, worker1Models(), groundedExcludedModels());
             }
             log.info("LLM generation succeeded: operation=worker-1-answer, provider={}, model={}, elapsedMs={}",
                     result.provider(), result.model(), elapsedMillis(startedNanos));
@@ -362,13 +339,10 @@ public class OpenRouterChatService {
         }
         try {
             String finalPrompt = wrapped;
-            LlmProviderChain.Result result = studentQuestion == null
-                    ? generateInternalResult(finalPrompt, "answer", qualityFallback)
-                    : withAnswerStream(() -> generateInternalResult(
-                            finalPrompt,
-                            qualityFallback ? "answer-quality-fallback" : "answer",
-                            qualityFallback
-                    ));
+            LlmProviderChain.Result result = generateInternalResult(
+                    finalPrompt,
+                    studentQuestion != null && qualityFallback ? "answer-quality-fallback" : "answer",
+                    qualityFallback);
             observe(qualityFallback ? "answer-quality-fallback" : "answer", result);
             if (ollamaOnlyActive) {
                 String raw = result.text() == null ? "" : result.text();
@@ -543,21 +517,10 @@ public class OpenRouterChatService {
                         .numCtx(Math.max(1024, ollamaNumCtx))
                         .maxRetries(Math.max(0, ollamaMaxRetries))
                         .build();
-                OllamaStreamingChatModel ollamaStreaming = OllamaStreamingChatModel.builder()
-                        .baseUrl(baseUrl)
-                        .modelName(slot.model())
-                        .timeout(Duration.ofMinutes(10))
-                        .temperature(ollamaTemperature)
-                        .topK(Math.max(1, ollamaTopK))
-                        .numPredict(Math.max(64, ollamaNumPredict))
-                        .numCtx(Math.max(1024, ollamaNumCtx))
-                        .build();
                 providers.add(new LlmProviderChain.Provider(
                         slot.providerId(), slot.model(), prompt -> requireStudentReadyOutput(
-                                generateMaybeStreaming(ollamaStreaming,
-                                        () -> generateWithUsage(ollama, slot.providerId(), slot.model(), prompt),
-                                        prompt, 0)),
-                        // Ollama's output is bounded by num-predict; a sized call is never streamed.
+                                generateWithUsage(ollama, slot.providerId(), slot.model(), prompt)),
+                        // Ollama's output is bounded by num-predict, whatever size the call asks for.
                         (prompt, maxTokens) -> requireStudentReadyOutput(
                                 generateWithUsage(ollama, slot.providerId(), slot.model(), prompt))));
                 log.info("Ollama chat client ready: model={}, baseUrl={}, timeout=none, numPredict={}, numCtx={}",
@@ -569,25 +532,15 @@ public class OpenRouterChatService {
                 timeoutSeconds = Math.min(timeoutSeconds, cloudFailoverTimeoutSeconds);
             }
             boolean nvidiaNim = "nvidia".equalsIgnoreCase(slot.family());
-            // NVIDIA NIM slots need thinking turned off (see NimChatModel); they answer without streaming.
+            // NVIDIA NIM slots need thinking turned off (see NimChatModel).
             ChatLanguageModel model = cloudModel(slot, nvidiaNim, timeoutSeconds, maxOutputTokens);
-            OpenAiStreamingChatModel streamingModel = nvidiaNim ? null : OpenAiStreamingChatModel.builder()
-                    .apiKey(slot.apiKey())
-                    .baseUrl(slot.baseUrl())
-                    .modelName(slot.model())
-                    .timeout(Duration.ofSeconds(Math.max(5, timeoutSeconds)))
-                    .temperature(cloudTemperature)
-                    .maxTokens(Math.max(128, maxOutputTokens))
-                    .build();
             int providerTimeoutSeconds = Math.max(5, timeoutSeconds);
             // One model per completion size, built when first asked for (LangChain4j fixes max tokens at build).
             Map<Integer, ChatLanguageModel> sizedModels = new ConcurrentHashMap<>();
             sizedModels.put(Math.max(128, maxOutputTokens), model);
             providers.add(new LlmProviderChain.Provider(
                     slot.providerId(), slot.model(), prompt -> requireStudentReadyOutput(
-                            generateMaybeStreaming(streamingModel,
-                                    () -> generateWithUsage(model, slot.providerId(), slot.model(), prompt),
-                                    prompt, providerTimeoutSeconds)),
+                            generateWithUsage(model, slot.providerId(), slot.model(), prompt)),
                     (prompt, maxTokens) -> requireStudentReadyOutput(generateWithUsage(
                             sizedModels.computeIfAbsent(Math.max(128, maxTokens),
                                     tokens -> cloudModel(slot, nvidiaNim, providerTimeoutSeconds, tokens)),
@@ -627,133 +580,12 @@ public class OpenRouterChatService {
         return response.content() == null ? null : response.content().text();
     }
 
-    @FunctionalInterface
-    private interface BlockingCall {
-        String call() throws Exception;
-    }
-
-    @FunctionalInterface
-    private interface ResultCall {
-        LlmProviderChain.Result call() throws Exception;
-    }
-
-    /**
-     * Runs a student-facing generation with its tokens previewed on the answer
-     * stream of the current chat trace (no-op outside a bound student request).
-     */
-    private LlmProviderChain.Result withAnswerStream(ResultCall call) throws Exception {
-        ChatGenerationGate.Owner owner = answerStreamingEnabled && answerStreams != null && generationGate != null
-                ? generationGate.currentOwner()
-                : null;
-        if (owner == null || owner.studentId() == null || owner.studentId().isBlank()) {
-            return call.call();
-        }
-        ChatGenerationGate.Owner previous = STREAM_TARGET.get();
-        STREAM_TARGET.set(owner);
-        try {
-            return call.call();
-        } catch (Exception failed) {
-            answerStreams.discard(owner.traceId(), owner.studentId());
-            throw failed;
-        } finally {
-            if (previous == null) STREAM_TARGET.remove();
-            else STREAM_TARGET.set(previous);
-        }
-    }
-
-    /**
-     * One provider attempt. With a stream target, tokens go to the student's live
-     * draft as they arrive and the full text is returned once the model finishes;
-     * otherwise this is the plain blocking call.
-     */
-    private String generateMaybeStreaming(
-            StreamingChatLanguageModel streamingModel,
-            BlockingCall blocking,
-            String prompt,
-            int timeoutSeconds
-    ) throws Exception {
-        ChatGenerationGate.Owner target = STREAM_TARGET.get();
-        if (target == null || streamingModel == null || answerStreams == null) {
-            return blocking.call();
-        }
-        answerStreams.begin(target.traceId(), target.studentId());
-        CompletableFuture<String> finished = new CompletableFuture<>();
-        StringBuilder streamed = new StringBuilder();
-        AtomicBoolean anyToken = new AtomicBoolean();
-        streamingModel.generate(prompt, new StreamingResponseHandler<AiMessage>() {
-            @Override
-            public void onNext(String token) {
-                if (token == null || token.isEmpty() || finished.isDone()) return;
-                anyToken.set(true);
-                synchronized (streamed) {
-                    streamed.append(token);
-                }
-                answerStreams.append(target.traceId(), token);
-            }
-
-            @Override
-            public void onComplete(Response<AiMessage> response) {
-                AiMessage message = response == null ? null : response.content();
-                String text = message == null ? null : message.text();
-                if (text == null || text.isBlank()) {
-                    synchronized (streamed) {
-                        text = streamed.toString();
-                    }
-                }
-                finished.complete(text);
-            }
-
-            @Override
-            public void onError(Throwable error) {
-                finished.completeExceptionally(error);
-            }
-        });
-        try {
-            return awaitStream(finished, timeoutSeconds);
-        } catch (ExecutionException failed) {
-            Throwable cause = failed.getCause() == null ? failed : failed.getCause();
-            // A provider that cannot stream (no token ever arrived, and not a quota or
-            // key problem) still answers through the blocking call.
-            if (!anyToken.get() && LlmProviderChain.isStreamingFallbackCandidate(cause)) {
-                log.info("Streaming attempt failed before the first token; retrying without streaming: {}",
-                        LlmProviderChain.summarize(cause));
-                answerStreams.begin(target.traceId(), target.studentId());
-                return blocking.call();
-            }
-            if (cause instanceof Exception exception) throw exception;
-            throw new IllegalStateException(cause);
-        } finally {
-            finished.cancel(true);
-        }
-    }
-
-    /** Waits for the stream, honouring the student's stop button and the provider timeout. */
-    private String awaitStream(CompletableFuture<String> finished, int timeoutSeconds) throws Exception {
-        long deadline = timeoutSeconds > 0
-                ? System.nanoTime() + TimeUnit.SECONDS.toNanos(Math.max(timeoutSeconds, 30L) * 3L)
-                : Long.MAX_VALUE;
-        while (true) {
-            if (generationGate != null) generationGate.checkpoint();
-            try {
-                return finished.get(250, TimeUnit.MILLISECONDS);
-            } catch (TimeoutException waiting) {
-                if (System.nanoTime() > deadline) {
-                    throw new TimeoutException("Streaming generation timed out");
-                }
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                ChatGenerationGate.Owner target = STREAM_TARGET.get();
-                throw new ChatGenerationGate.GenerationCancelledException(target == null ? "" : target.traceId());
-            }
-        }
-    }
-
     /** Units a lesson review is assumed to check when a writer reserves room for it. */
     static final int REVIEW_UNITS_ESTIMATE = 30;
 
     /**
      * A turn-pipeline call. Each provider attempt renders {@code call.source()} for that
-     * provider's own budget; nothing is streamed. A writer also needs quota for its mandatory
+     * provider's own budget. A writer also needs quota for its mandatory
      * review before it runs.
      *
      * @return the reply; its text is null when every provider failed

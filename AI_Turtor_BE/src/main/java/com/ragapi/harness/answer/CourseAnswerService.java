@@ -256,6 +256,38 @@ public class CourseAnswerService implements CourseAnswerGateway {
                 .build());
     }
 
+    @Override
+    public CourseRagAnswer askPlannedProvenanceTurn(
+            String question,
+            String courseId,
+            String classId,
+            String pedagogicalContext,
+            String learnerMemoryContext,
+            RagQueryIntent ragQueryIntent,
+            com.ragapi.harness.behavior.plan.TeachingPlan teachingPlan,
+            com.ragapi.harness.turn.TurnPlan turnPlan
+    ) throws IOException {
+        String teachingMode = ragQueryIntent == null || ragQueryIntent.getTeachingMode() == null
+                ? "EXPLAIN_CONCEPT"
+                : ragQueryIntent.getTeachingMode();
+        String retrievalHint = ragQueryIntent == null ? null : ragQueryIntent.getRetrievalQuery();
+        // A provenance turn is never shared: it is about this student's plan item, source or mistake.
+        return pipelineService.answer(CourseAnswerRequest.builder()
+                .question(question)
+                .courseId(courseId)
+                .classId(classId)
+                .pedagogicalContext(pedagogicalContext)
+                .learnerMemoryContext(learnerMemoryContext)
+                .teachingMode(teachingMode)
+                .retrievalHint(retrievalHint)
+                .ragQueryIntent(ragQueryIntent)
+                .teachingPlan(teachingPlan)
+                .teachingStrategyCode(turnPlan == null ? null : turnPlan.strategyCode())
+                .teachingStrategyInstruction(turnPlan == null ? null : turnPlan.strategyInstruction())
+                .turnPlan(turnPlan)
+                .build());
+    }
+
     public CourseRagAnswer askWithConfidenceFromTextbook(
             String question,
             String courseId,

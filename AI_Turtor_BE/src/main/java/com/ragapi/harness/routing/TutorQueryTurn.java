@@ -860,6 +860,25 @@ class TutorQueryTurn {
             // A standalone question from a student with no teacher directive is answered from the
             // course material alone, so the answer is safe to cache and reuse for classmates.
             boolean sharedAnswer = isSharedStandaloneQuestion(state, request, refuseWorker, learningPathOnly, teachingMode);
+            // The turn pipeline (flag on): Worker 2 plans the turn from rules and the conversation's learner
+            // state before anything is written. Greetings, scope replies, refusals and learning paths keep
+            // their own path and are not planned.
+            boolean planned = queries.plansTurns()
+                    && !refuseWorker
+                    && !learningPathOnly
+                    && state.scopeReply == null
+                    && !IntentClassifierService.MODE_CURRICULUM.equals(state.routingMode);
+            if (planned) {
+                if (shouldChooseStrategy(state, refuseWorker, learningPathOnly)) {
+                    state.strategyChoice = queries.strategyExperiments.choose(state.userId, state.courseId,
+                            state.scopedQuestion == null ? state.question : state.scopedQuestion);
+                }
+                state.turnPlan = planTurn(state, request, sharedAnswer, learningContext, teachingMode);
+                state.turnPlannedAt = java.time.Instant.now();
+                // An open question, a mistake to re-teach or the learner's own context makes the answer
+                // this student's: it is neither read from nor stored to the class's shared cache.
+                sharedAnswer = sharedAnswer && state.turnPlan.shareable();
+            }
             TeachingPlan teachingPlan = null;
             boolean chapterInMemory = queries.chapterExcerptCache != null
                     && queries.chapterExcerptCache.match(state.courseId, state.question).isPresent();
@@ -885,7 +904,15 @@ class TutorQueryTurn {
             // understanding-check results (tried first, then the proven one).
             // Shared answers get a strategy too: it shapes the prompt and picks the cache variant,
             // so classmates on the same strategy still reuse one answer.
-            if (shouldChooseStrategy(state, refuseWorker, learningPathOnly)) {
+            if (planned) {
+                if (state.strategyChoice != null) {
+                    // The plan carries the strategy as a protected part of Worker 1's prompt, and only for
+                    // actions that teach; it is not pasted into the pedagogical context as well.
+                    log.info("Teaching strategy for {}/{}: {} ({}, planned {}{})", state.userId, state.courseId,
+                            state.strategyChoice.code(), state.strategyChoice.exploring() ? "trying" : "proven",
+                            state.turnPlan.action(), state.turnPlan.hasStrategy() ? "" : ", not used for this action");
+                }
+            } else if (shouldChooseStrategy(state, refuseWorker, learningPathOnly)) {
                 state.strategyChoice = queries.strategyExperiments.choose(state.userId, state.courseId,
                         state.scopedQuestion == null ? state.question : state.scopedQuestion);
                 if (state.strategyChoice != null && !sharedAnswer) {
@@ -974,6 +1001,10 @@ class TutorQueryTurn {
                 state.ragAnswer = queries.courseAnswerService.answerTutorInteraction(
                         askQuestion, state.courseId, state.intent.getSubIntent(),
                         state.pedagogicalContext, learnerContext, state.recentHistoryContext);
+            } else if (sharedAnswer && state.turnPlan != null) {
+                state.ragAnswer = queries.courseAnswerService.askPlannedTurn(
+                        askQuestion, state.courseId, state.classId, null, null, teachingMode, null, null,
+                        state.turnPlan);
             } else if (sharedAnswer) {
                 state.ragAnswer = state.strategyChoice == null
                         ? queries.courseAnswerService.askWithConfidence(
@@ -981,6 +1012,10 @@ class TutorQueryTurn {
                         : queries.courseAnswerService.askSharedWithStrategy(
                                 askQuestion, state.courseId, state.classId, teachingMode,
                                 state.strategyChoice.code(), primaryStrategyBlock(state.strategyChoice));
+            } else if (state.provenanceIntent != null && state.turnPlan != null) {
+                state.ragAnswer = queries.courseAnswerService.askPlannedProvenanceTurn(
+                        askQuestion, state.courseId, state.classId, state.pedagogicalContext, learnerContext,
+                        state.provenanceIntent, teachingPlan, state.turnPlan);
             } else if (state.provenanceIntent != null) {
                 state.ragAnswer = queries.courseAnswerService.askWithImprovePlanContext(
                         askQuestion, state.courseId, state.classId, state.pedagogicalContext, learnerContext,
@@ -998,6 +1033,10 @@ class TutorQueryTurn {
             } else if ("LEARNING_PATH".equalsIgnoreCase(teachingMode)) {
                 state.ragAnswer = queries.courseAnswerService.retrieveLearningPath(
                         askQuestion, state.courseId, state.classId, state.pedagogicalContext, learnerContext, retrievalHint);
+            } else if (state.turnPlan != null) {
+                state.ragAnswer = queries.courseAnswerService.askPlannedTurn(
+                        askQuestion, state.courseId, state.classId, state.pedagogicalContext, learnerContext,
+                        teachingMode, retrievalHint, teachingPlan, state.turnPlan);
             } else if (teachingPlan != null || !state.pedagogicalContext.isBlank() || !learnerContext.isBlank()) {
                 state.ragAnswer = queries.courseAnswerService.askWithPersonalizedTutorContext(
                         askQuestion, state.courseId, state.classId, state.pedagogicalContext, learnerContext,
@@ -1111,6 +1150,7 @@ class TutorQueryTurn {
                 conversationId = savedExchange.conversationId();
                 userMessageId = savedExchange.userMessageId();
                 assistantMessageId = savedExchange.assistantMessageId();
+                recordTurnState(state, conversationId, assistantMessageId);
                 if (request.getTutorSessionId() != null && !request.getTutorSessionId().isBlank()) {
                     queries.aiConversationService.attachExchangeToTutorSession(
                             conversationId,
@@ -1182,6 +1222,88 @@ class TutorQueryTurn {
             applyDailyQuota(response, state.userId, state.courseId);
 
             return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Worker 2: the turn's plan, from rules over what routing, the learner context and the
+     * conversation's learner state already know. No model is called.
+     */
+    private com.ragapi.harness.turn.TurnPlan planTurn(
+            TurnState state,
+            AiQueryRequest request,
+            boolean sharedAnswer,
+            StudentLearningContext learningContext,
+            String teachingMode
+    ) {
+        boolean remediation = queries.isUnderstandingRemediation(state.question)
+                || "UNDERSTANDING_REMEDIATION".equalsIgnoreCase(request.getInteractionType());
+        com.ragapi.harness.turn.ObservedError observedError = remediation
+                ? queries.learnerTurnStates.resolveObservedError(state.userId,
+                        request.getOriginAssistantMessageId(), request.getUnderstandingAttemptId())
+                : null;
+        String remediationConcept = remediation && state.provenanceIntent != null
+                ? state.provenanceIntent.getLearningObjective()
+                : null;
+        com.ragapi.harness.turn.LearnerTurnState learnerState = state.persistTurn
+                ? queries.learnerTurnStates.load(request.getConversationId())
+                : com.ragapi.harness.turn.LearnerTurnState.initial(request.getConversationId());
+        var strategy = state.strategyChoice;
+        com.ragapi.harness.turn.TurnPlan plan = queries.turnPlanner.plan(
+                com.ragapi.harness.turn.TurnPlannerInput.builder()
+                        .turnId(currentTraceId())
+                        .question(state.question)
+                        .scopedQuestion(state.scopedQuestion)
+                        .teachingMode(teachingMode)
+                        .sessionPhase(state.sessionPhase)
+                        .sessionTopic(state.sessionTopic)
+                        .persistTurn(state.persistTurn)
+                        .guidedLesson(state.guidedLesson)
+                        .finishedWorkReview(CourseAnswerRequestPolicyService.isFinishedWorkReview(state.question))
+                        .understandingRemediation(remediation)
+                        .remediationError(observedError)
+                        .remediationConcept(remediationConcept)
+                        .learningPath(false)
+                        .topiclessStudyStart(state.topiclessStudyStart)
+                        .provenance(state.provenanceIntent != null)
+                        .followUp(state.followUp)
+                        .standaloneShareable(sharedAnswer)
+                        .supportLevel(state.sessionSupportLevel)
+                        .strategyCode(strategy == null ? null : strategy.code())
+                        .strategyInstruction(strategy == null ? null : primaryStrategyBlock(strategy))
+                        .learnerState(learnerState)
+                        .learningContext(learningContext)
+                        .build());
+        log.info("Turn plan: turnId={}, action={}, shareable={}, probe={}, longQuiz={}, deepStudy={}, "
+                        + "strategy={}, pending={}, observedError={}, stateVersion={}, reasons={}",
+                plan.turnId(), plan.action(), plan.shareable(), plan.probeAllowed(), plan.longQuizRequested(),
+                plan.deepStudyRequested(), plan.strategyCode(),
+                plan.respondsTo() == null ? null : plan.respondsTo().itemId(),
+                plan.observedError() == null ? null : plan.observedError().attemptId(),
+                plan.baseStateVersion(), plan.reasons());
+        return plan;
+    }
+
+    /**
+     * After the exchange is saved: what the planned turn did goes into the conversation's learner state
+     * (the probe it asked becomes the open question, a checked attempt closes its item, a re-teach
+     * consumes the error it aimed at). Retries and late completions are handled by the state's version.
+     */
+    private void recordTurnState(TurnState state, String conversationId, String assistantMessageId) {
+        if (state.turnPlan == null || queries.learnerTurnStates == null) {
+            return;
+        }
+        boolean delivered = answerTeaches(state.ragAnswer)
+                && state.ragAnswer.getAnswerStatus() != com.ragapi.dto.AnswerStatus.GENERATION_UNAVAILABLE
+                && state.ragAnswer.getAnswerStatus() != com.ragapi.dto.AnswerStatus.VERIFICATION_UNAVAILABLE;
+        boolean strategyIncluded = state.ragAnswer != null && state.ragAnswer.isTeachingStrategyApplied();
+        com.ragapi.harness.turn.StrategyTrace strategy = com.ragapi.harness.turn.StrategyTrace.of(
+                state.turnPlan.strategyCode(),
+                state.ragAnswer == null ? null : strategyIncluded,
+                delivered,
+                state.answer);
+        queries.learnerTurnStates.applyTurn(com.ragapi.harness.turn.TurnOutcome.of(
+                state.turnPlan, state.turnPlannedAt, conversationId, assistantMessageId, delivered, state.answer,
+                strategy));
     }
 
     /**
@@ -1278,5 +1400,8 @@ class TutorQueryTurn {
         boolean topiclessStudyStart;
         /** Lecturer-style sentence that checks the course reading, shown above the answer. */
         String scopeClarification;
+        /** The planned turn's plan (turn pipeline on); null on the previous path. */
+        com.ragapi.harness.turn.TurnPlan turnPlan;
+        java.time.Instant turnPlannedAt;
     }
 }

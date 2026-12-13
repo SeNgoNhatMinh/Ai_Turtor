@@ -56,7 +56,7 @@ final class ActionOutputValidator {
     private static final Set<String> COMMON_WORDS = Set.of(
             "minh", "toi", "cua", "nay", "kia", "duoc", "khong", "nhung", "trong", "theo", "phai", "lam",
             "dung", "sai", "bai", "cau", "tra", "loi", "kiem", "the", "nao", "voi", "cho", "nhu", "neu",
-            "thi", "vay", "roi", "hay", "giup", "xem", "giai", "thich", "dap", "dung", "this", "that",
+            "thi", "vay", "roi", "hay", "giup", "xem", "giai", "thich", "dap", "this", "that",
             "with", "what", "answer", "check", "please", "my", "is", "are", "from", "have");
 
     private final Predicate<String> teachableBody;

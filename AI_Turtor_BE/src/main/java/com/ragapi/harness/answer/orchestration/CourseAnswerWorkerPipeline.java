@@ -373,10 +373,55 @@ class CourseAnswerWorkerPipeline {
         return options >= 3 && answerKey;
     }
 
-    private String limitWorkerContext(String context) {
+    /** Characters of lesson or material a follow-up worker (quiz, deep-study titles) reads. */
+    static final int WORKER_CONTEXT_MAX_CHARS = 8_000;
+
+    /**
+     * The lesson or material a follow-up worker reads, at most {@link #WORKER_CONTEXT_MAX_CHARS}
+     * characters, cut only where a markdown block ends (a blank line) or, when that would keep less
+     * than half the room, where a line ends; never inside a fenced code or $$ formula block. When no
+     * such cut fits, the text is kept up to its first safe line end, even past the limit: the
+     * provider layer then fits the prompt to the model or reports it as too large.
+     */
+    static String limitWorkerContext(String context) {
         if (context == null || context.isBlank()) return "(No course context was retrieved.)";
-        int max = 8_000;
-        return context.length() <= max ? context : context.substring(0, max);
+        int max = WORKER_CONTEXT_MAX_CHARS;
+        if (context.length() <= max) return context;
+        int blockEnd = -1;
+        int lineEnd = -1;
+        int firstSafeEnd = -1;
+        boolean fenced = false;
+        int lineStart = 0;
+        while (lineStart <= context.length()) {
+            int newline = context.indexOf('\n', lineStart);
+            int end = newline < 0 ? context.length() : newline;
+            String line = context.substring(lineStart, end).strip();
+            if (line.startsWith("```") || line.startsWith("~~~") || line.equals("$$")) {
+                fenced = !fenced;
+            }
+            if (!fenced) {
+                if (line.isEmpty() && lineStart > 0 && lineStart <= max) {
+                    blockEnd = lineStart;
+                }
+                if (end <= max && !line.isEmpty()) {
+                    lineEnd = end;
+                }
+                if (firstSafeEnd < 0 && !line.isEmpty()) {
+                    firstSafeEnd = end;
+                }
+            }
+            if (lineStart > max && firstSafeEnd >= 0) {
+                break;
+            }
+            if (newline < 0) {
+                break;
+            }
+            lineStart = newline + 1;
+        }
+        int cut = blockEnd >= max / 2 || (blockEnd > 0 && lineEnd <= 0) ? blockEnd
+                : lineEnd > 0 ? lineEnd
+                : firstSafeEnd > 0 ? firstSafeEnd : context.length();
+        return context.substring(0, cut).stripTrailing();
     }
 
     static String normalizeWorkerQuizMarkdown(String quiz) {
