@@ -4,8 +4,8 @@ import { User, Lock } from 'lucide-react';
 import { useProfile } from '../../hooks/useProfile';
 import AppTabs from './AppTabs';
 
-export default function ProfileModal({ isOpen, onClose, userId, onProfileUpdated }) {
-  const [activeTab, setActiveTab] = useState('profile');
+export default function ProfileModal({ isOpen, onClose, userId, onProfileUpdated, initialTab = 'profile' }) {
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [profileForm] = Form.useForm();
   const [passwordForm] = Form.useForm();
   
