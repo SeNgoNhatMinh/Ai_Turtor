@@ -33,7 +33,7 @@ beforeEach(() => {
   studentProfileApi.get.mockResolvedValue({ userId: 'u1', major: 'SE', religion: 'Không' });
   studentProfileApi.update.mockImplementation(async (_, payload) => payload);
   studentProfileApi.remove.mockResolvedValue({ deleted: true });
-  profileApi.get.mockResolvedValue({ userId: 'u1', fullName: 'Nguyễn Văn An', email: 'an@x.vn', phone: '0900' });
+  profileApi.get.mockResolvedValue({ userId: 'u1', fullName: 'Nguyễn Văn An', email: 'an@x.vn', phone: '0900000000' });
   profileApi.update.mockImplementation(async (_, payload) => payload);
 });
 

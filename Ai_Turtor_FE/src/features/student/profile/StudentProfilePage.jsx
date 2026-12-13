@@ -13,8 +13,12 @@ import {
 } from 'lucide-react';
 import { getAccountRoleLabel } from '../../../constants/roles';
 import { useProfile } from '../../../hooks/useProfile';
+import { getUserFacingError } from '../../../services/apiClient';
+import ProfileCompletion from './ProfileCompletion';
+import SensitiveValue from './SensitiveValue';
 import { STUDENT_PROFILE_SECTIONS } from './studentProfileFields';
 import { formatDate, formatValue, splitVietnameseName } from './studentProfileFormat';
+import { getProfileCompletion } from './studentProfileRules';
 import { useStudentProfileDetails } from './useStudentProfileDetails';
 import './StudentProfilePage.css';
 
@@ -58,8 +62,9 @@ function ProfileSection({ title, span, columns = 2, children }) {
 
 export default function StudentProfilePage({ currentUser, switchTab, enrollment }) {
   const userId = currentUser?.id || currentUser?.userId;
-  const { profile, isLoading } = useProfile(userId);
-  const { details } = useStudentProfileDetails(userId);
+  const { profile, isLoading, error: profileError } = useProfile(userId);
+  const { details, error: detailsError } = useStudentProfileDetails(userId);
+  const loadError = profileError || detailsError;
   const [openModal, setOpenModal] = useState('');
   const enrollments = enrollment?.studentEnrollments || EMPTY_ENROLLMENTS;
 
@@ -102,6 +107,12 @@ export default function StudentProfilePage({ currentUser, switchTab, enrollment 
         </div>
       </div>
 
+      {loadError && (
+        <p className="student-profile-error" role="alert">
+          {getUserFacingError(loadError, 'Không tải được hồ sơ.')} Các ô trống bên dưới có thể chưa đúng, hãy tải lại trang.
+        </p>
+      )}
+
       <div className="student-profile-grid">
         <section className="student-profile-hero student-profile-section--main" aria-label="Hồ sơ sinh viên">
           <div className="student-profile-identity">
@@ -119,7 +130,7 @@ export default function StudentProfilePage({ currentUser, switchTab, enrollment 
                   <span className="student-profile-chip"><Building2 size={13} aria-hidden="true" />{info.campus}</span>
                 )}
                 {info.major && <span className="student-profile-chip is-info">{info.major}</span>}
-                {info.cohort && <span className="student-profile-chip">K{info.cohort}</span>}
+                {info.cohort && <span className="student-profile-chip">K{String(info.cohort).replace(/^k/i, '')}</span>}
                 <span className="student-profile-chip">{roleLabel}</span>
                 <span className={`student-profile-chip ${isActive ? 'is-success' : 'is-danger'}`}>
                   {isActive ? 'Đang hoạt động' : 'Đã khóa'}
@@ -138,6 +149,11 @@ export default function StudentProfilePage({ currentUser, switchTab, enrollment 
           <InfoTile icon={LogIn} label="Đăng nhập gần nhất" value={formatDate(info.lastLoginAt, true)} />
         </ProfileSection>
 
+        {/* Counted only on loaded data, so a failed request never reads as an empty profile. */}
+        {profile && details && (
+          <ProfileCompletion completion={getProfileCompletion(info)} onEdit={() => setOpenModal('edit')} />
+        )}
+
         {STUDENT_PROFILE_SECTIONS.map((section) => (
           <ProfileSection key={section.title} title={section.title} span={section.span} columns={section.columns}>
             {section.fields.map((field) => (
@@ -145,7 +161,9 @@ export default function StudentProfilePage({ currentUser, switchTab, enrollment 
                 key={field.key}
                 icon={field.icon}
                 label={field.label}
-                value={formatValue(info[field.key], field.input)}
+                value={field.sensitive
+                  ? <SensitiveValue value={info[field.key]} label={field.label} />
+                  : formatValue(info[field.key], field.input)}
               />
             ))}
           </ProfileSection>

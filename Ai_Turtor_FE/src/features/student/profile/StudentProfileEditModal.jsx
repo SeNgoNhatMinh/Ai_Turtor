@@ -3,6 +3,7 @@ import { Alert, Button, Form, Input, Modal, Select, Switch } from 'antd';
 import { useProfile } from '../../../hooks/useProfile';
 import { getUserFacingError } from '../../../services/apiClient';
 import { GENDER_OPTIONS, STUDENT_PROFILE_SECTIONS } from './studentProfileFields';
+import { getFieldRules, isSeparatedNumber, stripSeparators } from './studentProfileRules';
 import { useStudentProfileDetails } from './useStudentProfileDetails';
 import './StudentProfileEditModal.css';
 
@@ -15,6 +16,8 @@ function FieldInput({ field, ...controlProps }) {
     return <Select allowClear options={GENDER_OPTIONS} placeholder="Chọn giới tính" {...controlProps} />;
   }
   if (field.input === 'yesNo') return <Switch checkedChildren="Có" unCheckedChildren="Không" {...controlProps} />;
+  if (field.input === 'phone') return <Input allowClear inputMode="tel" maxLength={20} {...controlProps} />;
+  if (field.input === 'idNumber') return <Input allowClear inputMode="numeric" maxLength={20} {...controlProps} />;
   return <Input allowClear maxLength={300} {...controlProps} />;
 }
 
@@ -42,10 +45,13 @@ export default function StudentProfileEditModal({ isOpen, onClose, userId, isAdm
   const handleSubmit = async (values) => {
     if (!isReady) return;
     const accountPayload = Object.fromEntries(ACCOUNT_KEYS.map((key) => [key, values[key] ?? '']));
+    accountPayload.phone = stripSeparators(accountPayload.phone);
     const detailsPayload = {};
     sections.forEach((section) => section.fields.forEach((field) => {
       if (field.edit === 'account') return;
-      detailsPayload[field.key] = field.input === 'yesNo' ? Boolean(values[field.key]) : (values[field.key] ?? '');
+      const value = values[field.key] ?? '';
+      if (field.input === 'yesNo') detailsPayload[field.key] = Boolean(value);
+      else detailsPayload[field.key] = isSeparatedNumber(field) ? stripSeparators(value) : value;
     }));
     await save.mutateAsync({ accountPayload, detailsPayload });
     onClose?.();
@@ -63,7 +69,7 @@ export default function StudentProfileEditModal({ isOpen, onClose, userId, isAdm
       {loadError && (
         <Alert type="error" showIcon title={getUserFacingError(loadError, 'Không tải được hồ sơ nên chưa thể sửa.')} />
       )}
-      <Form form={form} layout="vertical" onFinish={handleSubmit} className="student-profile-form">
+      <Form form={form} layout="vertical" onFinish={handleSubmit} scrollToFirstError className="student-profile-form">
         <h3>Thông tin cơ bản</h3>
         <div className="student-profile-form-grid">
           <Form.Item name="fullName" label="Họ và tên" rules={[{ required: true, whitespace: true, message: 'Nhập họ và tên' }]}>
@@ -83,7 +89,8 @@ export default function StudentProfileEditModal({ isOpen, onClose, userId, isAdm
                   name={field.key}
                   label={field.label}
                   valuePropName={field.input === 'yesNo' ? 'checked' : 'value'}
-                  rules={field.input === 'email' ? [{ type: 'email', message: 'Email không hợp lệ' }] : undefined}
+                  dependencies={field.notBefore ? [field.notBefore] : undefined}
+                  rules={getFieldRules(field)}
                 >
                   <FieldInput field={field} />
                 </Form.Item>

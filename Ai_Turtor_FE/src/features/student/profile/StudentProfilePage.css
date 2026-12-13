@@ -361,3 +361,87 @@
 .app-container.dark .student-profile-table td {
   border-color: #243247;
 }
+
+/* Load error, completion card and masked numbers */
+.student-profile-error {
+  margin: 0 0 18px;
+  padding: 12px 16px;
+  border: 1px solid #f3b8b3;
+  border-radius: 10px;
+  background: #fdeceb;
+  color: #9f1f17;
+}
+
+.student-profile-completion-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.student-profile-completion .student-profile-completion-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.student-profile-progress {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e3e9f3;
+}
+
+.student-profile-progress div {
+  height: 100%;
+  border-radius: inherit;
+  background: #0b4d91;
+}
+
+.student-profile-completion ul {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding-left: 18px;
+  color: #4b5b73;
+  font-size: 0.9rem;
+}
+
+.sensitive-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.student-profile-tile strong .sensitive-value {
+  color: inherit;
+  font: inherit;
+}
+
+.sensitive-value button {
+  display: inline-flex;
+  padding: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #0b4d91;
+  cursor: pointer;
+}
+
+.sensitive-value button:hover {
+  background: rgba(11, 77, 145, 0.1);
+}
+
+.app-container.dark .student-profile-error {
+  border-color: #6d2a2a;
+  background: #3a1a1c;
+  color: #ffb4ad;
+}
+
+.app-container.dark .student-profile-progress { background: #243247; }
+.app-container.dark .student-profile-progress div { background: #7fb2ff; }
+.app-container.dark .student-profile-completion ul { color: #b3c0d4; }
+.app-container.dark .sensitive-value button { color: #7fb2ff; }

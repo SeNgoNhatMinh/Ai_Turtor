@@ -43,6 +43,12 @@ public class StudentProfileService {
             "dateOfBirth", "idIssuedDate", "passportExpiry", "healthInsuranceFrom", "healthInsuranceTo"
     );
     private static final Set<String> EMAIL_FIELDS = Set.of("secondaryEmail", "parentEmail");
+    // Saved without separators: 0901 234 567 is stored as 0901234567.
+    private static final Set<String> PHONE_FIELDS = Set.of("homePhone", "parentPhone");
+    private static final Pattern SEPARATORS = Pattern.compile("[\\s.()-]");
+    private static final Pattern PHONE = Pattern.compile("^(0|\\+84)[0-9]{9,10}$");
+    // Old ID card (CMND): 9 digits. Citizen ID (CCCD): 12 digits.
+    private static final Pattern ID_NUMBER = Pattern.compile("^([0-9]{9}|[0-9]{12})$");
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
     private static final int MAX_LENGTH = 300;
 
@@ -77,6 +83,7 @@ public class StudentProfileService {
         if (admin) {
             copyFields(source, target, ADMIN_FIELDS);
         }
+        requireDateOrder(profile);
         profile.setUpdatedAt(now);
         return toResponse(student, studentProfileRepository.save(profile));
     }
@@ -91,8 +98,20 @@ public class StudentProfileService {
         }
     }
 
+    /** Compared on the merged profile, because a partial update may send only one of the two dates. */
+    private static void requireDateOrder(StudentProfile profile) {
+        String from = profile.getHealthInsuranceFrom();
+        String to = profile.getHealthInsuranceTo();
+        if (from != null && to != null && LocalDate.parse(to).isBefore(LocalDate.parse(from))) {
+            throw new IllegalArgumentException("healthInsuranceTo must not be before healthInsuranceFrom");
+        }
+    }
+
     private String normalize(String field, String raw) {
         String value = raw.trim();
+        if (PHONE_FIELDS.contains(field) || "idNumber".equals(field)) {
+            value = SEPARATORS.matcher(value).replaceAll("");
+        }
         if (value.isEmpty()) {
             return null;
         }
@@ -105,12 +124,21 @@ public class StudentProfileService {
                 if ("dateOfBirth".equals(field) && !date.isBefore(LocalDate.now())) {
                     throw new IllegalArgumentException("dateOfBirth must be in the past");
                 }
+                if ("idIssuedDate".equals(field) && date.isAfter(LocalDate.now())) {
+                    throw new IllegalArgumentException("idIssuedDate must not be in the future");
+                }
             } catch (DateTimeParseException e) {
                 throw new IllegalArgumentException(field + " must be a date in yyyy-MM-dd format");
             }
         }
         if (EMAIL_FIELDS.contains(field) && !EMAIL.matcher(value).matches()) {
             throw new IllegalArgumentException(field + " must be a valid email");
+        }
+        if (PHONE_FIELDS.contains(field) && !PHONE.matcher(value).matches()) {
+            throw new IllegalArgumentException(field + " must be a valid phone number");
+        }
+        if ("idNumber".equals(field) && !ID_NUMBER.matcher(value).matches()) {
+            throw new IllegalArgumentException("idNumber must have 9 or 12 digits");
         }
         return value;
     }

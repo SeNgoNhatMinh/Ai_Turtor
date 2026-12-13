@@ -114,4 +114,52 @@ class StudentProfileServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> service.getProfile("teacher-1"));
     }
+
+    @Test
+    void checksPhoneAndIdNumberAndStoresThemWithoutSeparators() {
+        when(profileRepository.findById("student-1")).thenReturn(Optional.empty());
+        for (String phone : new String[]{"abc", "12345", "090123456x"}) {
+            UpdateStudentProfileRequest bad = new UpdateStudentProfileRequest();
+            bad.setParentPhone(phone);
+            assertThrows(IllegalArgumentException.class, () -> service.updateProfile("student-1", bad, false));
+        }
+        for (String id : new String[]{"abcdefghi", "1234567890", "01234567890123"}) {
+            UpdateStudentProfileRequest bad = new UpdateStudentProfileRequest();
+            bad.setIdNumber(id);
+            assertThrows(IllegalArgumentException.class, () -> service.updateProfile("student-1", bad, false));
+        }
+        verify(profileRepository, never()).save(any(StudentProfile.class));
+
+        UpdateStudentProfileRequest good = new UpdateStudentProfileRequest();
+        good.setParentPhone("0901 234.567");
+        good.setHomePhone("+84 28 3822 1234");
+        good.setIdNumber("012 345 678 901");
+        Map<String, Object> saved = service.updateProfile("student-1", good, false);
+
+        assertEquals("0901234567", saved.get("parentPhone"));
+        assertEquals("+842838221234", saved.get("homePhone"));
+        assertEquals("012345678901", saved.get("idNumber"));
+    }
+
+    @Test
+    void insuranceEndDateCannotBeBeforeTheStoredStartDate() {
+        when(profileRepository.findById("student-1")).thenReturn(Optional.of(StudentProfile.builder()
+                .id("student-1")
+                .healthInsuranceFrom("2026-01-01")
+                .build()));
+        UpdateStudentProfileRequest request = new UpdateStudentProfileRequest();
+        request.setHealthInsuranceTo("2025-12-31");
+        assertThrows(IllegalArgumentException.class, () -> service.updateProfile("student-1", request, false));
+
+        request.setHealthInsuranceTo("2026-12-31");
+        assertEquals("2026-12-31", service.updateProfile("student-1", request, false).get("healthInsuranceTo"));
+    }
+
+    @Test
+    void idIssuedDateCannotBeInTheFuture() {
+        when(profileRepository.findById("student-1")).thenReturn(Optional.empty());
+        UpdateStudentProfileRequest request = new UpdateStudentProfileRequest();
+        request.setIdIssuedDate(java.time.LocalDate.now().plusDays(1).toString());
+        assertThrows(IllegalArgumentException.class, () -> service.updateProfile("student-1", request, false));
+    }
 }
