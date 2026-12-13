@@ -21,6 +21,7 @@ import org.springframework.http.HttpStatus;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -157,8 +158,10 @@ public class UserController {
     @Operation(summary = "Change password for student, mentor, or admin account")
     public ResponseEntity<?> changePassword(
             @PathVariable String userId,
-            @RequestBody ChangePasswordRequest request
+            @RequestBody ChangePasswordRequest request,
+            Authentication authentication
     ) {
+        if (!isSelfOrAdmin(userId, authentication)) return forbidden();
         try {
             userService.changePassword(userId, request.getCurrentPassword(), request.getNewPassword());
             return ResponseEntity.ok(Map.of("message", "Password changed successfully"));
@@ -172,13 +175,14 @@ public class UserController {
     }
     @GetMapping("/profile")
     @Operation(summary = "Get user profile by query parameter")
-    public ResponseEntity<?> getProfile(@RequestParam String userId) {
-        return getProfileById(userId);
+    public ResponseEntity<?> getProfile(@RequestParam String userId, Authentication authentication) {
+        return getProfileById(userId, authentication);
     }
 
     @GetMapping("/{userId}/profile")
     @Operation(summary = "Get user profile")
-    public ResponseEntity<?> getProfileById(@PathVariable String userId) {
+    public ResponseEntity<?> getProfileById(@PathVariable String userId, Authentication authentication) {
+        if (!isSelfOrAdmin(userId, authentication)) return forbidden();
         try {
             User user = userService.getUserById(userId);
             return ResponseEntity.ok(toProfileResponse(user));
@@ -193,8 +197,10 @@ public class UserController {
     @Operation(summary = "Update user profile")
     public ResponseEntity<?> updateProfile(
             @PathVariable String userId,
-            @RequestBody UpdateUserProfileRequest request
+            @RequestBody UpdateUserProfileRequest request,
+            Authentication authentication
     ) {
+        if (!isSelfOrAdmin(userId, authentication)) return forbidden();
         try {
             User user = userService.updateProfile(userId, request);
             Map<String, Object> profile = toProfileResponse(user);
@@ -214,6 +220,18 @@ public class UserController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of("error", e.getMessage()));
         }
+    }
+
+    /** An account may be read or changed only by its owner or an admin. The principal name is the user id. */
+    private static boolean isSelfOrAdmin(String userId, Authentication authentication) {
+        if (authentication == null) return false;
+        return authentication.getName().equals(userId) || authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+    }
+
+    private static ResponseEntity<?> forbidden() {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of("error", "You can only access your own account"));
     }
 
     private Map<String, Object> toProfileResponse(User user) {
