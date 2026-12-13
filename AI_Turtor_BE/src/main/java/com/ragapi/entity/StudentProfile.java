@@ -31,8 +31,10 @@ public class StudentProfile {
     private String nationality;
     private Boolean parentShareConsent;
 
-    // Academic (admin only)
+    // Admin only
     private String campus;
+
+    // Academic (student editable)
     private String major;
     private String specialization;
     private String cohort;

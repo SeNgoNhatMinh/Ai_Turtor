@@ -72,25 +72,40 @@ class StudentProfileServiceTest {
     }
 
     @Test
-    void studentCannotUpdateAcademicFields() {
+    void studentUpdatesAcademicFields() {
+        when(profileRepository.findById("student-1")).thenReturn(Optional.empty());
         UpdateStudentProfileRequest request = new UpdateStudentProfileRequest();
         request.setMajor("Software Engineering");
+        request.setCurrentTerm("7");
+
+        Map<String, Object> response = service.updateProfile("student-1", request, false);
+
+        assertEquals("Software Engineering", response.get("major"));
+        assertEquals("7", response.get("currentTerm"));
+    }
+
+    @Test
+    void studentCannotUpdateCampus() {
+        UpdateStudentProfileRequest request = new UpdateStudentProfileRequest();
+        request.setCampus("HCM");
 
         assertThrows(AccessDeniedException.class, () -> service.updateProfile("student-1", request, false));
         verify(profileRepository, never()).save(any());
     }
 
     @Test
-    void adminUpdatesAcademicFields() {
+    void adminUpdatesAcademicFieldsAndCampus() {
         when(profileRepository.findById("student-1")).thenReturn(Optional.empty());
         UpdateStudentProfileRequest request = new UpdateStudentProfileRequest();
         request.setMajor("Công nghệ Thông tin");
         request.setCohort("16");
+        request.setCampus("HCM");
 
         Map<String, Object> response = service.updateProfile("student-1", request, true);
 
         assertEquals("Công nghệ Thông tin", response.get("major"));
         assertEquals("16", response.get("cohort"));
+        assertEquals("HCM", response.get("campus"));
     }
 
     @Test

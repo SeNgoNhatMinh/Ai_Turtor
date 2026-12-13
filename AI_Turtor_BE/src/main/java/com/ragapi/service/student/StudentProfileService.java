@@ -26,18 +26,17 @@ public class StudentProfileService {
 
     static final List<String> STUDENT_FIELDS = List.of(
             "dateOfBirth", "gender", "ethnicity", "religion", "nationality", "parentShareConsent",
+            "major", "specialization", "cohort", "programCode", "programDescription",
+            "currentTerm", "trainingSystem", "academicStatus", "enrollmentStatus", "startTerm",
+            "maxTerm", "previousMajor", "financeType", "examCode", "highSchoolDiploma",
             "secondaryEmail", "homePhone", "ward",
             "idNumber", "idIssuedDate", "idIssuedPlace", "passportNumber", "passportExpiry",
             "parentName", "parentJob", "parentWorkplace", "parentPhone", "parentEmail", "parentAddress",
             "healthInsuranceCode", "healthInsuranceHospital", "healthInsuranceFrom", "healthInsuranceTo"
     );
 
-    // School-managed records: only an admin may change them.
-    static final List<String> ADMIN_FIELDS = List.of(
-            "campus", "major", "specialization", "cohort", "programCode", "programDescription",
-            "currentTerm", "trainingSystem", "academicStatus", "enrollmentStatus", "startTerm",
-            "maxTerm", "previousMajor", "financeType", "examCode", "highSchoolDiploma"
-    );
+    // Set by the school: only an admin may change it.
+    static final List<String> ADMIN_FIELDS = List.of("campus");
 
     private static final Set<String> DATE_FIELDS = Set.of(
             "dateOfBirth", "idIssuedDate", "passportExpiry", "healthInsuranceFrom", "healthInsuranceTo"

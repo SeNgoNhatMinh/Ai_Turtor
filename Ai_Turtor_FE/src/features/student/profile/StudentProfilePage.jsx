@@ -1,7 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import {
   Building2,
-  CalendarPlus,
   Hash,
   House,
   KeyRound,
@@ -14,6 +13,7 @@ import {
 import { getAccountRoleLabel } from '../../../constants/roles';
 import { useProfile } from '../../../hooks/useProfile';
 import { getUserFacingError } from '../../../services/apiClient';
+import EnrolledCourses from './EnrolledCourses';
 import ProfileCompletion from './ProfileCompletion';
 import SensitiveValue from './SensitiveValue';
 import { STUDENT_PROFILE_SECTIONS } from './studentProfileFields';
@@ -27,10 +27,6 @@ const StudentProfileEditModal = lazy(() => import('./StudentProfileEditModal'));
 
 const EMPTY_ENROLLMENTS = [];
 const MISSING = '-';
-const ENROLLMENT_STATUS_LABELS = {
-  ACTIVE: 'Đang học',
-  COMPLETED: 'Đã hoàn thành',
-};
 
 function getInitials(fullName) {
   const words = String(fullName || '').trim().split(/\s+/).filter(Boolean);
@@ -74,14 +70,12 @@ export default function StudentProfilePage({ currentUser, switchTab, enrollment 
     Object.entries(details || {}).forEach(([key, value]) => {
       if (value !== null && value !== undefined && value !== '') merged[key] = value;
     });
-    const activeEnrollment = enrollments.find((item) => item?.status === 'ACTIVE') || enrollments[0];
     const classNames = [...new Set(enrollments.map((item) => item?.className || item?.classId).filter(Boolean))];
     return {
       ...merged,
       ...splitVietnameseName(merged.fullName),
       studentCode: merged.studentCode || enrollments.find((item) => item?.studentCode)?.studentCode || '',
       classNames: classNames.join(', '),
-      currentTerm: merged.currentTerm || activeEnrollment?.semesterId || '',
     };
   }, [currentUser, profile, details, enrollments]);
   const isActive = info.isActive !== false;
@@ -169,43 +163,11 @@ export default function StudentProfilePage({ currentUser, switchTab, enrollment 
           </ProfileSection>
         ))}
 
-        <section className="student-profile-section student-profile-section--full">
-          <h2>Học phần đang ghi danh ({enrollments.length})</h2>
-          {enrollment?.isStudentEnrollmentsLoading && enrollments.length === 0 ? (
-            <p className="student-profile-empty">Đang tải danh sách học phần...</p>
-          ) : enrollments.length === 0 ? (
-            <p className="student-profile-empty">
-              <CalendarPlus size={18} aria-hidden="true" /> Chưa ghi danh học phần nào.
-            </p>
-          ) : (
-            <div className="student-profile-table-wrap">
-              <table className="student-profile-table">
-                <thead>
-                  <tr>
-                    <th>Học kỳ</th>
-                    <th>Mã môn</th>
-                    <th>Tên môn</th>
-                    <th>Lớp</th>
-                    <th>Trạng thái</th>
-                    <th>Ngày ghi danh</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {enrollments.map((item) => (
-                    <tr key={item.id || `${item.courseId}-${item.classId}`}>
-                      <td>{item.semesterId || MISSING}</td>
-                      <td><strong>{item.courseId || MISSING}</strong></td>
-                      <td>{item.courseName || MISSING}</td>
-                      <td>{item.className || item.classId || MISSING}</td>
-                      <td>{ENROLLMENT_STATUS_LABELS[item.status] || item.status || MISSING}</td>
-                      <td>{formatDate(item.enrolledAt || item.createdAt) || MISSING}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
+        <EnrolledCourses
+          userId={userId}
+          enrollments={enrollments}
+          isLoading={Boolean(enrollment?.isStudentEnrollmentsLoading)}
+        />
       </div>
 
       <Suspense fallback={null}>

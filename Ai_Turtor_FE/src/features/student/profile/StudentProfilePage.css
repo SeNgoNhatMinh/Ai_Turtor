@@ -445,3 +445,95 @@
 .app-container.dark .student-profile-progress div { background: #7fb2ff; }
 .app-container.dark .student-profile-completion ul { color: #b3c0d4; }
 .app-container.dark .sensitive-value button { color: #7fb2ff; }
+
+/* Enrolled course filters */
+.student-profile-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.student-profile-filters label {
+  display: grid;
+  gap: 6px;
+  min-width: 160px;
+  color: #6b7a90;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.student-profile-filters .student-profile-filter-search {
+  flex: 1 1 240px;
+}
+
+.student-profile-filter-search div {
+  position: relative;
+}
+
+.student-profile-filter-search svg {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  color: #6b7a90;
+}
+
+.student-profile-filters input,
+.student-profile-filters select {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #c9d6ea;
+  border-radius: 8px;
+  background: #fff;
+  color: #10243e;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 400;
+}
+
+.student-profile-filters .student-profile-filter-search input {
+  padding-left: 36px;
+}
+
+.student-profile-filters input:focus-visible,
+.student-profile-filters select:focus-visible {
+  border-color: #0b4d91;
+  outline: 2px solid rgba(11, 77, 145, 0.25);
+}
+
+.student-profile-filters select:disabled {
+  opacity: 0.6;
+}
+
+.student-profile-table .student-profile-course-name {
+  min-width: 180px;
+  white-space: normal;
+}
+
+.student-profile-note {
+  margin: 12px 0 0;
+  color: #6b7a90;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 640px) {
+  .student-profile-filters label {
+    flex: 1 1 100%;
+  }
+}
+
+.app-container.dark .student-profile-filters input,
+.app-container.dark .student-profile-filters select {
+  border-color: #243247;
+  background: #0f1724;
+  color: #e6edf7;
+  color-scheme: dark;
+}
+
+.app-container.dark .student-profile-filters label,
+.app-container.dark .student-profile-note {
+  color: #9fb0c6;
+}

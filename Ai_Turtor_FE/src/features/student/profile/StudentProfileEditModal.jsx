@@ -21,7 +21,7 @@ function FieldInput({ field, ...controlProps }) {
   return <Input allowClear maxLength={300} {...controlProps} />;
 }
 
-// Student mode edits personal data; admin mode also edits the academic record.
+// The student edits every section here; only an admin also sets the campus.
 export default function StudentProfileEditModal({ isOpen, onClose, userId, isAdmin = false }) {
   const [form] = Form.useForm();
   const { profile, error: profileError } = useProfile(userId);
@@ -99,7 +99,7 @@ export default function StudentProfileEditModal({ isOpen, onClose, userId, isAdm
           </div>
         ))}
         {!isAdmin && (
-          <p className="student-profile-form-note">Thông tin học thuật và cơ sở do phòng đào tạo (quản trị viên) cập nhật.</p>
+          <p className="student-profile-form-note">Cơ sở do quản trị viên cập nhật. Lớp lấy từ danh sách ghi danh.</p>
         )}
         <div className="student-profile-form-actions">
           <Button onClick={onClose}>Hủy</Button>

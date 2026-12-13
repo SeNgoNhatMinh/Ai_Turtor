@@ -15,6 +15,12 @@ export const studentProfileApi = {
     });
   },
 
+  // The student's own questions and correct rate, one item per course.
+  async courseProgress(userId) {
+    const response = await request(`${API_BASE_URL}/students/${encodePath(userId)}/course-progress`);
+    return response?.courses || [];
+  },
+
   // ADMIN only: every student with the main profile fields.
   async adminList({ signal } = {}) {
     const response = await request(`${API_BASE_URL}/admin/student-profiles`, { signal });

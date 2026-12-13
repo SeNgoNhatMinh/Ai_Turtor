@@ -16,6 +16,7 @@ import com.ragapi.repository.ClassSectionRepository;
 import com.ragapi.repository.CourseRepository;
 import com.ragapi.repository.UserRepository;
 import com.ragapi.statistics.StatisticsModels.CourseDetail;
+import com.ragapi.statistics.StatisticsModels.CourseProgress;
 import com.ragapi.statistics.StatisticsModels.CourseRow;
 import com.ragapi.statistics.StatisticsModels.StudentDetail;
 import com.ragapi.statistics.StatisticsModels.StudentRow;
@@ -206,6 +207,13 @@ class LearningStatisticsServiceTest {
         assertEquals(66.7, detail.student().correctRate());
         assertEquals("SE01", detail.courses().get(1).classId());
         assertThrows(NoSuchElementException.class, () -> service.studentDetail("missing", null, null));
+    }
+
+    @Test
+    void courseProgressHasNameQuestionsAndRateOfOneStudent() {
+        assertEquals(List.of(
+                new CourseProgress("DBI202", "Database", 1, 0, 0, null),
+                new CourseProgress("PRF192", "Programming Fundamentals", 2, 3, 2, 66.7)), service.courseProgress("A"));
     }
 
     @Test

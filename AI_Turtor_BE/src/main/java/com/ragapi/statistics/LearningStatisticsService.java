@@ -14,6 +14,7 @@ import com.ragapi.repository.UserRepository;
 import com.ragapi.statistics.ActivityIndex.Counter;
 import com.ragapi.statistics.ActivityIndex.TotalsBuilder;
 import com.ragapi.statistics.StatisticsModels.CourseDetail;
+import com.ragapi.statistics.StatisticsModels.CourseProgress;
 import com.ragapi.statistics.StatisticsModels.CourseRow;
 import com.ragapi.statistics.StatisticsModels.Overview;
 import com.ragapi.statistics.StatisticsModels.Range;
@@ -211,6 +212,14 @@ public class LearningStatisticsService {
         StudentRow summary = studentRow(safeStudent, user, enrollments.values().stream().findFirst().orElse(null),
                 null, courseIds.size(), merged(activity.values()));
         return new StudentDetail(new Range(from, to), summary, rows);
+    }
+
+    /** Course name, questions and correct rate of every course of one student, for their profile page. */
+    public List<CourseProgress> courseProgress(String studentId) {
+        return studentDetail(studentId, null, null).courses().stream()
+                .map(row -> new CourseProgress(row.courseId(), row.courseName(), row.questionCount(),
+                        row.answeredCount(), row.correctCount(), row.correctRate()))
+                .toList();
     }
 
     // -------------------------------------------------------------- Teachers

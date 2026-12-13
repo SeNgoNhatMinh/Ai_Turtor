@@ -48,7 +48,9 @@ export function getProfileCompletion(info) {
   const sections = STUDENT_PROFILE_SECTIONS
     .map((section) => ({
       title: section.title,
-      fields: section.fields.filter((field) => ['student', 'account'].includes(field.edit) && field.input !== 'yesNo'),
+      fields: section.fields.filter((field) => (
+        ['student', 'account'].includes(field.edit) && field.input !== 'yesNo' && !field.optional
+      )),
     }))
     .filter((section) => section.fields.length > 0);
   const total = sections.reduce((sum, section) => sum + section.fields.length, 0);

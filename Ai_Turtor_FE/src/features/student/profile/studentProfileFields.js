@@ -45,10 +45,11 @@ import {
 // edit: who may change a field.
 //   'account' → saved through the user profile API (name, phone, address, city)
 //   'student' → the student or an admin, via the student profile API
-//   'admin'   → admin only (school-managed academic record)
+//   'admin'   → admin only (set by the school)
 //   missing   → read-only or derived
 // input: 'date' | 'gender' | 'yesNo' | 'email' | 'phone' | 'idNumber'; plain text when missing.
 // sensitive: masked until the reader asks to see it.
+// optional: not counted as missing, because many students have nothing to enter.
 // notBefore: key of the date this one must not come before.
 export const STUDENT_PROFILE_SECTIONS = [
   {
@@ -87,22 +88,22 @@ export const STUDENT_PROFILE_SECTIONS = [
     title: 'Học thuật',
     span: 'full',
     fields: [
-      { key: 'major', label: 'Ngành', icon: BookOpen, edit: 'admin' },
-      { key: 'specialization', label: 'Chuyên ngành', icon: Bookmark, edit: 'admin' },
-      { key: 'cohort', label: 'Khóa', icon: ChartColumn, edit: 'admin' },
+      { key: 'major', label: 'Ngành', icon: BookOpen, edit: 'student' },
+      { key: 'specialization', label: 'Chuyên ngành', icon: Bookmark, edit: 'student' },
+      { key: 'cohort', label: 'Khóa', icon: ChartColumn, edit: 'student' },
       { key: 'classNames', label: 'Lớp', icon: Users },
-      { key: 'programCode', label: 'Mã chương trình', icon: ListChecks, edit: 'admin' },
-      { key: 'programDescription', label: 'Mô tả', icon: FileText, edit: 'admin' },
-      { key: 'currentTerm', label: 'Kỳ hiện tại', icon: Clock, edit: 'admin' },
-      { key: 'trainingSystem', label: 'Hệ đào tạo', icon: Landmark, edit: 'admin' },
-      { key: 'academicStatus', label: 'Trạng thái', icon: Award, edit: 'admin' },
-      { key: 'enrollmentStatus', label: 'Trạng thái vào/ra', icon: ArrowLeftRight, edit: 'admin' },
-      { key: 'startTerm', label: 'Khởi tạo kỳ', icon: CalendarCheck, edit: 'admin' },
-      { key: 'maxTerm', label: '7 năm', icon: Hourglass, edit: 'admin' },
-      { key: 'previousMajor', label: 'Ngành cũ', icon: History, edit: 'admin' },
-      { key: 'financeType', label: 'Loại tài chính', icon: Wallet, edit: 'admin' },
-      { key: 'examCode', label: 'Mã thi', icon: Barcode, edit: 'admin' },
-      { key: 'highSchoolDiploma', label: 'Bằng tốt nghiệp THPT', icon: GraduationCap, edit: 'admin' },
+      { key: 'programCode', label: 'Mã chương trình', icon: ListChecks, edit: 'student' },
+      { key: 'programDescription', label: 'Mô tả', icon: FileText, edit: 'student' },
+      { key: 'currentTerm', label: 'Kỳ hiện tại', icon: Clock, edit: 'student' },
+      { key: 'trainingSystem', label: 'Hệ đào tạo', icon: Landmark, edit: 'student' },
+      { key: 'academicStatus', label: 'Trạng thái', icon: Award, edit: 'student' },
+      { key: 'enrollmentStatus', label: 'Trạng thái vào/ra', icon: ArrowLeftRight, edit: 'student' },
+      { key: 'startTerm', label: 'Khởi tạo kỳ', icon: CalendarCheck, edit: 'student' },
+      { key: 'maxTerm', label: '7 năm', icon: Hourglass, edit: 'student' },
+      { key: 'previousMajor', label: 'Ngành cũ', icon: History, edit: 'student', optional: true },
+      { key: 'financeType', label: 'Loại tài chính', icon: Wallet, edit: 'student' },
+      { key: 'examCode', label: 'Mã thi', icon: Barcode, edit: 'student' },
+      { key: 'highSchoolDiploma', label: 'Bằng tốt nghiệp THPT', icon: GraduationCap, edit: 'student' },
     ],
   },
   {

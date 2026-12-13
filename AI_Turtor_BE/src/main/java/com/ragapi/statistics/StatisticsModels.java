@@ -89,6 +89,16 @@ public final class StatisticsModels {
             LocalDateTime lastActivityAt) {
     }
 
+    /** What a student sees about their own work in one course (profile page). */
+    public record CourseProgress(
+            String courseId,
+            String courseName,
+            long questionCount,
+            long answeredCount,
+            long correctCount,
+            Double correctRate) {
+    }
+
     public record StudentDetail(Range range, StudentRow student, List<StudentCourseRow> courses) {
     }
 

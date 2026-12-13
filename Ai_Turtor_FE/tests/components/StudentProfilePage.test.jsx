@@ -7,7 +7,7 @@ import { profileApi } from '../../src/services/profileApi';
 import { studentProfileApi } from '../../src/services/studentProfileApi';
 
 vi.mock('../../src/services/studentProfileApi', () => ({
-  studentProfileApi: { adminList: vi.fn(), get: vi.fn(), update: vi.fn(), remove: vi.fn() },
+  studentProfileApi: { adminList: vi.fn(), get: vi.fn(), update: vi.fn(), remove: vi.fn(), courseProgress: vi.fn() },
 }));
 vi.mock('../../src/services/profileApi', () => ({
   profileApi: { get: vi.fn(), update: vi.fn(), changePassword: vi.fn() },
@@ -15,11 +15,22 @@ vi.mock('../../src/services/profileApi', () => ({
 
 const account = { userId: 'u1', fullName: 'Nguyễn Văn An', email: 'an@x.vn', phone: '0901234567' };
 
-function renderPage() {
+const enrolled = [
+  { id: 'e1', courseId: 'CEA201', classId: 'CEA201-01', status: 'ACTIVE', enrolledAt: '2026-08-14T08:00:00' },
+  { id: 'e2', courseId: 'CSD203', classId: 'CSD203-01', status: 'COMPLETED', enrolledAt: '2026-12-04T23:30:00' },
+  { id: 'e3', courseId: 'PRF192', classId: 'PRF192-01', status: 'ACTIVE', enrolledAt: '2026-12-04T08:00:00' },
+];
+const progress = [
+  { courseId: 'CEA201', courseName: 'Kiến trúc máy tính', questionCount: 5, answeredCount: 10, correctCount: 7, correctRate: 70 },
+  { courseId: 'CSD203', courseName: 'Cấu trúc dữ liệu', questionCount: 2, answeredCount: 3, correctCount: 1, correctRate: 33.3 },
+  { courseId: 'PRF192', courseName: 'Lập trình C', questionCount: 0, answeredCount: 0, correctCount: 0, correctRate: null },
+];
+
+function renderPage(studentEnrollments = []) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <StudentProfilePage currentUser={{ id: 'u1', ...account }} enrollment={{ studentEnrollments: [] }} />
+      <StudentProfilePage currentUser={{ id: 'u1', ...account }} enrollment={{ studentEnrollments }} />
     </QueryClientProvider>,
   );
 }
@@ -40,21 +51,25 @@ beforeEach(() => {
   profileApi.update.mockImplementation(async (_, payload) => payload);
   studentProfileApi.get.mockResolvedValue({ userId: 'u1', cohort: 'K16', idNumber: '012345678901' });
   studentProfileApi.update.mockImplementation(async (_, payload) => payload);
+  studentProfileApi.courseProgress.mockResolvedValue(progress);
 });
 
 describe('StudentProfilePage', () => {
   it('counts the filled fields and names the missing ones', async () => {
     renderPage();
-    // Filled: phone and idNumber.
-    expect(await screen.findByText('Đã điền 2/26 ô')).toBeInTheDocument();
+    // Filled: phone, idNumber and cohort.
+    expect(await screen.findByText('Đã điền 3/40 ô')).toBeInTheDocument();
     expect(screen.getByText(/còn thiếu 4 ô: Ngày cấp, Nơi cấp, Hộ chiếu, Hết hạn HC/)).toBeInTheDocument();
     expect(screen.getByText('K16', { selector: '.student-profile-chip' })).toBeInTheDocument();
   });
 
-  it('treats blanks as missing and leaves school-managed fields out', () => {
-    const completion = getProfileCompletion({ gender: 'Nam', religion: '  ', major: 'SE' });
-    expect(completion.filled).toBe(1);
-    expect(completion.missing.map((section) => section.title)).not.toContain('Học thuật');
+  it('treats blanks as missing and leaves the campus and the old major out', () => {
+    const completion = getProfileCompletion({ gender: 'Nam', religion: '  ', major: 'SE', campus: 'HCM' });
+    expect(completion.filled).toBe(2);
+    const missingLabels = completion.missing.flatMap((section) => section.labels);
+    expect(missingLabels).toContain('Chuyên ngành');
+    expect(missingLabels).not.toContain('Ngành cũ');
+    expect(missingLabels).not.toContain('Cơ sở');
   });
 
   it('masks the ID number until the student asks to see it', async () => {
@@ -90,6 +105,17 @@ describe('StudentProfilePage', () => {
     expect(profileApi.update).not.toHaveBeenCalled();
   });
 
+  it('lets the student fill the academic fields but not the campus', async () => {
+    await openForm();
+    type('Ngành', 'SE');
+    type('Kỳ hiện tại', '7');
+    expect(screen.queryByLabelText('Cơ sở')).not.toBeInTheDocument();
+    save();
+
+    await waitFor(() => expect(studentProfileApi.update).toHaveBeenCalledWith('u1', expect.objectContaining({ major: 'SE', currentTerm: '7', cohort: 'K16' })));
+    expect(studentProfileApi.update.mock.calls[0][1]).not.toHaveProperty('campus');
+  });
+
   it('saves phone and ID numbers without separators', async () => {
     await openForm();
     type('Số điện thoại', '0909 888.777');
@@ -98,5 +124,51 @@ describe('StudentProfilePage', () => {
 
     await waitFor(() => expect(studentProfileApi.update).toHaveBeenCalledWith('u1', expect.objectContaining({ idNumber: '001202003004' })));
     expect(profileApi.update).toHaveBeenCalledWith('u1', expect.objectContaining({ phone: '0909888777' }));
+  });
+});
+
+describe('Enrolled courses', () => {
+  const codes = () => [...document.querySelectorAll('.student-profile-table tbody strong')].map((cell) => cell.textContent);
+  const filter = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+  it('shows the course name and the correct rate of each course', async () => {
+    renderPage(enrolled);
+    expect(await screen.findByText('70% (đúng 7/10)')).toBeInTheDocument();
+    expect(screen.getByText('Kiến trúc máy tính')).toBeInTheDocument();
+    expect(screen.getByText('Chưa trả lời')).toBeInTheDocument();
+    expect(studentProfileApi.courseProgress).toHaveBeenCalledWith('u1');
+  });
+
+  it('filters by text, status, enrolment date and correct rate', async () => {
+    renderPage(enrolled);
+    await screen.findByText('70% (đúng 7/10)');
+
+    filter('Tìm môn', 'cau truc');
+    expect(codes()).toEqual(['CSD203']);
+    filter('Tìm môn', '');
+
+    filter('Trạng thái', 'ACTIVE');
+    expect(codes()).toEqual(['CEA201', 'PRF192']);
+    filter('Tỉ lệ đúng', 'none');
+    expect(codes()).toEqual(['PRF192']);
+    expect(screen.getByText('Học phần đang ghi danh (1/3)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa lọc' }));
+    expect(codes()).toHaveLength(3);
+
+    // Both ends are included, also late in the evening.
+    filter('Ghi danh từ ngày', '2026-12-04');
+    filter('Đến ngày', '2026-12-04');
+    expect(codes()).toEqual(['CSD203', 'PRF192']);
+    filter('Tỉ lệ đúng', 'high');
+    expect(screen.getByText('Không có học phần nào khớp với bộ lọc.')).toBeInTheDocument();
+  });
+
+  it('keeps the list and says so when the numbers cannot be loaded', async () => {
+    studentProfileApi.courseProgress.mockRejectedValue(new Error('network'));
+    renderPage(enrolled);
+    expect(await screen.findByText(/Không tải được số câu hỏi/)).toBeInTheDocument();
+    expect(codes()).toHaveLength(3);
+    expect(screen.queryByText('Chưa trả lời')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Tỉ lệ đúng')).toBeDisabled();
   });
 });
