@@ -31,9 +31,6 @@ abstract final class AppRoutes {
     );
     return uri.toString();
   }
-
-  static String studentImprovePlan(String courseId) =>
-      '/s/profile/improve/$courseId';
   static String escalationOffer(String escalationId) =>
       '/s/escalation/$escalationId/offer';
   static String liveChat(

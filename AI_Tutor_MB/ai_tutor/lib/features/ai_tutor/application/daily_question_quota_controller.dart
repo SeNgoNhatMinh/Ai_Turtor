@@ -35,12 +35,6 @@ class DailyQuestionQuotaNotifier
     if (state != quota) state = quota;
   }
 
-  void applyPayload(dynamic payload) {
-    if (!hasQuotaPayload(payload)) return;
-    final next = normalizeDailyQuota(payload, courseId: arg);
-    if (state != next) state = next;
-  }
-
   void markExhausted() {
     if (!state.exhausted) state = state.exhaustedCopy();
   }

@@ -59,13 +59,6 @@ class RagVisualEvidence {
     return fromSources;
   }
 
-  /// Gom thumbnail từ `sourceEvidence` khi BE không trả `visualEvidence` top-level.
-  static List<RagVisualEvidence> collectFromSourceEvidence(
-    List<RagSourceEvidence> sourceEvidence,
-  ) {
-    return sourceEvidence.expand((e) => e.visualEvidence).toList();
-  }
-
   static List<RagVisualEvidence> _fromList(dynamic value) {
     if (value is! List) return const [];
     return value

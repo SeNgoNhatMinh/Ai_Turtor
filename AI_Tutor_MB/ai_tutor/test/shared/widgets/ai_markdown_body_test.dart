@@ -1,3 +1,4 @@
+import 'package:ai_tutor/core/theme/app_colors.dart';
 import 'package:ai_tutor/core/utils/ai_chat_content.dart';
 import 'package:ai_tutor/shared/widgets/ai_markdown_body.dart';
 import 'package:ai_tutor/shared/widgets/ai_study_path_widgets.dart';
@@ -264,7 +265,10 @@ Các bài dưới đây là chương có trong tài liệu môn học.
         .map((container) => container.decoration)
         .whereType<BoxDecoration>();
     expect(
-      decorations.any((decoration) => decoration.color == Colors.transparent),
+      decorations.any(
+        (decoration) =>
+            decoration.border?.top.color == AppColors.borderHairline,
+      ),
       isTrue,
     );
     expect(

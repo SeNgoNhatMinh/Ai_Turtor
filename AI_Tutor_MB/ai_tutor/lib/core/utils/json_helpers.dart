@@ -101,10 +101,3 @@ String? mapDioMessage(DioException error) {
   }
   return null;
 }
-
-/// Prefer grouped answer-review cards from BE mới (`groups[]`), fallback `reviews[]`.
-List<dynamic> unwrapAnswerReviewItems(dynamic data) {
-  final groups = unwrapList(data, const ['groups']);
-  if (groups.isNotEmpty) return groups;
-  return unwrapList(data, const ['reviews']);
-}

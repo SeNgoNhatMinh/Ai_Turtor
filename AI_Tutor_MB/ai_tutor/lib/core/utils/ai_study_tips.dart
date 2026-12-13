@@ -18,10 +18,6 @@ bool isStudyTipHeadingLine(String line) {
   return lower.contains('lưu ý để học tốt hơn');
 }
 
-bool hasStudyTipsSection(String content) {
-  return content.split('\n').any(isStudyTipHeadingLine);
-}
-
 String enhanceStudyTips(String text) {
   final lines = text.split('\n');
   final output = <String>[];
