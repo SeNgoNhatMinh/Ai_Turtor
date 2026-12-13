@@ -14,7 +14,7 @@ Nhánh này thêm đúng **2 phần** so với code phase 3:
 | Hồ sơ sinh viên | STUDENT | Bấm vào tên trên header (`/student/profile`) | Xem và sửa hồ sơ của mình, đổi mật khẩu |
 | | ADMIN | Menu Hệ thống > Hồ sơ sinh viên (`/admin/student-profiles`) | Xem, tạo, sửa, xóa hồ sơ của mọi sinh viên |
 
-Khối lượng: 41 file, trong đó 33 file mới (gồm 5 file test và file này) và 8 file frontend có sẵn được sửa nhẹ để gắn trang.
+Khối lượng: 45 file, trong đó 37 file mới (gồm 6 file test và file này) và 8 file frontend có sẵn được sửa nhẹ để gắn trang.
 
 **Không đụng tới RAG.** Code AI (RAG, prompt, cấu hình AI) giống hệt nhánh phase 3. Backend không sửa file có sẵn nào.
 
@@ -127,6 +127,9 @@ Trước đây sinh viên bấm vào tên chỉ thấy hộp "Hồ sơ & bảo m
 
 - Nút **Cập nhật hồ sơ sinh viên**: mở form sửa.
 - Nút **Đổi mật khẩu**: mở thẳng tab Bảo mật.
+- Thẻ **Đã điền x/26 ô**: cho biết còn thiếu ô nào, theo từng nhóm. Chỉ đếm các ô sinh viên tự sửa được, không đếm ô học thuật và ô đồng ý chia sẻ.
+- Số **CMND/CCCD** bị che, chỉ hiện 3 số cuối. Bấm nút con mắt để hiện đủ. Trang của ADMIN cũng che như vậy.
+- Tải hồ sơ lỗi thì trang báo lỗi, không hiện như hồ sơ trống.
 - Sinh viên chưa có hồ sơ thì nhiều ô trống. Lưu lần đầu thì hồ sơ được tạo.
 
 ### 3.2 Trang quản lý của ADMIN
@@ -148,7 +151,10 @@ Xóa hồ sơ chỉ xóa bản ghi trong `student_profiles`. Tài khoản, ghi d
 - Chỉ chính sinh viên đó hoặc ADMIN xem và sửa được. Danh sách và xóa chỉ dành cho ADMIN. Người khác bị chặn (403).
 - Form sửa chỉ cho lưu khi đã tải xong hồ sơ cũ, để không ghi đè dữ liệu cũ bằng ô trống.
 - Sinh viên gửi thay đổi ô học thuật thì bị từ chối (403).
-- Ngày phải đúng dạng `yyyy-MM-dd`, ngày sinh phải ở quá khứ, email phải đúng dạng, mỗi ô tối đa 300 ký tự. Sai thì báo lỗi 400.
+- Số điện thoại: bắt đầu bằng 0 (10 hoặc 11 chữ số) hoặc +84. CMND: 9 chữ số. CCCD: 12 chữ số. Dấu cách, dấu chấm, dấu gạch được tự bỏ khi lưu.
+- Ngày sinh phải trước hôm nay. Ngày cấp không được sau hôm nay. Ngày hết hiệu lực BHYT không được trước ngày hiệu lực.
+- Email phải đúng dạng, mỗi ô tối đa 300 ký tự.
+- Form báo lỗi ngay tại ô nhập sai. Backend cũng kiểm tra và trả lỗi 400, trừ ô Số điện thoại chính: ô này lưu qua API tài khoản có sẵn nên chỉ được kiểm tra trên web.
 - Hồ sơ lưu trong collection mới `student_profiles`. Họ tên, số điện thoại, địa chỉ, tỉnh/TP vẫn lưu ở tài khoản như cũ, qua API hồ sơ có sẵn.
 
 ### 3.4 API
@@ -182,6 +188,9 @@ Frontend, đều là file mới trong `Ai_Turtor_FE/src/`:
 | `features/student/profile/StudentProfilePage.jsx`, `.css` | Trang hồ sơ của sinh viên |
 | `features/student/profile/StudentProfileEditModal.jsx`, `.css` | Form sửa, dùng chung cho sinh viên và ADMIN |
 | `features/student/profile/studentProfileFields.js` | Danh sách các ô và ai sửa được |
+| `features/student/profile/ProfileCompletion.jsx` | Thẻ Đã điền x/26 ô |
+| `features/student/profile/SensitiveValue.jsx` | Che số CMND/CCCD |
+| `features/student/profile/studentProfileRules.js` | Quy tắc nhập và đếm ô còn thiếu |
 | `features/student/profile/studentProfileFormat.js` | Tách họ tên, định dạng ngày |
 | `features/student/profile/useStudentProfileDetails.js` | Tải và lưu hồ sơ |
 | `services/studentProfileApi.js` | Gọi 4 API |
@@ -211,21 +220,22 @@ Frontend, đều là file mới trong `Ai_Turtor_FE/src/`:
 | 13/12 | `5e1be3a2` | Merge code phase 3 vào nhánh |
 | 13/12 | `d7258790` | Sửa nút Đổi mật khẩu mở đúng tab Bảo mật |
 | 13/12 | `bedcb3aa` | Thêm trang ADMIN quản lý hồ sơ sinh viên (xem, tạo, sửa, xóa) |
+| 13/12 | `f7f3e7a1` | Kiểm tra số điện thoại, CCCD, ngày; che CCCD; báo ô còn thiếu |
 
 ## 6. Đã kiểm tra (13/12, sau khi merge phase 3)
 
 | Kiểm tra | Kết quả |
 |---|---|
-| Test backend mới của 2 phần này | 20 test, đều đạt (thống kê 10, hồ sơ 10) |
-| Test giao diện mới | 4 test trang quản lý hồ sơ, đều đạt |
-| Toàn bộ test backend | 998 test, 1 lỗi, 3 bỏ qua |
-| Unit test frontend | 276 đạt |
+| Test backend mới của 2 phần này | 23 test, đều đạt (thống kê 10, hồ sơ 13) |
+| Test giao diện mới | 10 test, đều đạt (trang quản lý của ADMIN 4, trang sinh viên 6) |
+| Toàn bộ test backend | 1001 test, 1 lỗi, 3 bỏ qua |
+| Unit test frontend | 282 đạt |
 | Contract test frontend | 231 đạt |
 | `eslint`, `vite build` | Không lỗi |
 
 Test lỗi là `GuidedPracticeAndVoiceTest.keepsTheBlankWhenOnlyItsHintQuotesTheAnswer`. Test này **cũng lỗi trên main** và không liên quan đến 2 phần trên.
 
-Chưa kiểm tra: đăng nhập và bấm thử từng trang trên trình duyệt.
+Trang hồ sơ sinh viên đã xem trên trình duyệt với dữ liệu giả (nền sáng, nền tối, điện thoại, nhập sai, tải lỗi). Chưa thử bằng tài khoản thật.
 
 ## 7. Cách xem thử
 
@@ -237,6 +247,8 @@ Chưa kiểm tra: đăng nhập và bấm thử từng trang trên trình duyệ
 
 ## 8. Hạn chế
 
+- Đổi mật khẩu trên web chưa dùng được. Web gửi trường `oldPassword`, backend đọc `currentPassword`. Lỗi này có sẵn trên main.
+- API tài khoản có sẵn `/api/users/{id}/profile` chưa kiểm tra người gọi có phải chủ tài khoản không. Lỗi này có sẵn trên main.
 - Sinh viên không tự xóa được cả hồ sơ, vì trong đó có các ô học thuật do nhà trường quản lý.
 - Mỗi lần mở tab, trang thống kê đọc dữ liệu toàn hệ thống. Dữ liệu lớn thì tải chậm hơn.
 - Câu chuyển sang mentor ngoài lớp (sau khi môn kết thúc) được tính cho mentor đó, không tính cho giảng viên của lớp.
