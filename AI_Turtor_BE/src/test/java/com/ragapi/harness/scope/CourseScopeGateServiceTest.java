@@ -83,6 +83,20 @@ class CourseScopeGateServiceTest {
     }
 
     @Test
+    void exerciseRequestIsNotClassifiedAsTopiclessStudyStart() {
+        when(contextService.promptContext("CEA201")).thenReturn("# CEA201 — Computer Architecture");
+        when(chatService.generateUtility(anyString())).thenReturn("""
+                {"verdict":"IN_COURSE","interpretedQuestion":"Bài tập về Cache Memory",
+                 "reason":"Luyện tập bài vừa học","studyIntent":"PRACTICE","domain":"GENERAL_STUDY"}
+                """);
+
+        var decision = gate.assess("CEA201", "cho tôi bài tập luyện tập",
+                "- Student: Bắt đầu bài 2: Cache Memory");
+
+        assertThat(decision.studyIntent()).isEqualTo(CourseScopeGateService.StudyIntent.PRACTICE);
+    }
+
+    @Test
     void unknownStudyIntentAndDomainFallBackSafely() {
         when(contextService.promptContext("PRJ301")).thenReturn("# PRJ301 — Java Web");
         when(chatService.generateUtility(anyString())).thenReturn("""

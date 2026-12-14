@@ -681,8 +681,9 @@ class CourseAnswerGenerationStageServiceTest {
                 anyString(), eq(request.question()), eq("EXPLAIN_CONCEPT"), anyString(), eq(null), anyBoolean());
     }
 
-    @Test
-    void workerTwoRetriesUntilTheReplyIsARealQuiz() {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"LESSON_TEACH", "EXAM_PRACTICE"})
+    void workerTwoRetriesUntilTheReplyIsARealQuiz(String teachingMode) {
         CourseAnswerGenerationService generationService = mock(CourseAnswerGenerationService.class);
         CourseAnswerEvidenceService evidenceService = mock(CourseAnswerEvidenceService.class);
         CanonicalTutorAnswerCacheService cacheService = mock(CanonicalTutorAnswerCacheService.class);
@@ -695,7 +696,7 @@ class CourseAnswerGenerationStageServiceTest {
                 .question("Node next trỏ tới đâu")
                 .courseId("CSD203")
                 .classId("CSD203-01")
-                .teachingMode("LESSON_TEACH")
+                .teachingMode(teachingMode)
                 .build();
         CourseAnswerPreparation prepared = new CourseAnswerPreparation(
                 request,
@@ -732,7 +733,7 @@ class CourseAnswerGenerationStageServiceTest {
 
 
         when(generationService.generateWorker1GroundedAnswer(
-                anyString(), eq(request.question()), eq("LESSON_TEACH"), anyString(), eq(null), anyBoolean()))
+                anyString(), eq(request.question()), eq(teachingMode), anyString(), eq(null), anyBoolean()))
                 .thenReturn(lesson);
         java.util.concurrent.atomic.AtomicInteger quizAttempts = new java.util.concurrent.atomic.AtomicInteger();
         when(generationService.generateWorkerUtilityAnswer(anyString()))

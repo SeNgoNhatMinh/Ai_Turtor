@@ -7,6 +7,8 @@ import com.ragapi.harness.model.CourseAnswerRequest;
 import com.ragapi.harness.review.CanonicalTutorAnswerCacheService;
 import com.ragapi.harness.review.TutorCacheHitAuditService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.Map;
@@ -20,8 +22,9 @@ import static org.mockito.Mockito.when;
 
 class CourseAnswerPipelineQuizCacheTest {
 
-    @Test
-    void oldLessonWithoutQuizIsRegeneratedInsteadOfReturnedFromCache() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"LESSON_TEACH", "EXAM_PRACTICE"})
+    void answerWithoutQuizIsRegeneratedInsteadOfReturnedFromCache(String teachingMode) throws Exception {
         CourseAnswerPreparationService preparation = mock(CourseAnswerPreparationService.class);
         CourseAnswerResultService results = mock(CourseAnswerResultService.class);
         CanonicalTutorAnswerCacheService cache = mock(CanonicalTutorAnswerCacheService.class);
@@ -32,7 +35,7 @@ class CourseAnswerPipelineQuizCacheTest {
                 generation, mock(CourseAnswerEvidenceService.class), traces);
         CourseAnswerRequest request = CourseAnswerRequest.builder()
                 .question("Teach the next lesson").courseId("COURSE-1")
-                .classId("CLASS-1").teachingMode("LESSON_TEACH").build();
+                .classId("CLASS-1").teachingMode(teachingMode).build();
         CourseAnswerPreparation prepared = new CourseAnswerPreparation(
                 request, System.nanoTime(), request.question(), "COURSE-1", request.question(),
                 List.of(), "Definition and explanation from the course document.", Map.of(),

@@ -602,6 +602,7 @@ class TutorQueryTurn {
                 }
             }
             applyCourseScope(state, finishedWorkReview, request);
+            applyPracticeIntent(state, request);
             log.info("Tutor routing decision: worker={}, harnessMode={}, subIntent={}, strategy={}, confidence={}, improvePlanId={}, planItemId={}",
                     state.routingMode, request.getHarnessMode(), state.intent.getSubIntent(),
                     state.intent.getRoutingStrategy(), state.intent.getConfidence(),
@@ -723,6 +724,7 @@ class TutorQueryTurn {
         state.followUp = studyIntent == CourseScopeGateService.StudyIntent.FOLLOW_UP;
         state.topiclessStudyStart = studyIntent == CourseScopeGateService.StudyIntent.START_NO_TOPIC;
         switch (studyIntent) {
+            case PRACTICE -> state.intent.setSubIntent("EXAM_PRACTICE");
             case START_TOPIC, START_NO_TOPIC -> {
                 state.intent.setSubIntent("LEARNING_PATH");
                 state.intent.setAnswerPolicy("Propose a numbered lesson path from course material. Do not dump a full definition yet.");
@@ -741,6 +743,56 @@ class TutorQueryTurn {
             // The ask-back is written by the scope model from the course context, per question.
             state.scopeClarification = decision.studentMessage().strip();
         }
+    }
+
+    /** A request for exercises must stay on the selected lesson, or ask which lesson to use. */
+    private void applyPracticeIntent(TurnState state, AiQueryRequest request) {
+        if (!(StudentChatIntentDetector.isPracticeRequest(state.question)
+                || state.intent != null && "EXAM_PRACTICE".equalsIgnoreCase(state.intent.getSubIntent()))
+                || !IntentClassifierService.MODE_RAG.equals(state.routingMode)
+                || state.intent == null || state.scopeReply != null) return;
+        String selectedLesson = null;
+        if (StudentChatIntentDetector.explicitPracticeTopic(state.question) == null
+                && (state.sessionTopic == null || state.sessionTopic.isBlank())) {
+            try {
+                selectedLesson = queries.aiConversationService.latestSelectedLessonTopic(
+                        request.getConversationId(), state.userId, state.courseId);
+            } catch (RuntimeException error) {
+                log.warn("Could not resolve the selected lesson for practice: {}", error.getClass().getSimpleName());
+            }
+        }
+        String practiceQuestion = practiceQuestion(
+                state.question, state.scopedQuestion, state.sessionTopic, selectedLesson);
+        state.intent.setSubIntent("EXAM_PRACTICE");
+        state.intent.setRoutingStrategy("PRACTICE_CONTEXT");
+        state.intent.setAnswerPolicy("Give exercises on the selected course topic with a grounded check; do not create a learning path.");
+        state.topiclessStudyStart = false;
+        state.followUp = true;
+        state.scopeClarification = null;
+        if (practiceQuestion == null) {
+            state.scopedQuestion = null;
+            state.scopeReply = "Bạn muốn luyện tập về bài hoặc khái niệm nào trong môn "
+                    + state.courseId + "? Hãy chọn một bài đã học hoặc nêu chủ đề nhé.";
+        } else {
+            state.scopedQuestion = practiceQuestion;
+        }
+    }
+
+    static String practiceQuestion(String studentQuestion, String scopedQuestion,
+                                   String sessionTopic, String lastSelectedLesson) {
+        String explicit = StudentChatIntentDetector.explicitPracticeTopic(studentQuestion);
+        String topic;
+        if (explicit != null) {
+            String scopedExplicit = StudentChatIntentDetector.explicitPracticeTopic(scopedQuestion);
+            topic = scopedExplicit != null ? scopedExplicit
+                    : scopedQuestion != null && !scopedQuestion.isBlank()
+                    && !StudentChatIntentDetector.isPracticeRequest(scopedQuestion)
+                    ? scopedQuestion.strip() : explicit;
+        } else {
+            topic = sessionTopic != null && !sessionTopic.isBlank() ? sessionTopic.strip()
+                    : lastSelectedLesson;
+        }
+        return topic == null || topic.isBlank() ? null : "Cho tôi bài tập luyện tập về " + topic.strip();
     }
 
     /**

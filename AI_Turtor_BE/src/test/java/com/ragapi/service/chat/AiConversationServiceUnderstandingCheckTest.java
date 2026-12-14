@@ -71,6 +71,25 @@ class AiConversationServiceUnderstandingCheckTest {
     }
 
     @Test
+    void practiceCanRecoverTheLastSelectedLessonBeyondCompactChatHistory() {
+        when(conversationRepository.findByIdAndUserId("conversation-1", "student-1"))
+                .thenReturn(Optional.of(AiConversation.builder()
+                        .id("conversation-1").userId("student-1").courseId("CEA201").build()));
+        when(messageRepository.findByConversationIdOrderByCreatedAtAsc("conversation-1"))
+                .thenReturn(List.of(
+                        AiMessage.builder().role("STUDENT")
+                                .content("Tôi muốn tìm hiểu về Bài 2: Cache Memory").build(),
+                        AiMessage.builder().role("ASSISTANT")
+                                .content("Danh sách chương của môn học").build(),
+                        AiMessage.builder().role("STUDENT")
+                                .content("cho tôi bài tập luyện tập").build()));
+
+        assertEquals("Bài 2: Cache Memory",
+                service.latestSelectedLessonTopic("conversation-1", "student-1", "CEA201"));
+        assertEquals(null, service.latestSelectedLessonTopic("conversation-1", "student-1", "PFP191"));
+    }
+
+    @Test
     void deletingConversationDetachesPreservedLearningRecords() {
         service.deleteConversation("conversation-1", "student-1");
 

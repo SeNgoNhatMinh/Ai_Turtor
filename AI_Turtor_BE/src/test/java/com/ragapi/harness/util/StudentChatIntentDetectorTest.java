@@ -40,4 +40,15 @@ class StudentChatIntentDetectorTest {
                 "Đào sâu bài 3: Cache miss"));
     }
 
+    @Test
+    void exerciseFollowUpIsNotARequestForAnotherLearningPath() {
+        assertTrue(StudentChatIntentDetector.isPracticeRequest("cho tôi bài tập luyện tập"));
+        assertTrue(StudentChatIntentDetector.isPracticeRequest("Cho mình bài tập về cache memory"));
+        assertTrue(StudentChatIntentDetector.isPracticeRequest("Give me exercises on cache memory"));
+        assertFalse(StudentChatIntentDetector.isPracticeRequest("Bắt đầu bài 2: Cache memory"));
+        assertFalse(StudentChatIntentDetector.isPracticeRequest("Giải thích cấu trúc dữ liệu"));
+        org.junit.jupiter.api.Assertions.assertEquals("cache memory",
+                StudentChatIntentDetector.explicitPracticeTopic("Cho mình bài tập về cache memory"));
+    }
+
 }

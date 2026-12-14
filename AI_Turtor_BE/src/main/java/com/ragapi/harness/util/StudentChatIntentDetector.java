@@ -28,6 +28,15 @@ public final class StudentChatIntentDetector {
             "dao\\s+sau\\s+bai\\s+\\d+"
     );
 
+    private static final Pattern PRACTICE_REQUEST = Pattern.compile(
+            "(?:^|\\b)(?:cho(?:\\s+(?:toi|minh|em))?|tao|ra|lam|xin|muon|can)\\s+"
+                    + "(?:(?:mot|vai|nhung|them)\\s+)?(?:bai\\s+tap|cau\\s+hoi|quiz|trac\\s+nghiem)\\b"
+                    + "|(?:^|\\b)(?:luyen\\s+tap|kiem\\s+tra\\s+kien\\s+thuc|practice\\s+(?:questions|exercises)|quiz\\s+me|give\\s+me\\s+(?:practice\\s+)?(?:questions|exercises|a\\s+quiz))\\b"
+    );
+    private static final Pattern PRACTICE_TOPIC = Pattern.compile(
+            "(?iu)(?:\\bvề\\b|\\bve\\b|\\babout\\b|\\bon\\b|\\bchủ\\s+đề\\b)\\s+(.+)$"
+    );
+
     private StudentChatIntentDetector() {
     }
 
@@ -63,6 +72,18 @@ public final class StudentChatIntentDetector {
             return false;
         }
         return LESSON_START.matcher(normalized).find();
+    }
+
+    /** An exercise request must never be converted into a course roadmap. */
+    public static boolean isPracticeRequest(String question) {
+        return PRACTICE_REQUEST.matcher(normalize(question)).find();
+    }
+
+    /** A topic explicitly supplied with the exercise request, if any. */
+    public static String explicitPracticeTopic(String question) {
+        if (!isPracticeRequest(question)) return null;
+        java.util.regex.Matcher matcher = PRACTICE_TOPIC.matcher(question == null ? "" : question.strip());
+        return matcher.find() && !matcher.group(1).isBlank() ? matcher.group(1).strip() : null;
     }
 
     private static String normalize(String question) {

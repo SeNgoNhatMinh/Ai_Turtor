@@ -287,7 +287,8 @@ public class CourseAnswerGenerationStageService {
             // A review adds another quiz only when the graded work still has an error.
             String checkedQuiz = hasText(workerOutputs.quiz())
                     ? workerPipeline.verifyQuizItems(workerOutputs.quiz(), answerBody, prepared.context()) : "";
-            boolean quizRequired = "LESSON_TEACH".equalsIgnoreCase(request.teachingMode())
+            boolean quizRequired = ("LESSON_TEACH".equalsIgnoreCase(request.teachingMode())
+                    || "EXAM_PRACTICE".equalsIgnoreCase(request.teachingMode()))
                     && !request.textbookOnly()
                     && !StudentFacingMessages.isInsufficientMaterialAnswer(answerBody)
                     && (!workReview || CourseAnswerWorkerPipeline.reviewNeedsFollowUp(prepared.question(), answerBody));

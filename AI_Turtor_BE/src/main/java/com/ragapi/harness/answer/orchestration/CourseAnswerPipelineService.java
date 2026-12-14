@@ -138,7 +138,8 @@ public class CourseAnswerPipelineService {
 
         CourseRagAnswer hit = cachedAnswer.get();
         String cachedBody = GroundedContentGuard.stripUnsupportedOptionalSections(hit.getAnswer(), prepared.context());
-        if ("LESSON_TEACH".equalsIgnoreCase(prepared.request().teachingMode())
+        if (("LESSON_TEACH".equalsIgnoreCase(prepared.request().teachingMode())
+                || "EXAM_PRACTICE".equalsIgnoreCase(prepared.request().teachingMode()))
                 && !prepared.request().textbookOnly()
                 && com.ragapi.harness.util.UnderstandingCheckExtractor.extractAll(cachedBody).isEmpty()
                 && !StudentFacingMessages.isInsufficientMaterialAnswer(cachedBody)) {

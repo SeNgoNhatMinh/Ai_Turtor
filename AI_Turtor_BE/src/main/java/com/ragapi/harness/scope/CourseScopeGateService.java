@@ -45,7 +45,7 @@ public class CourseScopeGateService {
     public enum Verdict { IN_COURSE, OUT_OF_SCOPE, GREETING, SOCIAL, UNCLEAR, TEACHER_MATTER, UNKNOWN }
 
     /** What a course question asks the tutor to do. */
-    public enum StudyIntent { QUESTION, START_TOPIC, START_NO_TOPIC, WHAT_NEXT, FOLLOW_UP, CODE_HELP }
+    public enum StudyIntent { QUESTION, PRACTICE, START_TOPIC, START_NO_TOPIC, WHAT_NEXT, FOLLOW_UP, CODE_HELP }
 
     public record ScopeDecision(Verdict verdict, String interpretedQuestion, String reason, String studentMessage,
                                 StudyIntent studyIntent, String domain) {
@@ -82,7 +82,7 @@ public class CourseScopeGateService {
 
     private static final String CACHE = "course-scope-gate";
     /** Bump when the prompt or the cached fields change, so old decisions are not reused. */
-    private static final String PROMPT_VERSION = "v18";
+    private static final String PROMPT_VERSION = "v19";
     private static final Duration CACHE_TTL = Duration.ofHours(6);
     private static final ObjectMapper JSON = new ObjectMapper();
     /** Keeps the whole prompt inside the gateway budget (~10,000 characters). */
@@ -412,6 +412,7 @@ public class CourseScopeGateService {
                    A message that also asks something about the course is IN_COURSE.
                 6. For IN_COURSE also give studyIntent:
                    QUESTION: asks about a concept, a fact or an explanation.
+                   PRACTICE: exercises or quiz; use the recent lesson, never a learning path.
                    START_TOPIC: wants to start studying a named topic (interpretedQuestion is that topic).
                    START_NO_TOPIC: wants to study but names no topic yet.
                    WHAT_NEXT: asks what to study or review next.

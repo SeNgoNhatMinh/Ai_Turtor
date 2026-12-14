@@ -13,6 +13,7 @@ import com.ragapi.dto.UnderstandingCheckAttempt;
 import com.ragapi.dto.UnderstandingCheckPayload;
 import com.ragapi.dto.UnderstandingCheckResultResponse;
 import com.ragapi.harness.util.UnderstandingCheckExtractor;
+import com.ragapi.harness.util.StudentChatIntentDetector;
 import com.ragapi.dto.RagSourceEvidence;
 import com.ragapi.dto.RagQueryIntent;
 import com.ragapi.entity.AiConversation;
@@ -345,6 +346,27 @@ public class AiConversationService {
 
     public String buildRecentTutorContext(String conversationId, String userId) {
         return understanding().buildRecentTutorContext(conversationId, userId, 6, 500, false);
+    }
+
+    /** The last numbered lesson the student selected in this course, even if it fell out of compact history. */
+    public String latestSelectedLessonTopic(String conversationId, String userId, String courseId) {
+        String safeConversationId = trimToNull(conversationId);
+        String safeUserId = trimToNull(userId);
+        if (safeConversationId == null || safeUserId == null) return null;
+        AiConversation conversation = requireConversation(safeConversationId, safeUserId);
+        if (courseId == null || !courseId.equalsIgnoreCase(conversation.getCourseId())) return null;
+        List<AiMessage> messages = messageRepository.findByConversationIdOrderByCreatedAtAsc(safeConversationId);
+        for (int index = messages.size() - 1; index >= 0; index--) {
+            AiMessage message = messages.get(index);
+            if ("STUDENT".equalsIgnoreCase(message.getRole())
+                    && StudentChatIntentDetector.isLessonStart(message.getContent())
+                    && message.getContent().matches("(?isu).*\\b(?:bài|bai)\\s*\\d+\\b.*")) {
+                String selected = message.getContent().strip().replaceAll("\\s+", " ");
+                selected = selected.replaceFirst("(?iu)^.*?((?:bài|bai)\\s*\\d+\\b)", "$1");
+                return selected.length() <= 300 ? selected : selected.substring(0, 300);
+            }
+        }
+        return null;
     }
 
     /**
