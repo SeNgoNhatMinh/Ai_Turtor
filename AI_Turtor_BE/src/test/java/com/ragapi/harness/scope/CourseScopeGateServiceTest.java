@@ -157,13 +157,43 @@ class CourseScopeGateServiceTest {
         when(contextService.promptContext("OSG202")).thenReturn(OSG_CONTEXT);
         when(chatService.generateUtility(anyString())).thenReturn(
                 "{\"courseReading\":\"\",\"verdict\":\"OUT_OF_SCOPE\",\"reason\":\"không liên quan\",\"studentMessage\":\"Câu này ngoài môn.\"}",
-                "{\"courseQuestion\":\"Linux là gì?\",\"studentMessage\":\"Có phải bạn muốn hỏi về Linux không?\"}");
+                "{\"inCourse\":true,\"courseQuestion\":\"Linux là gì?\",\"studentMessage\":\"Có phải bạn muốn hỏi về Linux không?\"}");
 
         var decision = gate.assess("OSG202", "chim cánh cụt là gì", "SV hỏi: tiến trình là gì");
 
         assertThat(decision.verdict()).isEqualTo(CourseScopeGateService.Verdict.IN_COURSE);
         assertThat(decision.rewrittenQuestion("chim cánh cụt là gì")).isEqualTo("Linux là gì?");
         assertThat(decision.studentMessage()).startsWith("Có phải bạn");
+    }
+
+    @Test
+    void unfamiliarDetailOfNamedCourseConceptIsNotRefusedJustBecauseWordingStaysTheSame() {
+        when(contextService.promptContext("TEST101"))
+                .thenReturn("# Software design\n## Topics\n- Object-oriented design\n");
+        when(chatService.generateUtility(anyString())).thenReturn(
+                "{\"verdict\":\"OUT_OF_SCOPE\",\"reason\":\"Unknown method\"}",
+                "{\"inCourse\":true,\"courseQuestion\":\"How does hypotheticalMethod() work in object-oriented design?\",\"studentMessage\":\"\"}");
+
+        String question = "How does hypotheticalMethod() work in object-oriented design?";
+        var decision = gate.assess("TEST101", question, "");
+
+        assertThat(decision.verdict()).isEqualTo(CourseScopeGateService.Verdict.IN_COURSE);
+        assertThat(decision.rewrittenQuestion(question)).isNull();
+        assertThat(decision.interpretedQuestion()).isEqualTo(question);
+        var prompts = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(chatService, org.mockito.Mockito.times(2)).generateUtility(prompts.capture());
+        assertThat(prompts.getAllValues().get(1)).contains("unfamiliar, invented, or undocumented detail");
+    }
+
+    @Test
+    void recheckWithoutExplicitInCourseDecisionCannotOverturnRefusal() {
+        when(contextService.promptContext("TEST101"))
+                .thenReturn("# Course\n## Topics\n- Organic chemistry\n");
+        when(chatService.generateUtility(anyString())).thenReturn(
+                "{\"verdict\":\"OUT_OF_SCOPE\"}",
+                "{\"courseQuestion\":\"Organic chemistry\"}");
+
+        assertThat(gate.assess("TEST101", "Unrelated question?", "").outOfScope()).isTrue();
     }
 
     @Test
@@ -238,5 +268,112 @@ class CourseScopeGateServiceTest {
                 .isEqualTo(CourseScopeGateService.Verdict.UNKNOWN);
         assertThat(CourseScopeGateService.parse("no json here").verdict())
                 .isEqualTo(CourseScopeGateService.Verdict.UNKNOWN);
+    }
+
+    @Test
+    void exclusionAfterLongCourseDescriptionOverridesAnInCourseReading() {
+        String context = "# Course\n" + "Course description.\n".repeat(180)
+                + "\n## Ngoài phạm vi\n- Distributed microservices require additional sources.\n";
+        when(contextService.promptContext("TEST101")).thenReturn(context);
+        when(chatService.generateUtility(anyString())).thenReturn(
+                "{\"verdict\":\"IN_COURSE\",\"interpretedQuestion\":\"Microservices\"}",
+                "{\"status\":\"EXCLUDED\",\"allowedQuestion\":\"\"}");
+
+        var result = gate.assess("TEST101", "mincro service là gì?", "");
+
+        assertThat(result.verdict()).isEqualTo(CourseScopeGateService.Verdict.OUT_OF_SCOPE);
+        assertThat(CourseScopeGateService.exclusionSections(context))
+                .contains("Distributed microservices require additional sources");
+        var prompts = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(chatService, org.mockito.Mockito.times(2)).generateUtility(prompts.capture());
+        assertThat(prompts.getAllValues().get(1))
+                .contains("Distributed microservices require additional sources")
+                .contains("mincro service là gì?");
+    }
+
+    @Test
+    void recheckCannotOverrideAnExplicitExclusion() {
+        when(contextService.promptContext("TEST101"))
+                .thenReturn("# Course\n## Out of scope\n- Quantum devices need additional sources.");
+        when(chatService.generateUtility(anyString())).thenReturn(
+                "{\"verdict\":\"OUT_OF_SCOPE\"}",
+                "{\"inCourse\":true,\"courseQuestion\":\"Quantum device architecture?\"}",
+                "{\"status\":\"EXCLUDED\"}");
+
+        assertThat(gate.assess("TEST101", "quntum devices?", "").outOfScope()).isTrue();
+        verify(chatService, org.mockito.Mockito.times(3)).generateUtility(anyString());
+    }
+
+    @Test
+    void mixedQuestionCanOnlyRetrieveThePermittedPart() {
+        when(contextService.promptContext("TEST101"))
+                .thenReturn("# Course\n## Exclusions\n- Distributed systems need additional sources.");
+        when(chatService.generateUtility(anyString())).thenReturn(
+                "{\"verdict\":\"IN_COURSE\",\"interpretedQuestion\":\"Compare local and distributed storage\"}",
+                "{\"status\":\"MIXED\",\"allowedQuestion\":\"Explain local storage\"}",
+                "{\"status\":\"ALLOWED\"}");
+
+        var result = gate.assess("TEST101", "Compare local and distributed storage", "");
+
+        assertThat(result.verdict()).isEqualTo(CourseScopeGateService.Verdict.IN_COURSE);
+        assertThat(result.rewrittenQuestion("Compare local and distributed storage"))
+                .isEqualTo("Explain local storage");
+    }
+
+    @Test
+    void unavailableExclusionCheckDoesNotAuthorizeTheQuestion() {
+        when(contextService.promptContext("TEST101"))
+                .thenReturn("# Course\n## Ngoài phạm vi\n- Advanced surgery is excluded.");
+        when(chatService.generateUtility(anyString())).thenReturn(
+                "{\"verdict\":\"IN_COURSE\",\"interpretedQuestion\":\"Advanced surgery\"}", null);
+
+        assertThat(gate.assess("TEST101", "Advanced surgery?", "").verdict())
+                .isEqualTo(CourseScopeGateService.Verdict.UNKNOWN);
+        verify(cache, never()).putGrouped(anyString(), anyString(), anyString(), any(), any());
+    }
+
+    @Test
+    void changedAdministratorTextInvalidatesTheDecisionEvenWhenTimestampIsUnchanged() {
+        when(contextService.promptContext("TEST101")).thenReturn(
+                "# Course\n## Outside scope\n- Topic A.",
+                "# Course\n## Outside scope\n- Topic B.");
+        when(chatService.generateUtility(anyString())).thenReturn(
+                "{\"verdict\":\"IN_COURSE\"}", "{\"verdict\":\"IN_COURSE\"}");
+
+        gate.assess("TEST101", "Explain Topic B", "");
+        gate.assess("TEST101", "Explain Topic B", "");
+
+        var keys = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(cache, org.mockito.Mockito.times(2))
+                .get(eq("course-scope-gate"), keys.capture(), eq(CourseScopeGateService.ScopeDecision.class));
+        assertThat(keys.getAllValues().get(0)).isNotEqualTo(keys.getAllValues().get(1));
+    }
+
+    @Test
+    void nestedPolicyHeadingsRemainInTheExclusionSection() {
+        String markdown = "# Course\n## Ngoài phạm vi\n### Chưa đủ nguồn\n- Topic A\n"
+                + "### Không dạy\n- Topic B\n## Hướng dẫn dạy\n- Topic C";
+
+        assertThat(CourseScopeGateService.exclusionSections(markdown))
+                .contains("Topic A", "Topic B").doesNotContain("Topic C");
+    }
+
+    @Test
+    void refusalRecheckReadsLateAdministratorAliasesInAnUnrelatedDiscipline() {
+        String context = "# Biology course\n" + "Learning objective.\n".repeat(200)
+                + "\n## Thuật ngữ sinh học\n- pin năng lượng = ty thể\n";
+        when(contextService.promptContext("BIO101")).thenReturn(context);
+        when(chatService.generateUtility(anyString())).thenReturn(
+                "{\"verdict\":\"OUT_OF_SCOPE\",\"studentMessage\":\"Ngoài môn.\"}",
+                "{\"inCourse\":true,\"courseQuestion\":\"Ty thể là gì?\",\"studentMessage\":\"Bạn muốn hỏi về ty thể?\"}");
+
+        var result = gate.assess("BIO101", "pin năng lượng là gì?", "");
+
+        assertThat(result.verdict()).isEqualTo(CourseScopeGateService.Verdict.IN_COURSE);
+        var prompts = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(chatService, org.mockito.Mockito.times(2)).generateUtility(prompts.capture());
+        assertThat(prompts.getAllValues().get(1)).contains("pin năng lượng = ty thể");
+        assertThat(CourseScopeGateService.withTerminologyMap(context, "- Cell biology").length())
+                .isLessThanOrEqualTo(3_750);
     }
 }

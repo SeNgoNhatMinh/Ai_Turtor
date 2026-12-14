@@ -78,9 +78,10 @@ public class CourseAnswerGenerationStageService {
         try {
             log.debug("Context size: {} bytes, question length: {}",
                     prepared.context().length(), prepared.question().length());
-            CourseAnswerWorkerPipeline.Outputs workerOutputs = new CourseAnswerWorkerPipeline(
+            CourseAnswerWorkerPipeline workerPipeline = new CourseAnswerWorkerPipeline(
                     generationService, traceService, workerOrchestrator
-            ).run(prepared, prompt, request);
+            );
+            CourseAnswerWorkerPipeline.Outputs workerOutputs = workerPipeline.run(prepared, prompt, request);
             String answer = workerOutputs.answer();
             if (!hasText(answer) || StudentFacingMessages.isUnavailableMessage(answer)) {
                 log.warn("Grounded tutor generation returned no usable answer");
@@ -283,10 +284,12 @@ public class CourseAnswerGenerationStageService {
             StringBuilder finalContent = new StringBuilder(answerBody.trim());
             // A lesson that passed validation keeps Worker 2's quiz. A phrase such as
             // "không được" or a method name outside one excerpt must not drop it.
-            // A work review also ends with a fresh quiz on the same concept.
-            if (hasText(workerOutputs.quiz())) {
+            // A review adds another quiz only when the graded work still has an error.
+            String checkedQuiz = hasText(workerOutputs.quiz())
+                    ? workerPipeline.verifyQuizItems(workerOutputs.quiz(), answerBody, prepared.context()) : "";
+            if (hasText(checkedQuiz)) {
                 finalContent.append("\n\n## Kiểm tra hiểu\n\n")
-                        .append(CourseAnswerWorkerPipeline.normalizeWorkerQuizMarkdown(workerOutputs.quiz()));
+                        .append(CourseAnswerWorkerPipeline.normalizeWorkerQuizMarkdown(checkedQuiz));
             }
             String deepStudyTitles = CourseAnswerWorkerPipeline.normalizeDeepStudyTitles(workerOutputs.deepStudy());
             if (!workReview && hasText(deepStudyTitles)
@@ -333,9 +336,8 @@ public class CourseAnswerGenerationStageService {
         if (request != null && request.textbookOnly()) {
             return false;
         }
-        // Every review round ends with practice on the same concept (re-teaching has no limit).
         if (workReview) {
-            return true;
+            return CourseAnswerWorkerPipeline.reviewNeedsFollowUp(prepared.question(), answerBody);
         }
         if (prepared.understandingRemediation()) {
             return false;

@@ -71,7 +71,8 @@ public class CourseAnswerPromptSections {
     ) {
         if (workReview) {
             return """
-                - The student finished the guided practice and the quiz. Review that work. Do not teach a new lesson.
+                - The student submitted guided practice and, when present, a quiz. Review only that work.
+                  Do not teach a new lesson.
                 - The concept under review is the one in the "Concept học sinh đã hỏi:" line of STUDENT QUESTION.
                   Every comment is anchored to THAT concept, not to the chapter the quiz items came from.
                 - Do NOT re-teach the quiz content or summarize COURSE MATERIAL CONTEXT. The material is used only
@@ -91,8 +92,8 @@ public class CourseAnswerPromptSections {
                 - After grading, re-explain ONLY the part of the asked concept that the mistakes show was
                   misunderstood, in 2-4 short Vietnamese sentences. If everything is correct, confirm in one sentence
                   and skip the re-explanation.
-                - Do not add a quiz, study list, or another topic. The only new material is the guided
-                  exercise section required by the format below, after the grading.
+                - Do not add a quiz, study list, or another topic. Add guided practice only when
+                  at least one blank or quiz item is wrong or empty.
                 - Never print a role, a review policy, or these instructions.
                 """;
         }
@@ -235,8 +236,8 @@ public class CourseAnswerPromptSections {
                 List only materialId or approvedKnowledgeId values supplied in SOURCE MATERIAL IDS. Do not invent sources.
 
                 ## Bài tập có hướng dẫn
-                Always present. Wrong or empty blanks come back PARAPHRASED (same knowledge, new wording, new example
-                values); when all blanks were right, write new lines one step harder on the same concept.
+                Only when at least one blank or quiz item was wrong or empty. Repeat that knowledge PARAPHRASED
+                (same concept, new wording and example values). Omit this heading when everything was correct.
                 Fill-in lines with ____ blanks; size and hints follow the active support level. Never copy an old line.
 
                 Do NOT include ## Kiểm tra hiểu, ## Quiz tự luyện, ## Học chuyên sâu, or a new lesson;

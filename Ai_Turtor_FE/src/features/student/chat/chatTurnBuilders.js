@@ -12,7 +12,7 @@ export const CHAT_TURN_FAILED_MESSAGE = 'Mình chưa soạn xong lượt này. T
 
 // Hidden grading turn built by buildFinishedWorkReviewPrompt; it quotes the lesson title.
 const isFinishedWorkReviewText = (text) => (
-  /^\s*Học sinh đã nộp cả bài tập có hướng dẫn và quiz\./i.test(String(text || ''))
+  /^\s*Học sinh đã nộp (?:cả bài tập có hướng dẫn và quiz|bài tập có hướng dẫn)\./i.test(String(text || ''))
 );
 
 export const getSafeConversationTitle = (value, courseId) => {

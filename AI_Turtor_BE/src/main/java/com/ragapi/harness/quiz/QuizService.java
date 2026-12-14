@@ -7,6 +7,7 @@ import static com.ragapi.harness.util.QuizContentFilter.isAcademicQuizQuestion;
 import com.ragapi.harness.util.QuizMaterialGrounding.QuizPassage;
 import com.ragapi.harness.memory.StudentCourseMemoryService;
 import com.ragapi.harness.review.LearningEvidenceService;
+import com.ragapi.harness.scope.CourseScopeGateService;
 import com.ragapi.service.llm.OpenRouterChatService;
 
 import com.ragapi.harness.model.RetrievedCourseChunk;
@@ -54,6 +55,7 @@ public class QuizService {
     private final OpenRouterChatService chatService;
     private final StudentCourseMemoryService memoryService;
     private final LearningEvidenceService learningEvidenceService;
+    private final CourseScopeGateService courseScopeGate;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
 
@@ -66,6 +68,14 @@ public class QuizService {
         String safeCourseId = requireText(courseId, "courseId");
         String classId = normalize(request == null ? null : request.getClassId());
         String topic = resolveTopic(request);
+        CourseScopeGateService.ScopeDecision scope = courseScopeGate.assess(safeCourseId, topic, "");
+        if (scope.verdict() != CourseScopeGateService.Verdict.IN_COURSE) {
+            throw new IllegalArgumentException(scope.verdict() == CourseScopeGateService.Verdict.OUT_OF_SCOPE
+                    ? "Chủ đề quiz nằm ngoài phạm vi môn học hiện tại"
+                    : "Chưa xác định được phạm vi chủ đề quiz; hãy làm rõ hoặc thử lại sau");
+        }
+        String allowedTopic = scope.rewrittenQuestion(topic);
+        if (allowedTopic != null) topic = allowedTopic;
         int questionCount = clampQuestionCount(request == null ? null : request.getQuestionCount());
 
         String suggestionText = normalize(request == null ? null : request.getSuggestionText());
