@@ -75,6 +75,16 @@ class IntentClassifierServiceTest {
     }
 
     @Test
+    void naturalNumberedLessonRequestCannotBecomeTeacherEscalation() {
+        var result = service.classify(
+                "Tôi muốn tìm hiểu về Bài 4: Dùng JSP để hiển thị nội dung.", "", "PRJ301");
+
+        assertEquals(IntentClassifierService.MODE_RAG, result.getMode());
+        assertEquals("LESSON_TEACH", result.getSubIntent());
+        assertEquals("RULE", result.getRoutingStrategy());
+    }
+
+    @Test
     void deepDiveRequest_routesToLessonDeepPathNotNextBai() {
         var result = service.classify(
                 "Gợi ý học chuyên sâu bài 3: Cache",

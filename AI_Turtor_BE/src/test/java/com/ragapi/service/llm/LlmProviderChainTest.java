@@ -136,6 +136,32 @@ class LlmProviderChainTest {
     }
 
     @Test
+    void qualityFallbackDoesNotRetryTimedOutProvidersWhenOnlyLocalIsReady() throws Exception {
+        AtomicInteger hostedCalls = new AtomicInteger();
+        AtomicInteger localCalls = new AtomicInteger();
+        LlmProviderChain chain = chain(
+                provider("hosted-1", prompt -> {
+                    hostedCalls.incrementAndGet();
+                    throw new RuntimeException("request timed out");
+                }),
+                provider("hosted-2", prompt -> {
+                    hostedCalls.incrementAndGet();
+                    throw new RuntimeException("request timed out");
+                }),
+                provider("ollama", prompt -> "local answer " + localCalls.incrementAndGet())
+        );
+
+        assertEquals("ollama", chain.generate("lesson").provider());
+        assertEquals("ollama", chain.generateQualityFallback("repair").provider());
+        assertEquals(2, hostedCalls.get());
+        assertEquals(2, localCalls.get());
+        Instant retryAt = (Instant) chain.snapshot().stream()
+                .filter(row -> "hosted-1".equals(row.get("provider")))
+                .findFirst().orElseThrow().get("cooldownUntil");
+        assertTrue(Duration.between(FIXED_CLOCK.instant(), retryAt).toMinutes() >= 3);
+    }
+
+    @Test
     void fallsBackToLocalWhenHostedProvidersAreOutOfQuota() throws Exception {
         LlmProviderChain chain = chain(
                 provider("groq", prompt -> { throw new RuntimeException("HTTP 429 tokens per day quota exceeded"); }),
@@ -424,6 +450,22 @@ class LlmProviderChainTest {
 
         assertEquals("chain-answer", result.text());
         assertEquals("first", result.provider());
+    }
+
+    @Test
+    void preferredModelDoesNotJumpAheadWhileCoolingAfterQuota() throws Exception {
+        AtomicInteger preferredCalls = new AtomicInteger();
+        LlmProviderChain chain = new LlmProviderChain(List.of(
+                new LlmProviderChain.Provider("preferred", "model-a", prompt -> {
+                    preferredCalls.incrementAndGet();
+                    throw new RuntimeException("HTTP 429 rate limit exceeded");
+                }),
+                new LlmProviderChain.Provider("healthy", "model-b", prompt -> "answer")
+        ), Duration.ofSeconds(60), FIXED_CLOCK);
+
+        assertEquals("healthy", chain.generate("first").provider());
+        assertEquals("healthy", chain.generatePreferringModels("second", List.of("model-a")).provider());
+        assertEquals(1, preferredCalls.get());
     }
 
     private LlmProviderChain chain(LlmProviderChain.Provider... providers) {

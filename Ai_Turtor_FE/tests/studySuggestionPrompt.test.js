@@ -5,6 +5,7 @@ import {
   buildDeepDiveTopicPrompt,
   buildLessonChatPrompt,
   buildStudySuggestionPrompt,
+  isGuidedLessonPrompt,
   lessonSuggestionsForMessage,
   parseCurriculumStarterSuggestions,
   parseDeepDiveSuggestionsFromAnswer,
@@ -14,6 +15,12 @@ import {
   stripConcatenatedLessonTail,
   teacherStudentPathLabel,
 } from '../src/features/student/learning/studySuggestionPrompt.js';
+
+test('a naturally phrased numbered lesson stays on the guided lesson route', () => {
+  const question = 'Tôi muốn tìm hiểu về Bài 4: Dùng JSP để hiển thị nội dung.';
+  assert.equal(isGuidedLessonPrompt(question), true);
+  assert.equal(isGuidedLessonPrompt('Bài 4 nộp bài khi nào?'), false);
+});
 
 test('keeps a numbered chapter 1 and drops the book appendix', () => {
   const items = parseCurriculumStarterSuggestions(`

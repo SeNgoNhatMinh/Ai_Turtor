@@ -114,7 +114,16 @@ final class LlmProviderChain {
     }
 
     Result generateQualityFallback(String prompt, Predicate<String> acceptableAnswer) throws Exception {
-        return generate(prompt, 1, acceptableAnswer == null ? ignored -> true : acceptableAnswer);
+        // A quality retry must not skip the sole healthy provider and then spend
+        // minutes retrying endpoints already in timeout/quota cooldown.
+        List<Provider> ready = orderedProviders(clock.instant()).stream()
+                .filter(provider -> !isCoolingDown(provider.name()))
+                .toList();
+        if (ready.isEmpty()) {
+            throw new IllegalStateException("No LLM provider is ready for quality fallback");
+        }
+        return generateFromOrder(prompt, ready, ready.size() > 1 ? 1 : 0,
+                acceptableAnswer == null ? ignored -> true : acceptableAnswer);
     }
 
     /**
@@ -136,6 +145,7 @@ final class LlmProviderChain {
             ordered.stream()
                     .filter(provider -> provider.model() != null
                             && provider.model().trim().toLowerCase(Locale.ROOT).equals(wanted))
+                    .filter(provider -> !isCoolingDown(provider.name()))
                     .filter(provider -> !attemptOrder.contains(provider))
                     .forEach(attemptOrder::add);
         }
@@ -242,7 +252,12 @@ final class LlmProviderChain {
                         moveProviderToEnd(provider);
                     }
                 } else {
-                    applyCooldown(provider.name(), completedAt, cooldown);
+                    // Repeated network timeouts in a multi-stage lesson otherwise
+                    // retry the same unreachable endpoint for every quiz/validator pass.
+                    String failureText = normalizeFailureText(summarize(error));
+                    Duration transientCooldown = containsAny(failureText, "timeout", "timed out")
+                            ? maxDuration(cooldown, Duration.ofMinutes(3)) : cooldown;
+                    applyCooldown(provider.name(), completedAt, transientCooldown);
                 }
                 if (lastFailure != null) {
                     error.addSuppressed(lastFailure);
@@ -300,6 +315,10 @@ final class LlmProviderChain {
         if (!selectedCooldown.isZero()) {
             unavailableUntil.put(providerName, now.plus(selectedCooldown));
         }
+    }
+
+    private static Duration maxDuration(Duration first, Duration second) {
+        return first.compareTo(second) >= 0 ? first : second;
     }
 
     private Duration cooldownFor(Throwable error, FailureKind kind, long quotaStrikeCount) {

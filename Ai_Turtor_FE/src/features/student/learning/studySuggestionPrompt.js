@@ -54,7 +54,11 @@ export function teacherStudentPathLabel(text) {
 }
 
 export function isGuidedLessonPrompt(text) {
-  return parseNumberedLesson(text)?.kind === 'lesson';
+  if (parseNumberedLesson(text)?.kind === 'lesson') return true;
+  const normalized = String(text || '').normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().trim();
+  // Students may type the same numbered lesson with a natural-language preface.
+  return /^(?:toi|em|minh)\s+muon\s+(?:tim\s+hieu\s+ve|hoc)\s+bai\s+\d+\s*[:：.\-–—]\s*\S/.test(normalized);
 }
 
 function isDeepDiveListPrompt(text) {

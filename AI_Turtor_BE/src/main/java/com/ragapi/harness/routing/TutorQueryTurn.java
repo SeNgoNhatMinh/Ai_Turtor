@@ -680,6 +680,9 @@ class TutorQueryTurn {
             return;
         }
         if (decision.verdict() == CourseScopeGateService.Verdict.TEACHER_MATTER) {
+            // A selected source lesson is a study request even if the scope model
+            // mistakes its numbered title for a class/teacher matter.
+            if (state.guidedLesson) return;
             state.routingMode = IntentClassifierService.MODE_ESCALATE;
             state.intent.setMode(IntentClassifierService.MODE_ESCALATE);
             state.intent.setSubIntent("TEACHER_POLICY");
