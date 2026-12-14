@@ -226,7 +226,8 @@
 }
 
 :is(.app-container.dark, body.theme-dark) .answer-evidence-preview,
-:is(.app-container.dark, body.theme-dark) .answer-evidence-disclaimer {
+:is(.app-container.dark, body.theme-dark) .answer-evidence-disclaimer,
+:is(.app-container.dark, body.theme-dark) .answer-partial-notice {
   color: #d1d5db;
 }
 

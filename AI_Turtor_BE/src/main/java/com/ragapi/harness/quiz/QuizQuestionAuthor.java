@@ -183,7 +183,10 @@ class QuizQuestionAuthor {
             List<String> options = cleanOptions(item.getOptions(), type);
             String correctAnswer = sanitizeQuizText(normalize(item.getCorrectAnswer()));
             String explanation = sanitizeQuizText(normalize(item.getExplanation()));
-            if (questionText == null || options.size() < 2 || correctAnswer == null) {
+            int expectedOptions = "TRUE_FALSE".equals(type) ? 2 : 4;
+            if (questionText == null || options.size() != expectedOptions || correctAnswer == null
+                    || explanation == null
+                    || options.stream().map(this::normalizeForCompare).distinct().count() != expectedOptions) {
                 continue;
             }
             if (!seenQuestions.add(normalizeForCompare(questionText))) {
@@ -236,7 +239,7 @@ class QuizQuestionAuthor {
         if ("TRUE_FALSE".equals(type)) {
             return List.of("Đúng", "Sai");
         }
-        LinkedHashSet<String> cleaned = new LinkedHashSet<>();
+        List<String> cleaned = new ArrayList<>();
         if (options != null) {
             for (String option : options) {
                 String normalized = sanitizeQuizText(normalize(option));
@@ -245,7 +248,7 @@ class QuizQuestionAuthor {
                 }
             }
         }
-        return new ArrayList<>(cleaned);
+        return cleaned;
     }
 
 
@@ -265,7 +268,6 @@ class QuizQuestionAuthor {
             return null;
         }
         String cleaned = value
-                .replaceAll("[\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}\\p{IsHangul}\\p{IsCyrillic}]+", "")
                 .replaceAll("[ \\t]{2,}", " ")
                 .replaceAll("\\s+([?.!,;:])", "$1")
                 .trim();

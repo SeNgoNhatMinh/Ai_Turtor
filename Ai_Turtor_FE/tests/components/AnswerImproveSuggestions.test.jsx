@@ -13,7 +13,7 @@ describe('AnswerImproveSuggestions learning progress', () => {
     localStorage.clear();
   });
 
-  it('shows the selected lesson with a Đã học label and keeps the next lesson actionable', () => {
+  it('marks a viewed lesson without claiming demonstrated mastery and keeps the next lesson actionable', () => {
     const onStudy = vi.fn();
     const learned = { text: 'Tôi muốn tìm hiểu về Servlet và JSP.' };
     const nextLesson = { text: 'Học tiếp chương MVC.' };
@@ -28,7 +28,7 @@ describe('AnswerImproveSuggestions learning progress', () => {
       />,
     );
 
-    expect(screen.getByLabelText('Tôi muốn tìm hiểu về Servlet và JSP. - Đã học')).toBeVisible();
+    expect(screen.getByLabelText('Tôi muốn tìm hiểu về Servlet và JSP. - Đã xem bài')).toBeVisible();
     expect(screen.getAllByRole('button', { name: /Học ngay/ })).toHaveLength(1);
 
     fireEvent.click(screen.getByRole('button', { name: /Học ngay/ }));
@@ -89,6 +89,16 @@ describe('AnswerImproveSuggestions learning progress', () => {
     };
 
     expect(isSuccessfulStudySuggestionAnswer(baseMessage)).toBe(true);
+    expect(isSuccessfulStudySuggestionAnswer({
+      ...baseMessage,
+      answer: 'Source roadmap: first learn arrays, then linked lists.',
+      answerStatus: 'PARTIAL',
+    })).toBe(false);
+    expect(isSuccessfulStudySuggestionAnswer({
+      ...baseMessage,
+      answer: 'Source roadmap: first learn arrays, then linked lists.',
+      answerStatus: 'ROADMAP',
+    })).toBe(false);
     expect(isSuccessfulStudySuggestionAnswer({
       ...baseMessage,
       answer: 'Câu hỏi đã được gửi cho giáo viên/mentor phụ trách.',

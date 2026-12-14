@@ -430,6 +430,27 @@ public class AiConversationService {
             String groundingType,
             TeachingStrategyTag strategy
     ) {
+        return saveExchangeWithMessages(userId, conversationId, courseId, classId, question, answer,
+                questionEscalationId, mode, confidence, sources, sourceEvidence, groundingType, strategy, null);
+    }
+
+    /** {@code answerStatus}: the {@link com.ragapi.dto.AnswerStatus} name of a course-material answer, or null. */
+    public SavedExchange saveExchangeWithMessages(
+            String userId,
+            String conversationId,
+            String courseId,
+            String classId,
+            String question,
+            String answer,
+            String questionEscalationId,
+            String mode,
+            Double confidence,
+            List<String> sources,
+            List<RagSourceEvidence> sourceEvidence,
+            String groundingType,
+            TeachingStrategyTag strategy,
+            String answerStatus
+    ) {
         AiConversation conversation = resolveOrCreateConversationForNewExchange(userId, conversationId, courseId, classId);
         LocalDateTime now = LocalDateTime.now();
 
@@ -466,6 +487,7 @@ public class AiConversationService {
                 .sources(sources == null ? List.of() : sources)
                 .sourceEvidence(sourceEvidence == null ? List.of() : sourceEvidence)
                 .groundingType(groundingType)
+                .answerStatus(answerStatus)
                 .questionEscalationId(questionEscalationId)
                 .understandingCheck(understandingCheck)
                 .understandingCheckAttempts(checkAttempts)
@@ -615,8 +637,17 @@ public class AiConversationService {
         this.strategyExperiments = strategyExperiments;
     }
 
+    /** Optional: the planned turn pipeline's learner state, told about each graded answer. */
+    private com.ragapi.harness.turn.LearnerTurnStateService learnerTurnStates;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setLearnerTurnStates(com.ragapi.harness.turn.LearnerTurnStateService learnerTurnStates) {
+        this.learnerTurnStates = learnerTurnStates;
+    }
+
     private ConversationUnderstanding understanding() {
-        return new ConversationUnderstanding(this, messageRepository, adaptiveLearningReviewService, strategyExperiments);
+        return new ConversationUnderstanding(
+                this, messageRepository, adaptiveLearningReviewService, strategyExperiments, learnerTurnStates);
     }
 
     public AiMessageInfo unpinMessage(String conversationId, String messageId, String userId) {

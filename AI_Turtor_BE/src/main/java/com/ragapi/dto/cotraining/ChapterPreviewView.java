@@ -27,6 +27,10 @@ public class ChapterPreviewView {
     private int pageEnd;
     /** Preferred material id for opening PDF at chapter section. */
     private String primarySourceMaterialId;
+    /** Indexed hierarchy identity, when the preview came from stored search chunks. */
+    private String indexedChapterId;
+    private String indexedChapterTitle;
+    private String indexedSectionId;
     /** Live documentation page for HTML_URL sections (from Source URL: ...). */
     private String sourcePageUrl;
     /** Absolute image URLs found on the section page (website materials). */

@@ -91,6 +91,41 @@ public class StrategyExperimentService {
     }
 
     /**
+     * Strategy for a course answer to {@code question}. Code walkthrough is offered only when the
+     * question is about code: a DBI202 overview question was "taught" as a code walkthrough.
+     */
+    public StrategyChoice choose(String studentId, String courseId, String question) {
+        List<TeachingStrategyCatalog> candidates = asksAboutCode(question)
+                ? candidatesFor(courseId)
+                : candidatesFor(courseId).stream()
+                        .filter(strategy -> strategy != TeachingStrategyCatalog.CODE_WALKTHROUGH)
+                        .toList();
+        return choose(studentId, courseId, candidates);
+    }
+
+    private static final java.util.regex.Pattern CALL_OR_INLINE_CODE =
+            java.util.regex.Pattern.compile("`[^`]+`|[A-Za-z_][\\w.]*\\(\\)");
+    /** Accent-free phrases of a question about code; "hàm" is left out ("phụ thuộc hàm" is theory). */
+    private static final List<String> CODE_WORDS = List.of(
+            "code", "ma nguon", "doan ma", "cau lenh", "cu phap", "syntax", "query", "truy van", "sql");
+
+    static boolean asksAboutCode(String question) {
+        if (question == null || question.isBlank()) {
+            return false;
+        }
+        if (CALL_OR_INLINE_CODE.matcher(question).find()) {
+            return true;
+        }
+        String plain = com.ragapi.harness.util.TechnicalIntentDetector.normalize(question);
+        if (com.ragapi.harness.util.TechnicalIntentDetector.containsCodeSyntax(plain)) {
+            return true;
+        }
+        return CODE_WORDS.stream().anyMatch(word ->
+                java.util.regex.Pattern.compile("(?<![a-z])" + java.util.regex.Pattern.quote(word) + "(?![a-z])")
+                        .matcher(plain).find());
+    }
+
+    /**
      * Strategy for a Code Mentor answer. Uses the same per-student evidence as
      * course answers, limited to strategies that fit explaining code and shown
      * in the course's strategy table.
@@ -111,9 +146,8 @@ public class StrategyExperimentService {
             return null;
         }
         Map<String, StudentStrategyStats> stats = statsByCode(studentId.trim(), courseId.trim());
-        StrategyChoice choice = choose(candidates, stats, random);
-        markUsed(studentId.trim(), courseId.trim(), choice.code());
-        return choice;
+        // Not counted here: a use is recorded only for an answer actually written in the strategy.
+        return choose(candidates, stats, random);
     }
 
     static List<TeachingStrategyCatalog> candidatesFor(String courseId) {
@@ -193,6 +227,26 @@ public class StrategyExperimentService {
     }
 
     // ------------------------------------------------------------------ record
+
+    /** Counts one delivered answer that was written in {@code strategyCode}. */
+    public void recordUse(String studentId, String courseId, String strategyCode) {
+        if (isBlank(studentId) || isBlank(courseId) || TeachingStrategyCatalog.fromCode(strategyCode).isEmpty()) {
+            return;
+        }
+        markUsed(studentId.trim(), courseId.trim(), TeachingStrategyCatalog.fromCode(strategyCode).get().code());
+    }
+
+    /**
+     * Counts a planned turn's answer for its strategy only when the strategy was selected, its
+     * directive reached the prompt and the answer was delivered: a strategy cut from the prompt
+     * never wrote the answer, so it gets no use and no later check credit.
+     */
+    public void recordUse(String studentId, String courseId, com.ragapi.harness.turn.StrategyTrace trace) {
+        if (trace == null || !trace.showToStudent()) {
+            return;
+        }
+        recordUse(studentId, courseId, trace.strategyCode());
+    }
 
     private void markUsed(String studentId, String courseId, String strategyCode) {
         try {

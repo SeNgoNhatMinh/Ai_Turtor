@@ -91,6 +91,47 @@ public class TutorQueryService {
     /** Optional: the course-context layer that keeps off-course questions away from RAG. */
     com.ragapi.harness.scope.CourseScopeGateService courseScopeGate;
 
+    /** Optional: code names a question asks about that the course material never mentions. */
+    com.ragapi.harness.retrieval.CourseMaterialNameLookup nameLookup;
+
+    /** Optional: feature flag of the planned turn pipeline; absent means the previous path. */
+    com.ragapi.harness.turn.TutorTurnPipelineSettings turnPipelineSettings;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setTurnPipelineSettings(com.ragapi.harness.turn.TutorTurnPipelineSettings turnPipelineSettings) {
+        this.turnPipelineSettings = turnPipelineSettings;
+    }
+
+    boolean turnPipelineEnabled() {
+        return turnPipelineSettings != null && turnPipelineSettings.enabled();
+    }
+
+    /** Optional: Worker 2, the rule planner of the turn pipeline. */
+    com.ragapi.harness.turn.TurnPlanner turnPlanner;
+
+    /** Optional: the conversation's learner turn state (open questions, last wrong answer, version). */
+    com.ragapi.harness.turn.LearnerTurnStateService learnerTurnStates;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setTurnPlanner(com.ragapi.harness.turn.TurnPlanner turnPlanner) {
+        this.turnPlanner = turnPlanner;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setLearnerTurnStates(com.ragapi.harness.turn.LearnerTurnStateService learnerTurnStates) {
+        this.learnerTurnStates = learnerTurnStates;
+    }
+
+    /** The turn pipeline runs only with its flag on and both its planner and its state store present. */
+    boolean plansTurns() {
+        return turnPipelineEnabled() && turnPlanner != null && learnerTurnStates != null;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setNameLookup(com.ragapi.harness.retrieval.CourseMaterialNameLookup nameLookup) {
+        this.nameLookup = nameLookup;
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setCourseScopeGate(com.ragapi.harness.scope.CourseScopeGateService courseScopeGate) {
         this.courseScopeGate = courseScopeGate;
@@ -196,10 +237,14 @@ public class TutorQueryService {
         }
     }
 
+    /**
+     * The request's one trace id (see {@link com.ragapi.config.RagTraceFilter#traceIdOf}); empty only
+     * without a request. A call without X-Trace-Id used to get "" here, so the answer pipeline made
+     * a second id and its trace lost the student, course and route the router logged.
+     */
     static String resolveGenerationTraceId(AiQueryRequest request, HttpServletRequest httpRequest) {
-        String header = httpRequest == null ? "" : httpRequest.getHeader("X-Trace-Id");
-        if (header != null && !header.isBlank()) return header.trim();
-        return "";
+        String traceId = com.ragapi.config.RagTraceFilter.traceIdOf(httpRequest);
+        return traceId == null ? "" : traceId;
     }
 
     private static boolean isCancelledCause(Throwable error) {

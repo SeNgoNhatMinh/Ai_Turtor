@@ -268,10 +268,12 @@ export const queryKeys = {
     escalationId,
   ],
   supportChatRoom: (chatRoomId) => ['support', 'chat-room', chatRoomId],
+  answerCacheScope: (courseId) => ['admin', 'answer-cache', courseId],
   answerCache: (courseId, filters = {}) => [
     'admin',
     'answer-cache',
     courseId,
+    'entries',
     filters.classId || '',
     filters.mode || '',
     filters.reviewStatus || '',

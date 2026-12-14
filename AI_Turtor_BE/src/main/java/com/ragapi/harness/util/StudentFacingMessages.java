@@ -31,6 +31,50 @@ public final class StudentFacingMessages {
                 + " đã hết. Cảm ơn bạn đã học cùng tôi. Bạn có thể hỏi môn khác, hoặc quay lại vào ngày mai.";
     }
 
+    /** The question asks about code names that no material of the course mentions. */
+    public static String namesNotInMaterial(String courseId, java.util.List<String> names) {
+        String course = courseId == null || courseId.isBlank() ? "môn này" : "môn " + courseId.trim();
+        String listed = names.stream().map(name -> "`" + name + "`")
+                .collect(java.util.stream.Collectors.joining(", "));
+        return "Tài liệu " + course + " không nhắc đến " + listed + ". "
+                + "Có thể tên này chưa đúng hoặc không thuộc nội dung môn, nên mình không giải thích "
+                + "để tránh đưa thông tin sai. Bạn kiểm tra lại tên, hoặc hỏi về khái niệm liên quan có trong tài liệu nhé.";
+    }
+
+    public static final String PREMISE_NOT_IN_MATERIAL =
+            "Lưu ý: tài liệu môn học không nói như câu hỏi đang giả định. "
+                    + "Dưới đây là những gì tài liệu thực sự trình bày về chủ đề này.";
+
+    /** Puts the premise correction above a lesson, unless its opening already corrects it. */
+    public static String withPremiseCorrection(String lesson) {
+        if (lesson == null || lesson.isBlank()) {
+            return lesson;
+        }
+        String opening = normalize(lesson.substring(0, Math.min(lesson.length(), 400)));
+        if (opening.contains("tai lieu khong") || opening.contains("tai lieu chua")
+                || opening.contains("giao trinh khong")) {
+            return lesson;
+        }
+        return "> " + PREMISE_NOT_IN_MATERIAL + "\n\n" + lesson.stripLeading();
+    }
+
+    /** The question cites a chapter number the course does not have. */
+    public static String chapterNotInMaterial(String courseId, int chapter, int highest) {
+        String course = courseId == null || courseId.isBlank() ? "môn này" : "môn " + courseId.trim();
+        return "Lưu ý: giáo trình " + course + " không có chương " + chapter
+                + " (các chương được đánh số đến chương " + highest + "). "
+                + "Dưới đây là nội dung tài liệu về chủ đề bạn hỏi.";
+    }
+
+    /** The question names code that no material of the course mentions, yet a related lesson exists. */
+    public static String namesNotInMaterialNote(String courseId, java.util.List<String> names) {
+        String course = courseId == null || courseId.isBlank() ? "môn này" : "môn " + courseId.trim();
+        String listed = names.stream().map(name -> "`" + name + "`")
+                .collect(java.util.stream.Collectors.joining(", "));
+        return "Lưu ý: tài liệu " + course + " không nhắc đến " + listed
+                + ". Dưới đây là nội dung gần nhất có trong tài liệu.";
+    }
+
     private StudentFacingMessages() {
     }
 

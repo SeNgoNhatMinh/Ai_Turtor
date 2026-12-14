@@ -23,32 +23,34 @@ function assertReviewerPayload(payload) {
   }
 }
 
-const loadAnswerCache = async (courseId, filters) => {
-  const [entries, stats, diagnostics, recentHits] = await Promise.all([
-    tutorAnswerCacheApi.list({ courseId, ...filters }),
-    tutorAnswerCacheApi.getStats(courseId),
-    tutorAnswerCacheApi.getDiagnostics(courseId).catch(() => null),
-    tutorAnswerCacheApi.getRecentHits(courseId, 50).catch(() => null),
-  ]);
-  return {
-    entries,
-    stats: stats || null,
-    diagnostics: diagnostics || null,
-    recentHits: Array.isArray(recentHits) ? recentHits : (stats?.recentHits || []),
-  };
-};
-
 export function useAnswerCacheManagement({ currentUser, courseId, triggerToast }) {
   const queryClient = useQueryClient();
   const normalizedCourseId = String(courseId || '').trim();
-  const [filters, setFilters] = useState({ mode: '', reviewStatus: '', classId: '' });
+  // The review status is filtered in the table, so its counts always match the list.
+  const [filters, setFilters] = useState({ mode: '', classId: '' });
   const [notice, setNotice] = useState('');
   const [actionError, setActionError] = useState('');
+  const scopeKey = queryKeys.answerCacheScope(normalizedCourseId);
+  const queryOptions = { enabled: Boolean(normalizedCourseId), staleTime: 15_000 };
   const cacheQuery = useQuery({
     queryKey: queryKeys.answerCache(normalizedCourseId, filters),
-    queryFn: () => loadAnswerCache(normalizedCourseId, filters),
-    enabled: Boolean(normalizedCourseId),
-    staleTime: 15_000,
+    queryFn: () => tutorAnswerCacheApi.list({ courseId: normalizedCourseId, ...filters }),
+    ...queryOptions,
+  });
+  const statsQuery = useQuery({
+    queryKey: [...scopeKey, 'stats'],
+    queryFn: () => tutorAnswerCacheApi.getStats(normalizedCourseId),
+    ...queryOptions,
+  });
+  const diagnosticsQuery = useQuery({
+    queryKey: [...scopeKey, 'diagnostics'],
+    queryFn: () => tutorAnswerCacheApi.getDiagnostics(normalizedCourseId),
+    ...queryOptions,
+  });
+  const hitsQuery = useQuery({
+    queryKey: [...scopeKey, 'recent-hits'],
+    queryFn: () => tutorAnswerCacheApi.getRecentHits(normalizedCourseId, 50),
+    ...queryOptions,
   });
 
   const cacheMutation = useMutation({
@@ -62,7 +64,7 @@ export function useAnswerCacheManagement({ currentUser, courseId, triggerToast }
     try {
       await cacheMutation.mutateAsync({ key, action });
       await queryClient.invalidateQueries({
-        queryKey: ['admin', 'answer-cache', normalizedCourseId],
+        queryKey: queryKeys.answerCacheScope(normalizedCourseId),
       });
       setNotice(successMessage);
       triggerToast?.(successMessage, 'success');
@@ -93,13 +95,16 @@ export function useAnswerCacheManagement({ currentUser, courseId, triggerToast }
       ? 'API cache câu trả lời chưa chấp nhận quyền Senior/Admin hiện tại.'
       : getUserFacingError(cacheQuery.error, 'Không thể tải cache câu trả lời AI.'))
     : '';
-  const data = cacheQuery.data || {};
-
   return {
-    entries: data.entries || [],
-    stats: data.stats || null,
-    diagnostics: data.diagnostics || null,
-    recentHits: data.recentHits || [],
+    entries: cacheQuery.data || [],
+    listError: queryError,
+    stats: statsQuery.data,
+    statsError: statsQuery.isError,
+    diagnostics: diagnosticsQuery.data,
+    diagnosticsLoading: diagnosticsQuery.isPending,
+    recentHits: hitsQuery.data,
+    hitsError: hitsQuery.isError,
+    hitsLoading: hitsQuery.isPending,
     filters,
     setFilters,
     loading: cacheQuery.isPending,
@@ -108,7 +113,9 @@ export function useAnswerCacheManagement({ currentUser, courseId, triggerToast }
     notice,
     setNotice,
     setError: setActionError,
-    refresh: cacheQuery.refetch,
+    refresh: () => normalizedCourseId && Promise.all([
+      cacheQuery.refetch(), statsQuery.refetch(), diagnosticsQuery.refetch(), hitsQuery.refetch(),
+    ]),
     approveEntry: (cacheId) => runMutation(
       `approve-${cacheId}`,
       () => tutorAnswerCacheApi.approve(cacheId, reviewerPayload()),

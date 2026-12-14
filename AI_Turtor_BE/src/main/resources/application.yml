@@ -143,11 +143,46 @@ llm:
   # Groq on-demand rejects a single request larger than its 8000 token-per-minute
   # limit. The input budget leaves room for a full lesson, not a stub.
   max-input-tokens: ${LLM_MAX_INPUT_TOKENS:5000}
+  # Characters counted as one token when a prompt is fitted to max-input-tokens. Measured on
+  # 2026-12-11 from "LLM token usage" (promptChars / inputTokens, 31 calls, gpt-oss-120b/20b,
+  # qwen3, gemma3): 3.37 to 4.17, median 3.7. 3 stays below the smallest ratio seen; 2 cut the
+  # material to ~3,000 characters and Worker 1 refused core questions ("Servlet là gì?").
+  # A fraction such as 3.3 is accepted. With the turn pipeline on, gpt-oss prompts are counted
+  # with the o200k_base tokenizer instead and only other models use this estimate.
+  prompt-chars-per-token: ${LLM_PROMPT_CHARS_PER_TOKEN:3}
+  # Never used for course content or its grounding check (Worker 1, recovery retry, quiz, guided
+  # practice, verifier): a router that picks a different model on every call. Comma-separated.
+  grounded-excluded-models: ${LLM_GROUNDED_EXCLUDED_MODELS:openrouter/free}
   max-output-tokens: ${LLM_MAX_OUTPUT_TOKENS:2048}
   # Low randomness for cloud models: steadier course-scope decisions and fewer details beyond the material.
   temperature: ${LLM_TEMPERATURE:0.2}
   # Stops further cloud providers. The local Ollama fallback is still called after this.
   generation-deadline-seconds: ${LLM_GENERATION_DEADLINE_SECONDS:180}
+  # Turn pipeline only (tutor.turn-pipeline.enabled): a rate-limited call waits once for the
+  # provider's "try again in" when it is at most this long, then moves on.
+  rate-limit-retry-max-seconds: ${LLM_RATE_LIMIT_RETRY_MAX_SECONDS:8}
+  # Per-minute quota per group, read by the turn pipeline before it sends anything. A group is
+  # <family>:<model> unless llm.quota.groups.<providerId> names another: every Groq key of one
+  # model counts as one group, because nothing here can tell whether two keys share an
+  # organization. Keys are the group (or family:model) with other characters than a-z0-9 as "-".
+  # Groups without limits are tracked, not enforced.
+  quota:
+    groups: {}
+    limits:
+      # Groq free tier for gpt-oss (console.groq.com/docs/rate-limits; not re-checked in this
+      # change). A paid organization has higher limits: set them here, never guess them.
+      groq-openai-gpt-oss-120b:
+        tpm: ${LLM_QUOTA_GROQ_GPT_OSS_120B_TPM:8000}
+        rpm: ${LLM_QUOTA_GROQ_GPT_OSS_120B_RPM:30}
+      groq-openai-gpt-oss-20b:
+        tpm: ${LLM_QUOTA_GROQ_GPT_OSS_20B_TPM:8000}
+        rpm: ${LLM_QUOTA_GROQ_GPT_OSS_20B_RPM:30}
+  # Optional per-role ceilings on completion tokens (writer, reviewer, planner, quiz, utility),
+  # e.g. reviewer: 1536. Each call is also capped by max-output-tokens and the model's own limit.
+  completion-budgets: {}
+  # Optional profile overrides per provider id or model key: app-input-limit-tokens (can only lower
+  # max-input-tokens), context-window-tokens, completion-limit-tokens.
+  profiles: {}
   groq:
     enabled: ${GROQ_ENABLED:true}
     api-key: ${GROQ_API_KEY:}
@@ -167,7 +202,7 @@ llm:
     enabled: ${NVIDIA_NIM_ENABLED:true}
     api-key: ${NVIDIA_NIM_API_KEY:}
     base-url: ${NVIDIA_NIM_BASE_URL:https://integrate.api.nvidia.com/v1}
-    models: ${NVIDIA_NIM_MODELS:nvidia/nemotron-3-super-120b-a12b}
+    models: ${NVIDIA_NIM_MODELS:nvidia/nemotron-3.5-super-vl-120b-a12b,nvidia/nemotron-3.5-lightning-30b-a3b,nvidia/nemotron-3-ultra-550b-a55b}
     timeout-seconds: ${NVIDIA_NIM_TIMEOUT_SECONDS:15}
 ollama:
   base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
@@ -253,6 +288,11 @@ app:
     semantic-early-min-keyword-overlap: ${TUTOR_ANSWER_CACHE_SEMANTIC_EARLY_MIN_KEYWORD_OVERLAP:0.50}
     semantic-early-min-evidence-count: ${TUTOR_ANSWER_CACHE_SEMANTIC_EARLY_MIN_EVIDENCE_COUNT:1}
     semantic-max-candidates: ${TUTOR_ANSWER_CACHE_SEMANTIC_MAX_CANDIDATES:100}
+  # Admin-only routes for scripts/eval (retrieval snapshot, frozen-material answer).
+  # Leave false on any deployment that serves students.
+  eval:
+    endpoints:
+      enabled: ${APP_EVAL_ENDPOINTS_ENABLED:false}
 
 admin:
   account:
@@ -309,6 +349,14 @@ rag:
       model: ${NVIDIA_EMBEDDING_MODEL:nvidia/nemotron-3-embed-1b}
       timeout-seconds: ${NVIDIA_EMBEDDING_TIMEOUT_SECONDS:30}
       max-retries: ${NVIDIA_EMBEDDING_MAX_RETRIES:3}
+  rerank:
+    # Cross-encoder reordering of retrieved textbook chunks (NVIDIA retrieval API). Off unless a key is set.
+    enabled: ${RAG_RERANK_ENABLED:false}
+    api-key: ${NVIDIA_RERANK_API_KEY:}
+    model: ${RAG_RERANK_MODEL:nvidia/nemotron-3.5-rerank-1b}
+    base-url: ${NVIDIA_RERANK_BASE_URL:https://ai.api.nvidia.com/v1/retrieval}
+    timeout-seconds: ${NVIDIA_RERANK_TIMEOUT_SECONDS:6}
+    max-passages: ${RAG_RERANK_MAX_PASSAGES:40}
   retrieval:
     top-k: 20
     num-candidates: 80
@@ -334,3 +382,12 @@ rag:
     max-context-chars: ${RAG_GENERATION_MAX_CONTEXT_CHARS:8000}
     ollama-max-context-chars: ${RAG_GENERATION_OLLAMA_MAX_CONTEXT_CHARS:6000}
     quality-fallback-enabled: ${RAG_GENERATION_QUALITY_FALLBACK_ENABLED:false}
+
+# Planned turn pipeline: W2 plans the turn, W1 writes, W3 verifies before anything is shown.
+# enabled=false keeps every request on the previous path (rollback).
+tutor:
+  turn-pipeline:
+    enabled: ${TUTOR_TURN_PIPELINE_ENABLED:false}
+    deadline-seconds: ${TUTOR_TURN_PIPELINE_DEADLINE_SECONDS:170}
+    max-repairs: ${TUTOR_TURN_PIPELINE_MAX_REPAIRS:1}
+    llm-planner-enabled: ${TUTOR_TURN_PIPELINE_LLM_PLANNER_ENABLED:false}

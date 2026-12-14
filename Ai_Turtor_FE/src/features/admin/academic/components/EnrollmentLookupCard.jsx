@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { isQueryLoading } from '../../../../app/queryLoading';
 import { Button, Card, Modal, Segmented, Select } from 'antd';
 import { Eye, Pencil, RefreshCw, UserMinus } from 'lucide-react';
 import { queryKeys } from '../../../../app/queryKeys';
@@ -76,7 +77,7 @@ export default function EnrollmentLookupCard({ courses = [], onAction }) {
   const detailRecord = detailStudent
     ? students.find((item) => item.id === detailStudent.id) || { ...detailStudent, enrollments: [] }
     : null;
-  const loading = ready && (enrollmentsQuery.isPending || enrollmentsQuery.isFetching);
+  const loading = ready && isQueryLoading(enrollmentsQuery);
 
   const actionColumn = {
     id: 'actions',

@@ -27,14 +27,18 @@ public class CourseSearchContextLimitService {
         this.chatService = chatService;
     }
 
-    public List<RetrievedCourseChunk> applyBudget(List<RetrievedCourseChunk> chunks) {
+    public int effectiveContextLimit() {
         int configuredLimit = chatService.isOllamaOnlyActive()
                 ? Math.min(maxContextChars, ollamaMaxContextChars)
                 : maxContextChars;
-        if (chunks == null || chunks.isEmpty() || configuredLimit <= 0) {
+        return configuredLimit <= 0 ? 0 : Math.max(1000, configuredLimit);
+    }
+
+    public List<RetrievedCourseChunk> applyBudget(List<RetrievedCourseChunk> chunks) {
+        int limit = effectiveContextLimit();
+        if (chunks == null || chunks.isEmpty() || limit <= 0) {
             return chunks == null ? List.of() : chunks;
         }
-        int limit = Math.max(1000, configuredLimit);
         List<RetrievedCourseChunk> selected = new ArrayList<>();
         int used = 0;
         for (RetrievedCourseChunk chunk : chunks) {

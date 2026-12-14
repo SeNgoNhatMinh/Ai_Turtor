@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { isQueryLoading } from '../../../app/queryLoading';
 import LogRocket from '@/utils/logRocket';
 import { queryKeys } from '../../../app/queryKeys';
 import { quizApi } from '../../../services/quizApi';
@@ -63,7 +64,7 @@ export function usePracticeQuizzes({
     retry: 1,
   });
   const history = historyQuery.data || EMPTY_LIST;
-  const isLoading = Boolean(loadingKey) || historyQuery.isFetching;
+  const isLoading = Boolean(loadingKey) || (hasContext && isQueryLoading(historyQuery));
 
   useEffect(() => {
     if (!initialSuggestion) return undefined;

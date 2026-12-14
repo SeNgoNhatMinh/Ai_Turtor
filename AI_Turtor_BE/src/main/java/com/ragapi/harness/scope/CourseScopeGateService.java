@@ -82,7 +82,7 @@ public class CourseScopeGateService {
 
     private static final String CACHE = "course-scope-gate";
     /** Bump when the prompt or the cached fields change, so old decisions are not reused. */
-    private static final String PROMPT_VERSION = "v18";
+    private static final String PROMPT_VERSION = "v19";
     private static final Duration CACHE_TTL = Duration.ofHours(6);
     private static final ObjectMapper JSON = new ObjectMapper();
     /** Keeps the whole prompt inside the gateway budget (~10,000 characters). */
@@ -341,9 +341,11 @@ public class CourseScopeGateService {
                 treat an unlisted detail as an explicit exclusion. Conversely, a specifically
                 excluded topic stays outside even when related to a permitted one.
                 - If yes: courseQuestion is the student's question rewritten about that concept, in
-                  the course's own terms (about the concept itself, not its nickname or mascot), and
+                  the course's own terms (about the concept itself, not its nickname or mascot), keeping
+                  anything it claims about the material, a chapter or the author, and
                   studentMessage asks back in Vietnamese as the lecturer ("bạn", "mình"), in one or
-                  two sentences, whether the student means that topic and why the wording links to it.
+                  two sentences, whether the student means that topic. It states no facts about the topic
+                  or the material: no chapter numbers, no claim of what the material says or what a name does.
                 - If no reasonable reading exists: inCourse is false and both text fields are "".
                   Do not stretch a link just to answer.
                 Return ONLY one JSON object with inCourse (boolean), courseQuestion and studentMessage.
@@ -391,7 +393,7 @@ public class CourseScopeGateService {
                    When a nickname, mascot, logo or metaphor stands for a course concept, ask
                    about the concept itself (what the course teaches), never about the
                    nickname, mascot or logo. When the message is already in course terms,
-                   repeat it unchanged.
+                   repeat it unchanged. Keep any claim about the material ("theo chương 40").
                 3. Follow-ups of the recent chat are IN_COURSE when the chat is about the course;
                    interpretedQuestion then states the full question the follow-up asks.
                    Judge every new message against the WHOLE course, not only the topic of the
@@ -426,7 +428,7 @@ public class CourseScopeGateService {
                 8. studentMessage, in Vietnamese, as the course lecturer talking to the student
                    ("bạn", call yourself "mình"), warm and natural, 1-3 sentences, no fixed template:
                    - IN_COURSE with a different reading than the literal wording: ask back whether
-                     the student means that course topic and say briefly why the wording links to it.
+                     the student means that course topic; state no facts about it or the material.
                    - IN_COURSE read literally, or a FOLLOW_UP: "".
                    - OUT_OF_SCOPE: say kindly the question is outside this course so you will not
                      answer it, invite the student to explain if they meant something in the course,

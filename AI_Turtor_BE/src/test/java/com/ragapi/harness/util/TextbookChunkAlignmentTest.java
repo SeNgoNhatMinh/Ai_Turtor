@@ -104,6 +104,17 @@ class TextbookChunkAlignmentTest {
     }
 
     @Test
+    void definitionCoverageAcceptsDefinesVerbNearConcept() {
+        RetrievedCourseChunk definition = chunk(
+                "The example protocol defines message ordering and delivery rules.",
+                0.7,
+                "protocol"
+        );
+        assertThat(TextbookChunkAlignment.topChunksCoverQuestion(
+                "example protocol khái niệm", List.of(definition), 3)).isTrue();
+    }
+
+    @Test
     void tagHandlerPageDoesNotCountAsDefinitionCoverage() {
         RetrievedCourseChunk tagHandler = chunk(
                 "Creating a More Useful Date Formatting Tag Handler for JSP custom tags.",

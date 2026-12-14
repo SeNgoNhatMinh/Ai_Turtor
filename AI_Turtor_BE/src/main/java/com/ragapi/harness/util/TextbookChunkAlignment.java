@@ -506,9 +506,9 @@ public final class TextbookChunkAlignment {
                     Math.min(leading.length(), tokenIndex + 160)
             );
             boolean conceptStartsPassage = tokenIndex <= 32
-                    && following.matches("(?s).*\\b(is|are|refers to|means|defined as|known as|stands for)\\b.*");
+                    && following.matches("(?s).*\\b(is|are|refers to|means|defines|defined as|known as|stands for)\\b.*");
             boolean explicitDefinition = following.matches(
-                    "(?s).*(\\b(is a|is an|refers to|means|defined as|known as|stands for|la mot|duoc goi la)\\b"
+                    "(?s).*(\\b(is a|is an|refers to|means|defines|defined as|known as|stands for|la mot|duoc goi la)\\b"
                             + "|\\bare\\s+(?:a\\s+|an\\s+)?[a-z0-9]).*"
             );
             if (conceptStartsPassage || explicitDefinition) {

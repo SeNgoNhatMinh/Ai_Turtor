@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { Alert } from 'antd';
+import { useManualRefresh } from '../../app/queryLoading';
 import PageHeader from '../../components/common/PageHeader';
 import AnswerCacheFilters from './components/AnswerCacheFilters';
 import AnswerCacheStats from './components/AnswerCacheStats';
@@ -18,6 +20,11 @@ export default function AnswerCachePage({
   const isAdmin = mode === 'admin';
   const scope = useAnswerCacheScope({ courseId, setCourseId });
   const controller = useAnswerCacheManagement({ currentUser, courseId, triggerToast });
+  const [refreshing, refresh] = useManualRefresh(() => Promise.all([
+    scope.reloadCourses(), controller.refresh(),
+  ]));
+  // Shared by the list and the reuse log, so a log row opens the answer it served.
+  const [detailId, setDetailId] = useState(null);
 
   return (
     <div className="portal-section answer-cache-page">
@@ -25,8 +32,8 @@ export default function AnswerCachePage({
         eyebrow={isAdmin ? 'Giám sát AI' : 'Kiểm duyệt chuyên môn'}
         title={isAdmin ? 'Quản lý cache câu trả lời AI' : 'Cache câu trả lời AI'}
         description={isAdmin
-          ? 'Xem, duyệt, sửa hoặc tắt các câu trả lời AI đã được cache theo semantic similarity — tiết kiệm quota LLM.'
-          : 'Kiểm soát chất lượng cache semantic: duyệt câu trả lời đúng, sửa nội dung sai hoặc tắt entry không phù hợp.'}
+          ? 'Quản lý câu trả lời đã lưu theo môn học và theo dõi các lượt tái sử dụng.'
+          : 'Rà soát câu trả lời đã lưu và đối chiếu lại khi học liệu thay đổi.'}
       />
 
       {controller.error && (
@@ -48,13 +55,14 @@ export default function AnswerCachePage({
         courseOptions={scope.courseOptions}
         loadingCourses={scope.loadingCourses}
         filters={controller.filters}
-        loading={controller.loading}
-        onCourseChange={setCourseId}
-        onChange={controller.setFilters}
-        onRefresh={async () => {
-          await scope.reloadCourses();
-          await controller.refresh();
+        loading={refreshing}
+        onCourseChange={(value) => {
+          controller.setFilters((filters) => ({ ...filters, classId: '' }));
+          setDetailId(null);
+          setCourseId(value);
         }}
+        onChange={controller.setFilters}
+        onRefresh={refresh}
       />
 
       {/* Course hints arrive after the course list loads; below the filters they
@@ -71,25 +79,24 @@ export default function AnswerCachePage({
         />
       )}
 
-      {courseId && <AnswerCacheStats stats={controller.stats} />}
-      {/* Rendered from the start with a placeholder so the table below does
-          not drop when the diagnostics arrive. */}
       {courseId && (
-        <Alert
-          className="answer-cache-alert"
-          type="info"
-          showIcon
-          title={controller.diagnostics
-            ? `Cache đang ${controller.diagnostics.enabled ? 'bật' : 'tắt'} · Redis: ${controller.diagnostics.redisAvailable ? 'sẵn sàng' : 'đang fallback MongoDB'} · Semantic sớm ≥ ${Math.round((controller.diagnostics.semanticEarlyMinSimilarity || 0) * 100)}% · Semantic kiểm chứng ≥ ${Math.round((controller.diagnostics.semanticVerifiedMinSimilarity || 0) * 100)}%`
-            : controller.loading ? 'Đang kiểm tra cấu hình cache…' : 'Chưa đọc được cấu hình cache.'}
+        <AnswerCacheStats
+          stats={controller.stats}
+          failed={controller.statsError}
+          diagnostics={controller.diagnostics}
+          diagnosticsLoading={controller.diagnosticsLoading}
         />
       )}
 
       {courseId && (
         <AnswerCacheTable
+          key={courseId}
+          error={controller.listError}
           entries={controller.entries}
           loading={controller.loading}
           mutationKey={controller.mutationKey}
+          detailId={detailId}
+          onDetailChange={setDetailId}
           onApprove={controller.approveEntry}
           onCorrect={controller.correctEntry}
           onDisable={controller.disableEntry}
@@ -97,7 +104,13 @@ export default function AnswerCachePage({
         />
       )}
       {courseId && (
-        <CacheHitAuditTable hits={controller.recentHits} loading={controller.loading} />
+        <CacheHitAuditTable
+          hits={controller.recentHits}
+          entries={controller.entries}
+          loading={controller.hitsLoading}
+          failed={controller.hitsError}
+          onOpenEntry={setDetailId}
+        />
       )}
     </div>
   );

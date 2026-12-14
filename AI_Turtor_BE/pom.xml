@@ -76,6 +76,13 @@
             <version>0.32.0</version>
         </dependency>
 
+        <!-- Token counting. LangChain4j 0.32 brings 1.0.0, which has no o200k_base (gpt-oss, gpt-4o). -->
+        <dependency>
+            <groupId>com.knuddels</groupId>
+            <artifactId>jtokkit</artifactId>
+            <version>1.1.0</version>
+        </dependency>
+
         <!-- Elasticsearch -->
         <dependency>
             <groupId>co.elastic.clients</groupId>

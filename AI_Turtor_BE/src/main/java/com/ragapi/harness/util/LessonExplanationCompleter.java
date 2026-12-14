@@ -25,9 +25,8 @@ public final class LessonExplanationCompleter {
     public static String lessonBodyPrompt(String question, String courseContext) {
         String topic = question == null ? "" : question.trim();
         String context = courseContext == null ? "" : courseContext.trim();
-        if (context.length() > 2500) {
-            context = context.substring(0, 2500);
-        }
+        // The retrieval stage already applies the configured model context budget.
+        // A second fixed prefix cut silently removed later sections of a lesson.
         return """
                 Teach this one lesson in Vietnamese. Output ONLY the explanation.
                 Speak as a friendly tutor: call yourself "tôi" and the student "bạn".

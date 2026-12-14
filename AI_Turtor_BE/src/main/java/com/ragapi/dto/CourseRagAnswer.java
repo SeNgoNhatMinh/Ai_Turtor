@@ -20,6 +20,20 @@ public class CourseRagAnswer {
     private String escalationReason;
     @JsonIgnore
     private TutorCacheHitMetadata cacheHitMetadata;
+    /** Set only on an answer whose lesson passed the grounding check; internal, never sent to clients. */
+    @JsonIgnore
+    private AnswerProvenance provenance;
+    /** Set where the outcome is decided; null for an answer not checked against course material. */
+    private AnswerStatus answerStatus;
+    /**
+     * True only for a lesson written from a prompt that carried the chosen teaching strategy (or a
+     * cached copy of one). Only such an answer is tagged with the strategy and counted for it.
+     */
+    @JsonIgnore
+    private boolean teachingStrategyApplied;
+    /** What a planned turn did (writer prompt, check, repairs); null on the previous path. Internal. */
+    @JsonIgnore
+    private TurnPipelineTrace turnTrace;
 
     @Builder
     public CourseRagAnswer(
@@ -30,7 +44,8 @@ public class CourseRagAnswer {
             String groundingType,
             Boolean escalationRecommended,
             String escalationReason,
-            TutorCacheHitMetadata cacheHitMetadata
+            TutorCacheHitMetadata cacheHitMetadata,
+            AnswerStatus answerStatus
     ) {
         setAnswer(answer);
         this.confidence = confidence;
@@ -40,6 +55,7 @@ public class CourseRagAnswer {
         this.escalationRecommended = escalationRecommended;
         setEscalationReason(escalationReason);
         this.cacheHitMetadata = cacheHitMetadata;
+        this.answerStatus = answerStatus;
     }
 
     public void setAnswer(String answer) {

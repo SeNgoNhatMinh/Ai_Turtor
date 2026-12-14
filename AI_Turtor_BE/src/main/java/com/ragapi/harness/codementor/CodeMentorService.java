@@ -130,6 +130,9 @@ public class CodeMentorService {
                 ? null
                 : new AiConversationService.TeachingStrategyTag(
                         strategy.code(), strategy.name(), strategy.reason(), strategy.exploring());
+        if (strategyTag != null) {
+            strategyExperiments.recordUse(request.getStudentId(), request.getCourseId(), strategyTag.code());
+        }
         if (!TextSanitizer.isSystemFailureOrEscalationAnswer(answer)) {
             answer = answer + "\n\n## Nguồn tạo câu trả lời\n"
                     + "Nội dung này do AI Code Mentor tự phân tích bằng kiến thức lập trình tổng quát, không lấy từ tài liệu môn học/RAG.";

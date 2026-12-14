@@ -110,6 +110,11 @@ public class CourseRetrievalCandidateService {
         if (excerpt == null || excerpt.text() == null || excerpt.text().isBlank()) {
             return null;
         }
+        if (excerpt.totalChars() > excerpt.text().length()) {
+            // A cached prefix is not the whole chapter/section. Search the index for
+            // relevant child passages instead of treating this prefix as complete.
+            return null;
+        }
         log.info("Using indexed chapter chunks from memory (courseId={}, chapterKey={})", courseId, excerpt.chapterKey());
         return List.of(new RetrievedCourseChunk(
                 "Chapter: " + excerpt.title() + "\n" + excerpt.text(),
@@ -207,8 +212,11 @@ public class CourseRetrievalCandidateService {
     ) {
         int vectorCount = vectorChunks == null ? 0 : vectorChunks.size();
         int keywordCount = keywordChunks == null ? 0 : keywordChunks.size();
-        if (vectorCount > 0 || keywordCount > 0) {
-            log.info("Skipping Mongo lexical scan; Elasticsearch returned vector={} keyword={}",
+        List<RetrievedCourseChunk> elasticHits = TextbookChunkAlignment.rank(query.focus(),
+                TextbookChunkAlignment.mergeDeduplicated(vectorChunks, keywordChunks));
+        if ((vectorCount > 0 || keywordCount > 0)
+                && TextbookChunkAlignment.topChunksCoverQuestion(query.focus(), elasticHits, 3)) {
+            log.info("Skipping Mongo lexical scan; Elasticsearch covered query with vector={} keyword={}",
                     vectorCount, keywordCount);
             return List.of();
         }

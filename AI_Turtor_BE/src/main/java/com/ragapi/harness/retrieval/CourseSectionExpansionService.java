@@ -113,18 +113,33 @@ public class CourseSectionExpansionService {
         );
         if (child.chunkId() != null && !child.chunkId().isBlank()) {
             for (CourseMaterialChunkingService.HierarchicalChunk candidate : hierarchy) {
-                if (child.chunkId().equals(candidate.chunkId())) return candidate;
+                if (child.chunkId().equals(candidate.chunkId()) && sameLocation(child, candidate)) return candidate;
             }
         }
+        // Repeated boilerplate may occur in several sections. Text alone is
+        // insufficient to choose a parent; legacy hits without a section ID
+        // remain child evidence rather than acquiring an invented parent.
+        if (child.sectionId() == null || child.sectionId().isBlank()) return null;
         String needle = normalize(child.content());
         if (needle.isBlank()) return null;
         for (CourseMaterialChunkingService.HierarchicalChunk candidate : hierarchy) {
+            if (!sameLocation(child, candidate)) continue;
             String candidateText = normalize(candidate.content());
             if (candidateText.equals(needle) || candidateText.contains(needle) || needle.contains(candidateText)) {
                 return candidate;
             }
         }
         return null;
+    }
+
+    private boolean sameLocation(RetrievedCourseChunk child,
+                                 CourseMaterialChunkingService.HierarchicalChunk candidate) {
+        return (child.documentId() == null || child.documentId().isBlank()
+                || child.documentId().equals(candidate.documentId()))
+                && (child.chapterId() == null || child.chapterId().isBlank()
+                || child.chapterId().equals(candidate.chapterId()))
+                && (child.sectionId() == null || child.sectionId().isBlank()
+                || child.sectionId().equals(candidate.sectionId()));
     }
 
     private RetrievedCourseChunk toParentChunk(

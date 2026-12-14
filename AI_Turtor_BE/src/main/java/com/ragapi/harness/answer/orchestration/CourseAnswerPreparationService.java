@@ -4,6 +4,7 @@ import static com.ragapi.util.ValidationUtils.requireMaxLength;
 import static com.ragapi.util.ValidationUtils.requireText;
 
 import com.ragapi.dto.CourseRagAnswer;
+import com.ragapi.dto.AnswerStatus;
 import com.ragapi.dto.RagQueryIntent;
 import com.ragapi.dto.cotraining.ChapterPreviewView;
 import com.ragapi.entity.CourseMaterial;
@@ -105,6 +106,8 @@ public class CourseAnswerPreparationService {
                 request.classId()
         );
         RagQueryIntent ragQueryIntent = request.ragQueryIntent();
+        ChapterPreviewView lessonPreview = lessonContextService.resolveLessonPreview(
+                safeQuestion, safeCourseId, ragQueryIntent);
         List<RetrievedCourseChunk> improvePlanChunks = lessonContextService.retrieveImprovePlanChunks(
                 ragQueryIntent,
                 safeCourseId,
@@ -120,9 +123,69 @@ public class CourseAnswerPreparationService {
                 improvePlanChunks
         );
         List<RetrievedCourseChunk> chunks = new ArrayList<>(retrieval.chunks());
-        ChapterPreviewView lessonPreview = lessonContextService.resolveLessonPreview(
-                safeQuestion, safeCourseId, ragQueryIntent);
+        if ((lessonPreview != null || ragQueryIntent != null
+                && (hasText(ragQueryIntent.getChapterKey()) || hasText(ragQueryIntent.getChapterTitle())))
+                && !lessonContextService.hasUsableLessonPreview(lessonPreview)) {
+            CourseRagAnswer unavailableChapter = CourseRagAnswer.builder()
+                    .answer("Chưa tìm thấy nội dung tài liệu cho đúng chương đã chọn. Hãy chọn lại chương hoặc báo giảng viên bổ sung tài liệu.")
+                    .confidence(0.0)
+                    .sources(List.of())
+                    .sourceEvidence(List.of())
+                    .groundingType("NONE")
+                    .escalationRecommended(false)
+                    .build();
+            return emptyPreparation(request, backendStartedNanos, safeQuestion, safeCourseId,
+                    skipAnswerCache, understandingRemediation, unavailableChapter);
+        }
         chunks = lessonContextService.pinLessonPreviewChunk(lessonPreview, chunks);
+        if (lessonContextService.hasUsableLessonPreview(lessonPreview) && chunks.isEmpty()) {
+            CourseRagAnswer unavailableSource = CourseRagAnswer.builder()
+                    .answer("Chưa xác minh được tài liệu nguồn cho chương đã chọn. Hãy báo giảng viên kiểm tra tài liệu môn học.")
+                    .confidence(0.0)
+                    .sources(List.of())
+                    .sourceEvidence(List.of())
+                    .groundingType("NONE")
+                    .escalationRecommended(false)
+                    .build();
+            return emptyPreparation(request, backendStartedNanos, safeQuestion, safeCourseId,
+                    skipAnswerCache, understandingRemediation, unavailableSource);
+        }
+        if (lessonContextService.lessonScopeExceedsBudget(lessonPreview)) {
+            List<String> sections = lessonContextService.oversizedChapterSections(lessonPreview);
+            StringBuilder roadmap = new StringBuilder("Phần **")
+                        .append(lessonPreview.getTitle())
+                        .append("** dài hơn lượng tài liệu có thể kiểm tra trong một lượt. ");
+            if (sections != null && !sections.isEmpty()) {
+                roadmap.append("Mình sẽ học lần lượt từng mục đã xác định từ tài liệu:\n\n");
+                for (int i = 0; i < sections.size(); i++) {
+                    roadmap.append("- Bài ").append(i + 1).append(": ")
+                            .append(sections.get(i)).append('\n');
+                }
+                roadmap.append("\nBắt đầu từ Bài 1 rồi học tiếp theo thứ tự. Mỗi bài sẽ giải thích "
+                        + "khái niệm nền tảng trước ví dụ, nối các ý liên quan và kiểm tra hiểu biết. "
+                        + "Chương này vẫn đang học, chưa được đánh dấu hoàn thành.");
+            } else {
+                roadmap.append("Tài liệu chưa có mục nhỏ đủ tin cậy để chia bài tự động. "
+                        + "Bạn hãy nêu một khái niệm hoặc kỹ năng cụ thể muốn học trước; "
+                        + "mình sẽ tìm đúng đoạn tài liệu cho phần đó.");
+            }
+            Map<String, CourseMaterial> roadmapMaterials = contextRetrievalService.loadMetadata(chunks);
+            if (roadmapMaterials == null) {
+                roadmapMaterials = Map.of();
+            }
+            CourseRagAnswer scopedRoadmap = CourseRagAnswer.builder()
+                    .answer(roadmap.toString())
+                    .confidence(0.0)
+                    .answerStatus(AnswerStatus.ROADMAP)
+                    .sources(evidenceService.buildSourceLabels(chunks, roadmapMaterials))
+                    .sourceEvidence(evidenceService.buildSourceEvidence(
+                            chunks, safeCourseId, roadmapMaterials, lessonPreview.getTitle()))
+                    .groundingType("COURSE_MATERIAL")
+                    .escalationRecommended(false)
+                    .build();
+            return emptyPreparation(request, backendStartedNanos, safeQuestion, safeCourseId,
+                    skipAnswerCache, understandingRemediation, scopedRoadmap);
+        }
         logImprovePlanRetrieval(ragQueryIntent, safeCourseId, retrieval.retrievalQuestion(), improvePlanChunks, chunks);
 
         log.info("Retrieved {} context chunks", chunks.size());
@@ -381,21 +444,6 @@ public class CourseAnswerPreparationService {
 
     private static String normalize(String value) {
         return TextSanitizer.normalizeAccentInsensitive(value);
-    }
-
-    /**
-     * True when the retrieved material names what the question is about: its most specific
-     * (longest) word, or at least half of its words. "servlet là gì" against a PRJ301 context full
-     * of Servlet text is true; "microservices là gì vậy" against the same book is false.
-     */
-    static boolean topicInMaterial(String question, String context) {
-        if (question == null || context == null || context.isBlank()) return false;
-        List<String> tokens = significantTokens(question);
-        if (tokens.isEmpty()) return false;
-        String material = normalize(context);
-        String longest = tokens.stream().max(java.util.Comparator.comparingInt(String::length)).orElse("");
-        long found = tokens.stream().filter(material::contains).count();
-        return (longest.length() >= 5 && material.contains(longest)) || found * 2 >= tokens.size() && found > 0;
     }
 
 }

@@ -185,6 +185,15 @@ async function mockBackend(page, unexpectedRequests) {
         total: 1,
         byReviewStatus: { ACTIVE: 1, SENIOR_APPROVED: 0, SENIOR_CORRECTED: 0, DISABLED: 0 },
       },
+      '/api/tutor/answer-cache/diagnostics': {
+        enabled: true,
+        redisEnabled: true,
+        redisAvailable: true,
+        semanticEnabled: true,
+        semanticEarlyMinSimilarity: 0.92,
+        semanticVerifiedMinSimilarity: 0.9,
+      },
+      '/api/tutor/answer-cache/hits/recent': { count: 0, hits: [] },
       '/api/tutor/answer-cache': {
         count: 1,
         entries: [{
@@ -1002,6 +1011,12 @@ test('admin answer cache actions stay signed in and call canonical APIs', async 
   let disableCalled = false;
   let deleteCalled = false;
 
+  await page.route('**/api/tutor/answer-cache/diagnostics?*', (route) => route.fulfill({
+    json: { enabled: true, redisEnabled: false, redisAvailable: false, semanticEnabled: false },
+  }));
+  await page.route('**/api/tutor/answer-cache/hits/recent?*', (route) => route.fulfill({
+    json: { count: 0, hits: [] },
+  }));
   await page.route('**/api/tutor/answer-cache/stats?*', async (route) => {
     await route.fulfill({
       status: 200,
@@ -1022,15 +1037,16 @@ test('admin answer cache actions stay signed in and call canonical APIs', async 
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        count: 1,
-        entries: [{
+        count: deleteCalled ? 0 : 1,
+        entries: deleteCalled ? [] : [{
           id: 'cache-1',
           courseId: 'PRO192',
           classId: 'SE1833',
           mode: 'RAG',
           question: 'Servlet là gì?',
           answer: 'Servlet là thành phần xử lý request HTTP trên server.',
-          reviewStatus: 'ACTIVE',
+          reviewStatus: disableCalled ? 'DISABLED' : 'SENIOR_APPROVED',
+          materialChangedAt: approveCalled ? null : '2026-12-10T10:00:00',
           confidence: 0.88,
           semanticReady: true,
           groundingType: 'COURSE_MATERIAL',
@@ -1073,18 +1089,24 @@ test('admin answer cache actions stay signed in and call canonical APIs', async 
   await page.goto('/admin/answer-cache');
   await expect(page.getByRole('heading', { name: 'Quản lý cache câu trả lời AI' })).toBeVisible();
   await expect(page.getByText('Servlet là gì?', { exact: true })).toBeVisible();
+  await expect(page.getByText('Redis đã tắt', { exact: true })).toBeVisible();
+  await expect(page.getByText('Semantic đã tắt', { exact: true })).toBeVisible();
+  await expect(page.getByText('Cần duyệt lại', { exact: true })).toBeVisible();
 
   const actionButton = page.locator('.answer-cache-table-card .entity-action-button').first();
   await actionButton.click();
   await page.locator('.ant-dropdown-menu-item').filter({ hasText: 'Xem chi tiết' }).click();
-  await expect(page.getByRole('dialog', { name: 'Chi tiết cache' })).toBeVisible();
+  const detail = page.getByRole('dialog', { name: 'Chi tiết cache' });
+  await expect(detail.getByText('Học liệu đã thay đổi', { exact: true })).toBeVisible();
+  await expect(detail.getByRole('button', { name: 'Duyệt lại' })).toBeVisible();
   await page.locator('.ant-modal-close').click();
   await expect(page.getByRole('dialog', { name: 'Chi tiết cache' })).toHaveCount(0);
 
   await actionButton.click();
-  await page.locator('.ant-dropdown-menu-item').filter({ hasText: 'Duyệt' }).click();
+  await page.locator('.ant-dropdown-menu-item').filter({ hasText: 'Duyệt lại' }).click();
   await page.locator('.app-confirm-card__btn--primary').click();
   await expect.poll(() => approveCalled).toBe(true);
+  await expect(page.getByRole('row', { name: /Servlet là gì/ }).getByText('Cần duyệt lại')).toHaveCount(0);
   await expect(page.getByRole('alert').getByText('Đã duyệt cache câu trả lời.')).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/answer-cache$/);
 
@@ -1095,8 +1117,9 @@ test('admin answer cache actions stay signed in and call canonical APIs', async 
   await expect(page).toHaveURL(/\/admin\/answer-cache$/);
 
   await actionButton.click();
-  await page.locator('.ant-dropdown-menu-item').filter({ hasText: 'Xóa entry' }).click();
+  await page.locator('.ant-dropdown-menu-item').filter({ hasText: 'Xóa mục cache' }).click();
   await page.locator('.app-confirm-card--danger .app-confirm-card__btn--primary').click();
   await expect.poll(() => deleteCalled).toBe(true);
+  await expect(page.getByText('Không có mục cache phù hợp.', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/answer-cache$/);
 });

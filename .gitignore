@@ -9,6 +9,7 @@ MainMaterial/
 !.env.*.example
 node_modules/
 target/
+__pycache__/
 dist/
 .vite/
 playwright-report/

@@ -40,6 +40,38 @@ export const recoverCanonicalAnswer = async ({ conversationId, userId, question,
   return null;
 };
 
+// A broken n8n Respond node may return student memory without the ID of the
+// conversation the backend just persisted. Only inspect newly appeared,
+// user-owned conversations, and require an exact question/answer exchange.
+export const recoverNewConversationAnswer = async ({
+  userId, question, signal, loadSessions, knownSessionIds = [],
+}) => {
+  if (!userId || typeof loadSessions !== 'function') return null;
+  const known = new Set(knownSessionIds);
+  for (const delayMs of CANONICAL_ANSWER_RETRY_DELAYS) {
+    if (signal?.aborted) return null;
+    if (delayMs > 0) await wait(delayMs);
+    if (signal?.aborted) return null;
+    let recent;
+    try {
+      recent = await loadSessions({ silent: true });
+    } catch {
+      continue;
+    }
+    for (const session of (Array.isArray(recent) ? recent : []).slice(0, 5)) {
+      const conversationId = session?.id || session?.conversationId;
+      if (!conversationId || known.has(conversationId)) continue;
+      try {
+        const exchange = await fetchCanonicalAnswer({ conversationId, userId, question, signal });
+        if (exchange) return { ...exchange, conversationId };
+      } catch {
+        if (signal?.aborted) return null;
+      }
+    }
+  }
+  return null;
+};
+
 export const recoverInFlightAnswer = async ({
   conversationId,
   userId,

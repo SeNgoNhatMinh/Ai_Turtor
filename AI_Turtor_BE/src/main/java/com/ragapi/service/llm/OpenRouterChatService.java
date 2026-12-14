@@ -1,35 +1,43 @@
 package com.ragapi.service.llm;
-import com.ragapi.service.chat.AnswerStreamHub;
 import com.ragapi.service.chat.ChatGenerationGate;
 import com.ragapi.service.llm.LlmProviderChain.Provider;
 
+import com.ragapi.harness.context.CompiledPrompt;
+import com.ragapi.harness.context.ContextOverflowException;
+import com.ragapi.harness.context.PromptSource;
+import com.ragapi.harness.gateway.CompletionBudgets;
+import com.ragapi.harness.gateway.LlmCall;
+import com.ragapi.harness.gateway.LlmReply;
+import com.ragapi.harness.gateway.LlmRole;
+import com.ragapi.harness.util.PromptBudgetExceededException;
 import com.ragapi.harness.util.PromptTokenBudget;
 import com.ragapi.harness.util.StudentFacingMessages;
 import com.ragapi.util.TextSanitizer;
 import com.ragapi.harness.util.VietnameseOutputEnforcer;
 import com.ragapi.harness.util.RagStageTimer;
 import dev.langchain4j.data.message.AiMessage;
-import dev.langchain4j.model.StreamingResponseHandler;
-import dev.langchain4j.model.chat.StreamingChatLanguageModel;
+import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.model.chat.ChatLanguageModel;
 import dev.langchain4j.model.openai.OpenAiChatModel;
-import dev.langchain4j.model.openai.OpenAiStreamingChatModel;
 import dev.langchain4j.model.ollama.OllamaChatModel;
-import dev.langchain4j.model.ollama.OllamaStreamingChatModel;
 import dev.langchain4j.model.output.Response;
+import dev.langchain4j.model.output.TokenUsage;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
 @Slf4j
 @Service
@@ -38,10 +46,10 @@ public class OpenRouterChatService {
     private final PrivacySanitizer privacySanitizer;
     private final LlmProviderAdminService providerAdminService;
     private final ChatGenerationGate generationGate;
-    private AnswerStreamHub answerStreams;
+    private GenerationObserver generationObserver;
 
-    /** Set only around a student-facing answer: where its tokens are previewed. */
-    private static final ThreadLocal<ChatGenerationGate.Owner> STREAM_TARGET = new ThreadLocal<>();
+    /** The token usage the last blocking provider call on this thread reported. */
+    private static final ThreadLocal<TokenUsage> LAST_USAGE = new ThreadLocal<>();
 
     public OpenRouterChatService(
             PrivacySanitizer privacySanitizer,
@@ -54,12 +62,28 @@ public class OpenRouterChatService {
     }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    void setAnswerStreams(AnswerStreamHub answerStreams) {
-        this.answerStreams = answerStreams;
+    void setGenerationObserver(GenerationObserver generationObserver) {
+        this.generationObserver = generationObserver;
     }
 
-    @Value("${llm.answer-streaming.enabled:false}")
-    private boolean answerStreamingEnabled;
+    /** Source of the profile, quota and completion-budget keys (see {@link LlmLimitSettings}). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setEnvironment(Environment environment) {
+        this.environment = environment;
+    }
+
+    /** Records which prompt an answer came from; observability never breaks the answer. */
+    private void observe(String operation, LlmProviderChain.Result result) {
+        GenerationObserver observer = generationObserver;
+        if (observer == null || result == null) {
+            return;
+        }
+        try {
+            observer.onAnswerGenerated(operation, result.provider(), result.model(), result.prompt());
+        } catch (RuntimeException failed) {
+            log.warn("Generation observer failed: {}", failed.getClass().getSimpleName());
+        }
+    }
 
     @Value("${llm.cooldown-seconds:60}")
     private int providerCooldownSeconds;
@@ -97,6 +121,21 @@ public class OpenRouterChatService {
     @Value("${llm.max-input-tokens:5000}")
     private int maxInputTokens;
 
+    /** Characters counted as one token when fitting a prompt; calibrate from the "LLM token usage" log. */
+    @Value("${llm.prompt-chars-per-token:3}")
+    private double promptCharsPerToken = 3;
+
+    /**
+     * The planned turn pipeline. Off: every String entry point behaves as before. On: they also
+     * fit the prompt again for each provider attempt, from the original.
+     */
+    @Value("${tutor.turn-pipeline.enabled:false}")
+    private boolean turnPipelineEnabled;
+
+    /** A rate-limited call waits for the provider's "try again in" once, when it is at most this long. */
+    @Value("${llm.rate-limit-retry-max-seconds:8}")
+    private int rateLimitRetryMaxSeconds = 8;
+
     @Value("${llm.max-output-tokens:2048}")
     private int maxOutputTokens;
 
@@ -106,6 +145,13 @@ public class OpenRouterChatService {
     /** Preferred models for Worker 1 (main answer), in order, before the rest of the chain. */
     @Value("${ai.worker.worker-1.models:openai/gpt-oss-120b,nvidia/nemotron-3-ultra-550b-a55b:free}")
     private String worker1ModelNames;
+
+    /**
+     * Models never used for course content or its grounding check (Worker 1, the recovery retry,
+     * quizzes, guided practice and the verifier): routers that pick a different model per call.
+     */
+    @Value("${llm.grounded-excluded-models:openrouter/free}")
+    private String groundedExcludedModelNames = "openrouter/free";
 
     @Value("${ollama.chat.temperature:0.2}")
     private double ollamaTemperature;
@@ -123,6 +169,11 @@ public class OpenRouterChatService {
     private int ollamaMaxRetries;
 
     private volatile LlmProviderChain providerChain;
+    private volatile ProviderProfiles providerProfiles;
+    private Environment environment;
+    private Clock clock = Clock.systemUTC();
+    private QuotaLedger quotaLedger = new QuotaLedger(clock);
+    private SourceGeneration.Sleeper sleeper = duration -> Thread.sleep(duration.toMillis());
     private volatile boolean ollamaOnlyActive;
     private volatile boolean ollamaActive;
     private volatile String resolvedOllamaBaseUrl;
@@ -166,6 +217,7 @@ public class OpenRouterChatService {
         if (generationGate != null) {
             chain.setCancelCheck(generationGate::checkpoint);
         }
+        providerProfiles = ProviderProfiles.build(slots, limitSettings());
         providerChain = chain;
         log.info("LLM provider chain reloaded: ollamaOnly={}, providers={}",
                 ollamaOnlyActive,
@@ -233,12 +285,19 @@ public class OpenRouterChatService {
             if (chain == null) {
                 throw new IllegalStateException("LLM provider chain is not initialized");
             }
-            String safePrompt = fitPrompt(privacySanitizer.sanitize(wrapped));
             long startedNanos = System.nanoTime();
-            LlmProviderChain.Result result = withAnswerStream(
-                    () -> chain.generatePreferringModels(safePrompt, worker1Models()));
+            LlmProviderChain.Result result;
+            if (turnPipelineEnabled) {
+                String sanitized = privacySanitizer.sanitize(wrapped);
+                result = renderedLegacy(chain, LlmRole.WRITER, "worker-1-answer", sanitized,
+                        chain.attemptOrder(worker1Models(), groundedExcludedModels()), 0, ignored -> true);
+            } else {
+                String safePrompt = fitPrompt(privacySanitizer.sanitize(wrapped));
+                result = chain.generatePreferringModels(safePrompt, worker1Models(), groundedExcludedModels());
+            }
             log.info("LLM generation succeeded: operation=worker-1-answer, provider={}, model={}, elapsedMs={}",
                     result.provider(), result.model(), elapsedMillis(startedNanos));
+            observe("worker-1-answer", result);
             String answer = TextSanitizer.cleanForStudentAnswer(result.text());
             answer = enforceVietnameseDiacritics(answer, studentQuestion, result.provider());
             if (StudentFacingMessages.isUnavailableMessage(answer)) {
@@ -263,6 +322,16 @@ public class OpenRouterChatService {
                 .toList();
     }
 
+    java.util.Set<String> groundedExcludedModels() {
+        if (groundedExcludedModelNames == null || groundedExcludedModelNames.isBlank()) {
+            return java.util.Set.of();
+        }
+        return java.util.Arrays.stream(groundedExcludedModelNames.split(","))
+                .map(model -> model.trim().toLowerCase(java.util.Locale.ROOT))
+                .filter(model -> !model.isEmpty())
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
     private String generate(String prompt, String studentQuestion, boolean qualityFallback) {
         String wrapped = VietnameseOutputEnforcer.wrapPrompt(prompt);
         if (ollamaOnlyActive) {
@@ -270,13 +339,11 @@ public class OpenRouterChatService {
         }
         try {
             String finalPrompt = wrapped;
-            LlmProviderChain.Result result = studentQuestion == null
-                    ? generateInternalResult(finalPrompt, "answer", qualityFallback)
-                    : withAnswerStream(() -> generateInternalResult(
-                            finalPrompt,
-                            qualityFallback ? "answer-quality-fallback" : "answer",
-                            qualityFallback
-                    ));
+            LlmProviderChain.Result result = generateInternalResult(
+                    finalPrompt,
+                    studentQuestion != null && qualityFallback ? "answer-quality-fallback" : "answer",
+                    qualityFallback);
+            observe(qualityFallback ? "answer-quality-fallback" : "answer", result);
             if (ollamaOnlyActive) {
                 String raw = result.text() == null ? "" : result.text();
                 log.info("Ollama generation size: promptChars={}, answerChars={}",
@@ -306,6 +373,22 @@ public class OpenRouterChatService {
             return answer == null ? null : answer.trim();
         } catch (Exception error) {
             log.warn("Utility generation failed: {}", summarize(error));
+            return null;
+        }
+    }
+
+    /**
+     * A utility call that writes or checks course content (quiz, guided practice, grounding check):
+     * only fixed models, never the excluded routers. Returns null when no provider answered.
+     */
+    public String generateGroundedUtility(String prompt) {
+        try {
+            String answer = generateInternalResult(prompt, "grounded-utility", false, groundedExcludedModels()).text();
+            return answer == null ? null : answer.trim();
+        } catch (ChatGenerationGate.GenerationCancelledException cancelled) {
+            throw cancelled;
+        } catch (Exception error) {
+            log.warn("Grounded utility generation failed: {}", summarize(error));
             return null;
         }
     }
@@ -359,17 +442,38 @@ public class OpenRouterChatService {
             String operation,
             boolean qualityFallback
     ) throws Exception {
+        // The quality fallback is the recovery retry of a course answer: fixed models only.
+        return generateInternalResult(prompt, operation, qualityFallback,
+                qualityFallback ? groundedExcludedModels() : java.util.Set.of());
+    }
+
+    private LlmProviderChain.Result generateInternalResult(
+            String prompt,
+            String operation,
+            boolean qualityFallback,
+            java.util.Set<String> excludedModels
+    ) throws Exception {
         if (generationGate != null) generationGate.checkpoint();
-        String safePrompt = fitPrompt(privacySanitizer.sanitize(prompt));
+        String sanitized = privacySanitizer.sanitize(prompt);
+        String safePrompt = turnPipelineEnabled ? sanitized : fitPrompt(sanitized);
         LlmProviderChain chain = providerChain;
         if (chain == null) {
             throw new IllegalStateException("LLM provider chain is not initialized");
         }
         long startedNanos = System.nanoTime();
         try {
-            LlmProviderChain.Result result = qualityFallback
-                    ? chain.generateQualityFallback(safePrompt, this::isAcceptableQualityFallback)
-                    : chain.generate(safePrompt);
+            LlmProviderChain.Result result;
+            if (turnPipelineEnabled) {
+                // Fitted again from the original for each provider attempt.
+                result = renderedLegacy(chain, operation.startsWith("answer") ? LlmRole.WRITER : LlmRole.UTILITY,
+                        operation, sanitized, chain.attemptOrder(List.of(), excludedModels),
+                        qualityFallback ? 1 : 0,
+                        qualityFallback ? this::isAcceptableQualityFallback : ignored -> true);
+            } else {
+                result = qualityFallback
+                        ? chain.generateQualityFallback(safePrompt, this::isAcceptableQualityFallback, excludedModels)
+                        : excludedModels.isEmpty() ? chain.generate(safePrompt) : chain.generateExcluding(safePrompt, excludedModels);
+            }
             log.info("LLM generation succeeded: operation={}, provider={}, model={}, elapsedMs={}",
                     operation, result.provider(), result.model(), elapsedMillis(startedNanos));
             return result;
@@ -413,18 +517,12 @@ public class OpenRouterChatService {
                         .numCtx(Math.max(1024, ollamaNumCtx))
                         .maxRetries(Math.max(0, ollamaMaxRetries))
                         .build();
-                OllamaStreamingChatModel ollamaStreaming = OllamaStreamingChatModel.builder()
-                        .baseUrl(baseUrl)
-                        .modelName(slot.model())
-                        .timeout(Duration.ofMinutes(10))
-                        .temperature(ollamaTemperature)
-                        .topK(Math.max(1, ollamaTopK))
-                        .numPredict(Math.max(64, ollamaNumPredict))
-                        .numCtx(Math.max(1024, ollamaNumCtx))
-                        .build();
                 providers.add(new LlmProviderChain.Provider(
                         slot.providerId(), slot.model(), prompt -> requireStudentReadyOutput(
-                                generateMaybeStreaming(ollamaStreaming, () -> ollama.generate(prompt), prompt, 0))));
+                                generateWithUsage(ollama, slot.providerId(), slot.model(), prompt)),
+                        // Ollama's output is bounded by num-predict, whatever size the call asks for.
+                        (prompt, maxTokens) -> requireStudentReadyOutput(
+                                generateWithUsage(ollama, slot.providerId(), slot.model(), prompt))));
                 log.info("Ollama chat client ready: model={}, baseUrl={}, timeout=none, numPredict={}, numCtx={}",
                         slot.model(), baseUrl, ollamaNumPredict, ollamaNumCtx);
                 continue;
@@ -433,158 +531,278 @@ public class OpenRouterChatService {
             if (hasOllama && cloudFailoverTimeoutSeconds > 0) {
                 timeoutSeconds = Math.min(timeoutSeconds, cloudFailoverTimeoutSeconds);
             }
-            OpenAiChatModel model = OpenAiChatModel.builder()
-                    .apiKey(slot.apiKey())
-                    .baseUrl(slot.baseUrl())
-                    .modelName(slot.model())
-                    .timeout(Duration.ofSeconds(Math.max(5, timeoutSeconds)))
-                    .temperature(cloudTemperature)
-                    .maxTokens(Math.max(128, maxOutputTokens))
-                    .maxRetries(slot.maxRetries())
-                    .build();
-            OpenAiStreamingChatModel streamingModel = OpenAiStreamingChatModel.builder()
-                    .apiKey(slot.apiKey())
-                    .baseUrl(slot.baseUrl())
-                    .modelName(slot.model())
-                    .timeout(Duration.ofSeconds(Math.max(5, timeoutSeconds)))
-                    .temperature(cloudTemperature)
-                    .maxTokens(Math.max(128, maxOutputTokens))
-                    .build();
+            boolean nvidiaNim = "nvidia".equalsIgnoreCase(slot.family());
+            // NVIDIA NIM slots need thinking turned off (see NimChatModel).
+            ChatLanguageModel model = cloudModel(slot, nvidiaNim, timeoutSeconds, maxOutputTokens);
             int providerTimeoutSeconds = Math.max(5, timeoutSeconds);
+            // One model per completion size, built when first asked for (LangChain4j fixes max tokens at build).
+            Map<Integer, ChatLanguageModel> sizedModels = new ConcurrentHashMap<>();
+            sizedModels.put(Math.max(128, maxOutputTokens), model);
             providers.add(new LlmProviderChain.Provider(
                     slot.providerId(), slot.model(), prompt -> requireStudentReadyOutput(
-                            generateMaybeStreaming(streamingModel, () -> model.generate(prompt), prompt,
-                                    providerTimeoutSeconds))));
+                            generateWithUsage(model, slot.providerId(), slot.model(), prompt)),
+                    (prompt, maxTokens) -> requireStudentReadyOutput(generateWithUsage(
+                            sizedModels.computeIfAbsent(Math.max(128, maxTokens),
+                                    tokens -> cloudModel(slot, nvidiaNim, providerTimeoutSeconds, tokens)),
+                            slot.providerId(), slot.model(), prompt))));
         }
         return providers;
     }
 
-    @FunctionalInterface
-    private interface BlockingCall {
-        String call() throws Exception;
-    }
-
-    @FunctionalInterface
-    private interface ResultCall {
-        LlmProviderChain.Result call() throws Exception;
+    private ChatLanguageModel cloudModel(LlmRuntimeSlot slot, boolean nvidiaNim, int timeoutSeconds, int maxTokens) {
+        return nvidiaNim
+                ? new NimChatModel(slot.baseUrl(), slot.apiKey(), slot.model(),
+                        Duration.ofSeconds(Math.max(5, timeoutSeconds)), cloudTemperature, Math.max(128, maxTokens))
+                : OpenAiChatModel.builder()
+                .apiKey(slot.apiKey())
+                .baseUrl(slot.baseUrl())
+                .modelName(slot.model())
+                .timeout(Duration.ofSeconds(Math.max(5, timeoutSeconds)))
+                .temperature(cloudTemperature)
+                .maxTokens(Math.max(128, maxTokens))
+                .maxRetries(slot.maxRetries())
+                .build();
     }
 
     /**
-     * Runs a student-facing generation with its tokens previewed on the answer
-     * stream of the current chat trace (no-op outside a bound student request).
+     * Same request as ChatLanguageModel.generate(String) (one user message), but keeps the provider's
+     * token usage: the log line calibrates llm.prompt-chars-per-token and feeds scripts/eval.
      */
-    private LlmProviderChain.Result withAnswerStream(ResultCall call) throws Exception {
-        ChatGenerationGate.Owner owner = answerStreamingEnabled && answerStreams != null && generationGate != null
-                ? generationGate.currentOwner()
-                : null;
-        if (owner == null || owner.studentId() == null || owner.studentId().isBlank()) {
-            return call.call();
+    static String generateWithUsage(ChatLanguageModel model, String providerId, String modelName, String prompt) {
+        Response<AiMessage> response = model.generate(UserMessage.from(prompt));
+        TokenUsage usage = response.tokenUsage();
+        LAST_USAGE.set(usage);
+        log.info("LLM token usage: provider={}, model={}, inputTokens={}, outputTokens={}, promptChars={}",
+                providerId, modelName,
+                usage == null ? null : usage.inputTokenCount(),
+                usage == null ? null : usage.outputTokenCount(),
+                prompt == null ? 0 : prompt.length());
+        return response.content() == null ? null : response.content().text();
+    }
+
+    /** Units a lesson review is assumed to check when a writer reserves room for it. */
+    static final int REVIEW_UNITS_ESTIMATE = 30;
+
+    /**
+     * A turn-pipeline call. Each provider attempt renders {@code call.source()} for that
+     * provider's own budget. A writer also needs quota for its mandatory
+     * review before it runs.
+     *
+     * @return the reply; its text is null when every provider failed
+     * @throws ContextOverflowException  the protected context fits no provider: nothing was sent
+     * @throws QuotaUnavailableException no group can take the call (and, for a writer, its
+     *                                   review) before the deadline: nothing was sent
+     */
+    public LlmReply call(LlmCall call) {
+        if (call == null) {
+            throw new IllegalArgumentException("A model call is required");
         }
-        ChatGenerationGate.Owner previous = STREAM_TARGET.get();
-        STREAM_TARGET.set(owner);
+        if (generationGate != null) generationGate.checkpoint();
+        LlmProviderChain chain = providerChain;
+        if (chain == null) {
+            throw new IllegalStateException("LLM provider chain is not initialized");
+        }
+        long startedNanos = System.nanoTime();
+        LlmRole role = call.role();
+        String turnId = call.turnId() != null && !call.turnId().isBlank() ? call.turnId() : currentTraceId();
+        SourceGeneration.Progress progress = new SourceGeneration.Progress();
+        SourceGeneration.Outcome result = null;
+        String outcome = "failed";
         try {
-            return call.call();
-        } catch (Exception failed) {
-            answerStreams.discard(owner.traceId(), owner.studentId());
-            throw failed;
+            SourceGeneration.ReviewNeed review = role == LlmRole.WRITER
+                    ? new SourceGeneration.ReviewNeed(reviewerProfiles(chain),
+                            CompletionBudgets.reviewer(REVIEW_UNITS_ESTIMATE))
+                    : null;
+            result = sourceGeneration(chain).run(new SourceGeneration.Request(
+                    role,
+                    call.operation(),
+                    turnId,
+                    orderFor(chain, role),
+                    0,
+                    call.source(),
+                    finisherFor(role),
+                    call.completionTokens() > 0 ? call.completionTokens() : CompletionBudgets.LEGACY_MAX_OUTPUT_TOKENS,
+                    ignored -> true,
+                    call.deadline() != null ? call.deadline() : chainDeadline(chain),
+                    call.deadline() == null,
+                    review), progress);
+            String text = result.text();
+            if (role == LlmRole.WRITER) {
+                observe(call.operation(), new LlmProviderChain.Result(
+                        text, result.provider().name(), result.provider().model(), result.sentText()));
+                text = TextSanitizer.cleanForStudentAnswer(text);
+                text = enforceVietnameseDiacritics(text, call.studentQuestion(), result.provider().name());
+            } else if (text != null) {
+                text = text.trim();
+            }
+            outcome = "ok";
+            TokenUsage usage = result.usage();
+            return new LlmReply(text, result.provider().name(), result.provider().model(),
+                    result.profile().quotaGroup(), result.compiled(), progress.attempts,
+                    usage == null ? null : usage.inputTokenCount(),
+                    usage == null ? null : usage.outputTokenCount(),
+                    elapsedMillis(startedNanos));
+        } catch (ChatGenerationGate.GenerationCancelledException cancelled) {
+            outcome = "cancelled";
+            throw cancelled;
+        } catch (ContextOverflowException overflow) {
+            outcome = "overflow";
+            throw overflow;
+        } catch (PromptBudgetExceededException tooLarge) {
+            outcome = "overflow";
+            throw new ContextOverflowException(call.source().purpose(), progress.lastSentTokens,
+                    progress.lastBudgetTokens, List.of("whole"));
+        } catch (QuotaUnavailableException quota) {
+            outcome = "quota-unavailable";
+            throw quota;
+        } catch (Exception error) {
+            log.error("Model call failed after provider chain: operation={}, error={}",
+                    call.operation(), summarize(error));
+            return new LlmReply(null, null, null, null, progress.lastCompiled, progress.attempts, null, null,
+                    elapsedMillis(startedNanos));
         } finally {
-            if (previous == null) STREAM_TARGET.remove();
-            else STREAM_TARGET.set(previous);
+            LlmCallTelemetry.log(trace(role, call.operation(), turnId, call.stateVersion(), outcome, result,
+                    progress, startedNanos));
         }
     }
 
-    /**
-     * One provider attempt. With a stream target, tokens go to the student's live
-     * draft as they arrive and the full text is returned once the model finishes;
-     * otherwise this is the plain blocking call.
-     */
-    private String generateMaybeStreaming(
-            StreamingChatLanguageModel streamingModel,
-            BlockingCall blocking,
-            String prompt,
-            int timeoutSeconds
+    /** A String entry point with the pipeline on: the original prompt fitted again for each attempt. */
+    private LlmProviderChain.Result renderedLegacy(
+            LlmProviderChain chain,
+            LlmRole role,
+            String operation,
+            String sanitizedPrompt,
+            List<LlmProviderChain.Provider> order,
+            int providersToSkip,
+            Predicate<String> acceptable
     ) throws Exception {
-        ChatGenerationGate.Owner target = STREAM_TARGET.get();
-        if (target == null || streamingModel == null || answerStreams == null) {
-            return blocking.call();
-        }
-        answerStreams.begin(target.traceId(), target.studentId());
-        CompletableFuture<String> finished = new CompletableFuture<>();
-        StringBuilder streamed = new StringBuilder();
-        AtomicBoolean anyToken = new AtomicBoolean();
-        streamingModel.generate(prompt, new StreamingResponseHandler<AiMessage>() {
-            @Override
-            public void onNext(String token) {
-                if (token == null || token.isEmpty() || finished.isDone()) return;
-                anyToken.set(true);
-                synchronized (streamed) {
-                    streamed.append(token);
-                }
-                answerStreams.append(target.traceId(), token);
-            }
-
-            @Override
-            public void onComplete(Response<AiMessage> response) {
-                AiMessage message = response == null ? null : response.content();
-                String text = message == null ? null : message.text();
-                if (text == null || text.isBlank()) {
-                    synchronized (streamed) {
-                        text = streamed.toString();
-                    }
-                }
-                finished.complete(text);
-            }
-
-            @Override
-            public void onError(Throwable error) {
-                finished.completeExceptionally(error);
-            }
-        });
+        long startedNanos = System.nanoTime();
+        String turnId = currentTraceId();
+        SourceGeneration.Progress progress = new SourceGeneration.Progress();
+        SourceGeneration.Outcome result = null;
+        String outcome = "failed";
         try {
-            return awaitStream(finished, timeoutSeconds);
-        } catch (ExecutionException failed) {
-            Throwable cause = failed.getCause() == null ? failed : failed.getCause();
-            // A provider that cannot stream (no token ever arrived, and not a quota or
-            // key problem) still answers through the blocking call.
-            if (!anyToken.get() && LlmProviderChain.isStreamingFallbackCandidate(cause)) {
-                log.info("Streaming attempt failed before the first token; retrying without streaming: {}",
-                        LlmProviderChain.summarize(cause));
-                answerStreams.begin(target.traceId(), target.studentId());
-                return blocking.call();
-            }
-            if (cause instanceof Exception exception) throw exception;
-            throw new IllegalStateException(cause);
+            result = sourceGeneration(chain).run(new SourceGeneration.Request(
+                    role, operation, turnId, order, providersToSkip,
+                    PromptSource.legacy(operation, sanitizedPrompt), null, 0, acceptable,
+                    chainDeadline(chain), true, null), progress);
+            outcome = "ok";
+            return new LlmProviderChain.Result(result.text(), result.provider().name(), result.provider().model(),
+                    result.sentText());
+        } catch (ChatGenerationGate.GenerationCancelledException cancelled) {
+            outcome = "cancelled";
+            throw cancelled;
+        } catch (ContextOverflowException | PromptBudgetExceededException tooLarge) {
+            outcome = "overflow";
+            throw tooLarge;
+        } catch (QuotaUnavailableException quota) {
+            outcome = "quota-unavailable";
+            throw quota;
         } finally {
-            finished.cancel(true);
+            LlmCallTelemetry.log(trace(role, operation, turnId, 0L, outcome, result, progress, startedNanos));
         }
     }
 
-    /** Waits for the stream, honouring the student's stop button and the provider timeout. */
-    private String awaitStream(CompletableFuture<String> finished, int timeoutSeconds) throws Exception {
-        long deadline = timeoutSeconds > 0
-                ? System.nanoTime() + TimeUnit.SECONDS.toNanos(Math.max(timeoutSeconds, 30L) * 3L)
-                : Long.MAX_VALUE;
-        while (true) {
-            if (generationGate != null) generationGate.checkpoint();
-            try {
-                return finished.get(250, TimeUnit.MILLISECONDS);
-            } catch (TimeoutException waiting) {
-                if (System.nanoTime() > deadline) {
-                    throw new TimeoutException("Streaming generation timed out");
-                }
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                ChatGenerationGate.Owner target = STREAM_TARGET.get();
-                throw new ChatGenerationGate.GenerationCancelledException(target == null ? "" : target.traceId());
-            }
+    private SourceGeneration sourceGeneration(LlmProviderChain chain) {
+        return new SourceGeneration(chain, this::profileFor, quotaLedger, limitSettings(),
+                Math.max(1, maxProviderAttempts), Duration.ofSeconds(Math.max(0, rateLimitRetryMaxSeconds)),
+                clock, sleeper, LAST_USAGE::get, LAST_USAGE::remove);
+    }
+
+    /** The order a role's calls try providers in: the same as its String entry point. */
+    private List<LlmProviderChain.Provider> orderFor(LlmProviderChain chain, LlmRole role) {
+        return switch (role) {
+            case WRITER -> chain.attemptOrder(worker1Models(), groundedExcludedModels());
+            case REVIEWER, QUIZ -> chain.attemptOrder(List.of(), groundedExcludedModels());
+            case PLANNER, UTILITY -> chain.attemptOrder(List.of(), Set.of());
+        };
+    }
+
+    private List<ProviderProfile> reviewerProfiles(LlmProviderChain chain) {
+        try {
+            return chain.attemptOrder(List.of(), groundedExcludedModels()).stream().map(this::profileFor).toList();
+        } catch (IllegalStateException noFixedModel) {
+            return List.of();
         }
+    }
+
+    /** A writer's prompt gets the output-language rules when it lacks them; every prompt is privacy-masked. */
+    private SourceGeneration.Finisher finisherFor(LlmRole role) {
+        if (role == LlmRole.WRITER) {
+            boolean ollamaOnly = ollamaOnlyActive;
+            return (rendered, provider) -> {
+                String wrapped = VietnameseOutputEnforcer.wrapPrompt(rendered);
+                if (ollamaOnly) {
+                    wrapped = VietnameseOutputEnforcer.wrapOllamaCompleteness(wrapped);
+                }
+                return privacySanitizer.sanitize(wrapped);
+            };
+        }
+        return (rendered, provider) -> privacySanitizer.sanitize(rendered);
+    }
+
+    ProviderProfile profileFor(LlmProviderChain.Provider provider) {
+        ProviderProfiles profiles = providerProfiles;
+        return profiles != null
+                ? profiles.of(provider.name(), provider.model())
+                : ProviderProfiles.derive(provider.name(), null, provider.model(), limitSettings());
+    }
+
+    LlmLimitSettings limitSettings() {
+        Environment env = environment;
+        return new LlmLimitSettings(maxInputTokens, promptCharsPerToken, maxOutputTokens, ollamaNumCtx,
+                ollamaNumPredict, env == null ? key -> null : env::getProperty);
+    }
+
+    private Instant chainDeadline(LlmProviderChain chain) {
+        Duration deadline = chain.generationDeadline();
+        return deadline == null || deadline.isZero() ? null : clock.instant().plus(deadline);
+    }
+
+    private static String currentTraceId() {
+        return MDC.get("aiTraceId");
+    }
+
+    private LlmCallTrace trace(LlmRole role, String operation, String turnId, long stateVersion, String outcome,
+                               SourceGeneration.Outcome result, SourceGeneration.Progress progress,
+                               long startedNanos) {
+        CompiledPrompt compiled = result != null ? result.compiled() : progress.lastCompiled;
+        ProviderProfile profile = result != null ? result.profile() : progress.lastProfile;
+        TokenUsage usage = result == null ? null : result.usage();
+        Integer sent = result != null ? Integer.valueOf(result.sentTokens())
+                : progress.lastSentTokens > 0 ? Integer.valueOf(progress.lastSentTokens) : null;
+        Integer budget = result != null ? Integer.valueOf(result.budgetTokens())
+                : progress.lastBudgetTokens > 0 ? Integer.valueOf(progress.lastBudgetTokens) : null;
+        int completion = result != null ? result.completionTokens() : progress.lastCompletionTokens;
+        return new LlmCallTrace(
+                turnId,
+                role == null ? null : role.name(),
+                operation,
+                outcome,
+                result == null ? null : result.provider().name(),
+                result == null ? null : result.provider().model(),
+                profile == null ? null : profile.quotaGroup(),
+                sent,
+                profile == null ? null : profile.counter().method(),
+                budget,
+                completion,
+                usage == null ? null : usage.inputTokenCount(),
+                usage == null ? null : usage.outputTokenCount(),
+                progress.attempts,
+                progress.renderings,
+                elapsedMillis(startedNanos),
+                stateVersion,
+                compiled == null ? List.of() : compiled.evidenceIds(),
+                compiled == null ? null : compiled.evidenceHash(),
+                compiled == null ? List.of() : compiled.droppedUnitIds(),
+                progress.log);
     }
 
     private String fitPrompt(String prompt) {
         if (prompt == null || prompt.isBlank()) {
             return prompt;
         }
-        String fitted = PromptTokenBudget.fit(prompt, Math.max(256, maxInputTokens));
+        String fitted = PromptTokenBudget.fit(prompt, Math.max(256, maxInputTokens), promptCharsPerToken);
         if (fitted.length() < prompt.length()) {
             log.info("Fitted tutor prompt to the provider token budget: chars {} -> {}",
                     prompt.length(), fitted.length());

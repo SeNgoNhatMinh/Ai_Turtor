@@ -43,6 +43,7 @@ import { streamDraftMarkdown } from '../markdownReveal';
 import TtsMessageAction from './TtsMessageAction';
 import { useMessageAudio } from '../useMessageAudio';
 import VoiceSelector from '../../../tts/components/VoiceSelector';
+import { PARTIAL_ANSWER_NOTICE, isPartialAnswer, isUnavailableAnswer } from '../../../../utils/answerStatus';
 
 const AiAnswer = lazy(() => import('../../../../components/AiAnswer'));
 
@@ -259,6 +260,9 @@ function StudentLiveAnswer({
         />
       </Suspense>
       </div>
+      {done && !message.canceled && isPartialAnswer(message) && (
+        <p className="answer-partial-notice" role="note">{PARTIAL_ANSWER_NOTICE}</p>
+      )}
 
       {done && !message.canceled && (
         <TeachingStrategyBadge
@@ -284,12 +288,26 @@ function StudentLiveAnswer({
           activeSuggestionKey={activeLessonKey}
           learnedSuggestionKeys={learnedSuggestionKeys}
           heading="Gợi ý học tập"
-          hint="Chọn một bài trong tài liệu để bắt đầu học. Bài đã học được đánh dấu."
+          hint="Chọn một bài trong tài liệu để bắt đầu học. Bài đã xem được đánh dấu; mức độ hiểu được kiểm tra riêng."
           pageSize={5}
           showMoreLabel="Hiển thị thêm"
           collapseLabel="Ẩn bớt"
           enableSearch
           searchPlaceholder="Tìm bài học…"
+        />
+      )}
+      {done && showStudySuggestions && !message.canceled && !isWelcomeTurn
+        && message.answerStatus === 'ROADMAP' && pathSuggestions.length > 0 && (
+        <AnswerImproveSuggestions
+          suggestions={pathSuggestions}
+          onStudy={onStudySuggestion}
+          sourceMode={message.mode}
+          actionsLocked={lessonActionsLocked}
+          activeSuggestionKey={activeLessonKey}
+          learnedSuggestionKeys={learnedSuggestionKeys}
+          heading="Lộ trình học theo tài liệu"
+          hint="Bắt đầu từ bài đầu tiên. Chỉ xem lộ trình chưa tính là đã xem bài hay nắm vững kiến thức."
+          pageSize={8}
         />
       )}
       {done && showStudySuggestions && !message.canceled && offerLessonContinuations && !isWelcomeTurn
@@ -478,7 +496,9 @@ function ChatMessageList({
             const showMentorSupport = !isWelcomeTurn && Boolean(escalationId || openSupportCards[messageKey]);
             const pathSuggestions = lessonSuggestionsForMessage(message);
             const offerLessonContinuations = shouldOfferLessonContinuations(message);
-            const tutorTurnFailed = Boolean(message.aiServiceError || isAiServiceErrorText(message.answer));
+            const tutorTurnFailed = Boolean(message.aiServiceError
+              || isUnavailableAnswer(message)
+              || isAiServiceErrorText(message.answer));
             const responseMode = String(message.mode || '').toUpperCase();
             const responseOutcome = String(message.outcome || '').toUpperCase();
             const tutorAnswered = !tutorTurnFailed

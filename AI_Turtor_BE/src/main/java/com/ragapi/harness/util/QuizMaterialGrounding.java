@@ -164,16 +164,7 @@ public final class QuizMaterialGrounding {
         if (quoteWords.size() < MIN_QUOTE_WORDS || passageWords.isEmpty()) {
             return false;
         }
-        int required = quoteWords.size() <= 8
-                ? MIN_QUOTE_WORDS
-                : Math.max(MIN_QUOTE_WORDS, (quoteWords.size() * 7) / 10);
-        required = Math.min(required, quoteWords.size());
-        for (int start = 0; start + required <= quoteWords.size(); start++) {
-            if (indexOfSequence(passageWords, quoteWords.subList(start, start + required)) >= 0) {
-                return true;
-            }
-        }
-        return false;
+        return indexOfSequence(passageWords, quoteWords) >= 0;
     }
 
     /**

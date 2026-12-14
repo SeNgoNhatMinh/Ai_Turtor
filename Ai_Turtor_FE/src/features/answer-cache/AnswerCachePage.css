@@ -121,7 +121,223 @@
     width: 100%;
   }
 
+  /* The modal's X closes it; on a phone the actions share a two-column grid. */
+  .answer-cache-detail-actions > .ant-btn:first-child {
+    display: none;
+  }
+
+  .answer-cache-detail-actions .ant-space {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px !important;
+  }
+
+  .answer-cache-detail-actions .ant-space-item .ant-btn {
+    width: 100%;
+  }
+
   .answer-cache-preview__content {
     padding: 16px;
+  }
+}
+
+/* Filters: one row of equal-height controls; one column on a phone. */
+.answer-cache-filters__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.answer-cache-filters__course {
+  width: 300px;
+}
+
+.answer-cache-filters__class {
+  width: 180px;
+}
+
+.answer-cache-filters__mode {
+  width: 160px;
+}
+
+/* allowClear wraps the input; the global 40px minimum on both made this box taller than the selects. */
+.answer-cache-filters .ant-input-affix-wrapper > input.ant-input,
+.answer-cache-filters .ant-input-clear-icon {
+  min-height: 0;
+}
+
+/* Overview */
+.answer-cache-stats .ant-statistic-title {
+  margin-bottom: 2px;
+  font-size: 12.5px;
+}
+
+.answer-cache-stats .ant-statistic-content {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.answer-cache-stats__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-card-border, rgba(15, 23, 42, 0.08));
+}
+
+.answer-cache-config {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.answer-cache-config .ant-tag {
+  margin-inline-end: 0;
+}
+
+/* Saved answers */
+.answer-cache-status-filter {
+  overflow-x: auto;
+  margin-bottom: 12px;
+  scrollbar-width: none;
+}
+
+.answer-cache-status-filter::-webkit-scrollbar {
+  display: none;
+}
+
+.answer-cache-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.answer-cache-filter__count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  color: var(--color-text-secondary, #64748b);
+  background: rgba(15, 23, 42, 0.06);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  text-align: center;
+}
+
+.answer-cache-filter--warn .answer-cache-filter__count {
+  color: #ad4e00;
+  background: #fff1d6;
+}
+
+.answer-cache-row {
+  cursor: pointer;
+}
+
+.answer-cache-row:focus-visible > td {
+  outline: 2px solid #f37021;
+  outline-offset: -2px;
+}
+
+.answer-cache-row.is-open > td {
+  background: rgba(243, 112, 33, 0.06);
+}
+
+.answer-cache-question {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.answer-cache-table-card .answer-cache-question__text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.answer-cache-question__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--color-text-faint, #94a3b8);
+  font-size: 12px;
+}
+
+.answer-cache-question__flag {
+  color: #ad4e00;
+}
+
+.answer-cache-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.answer-cache-stack .ant-typography {
+  font-size: 12px;
+}
+
+.answer-cache-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Reuse log */
+.answer-cache-table-card .answer-cache-hit__question {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+:is(.app-container.dark, body.theme-dark) .answer-cache-filter__count {
+  color: #cbd5e1;
+  background: rgba(148, 163, 184, 0.16);
+}
+
+:is(.app-container.dark, body.theme-dark) .answer-cache-filter--warn .answer-cache-filter__count {
+  color: #ffc069;
+  background: rgba(250, 173, 20, 0.16);
+}
+
+:is(.app-container.dark, body.theme-dark) .answer-cache-question__flag {
+  color: #ffc069;
+}
+
+:is(.app-container.dark, body.theme-dark) .answer-cache-row.is-open > td {
+  background: rgba(243, 112, 33, 0.1);
+}
+
+@media (max-width: 720px) {
+  /* The global phone rule sizes every table to its content; these columns wrap instead. */
+  .answer-cache-table-card .ant-table-wrapper .ant-table {
+    min-width: 0;
+  }
+
+  .answer-cache-filters__fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+
+  .answer-cache-filters__course {
+    grid-column: 1 / -1;
+  }
+
+  .answer-cache-filters__course,
+  .answer-cache-filters__class,
+  .answer-cache-filters__mode {
+    width: 100%;
   }
 }

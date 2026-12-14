@@ -32,11 +32,11 @@ class GuidedPracticeGuardTest {
     }
 
     @Test
-    void templateIsTheLastResortWhenNothingUsableWasWritten() {
+    void unsupportedExerciseDoesNotBecomeAGenericTemplate() {
         String result = GuidedPracticeGuard.ensure(LESSON, "Linux là gì?", SupportLevelPrompt.STANDARD,
                 "## Bài tập có hướng dẫn\nTải ảnh Tux trên web.");
 
-        assertThat(result).contains("Ý chính của \"Linux là gì\"");
+        assertThat(result).doesNotContain("Bài tập có hướng dẫn", "Ý chính của");
     }
 
     @Test

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { isQueryLoading, useManualRefresh } from '../../../app/queryLoading';
 import {
   Descriptions,
   Drawer,
@@ -88,13 +89,13 @@ export default function SeniorTaskManagement({
   });
   const rows = tasksQuery.data?.tasks || [];
   const total = tasksQuery.data?.totalElements || 0;
-  const loading = Boolean(courseId) && (tasksQuery.isPending || tasksQuery.isFetching);
+  const loading = Boolean(courseId) && isQueryLoading(tasksQuery);
   const error = tasksQuery.error
     ? getUserFacingError(tasksQuery.error, 'Không thể tải danh sách task.')
     : '';
   const detail = detailQuery.data || detailTask;
-  const detailLoading = Boolean(detailTask) && (detailQuery.isPending || detailQuery.isFetching);
-  const loadTasks = () => tasksQuery.refetch();
+  const detailLoading = Boolean(detailTask) && isQueryLoading(detailQuery);
+  const [refreshingTasks, loadTasks] = useManualRefresh(tasksQuery.refetch);
 
   const chapterOptions = useMemo(() => chapters
     .filter((chapter) => Number(chapter.chunkCount) > 0 && chapter.status !== 'IGNORED')
@@ -262,7 +263,7 @@ export default function SeniorTaskManagement({
           <p>Search và phân trang ở server; chỉ tải tối đa 100 task mỗi trang.</p>
         </div>
         <Space wrap>
-          <ActionButton icon={<RefreshCw size={16} />} onClick={loadTasks} loading={loading}>Làm mới</ActionButton>
+          <ActionButton icon={<RefreshCw size={16} />} onClick={loadTasks} loading={refreshingTasks}>Làm mới</ActionButton>
           <ActionButton intent="primary" icon={<Plus size={16} />} onClick={openCreate}>Tạo task</ActionButton>
         </Space>
       </div>

@@ -135,6 +135,7 @@ public class TutorAnswerCacheSeniorService {
         CanonicalTutorAnswer entry = requireEntry(cacheId);
         entry.setReviewStatus(STATUS_SENIOR_APPROVED);
         keepReviewedAnswer(entry);
+        cacheService.recordReviewAgainstCurrentMaterial(entry);
         applySeniorMetadata(entry, request, null);
         CanonicalTutorAnswer saved = repository.save(entry);
         cacheService.evictExactRagAnswer(cacheId);
@@ -151,6 +152,7 @@ public class TutorAnswerCacheSeniorService {
         entry.setAnswer(TextSanitizer.cleanForStudentAnswer(corrected));
         entry.setReviewStatus(STATUS_SENIOR_CORRECTED);
         keepReviewedAnswer(entry);
+        cacheService.recordReviewAgainstCurrentMaterial(entry);
         applySeniorMetadata(entry, request, corrected);
         log.info("Senior corrected tutor answer cache id={} courseId={}", cacheId, entry.getCourseId());
         CanonicalTutorAnswer saved = repository.save(entry);
@@ -200,6 +202,7 @@ public class TutorAnswerCacheSeniorService {
             } else if ("APPROVE_FEEDBACK".equals(normalizedDecision)) {
                 entry.setReviewStatus(STATUS_SENIOR_APPROVED);
                 keepReviewedAnswer(entry);
+                cacheService.recordReviewAgainstCurrentMaterial(entry);
             } else if ("CREATE_KNOWLEDGE_CANDIDATE".equals(normalizedDecision) && hasText(correctedAnswer)) {
                 if (entry.getOriginalAnswer() == null || entry.getOriginalAnswer().isBlank()) {
                     entry.setOriginalAnswer(entry.getAnswer());
@@ -207,6 +210,7 @@ public class TutorAnswerCacheSeniorService {
                 entry.setAnswer(TextSanitizer.cleanForStudentAnswer(correctedAnswer));
                 entry.setReviewStatus(STATUS_SENIOR_CORRECTED);
                 keepReviewedAnswer(entry);
+                cacheService.recordReviewAgainstCurrentMaterial(entry);
             }
             repository.save(entry);
             cacheService.evictExactRagAnswer(entry.getId());
@@ -217,8 +221,10 @@ public class TutorAnswerCacheSeniorService {
                 review.getId());
     }
 
+    /** Not disabled, and not waiting for a senior to review it again after its course material changed. */
     public static boolean isUsableForStudents(CanonicalTutorAnswer entry) {
-        return entry != null && !STATUS_DISABLED.equals(normalizeReviewStatus(entry.getReviewStatus()));
+        return entry != null && !STATUS_DISABLED.equals(normalizeReviewStatus(entry.getReviewStatus()))
+                && entry.getMaterialChangedAt() == null;
     }
 
     /** A senior-reviewed answer is a curated answer, not a temporary cache entry. */
@@ -315,6 +321,7 @@ public class TutorAnswerCacheSeniorService {
                 .seniorReviewNotes(entry.getSeniorReviewNotes())
                 .linkedReviewId(entry.getLinkedReviewId())
                 .seniorReviewedAt(entry.getSeniorReviewedAt())
+                .materialChangedAt(entry.getMaterialChangedAt())
                 .reuseCount(entry.getReuseCount())
                 .lastReusedAt(entry.getLastReusedAt())
                 .createdAt(entry.getCreatedAt())

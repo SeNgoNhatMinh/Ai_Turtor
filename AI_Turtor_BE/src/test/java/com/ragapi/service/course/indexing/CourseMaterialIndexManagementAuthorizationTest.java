@@ -75,6 +75,34 @@ class CourseMaterialIndexManagementAuthorizationTest {
         verify(repository).deleteById("own-1");
     }
 
+    /** Answers cached from a deleted material must not be served as checked any more. */
+    @Test
+    void deletingAMaterialTellsTheAnswerCache() throws Exception {
+        org.springframework.context.ApplicationEventPublisher events =
+                mock(org.springframework.context.ApplicationEventPublisher.class);
+        service.setEvents(events);
+        CourseMaterial ownMaterial = material("own-1", "teacher-1", "TEACHER", "CLASS_SECTION");
+        when(repository.findById("own-1")).thenReturn(Optional.of(ownMaterial));
+
+        service.deleteMaterial("PRJ301", "own-1", "teacher-1", "TEACHER");
+
+        verify(events).publishEvent(new com.ragapi.harness.review.CourseMaterialChangedEvent(
+                "PRJ301", "own-1", com.ragapi.harness.review.CourseMaterialChangedEvent.DELETED));
+    }
+
+    @Test
+    void aDeniedDeleteTellsTheAnswerCacheNothing() {
+        org.springframework.context.ApplicationEventPublisher events =
+                mock(org.springframework.context.ApplicationEventPublisher.class);
+        service.setEvents(events);
+        when(repository.findById("main-1")).thenReturn(Optional.of(material("main-1", "teacher-1", "ADMIN", "COURSE_SHARED")));
+
+        assertThrows(SecurityException.class,
+                () -> service.deleteMaterial("PRJ301", "main-1", "teacher-1", "TEACHER"));
+
+        verifyNoInteractions(events);
+    }
+
     private CourseMaterial material(
             String id,
             String teacherId,

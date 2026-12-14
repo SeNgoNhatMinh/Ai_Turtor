@@ -55,4 +55,13 @@ class LessonExplanationCompleterTest {
         assertTrue(filled.contains("TLD mô tả custom tag"));
         assertTrue(filled.contains("Đáp án: B"));
     }
+
+    @Test
+    void repairPromptKeepsEvidenceFromLaterSection() {
+        String context = "first section ".repeat(230) + "LATE_SECTION_EVIDENCE";
+
+        String prompt = LessonExplanationCompleter.lessonBodyPrompt("Teach the section", context);
+
+        assertTrue(prompt.contains("LATE_SECTION_EVIDENCE"));
+    }
 }
