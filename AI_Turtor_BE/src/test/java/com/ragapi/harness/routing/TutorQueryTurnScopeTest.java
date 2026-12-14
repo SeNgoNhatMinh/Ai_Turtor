@@ -29,4 +29,18 @@ class TutorQueryTurnScopeTest {
                 .isEqualTo("Bạn muốn hỏi về Servlet hay JSP?");
         assertThat(TutorQueryTurn.replyOrFallback(null, "PRJ301")).contains("PRJ301");
     }
+
+    @Test
+    void practiceUsesTheSelectedLessonInsteadOfReopeningTheCourseOutline() {
+        assertThat(TutorQueryTurn.practiceQuestion("cho tôi bài tập luyện tập", null,
+                null, "Bài 2: Web Container"))
+                .isEqualTo("Cho tôi bài tập luyện tập về Bài 2: Web Container");
+        assertThat(TutorQueryTurn.practiceQuestion("cho tôi bài tập luyện tập", null,
+                "Cache Memory", "Bài 2: Web Container"))
+                .isEqualTo("Cho tôi bài tập luyện tập về Cache Memory");
+        assertThat(TutorQueryTurn.practiceQuestion("cho tôi bài tập luyện tập", null,
+                null, null)).isNull();
+        assertThat(TutorQueryTurn.practiceQuestion("cho tôi bài tập về CPU", null,
+                "Cache Memory", null)).isEqualTo("Cho tôi bài tập luyện tập về CPU");
+    }
 }

@@ -287,9 +287,22 @@ public class CourseAnswerGenerationStageService {
             // A review adds another quiz only when the graded work still has an error.
             String checkedQuiz = hasText(workerOutputs.quiz())
                     ? workerPipeline.verifyQuizItems(workerOutputs.quiz(), answerBody, prepared.context()) : "";
+            boolean quizRequired = ("LESSON_TEACH".equalsIgnoreCase(request.teachingMode())
+                    || "EXAM_PRACTICE".equalsIgnoreCase(request.teachingMode()))
+                    && !request.textbookOnly()
+                    && !StudentFacingMessages.isInsufficientMaterialAnswer(answerBody)
+                    && (!workReview || CourseAnswerWorkerPipeline.reviewNeedsFollowUp(prepared.question(), answerBody));
+            if (quizRequired && !hasText(checkedQuiz)) {
+                log.warn("Lesson quiz missing or rejected; recovering against the final lesson and source");
+                checkedQuiz = workerPipeline.recoverQuizForFinalLesson(
+                        prepared.question(), answerBody, prepared.context());
+            }
             if (hasText(checkedQuiz)) {
                 finalContent.append("\n\n## Kiểm tra hiểu\n\n")
                         .append(CourseAnswerWorkerPipeline.normalizeWorkerQuizMarkdown(checkedQuiz));
+            } else if (quizRequired) {
+                finalContent.append("\n\n*Phần trắc nghiệm của bài này chưa tạo được câu hỏi đã kiểm chứng. "
+                        + "Bài học chưa hoàn tất; vui lòng thử lại sau.*");
             }
             String deepStudyTitles = CourseAnswerWorkerPipeline.normalizeDeepStudyTitles(workerOutputs.deepStudy());
             if (!workReview && hasText(deepStudyTitles)
@@ -313,7 +326,7 @@ public class CourseAnswerGenerationStageService {
                     .escalationRecommended(false)
                     .escalationReason(null)
                     .build();
-            if (!prepared.skipAnswerCache()) {
+            if (!prepared.skipAnswerCache() && (!quizRequired || hasText(checkedQuiz))) {
                 answerCacheService.storeRagAnswerAsync(
                         prepared.courseId(), request.classId(), prepared.question(), generated,
                         request.teachingStrategyCode());

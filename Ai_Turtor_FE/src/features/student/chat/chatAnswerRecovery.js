@@ -3,7 +3,9 @@ import { asArray, pairMessages } from '../../../services/normalizers';
 import { findCanonicalExchange } from './conversations/sessionUtils';
 
 const CANONICAL_ANSWER_RETRY_DELAYS = [0, 350, 800];
-const IN_FLIGHT_ANSWER_RETRY_DELAYS = [2000, 4000, 8000, 10000, 15000, 20000, 20000];
+// A lesson may still be persisted after a gateway has given up waiting for n8n.
+// Poll for the original exchange instead of starting another generation.
+const IN_FLIGHT_ANSWER_RETRY_DELAYS = [2000, 4000, 8000, 10000, 15000, 20000, 20000, 20000, 20000, 20000];
 
 const wait = (delayMs) => new Promise((resolve) => {
   globalThis.setTimeout(resolve, delayMs);
@@ -87,7 +89,8 @@ export const recoverInFlightAnswer = async ({
 };
 
 export const isN8nTimeoutError = (error) => (
-  error?.details?.code === 'N8N_TIMEOUT' || error?.code === 'N8N_TIMEOUT'
+  ['N8N_TIMEOUT', 'N8N_HTTP_408', 'N8N_HTTP_504', 'N8N_HTTP_524']
+    .includes(error?.details?.code || error?.code)
 );
 
 export const createMissingChatAnswerError = () => {

@@ -80,6 +80,18 @@ class WorkerQuizMarkdownNormalizerTest {
     }
 
     @Test
+    void quizRecoveryUsesBoundedSourceAndLessonWithoutDroppingTheDefinition() {
+        String lesson = "A data structure organizes information for efficient use.\n" + "Example. ".repeat(900);
+        String context = "A data structure organizes information.\n" + "Source. ".repeat(900);
+        String prompt = CourseAnswerWorkerPipeline.quizRecoveryPrompt("Teach the topic", lesson, context);
+
+        assertThat(prompt).hasSizeLessThan(6_000)
+                .contains("A data structure organizes information for efficient use")
+                .contains("COURSE MATERIAL CONTEXT:", "STUDENT LESSON:")
+                .doesNotContain("Source. ".repeat(300));
+    }
+
+    @Test
     void completedReviewDoesNotStartAnotherTeachingCycle() {
         String question = "Học sinh đã nộp cả bài tập có hướng dẫn và quiz.\n"
                 + "Các câu trắc nghiệm đều đúng.";

@@ -28,6 +28,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -680,8 +681,9 @@ class CourseAnswerGenerationStageServiceTest {
                 anyString(), eq(request.question()), eq("EXPLAIN_CONCEPT"), anyString(), eq(null), anyBoolean());
     }
 
-    @Test
-    void workerTwoRetriesUntilTheReplyIsARealQuiz() {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"LESSON_TEACH", "EXAM_PRACTICE"})
+    void workerTwoRetriesUntilTheReplyIsARealQuiz(String teachingMode) {
         CourseAnswerGenerationService generationService = mock(CourseAnswerGenerationService.class);
         CourseAnswerEvidenceService evidenceService = mock(CourseAnswerEvidenceService.class);
         CanonicalTutorAnswerCacheService cacheService = mock(CanonicalTutorAnswerCacheService.class);
@@ -694,7 +696,7 @@ class CourseAnswerGenerationStageServiceTest {
                 .question("Node next trỏ tới đâu")
                 .courseId("CSD203")
                 .classId("CSD203-01")
-                .teachingMode("LESSON_TEACH")
+                .teachingMode(teachingMode)
                 .build();
         CourseAnswerPreparation prepared = new CourseAnswerPreparation(
                 request,
@@ -731,7 +733,7 @@ class CourseAnswerGenerationStageServiceTest {
 
 
         when(generationService.generateWorker1GroundedAnswer(
-                anyString(), eq(request.question()), eq("LESSON_TEACH"), anyString(), eq(null), anyBoolean()))
+                anyString(), eq(request.question()), eq(teachingMode), anyString(), eq(null), anyBoolean()))
                 .thenReturn(lesson);
         java.util.concurrent.atomic.AtomicInteger quizAttempts = new java.util.concurrent.atomic.AtomicInteger();
         when(generationService.generateWorkerUtilityAnswer(anyString()))
@@ -742,8 +744,10 @@ class CourseAnswerGenerationStageServiceTest {
                                 + "\"lessonQuote\":\"tham chiếu next tới nút kế tiếp\"}]}";
                     }
                     if (workerPrompt.contains("Worker 2")) {
-                        return quizAttempts.incrementAndGet() == 1 ? "Access denied" : quiz;
+                        quizAttempts.incrementAndGet();
+                        return "Access denied";
                     }
+                    if (workerPrompt.contains("Write ONE short multiple-choice question")) return quiz;
                     return "- So sánh danh sách liên kết đơn và kép\n- Khi nào nên dùng mảng thay vì linked list";
                 });
         when(evidenceService.selectAnswerEvidenceChunks(eq(List.of()), eq(request.question()), anyString()))
@@ -757,7 +761,10 @@ class CourseAnswerGenerationStageServiceTest {
         assertEquals(true, result.getAnswer().contains("## Kiểm tra hiểu"));
         assertEquals(true, result.getAnswer().contains("Đáp án đúng: B"));
         assertEquals(true, result.getAnswer().contains("## Học chuyên sâu"));
-        verify(generationService, times(2)).generateWorkerUtilityAnswer(contains("Worker 2"));
+        verify(generationService, times(1)).generateWorkerUtilityAnswer(contains("Worker 2"));
+        assertEquals(1, quizAttempts.get());
+        verify(generationService, atLeastOnce()).generateWorkerUtilityAnswer(
+                contains("Write ONE short multiple-choice question"));
         verify(generationService, times(1)).generateWorkerUtilityAnswer(contains("Worker 3"));
     }
 
