@@ -11,6 +11,7 @@ import com.ragapi.harness.util.GroundedContentGuard;
 import com.ragapi.harness.util.NumberedAnswerHeadings;
 import com.ragapi.harness.util.GuidedPracticeGuard;
 import com.ragapi.harness.util.StudentVoiceFilter;
+import com.ragapi.harness.util.StudentFacingMessages;
 import com.ragapi.harness.answer.policy.CourseAnswerRequestPolicyService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -135,9 +136,17 @@ public class CourseAnswerPipelineService {
             return Optional.empty();
         }
 
-        log.info("Returning cached tutor answer for courseId={}", prepared.courseId());
         CourseRagAnswer hit = cachedAnswer.get();
         String cachedBody = GroundedContentGuard.stripUnsupportedOptionalSections(hit.getAnswer(), prepared.context());
+        if ("LESSON_TEACH".equalsIgnoreCase(prepared.request().teachingMode())
+                && !prepared.request().textbookOnly()
+                && com.ragapi.harness.util.UnderstandingCheckExtractor.extractAll(cachedBody).isEmpty()
+                && !StudentFacingMessages.isInsufficientMaterialAnswer(cachedBody)) {
+            log.info("Ignoring cached lesson without a parseable understanding check for courseId={}",
+                    prepared.courseId());
+            return Optional.empty();
+        }
+        log.info("Returning cached tutor answer for courseId={}", prepared.courseId());
         if (cachedAnswerNeedsPractice(prepared)) {
             cachedBody = insertPracticeBeforeQuiz(cachedBody, prepared);
         }

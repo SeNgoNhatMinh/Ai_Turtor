@@ -220,11 +220,9 @@ class CourseAnswerWorkerPipeline {
             // Re-check only a concept that the graded work shows was misunderstood.
             String reviewedAnswer = answer;
             Map<String, AiWorkerResult<String>> reviewQuiz = workerOrchestrator.executeParallel(
-                    Map.of("worker-2", () -> produceUntilUsable(
-                            "worker-2",
-                            () -> generationService.generateWorkerUtilityAnswer(
-                                    quizForTaughtLesson(voicedQuizPrompt, reviewedAnswer)),
-                            CourseAnswerWorkerPipeline::isUsableQuiz)),
+                    Map.of("worker-2", () -> produceQuizUntilUsable(
+                            quizForTaughtLesson(voicedQuizPrompt, reviewedAnswer),
+                            quizTopic, reviewedAnswer, context)),
                     LOCAL_FALLBACK_WAIT);
             String quiz = successfulOutput(reviewQuiz.get("worker-2"));
             recordWorkerOutput(traceId, "worker-2", "Worker 2 · Quiz Generator", "GENERATE_QUIZ",
@@ -236,11 +234,10 @@ class CourseAnswerWorkerPipeline {
             answer = StudentFacingMessages.GENERATION_UNAVAILABLE;
         }
         String lessonAlignedQuizPrompt = quizForTaughtLesson(voicedQuizPrompt, answer);
+        String quizLesson = answer;
         Map<String, Supplier<String>> followUpWorkers = new LinkedHashMap<>();
-        followUpWorkers.put("worker-2", () -> produceUntilUsable(
-                "worker-2",
-                () -> generationService.generateWorkerUtilityAnswer(lessonAlignedQuizPrompt),
-                CourseAnswerWorkerPipeline::isUsableQuiz));
+        followUpWorkers.put("worker-2", () -> produceQuizUntilUsable(
+                lessonAlignedQuizPrompt, quizTopic, quizLesson, context));
         followUpWorkers.put("worker-3", () -> produceUntilUsable(
                 "worker-3",
                 () -> generationService.generateWorkerUtilityAnswer(deepStudyPrompt),
@@ -302,6 +299,24 @@ class CourseAnswerWorkerPipeline {
         return "";
     }
 
+    private String produceQuizUntilUsable(String primaryPrompt, String topic, String lesson, String context) {
+        String recoveryPrompt = quizRecoveryPrompt(topic, lesson, context);
+        for (int attempt = 1; attempt <= REQUIRED_FOLLOW_UP_ATTEMPTS; attempt++) {
+            try {
+                // Repeating a malformed three-item output with the same long prompt rarely helps.
+                // Retry with one simpler item grounded in both the lesson and source instead.
+                String produced = generationService.generateWorkerUtilityAnswer(
+                        attempt == 1 ? primaryPrompt : recoveryPrompt);
+                if (isUsableQuiz(produced)) return produced;
+                log.warn("worker-2 attempt {} did not produce a usable quiz", attempt);
+            } catch (RuntimeException error) {
+                log.warn("worker-2 attempt {} failed: {}", attempt, error.getClass().getSimpleName());
+            }
+        }
+        log.warn("worker-2 did not produce a usable quiz after {} attempts", REQUIRED_FOLLOW_UP_ATTEMPTS);
+        return "";
+    }
+
     /** A completed review has no new teaching cycle. Unknown grading remains reviewable. */
     static boolean reviewNeedsFollowUp(String question, String gradedAnswer) {
         if (hasText(CourseAnswerRequestPolicyService.reviewQuizMistakes(question))) return true;
@@ -326,16 +341,38 @@ class CourseAnswerWorkerPipeline {
                 STUDENT LESSON:
                 %s
 
-                The STUDENT LESSON is what this student actually read. Test only concepts and
-                operations explicitly explained there. COURSE MATERIAL CONTEXT verifies factual
-                correctness; it is not a menu of extra topics to quiz. For each item, check the
-                exact wording, conditions, exceptions and any code AS WRITTEN. A code snippet
-                must be syntactically valid in the named language unless detecting its error is
-                explicitly the taught objective. Exactly one choice must be true without an
-                unstated assumption. If a proposed item fails, replace it with a simpler item
-                directly supported by both the lesson and the source. Do not test a future topic
-                that is only suggested under Học chuyên sâu.
+                Test only concepts explicitly explained in STUDENT LESSON and supported by
+                COURSE MATERIAL CONTEXT. Check code and conditions as written.
+                Exactly one choice must be true without unstated assumptions. Ignore future study topics.
                 """.formatted(limitLessonForQuiz(lesson));
+    }
+
+    static String quizRecoveryPrompt(String topic, String lesson, String context) {
+        return """
+                Write ONE short multiple-choice question in Vietnamese about the taught topic.
+                Use only a fact explained in STUDENT LESSON and supported by COURSE MATERIAL CONTEXT.
+                Do not ask about an example, operation, exception or prerequisite absent from the lesson.
+                Give four distinct options and exactly one correct answer. No unstated assumptions.
+                Return only these plain-text lines, with no Markdown fence or introduction:
+                Q1.
+                <full question>
+                A. <choice>
+                B. <choice>
+                C. <choice>
+                D. <choice>
+                Đáp án đúng: <letter>
+                Giải thích: <why the answer follows from the lesson>
+
+                STUDENT QUESTION:
+                %s
+
+                COURSE MATERIAL CONTEXT:
+                %s
+
+                STUDENT LESSON:
+                %s
+                """.formatted(cutForValidation(topic, 500), cutForValidation(context, 1_800),
+                limitLessonForQuiz(lesson));
     }
 
     private static String limitLessonForQuiz(String lesson) {
@@ -343,7 +380,7 @@ class CourseAnswerWorkerPipeline {
         String taught = lesson.replaceAll("(?ims)^#{1,6}\\s*(?:\\d+\\.\\s*)?"
                         + "(?:học chuyên sâu|kiểm tra hiểu|quiz tự luyện|nguồn tài liệu đã dùng)\\s*$.*", "")
                 .strip();
-        return taught.length() <= 4_500 ? taught : taught.substring(0, 4_500);
+        return taught.length() <= 3_000 ? taught : taught.substring(0, 3_000);
     }
 
     String verifyQuizItems(String quiz, String lesson, String context) {
@@ -372,14 +409,29 @@ class CourseAnswerWorkerPipeline {
                 "lessonQuote":"exact supporting phrase copied from STUDENT LESSON"}]}.
                 Include one entry for every item, indexed from 1. A valid item needs a nonempty
                 exact lessonQuote; an invalid item uses valid=false and lessonQuote="".
-                """.formatted(cutForValidation(taught, 4_000), cutForValidation(source, 3_000),
-                cutForValidation(normalizeWorkerQuizMarkdown(quiz), 2_800));
+                """.formatted(taught, cutForValidation(source, 2_000),
+                cutForValidation(normalizeWorkerQuizMarkdown(quiz), 2_500));
         String result = generationService.generateWorkerUtilityAnswer(prompt);
         String accepted = filterValidatedQuiz(quiz, taught, result);
         if (accepted.isBlank()) {
             log.warn("Quiz withheld because its items did not pass lesson and answer validation");
         }
         return accepted;
+    }
+
+    String recoverQuizForFinalLesson(String question, String lesson, String context) {
+        try {
+            String candidate = generationService.generateWorkerUtilityAnswer(
+                    quizRecoveryPrompt(question, lesson, context));
+            if (!isUsableQuiz(candidate)) {
+                log.warn("Final lesson quiz recovery produced no usable item");
+                return "";
+            }
+            return verifyQuizItems(candidate, lesson, context);
+        } catch (RuntimeException error) {
+            log.warn("Final lesson quiz recovery failed: {}", error.getClass().getSimpleName());
+            return "";
+        }
     }
 
     private static String cutForValidation(String text, int max) {
@@ -478,7 +530,7 @@ class CourseAnswerWorkerPipeline {
 
     private String limitQuizContext(String context) {
         if (context == null || context.isBlank()) return "(No course context was retrieved.)";
-        int max = 3_500;
+        int max = 2_200;
         return context.length() <= max ? context : context.substring(0, max);
     }
 
