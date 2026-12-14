@@ -7,6 +7,150 @@ import static org.assertj.core.api.Assertions.assertThat;
 class WorkerQuizMarkdownNormalizerTest {
 
     @Test
+    void rejectsMultiItemQuizWhenOneItemHasNoAnswerOrExplanation() {
+        String quiz = """
+                Q1.
+                Which operation is taught?
+                A. First
+                B. Second
+                C. Third
+                D. Fourth
+                Đáp án đúng: A
+                Giải thích: The first operation is taught.
+                Q2.
+                What follows after the operation?
+                A. First
+                B. Second
+                C. Third
+                D. Fourth
+                """;
+
+        assertThat(CourseAnswerWorkerPipeline.isUsableQuiz(quiz)).isFalse();
+    }
+
+    @Test
+    void acceptsAQuestionWithMultilineCodeWhenEveryItemHasOneKey() {
+        String quiz = """
+                Q1.
+                What will this program print?
+                >>> value = 'Hi'
+                >>> print(value)
+                A. Hi
+                B. Nothing
+                C. An error
+                D. A number
+                Đáp án đúng: A
+                Giải thích: print displays the string.
+                """;
+
+        assertThat(CourseAnswerWorkerPipeline.isUsableQuiz(quiz)).isTrue();
+    }
+
+    @Test
+    void preservesEscapedNewlineInsideARealMultilineCodeOption() {
+        String normalized = CourseAnswerWorkerPipeline.normalizeWorkerQuizMarkdown("""
+                Q1.
+                Which call ends with a newline?
+                A. print(x, end='')
+                B. print(x, end='\\n')
+                C. print(x, end=' ')
+                D. print(x, end='-')
+                Đáp án đúng: B
+                Giải thích: The newline escape prints a line break.
+                """);
+
+        assertThat(normalized).contains("B. print(x, end='\\n')")
+                .doesNotContain("B. print(x, end='\n')");
+        assertThat(CourseAnswerWorkerPipeline.isUsableQuiz(normalized)).isTrue();
+    }
+
+    @Test
+    void quizAuthorReceivesTheActualTaughtLessonWithoutFutureTopics() {
+        String prompt = CourseAnswerWorkerPipeline.quizForTaughtLesson(
+                "COURSE MATERIAL CONTEXT:\nA and B", """
+                        ## Giải thích
+                        The lesson explains operation A.
+                        ## Học chuyên sâu
+                        Operation B is a future topic.
+                        """);
+
+        assertThat(prompt).contains("STUDENT LESSON:", "The lesson explains operation A")
+                .doesNotContain("Operation B is a future topic")
+                .contains("Exactly one choice must be true");
+    }
+
+    @Test
+    void completedReviewDoesNotStartAnotherTeachingCycle() {
+        String question = "Học sinh đã nộp cả bài tập có hướng dẫn và quiz.\n"
+                + "Các câu trắc nghiệm đều đúng.";
+        String grading = """
+                ## 1. Chỗ điền
+                - Chỗ 1: Đúng. Em đã áp dụng quy tắc chính xác.
+                ## 3. Giảng lại theo concept đã hỏi
+                Nội dung lặp không cần thiết.
+                ## Bài tập có hướng dẫn
+                Điền ____.
+                """;
+
+        assertThat(CourseAnswerWorkerPipeline.reviewNeedsFollowUp(question, grading)).isFalse();
+        assertThat(CourseAnswerWorkerPipeline.stripCompletedReviewExtras(grading))
+                .contains("Chỗ 1: Đúng")
+                .doesNotContain("Nội dung lặp", "Điền ____");
+        assertThat(CourseAnswerWorkerPipeline.reviewNeedsFollowUp(question,
+                "## Chỗ điền\n- Chỗ 1: Chưa đúng vì nhầm điều kiện.")).isTrue();
+        assertThat(CourseAnswerWorkerPipeline.reviewNeedsFollowUp(
+                question + "\nCâu trắc nghiệm chưa đúng:\n- Câu 1: hiểu sai điều kiện\n",
+                "## Chỗ điền\n- Chỗ 1: Đúng.")).isTrue();
+    }
+
+    @Test
+    void semanticReviewDropsUnsupportedQuizItemAndRenumbersTheRest() {
+        String quiz = """
+                Q1.
+                What does the lesson say about input?
+                A. It returns text
+                B. It returns a list
+                C. It returns a file
+                D. It returns nothing
+                Đáp án đúng: A
+                Giải thích: Input returns text.
+                Q2.
+                What happens in the unshown process?
+                A. First state
+                B. Second state
+                C. Third state
+                D. Fourth state
+                Đáp án đúng: B
+                Giải thích: The second state follows.
+                Q3.
+                What does the lesson say about print?
+                A. It deletes text
+                B. It reads text
+                C. It displays text
+                D. It sorts text
+                Đáp án đúng: C
+                Giải thích: Print displays text.
+                """;
+        String lesson = "The lesson says input returns text and print displays text.";
+        String verdict = """
+                {"items":[
+                  {"index":1,"valid":true,"lessonQuote":"input returns text"},
+                  {"index":2,"valid":false,"lessonQuote":""},
+                  {"index":3,"valid":true,"lessonQuote":"print displays text"}
+                ]}
+                """;
+
+        String accepted = CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson, verdict);
+
+        assertThat(accepted).contains("What does the lesson say about input?",
+                "Q2.\nWhat does the lesson say about print?")
+                .doesNotContain("unshown process", "Q3.");
+        assertThat(CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson,
+                verdict.replace("input returns text", "invented quote")))
+                .doesNotContain("What does the lesson say about input?");
+    }
+
+    @Test
     void splitsInlineOptionsAndAnswerLabelsOntoOwnLines() {
         String normalized = CourseAnswerWorkerPipeline.normalizeWorkerQuizMarkdown("""
                 Q1. Khi nào nên dùng encodeURL? A. redirect B. forward C. body D. cookie Đáp án đúng: B Giải thích: forward nội bộ.

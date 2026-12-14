@@ -472,7 +472,7 @@ export const FINISHED_WORK_REVIEW_LABEL = 'Ôn tập lại';
 
 export function isFinishedWorkReviewQuestion(text) {
   // Older replies were stored behind a mode label such as "Code Mentor: "; still hide them.
-  return /^(?:Code Mentor[^:]{0,30}:\s*)?Học sinh đã nộp cả bài tập có hướng dẫn và quiz\./i.test(String(text || '').trim());
+  return /^(?:Code Mentor[^:]{0,30}:\s*)?Học sinh đã nộp (?:cả bài tập có hướng dẫn và quiz|bài tập có hướng dẫn)\./i.test(String(text || '').trim());
 }
 
 function finishedQuizMistakes(incorrectAnswers) {
@@ -498,7 +498,7 @@ function finishedQuizMistakes(incorrectAnswers) {
  * says where the mistake is, and re-explains only that misunderstanding — it must not
  * re-teach the quiz topics from the course material.
  */
-export function buildFinishedWorkReviewPrompt({ draftText = '', incorrectAnswers = [], originalQuestion = '' } = {}) {
+export function buildFinishedWorkReviewPrompt({ draftText = '', incorrectAnswers = [], originalQuestion = '', quizPresent = true } = {}) {
   const draft = String(draftText || '').trim();
   if (!draft) return '';
   // A follow-up review keeps the concept of the review it came from.
@@ -507,11 +507,13 @@ export function buildFinishedWorkReviewPrompt({ draftText = '', incorrectAnswers
   const concept = conceptLine ? conceptLine[1].trim() : source.split(/\r?\n/)[0].trim();
   const mistakes = finishedQuizMistakes(incorrectAnswers);
   return [
-    'Học sinh đã nộp cả bài tập có hướng dẫn và quiz. Hãy sửa bài.',
+    quizPresent
+      ? 'Học sinh đã nộp cả bài tập có hướng dẫn và quiz. Hãy sửa bài.'
+      : 'Học sinh đã nộp bài tập có hướng dẫn. Hãy sửa bài.',
     concept ? `Concept học sinh đã hỏi: ${concept}` : '',
     'Bài tập có hướng dẫn đã điền:',
     draft,
-    mistakes.length
+    !quizPresent ? 'Lượt này không có quiz để chấm.' : mistakes.length
       ? ['Câu trắc nghiệm chưa đúng:', ...mistakes].join('\n')
       : 'Các câu trắc nghiệm đều đúng.',
     'Chấm từng chỗ đã điền: Đúng hoặc Chưa đúng. Chỗ sai thì viết lại đúng đoạn đó.',

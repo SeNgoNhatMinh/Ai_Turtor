@@ -71,7 +71,10 @@ public class CourseAnswerRequestPolicyService {
             return false;
         }
         String prefix = "Học sinh đã nộp cả bài tập có hướng dẫn và quiz.";
-        return question.stripLeading().regionMatches(true, 0, prefix, 0, prefix.length());
+        String practiceOnly = "Học sinh đã nộp bài tập có hướng dẫn.";
+        String text = question.stripLeading();
+        return text.regionMatches(true, 0, prefix, 0, prefix.length())
+                || text.regionMatches(true, 0, practiceOnly, 0, practiceOnly.length());
     }
 
     /** The concept line of a finished-work review, or the question itself for any other turn. */

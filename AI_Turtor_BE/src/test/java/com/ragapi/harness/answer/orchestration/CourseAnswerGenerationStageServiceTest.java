@@ -561,6 +561,10 @@ class CourseAnswerGenerationStageServiceTest {
         when(generationService.generateWorkerUtilityAnswer(anyString()))
                 .thenAnswer(invocation -> {
                     String workerPrompt = invocation.getArgument(0);
+                    if (workerPrompt.contains("independent assessment checker")) {
+                        return "{\"items\":[{\"index\":1,\"valid\":true,"
+                                + "\"lessonQuote\":\"mọi thread non-daemon đã kết thúc\"}]}";
+                    }
                     return workerPrompt.contains("Worker 2")
                             ? "Q1.\nChương trình Java kết thúc khi nào?\nA. Khi daemon xong\nB. Khi mọi non-daemon kết thúc\nC. Khi gọi System.gc()\nD. Khi có exception\nĐáp án đúng: B\nGiải thích: Theo tài liệu, chương trình kết thúc khi mọi non-daemon đã kết thúc."
                             : "- Theo dõi vòng đời các luồng trong Java\n- Giám sát lỗi bất đồng bộ trong JVM";
@@ -640,6 +644,10 @@ class CourseAnswerGenerationStageServiceTest {
         when(generationService.generateWorkerUtilityAnswer(anyString()))
                 .thenAnswer(invocation -> {
                     String workerPrompt = invocation.getArgument(0);
+                    if (workerPrompt.contains("independent assessment checker")) {
+                        return "{\"items\":[{\"index\":1,\"valid\":true,"
+                                + "\"lessonQuote\":\"ALU thực hiện phép toán số học và logic\"}]}";
+                    }
                     return workerPrompt.contains("Worker 2")
                             ? "Q1.\nKhối nào thực hiện phép toán số học?\nA. ALU\nB. CU\nC. Thanh ghi\nD. Bus\nĐáp án đúng: A\nGiải thích: ALU thực hiện phép toán số học và logic."
                             : "- Pipeline trong CPU\n- Tập thanh ghi của CPU";
@@ -780,10 +788,19 @@ class CourseAnswerGenerationStageServiceTest {
         when(generationService.generateWorker1GroundedAnswer(
                 anyString(), eq(request.question()), eq("LESSON_TEACH"), anyString(), eq(null), anyBoolean()))
                 .thenReturn(lesson);
+        java.util.concurrent.atomic.AtomicInteger quizAttempts = new java.util.concurrent.atomic.AtomicInteger();
         when(generationService.generateWorkerUtilityAnswer(anyString()))
-                .thenReturn("Access denied")
-                .thenReturn(quiz)
-                .thenReturn("- So sánh danh sách liên kết đơn và kép\n- Khi nào nên dùng mảng thay vì linked list");
+                .thenAnswer(invocation -> {
+                    String workerPrompt = invocation.getArgument(0);
+                    if (workerPrompt.contains("independent assessment checker")) {
+                        return "{\"items\":[{\"index\":1,\"valid\":true,"
+                                + "\"lessonQuote\":\"tham chiếu next tới nút kế tiếp\"}]}";
+                    }
+                    if (workerPrompt.contains("Worker 2")) {
+                        return quizAttempts.incrementAndGet() == 1 ? "Access denied" : quiz;
+                    }
+                    return "- So sánh danh sách liên kết đơn và kép\n- Khi nào nên dùng mảng thay vì linked list";
+                });
         when(evidenceService.selectAnswerEvidenceChunks(eq(List.of()), eq(request.question()), anyString()))
                 .thenReturn(List.of());
         when(evidenceService.buildSourceLabels(eq(List.of()), eq(Map.of()))).thenReturn(List.of());
@@ -844,6 +861,13 @@ class CourseAnswerGenerationStageServiceTest {
                 List.of("PRJ301 material"), 0.9, true, false, remediation, null);
     }
 
+    /** Marks the prompt of the lesson-based quiz check that runs before a quiz is delivered. */
+    private static final String QUIZ_CHECKER = "independent assessment checker";
+
+    private static String quizCheck(String lessonQuote) {
+        return "{\"items\":[{\"index\":1,\"valid\":true,\"lessonQuote\":\"" + lessonQuote + "\"}]}";
+    }
+
     private static final String SERVLET_LESSON = """
             ## 1. Servlet
             Servlet kế thừa GenericServlet; HttpServlet xử lý yêu cầu HTTP bằng doGet và doPost.
@@ -875,6 +899,9 @@ class CourseAnswerGenerationStageServiceTest {
             CountDownLatch started = new CountDownLatch(2);
             when(h.generation().generateWorkerUtilityAnswer(anyString())).thenAnswer(invocation -> {
                 String prompt = invocation.getArgument(0);
+                if (prompt.contains(QUIZ_CHECKER)) {
+                    return quizCheck("Servlet kế thừa GenericServlet");
+                }
                 assertTrue(lessonChecked.get(), "follow-up ran before the recovered lesson passed its check");
                 assertTrue(prompt.contains("Servlet kế thừa GenericServlet"));
                 assertTrue(!prompt.contains("Unverified claim"));
@@ -1180,6 +1207,8 @@ class CourseAnswerGenerationStageServiceTest {
         when(h.generation().generateWorkerUtilityAnswer(contains("Create ONE easier")))
                 .thenReturn("Câu hỏi: Ai gọi init?\nA. Container\nB. Trình duyệt\nC. Máy khách\n"
                         + "Đáp án: A\nGiải thích: Container gọi init một lần.");
+        when(h.generation().generateWorkerUtilityAnswer(contains(QUIZ_CHECKER)))
+                .thenReturn(quizCheck("Container gọi init một lần"));
 
         CourseRagAnswer result = h.service().generate(servletQuestion(request, SERVLET_BOOK, System.nanoTime(), true));
 
@@ -1205,6 +1234,8 @@ class CourseAnswerGenerationStageServiceTest {
         when(h.generation().generateWorkerUtilityAnswer(contains("Worker 2"))).thenReturn(
                 "Q1.\nServlet nhận yêu cầu nào?\nA. HTTP\nB. FTP\nC. DNS\nD. SSH\n"
                         + "Đáp án đúng: A\nGiải thích: HttpServlet xử lý HTTP.");
+        when(h.generation().generateWorkerUtilityAnswer(contains(QUIZ_CHECKER)))
+                .thenReturn(quizCheck("Ô 1. Chưa điền"));
 
         CourseRagAnswer result = h.service().generate(servletQuestion(request, SERVLET_BOOK, System.nanoTime(), false));
 

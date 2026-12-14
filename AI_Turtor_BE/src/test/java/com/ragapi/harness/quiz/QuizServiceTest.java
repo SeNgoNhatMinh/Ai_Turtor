@@ -1,6 +1,7 @@
 package com.ragapi.harness.quiz;
 import com.ragapi.harness.memory.StudentCourseMemoryService;
 import com.ragapi.harness.review.LearningEvidenceService;
+import com.ragapi.harness.scope.CourseScopeGateService;
 import com.ragapi.service.llm.OpenRouterChatService;
 
 import com.ragapi.harness.gateway.CourseKnowledgeSearchGateway;
@@ -46,13 +47,34 @@ class QuizServiceTest {
     @Mock OpenRouterChatService chatService;
     @Mock StudentCourseMemoryService memoryService;
     @Mock LearningEvidenceService learningEvidenceService;
+    @Mock CourseScopeGateService courseScopeGate;
 
     private QuizService service;
 
     @BeforeEach
     void setUp() {
         service = new QuizService(sessionRepository, vectorService,
-                fallbackSearchService, chatService, memoryService, learningEvidenceService);
+                fallbackSearchService, chatService, memoryService, learningEvidenceService,
+                courseScopeGate);
+        org.mockito.Mockito.lenient().when(courseScopeGate.assess(anyString(), anyString(), anyString()))
+                .thenAnswer(invocation -> new CourseScopeGateService.ScopeDecision(
+                        CourseScopeGateService.Verdict.IN_COURSE, invocation.getArgument(1), ""));
+    }
+
+    @Test
+    void excludedTopicCannotRetrieveMaterialOrGenerateQuiz() throws Exception {
+        when(courseScopeGate.assess("PRJ301", "Excluded topic", ""))
+                .thenReturn(new CourseScopeGateService.ScopeDecision(
+                        CourseScopeGateService.Verdict.OUT_OF_SCOPE, null, "admin policy"));
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> service.generateQuiz("STUDENT-1", "PRJ301",
+                        new GenerateQuizRequest(null, "Excluded topic", null, 5)));
+
+        assertTrue(error.getMessage().contains("ngoài phạm vi"));
+        verify(vectorService, never()).searchWithScores(anyString(), anyString(), any());
+        verify(chatService, never()).generateUtility(anyString());
+        verify(sessionRepository, never()).save(any(QuizSession.class));
     }
 
     @Test

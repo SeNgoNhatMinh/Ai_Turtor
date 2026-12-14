@@ -252,6 +252,12 @@ public class CourseAnswerGenerationStageService {
             if (!usableBody) {
                 return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY, prepared.sourceLabels());
             }
+            // A completed review has no new teaching cycle: no practice and no re-check quiz.
+            boolean reviewFollowUp = !workReview
+                    || CourseAnswerWorkerPipeline.reviewNeedsFollowUp(prepared.question(), answerBody);
+            if (!reviewFollowUp) {
+                answerBody = CourseAnswerWorkerPipeline.stripCompletedReviewExtras(answerBody);
+            }
             // Fail-closed grounding check of Worker 1's lesson (its own quiz copies are already gone),
             // before any exercise is written for it.
             boolean checkGrounding = groundingCheckEnabled && !workReview;
@@ -351,12 +357,12 @@ public class CourseAnswerGenerationStageService {
             }
             boolean hasSupportedLesson = checkedLesson != null && !checkedLesson.cited().isEmpty();
             boolean needsPractice = groundingCheckEnabled && activities.guidedPractice()
-                    && (hasSupportedLesson || workReview);
+                    && (hasSupportedLesson || (workReview && reviewFollowUp));
             CourseAnswerWorkerPipeline.FollowUps followUps = CourseAnswerWorkerPipeline.FollowUps.NONE;
             if (hasSupportedLesson) {
                 followUps = workers.generateLessonActivities(checkedLesson, activities,
                         needsPractice && !GuidedPracticeGuard.hasUsablePractice(checkedLesson.markdown()));
-            } else if (workReview && groundingCheckEnabled && activities.quiz()) {
+            } else if (workReview && reviewFollowUp && groundingCheckEnabled && activities.quiz()) {
                 followUps = workers.generateReviewQuiz();
             }
             workers.remainingWait();
@@ -378,9 +384,12 @@ public class CourseAnswerGenerationStageService {
                         CourseAnswerWorkerPipeline.resolveSupportLevel(request), supplement.practice());
             }
             StringBuilder finalContent = new StringBuilder(answerBody.trim());
-            if (hasText(supplement.quiz())) {
+            // A review adds another quiz only when the graded work still has an error.
+            String checkedQuiz = hasText(supplement.quiz())
+                    ? workers.verifyQuizItems(supplement.quiz(), answerBody, prepared.context()) : "";
+            if (hasText(checkedQuiz)) {
                 finalContent.append("\n\n## Kiểm tra hiểu\n\n")
-                        .append(CourseAnswerWorkerPipeline.normalizeWorkerQuizMarkdown(supplement.quiz()));
+                        .append(CourseAnswerWorkerPipeline.normalizeWorkerQuizMarkdown(checkedQuiz));
             }
             if (hasText(supplement.deepStudy())) {
                 String heading = StudentChatIntentDetector.isLessonDeepTeach(prepared.question())

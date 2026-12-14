@@ -190,7 +190,8 @@ function AiAnswerBody({
     const draft = readGuidedPracticeDraft(attemptId);
     const draftText = String(draft?.text || '').trim();
     const waitingForPractice = Boolean(practice) && waitsForQuiz && !draftText;
-    const ready = quizFinished && !waitingForPractice && !draft?.reviewed;
+    const ready = (quizFinished || (Boolean(practice) && !waitsForQuiz))
+      && !waitingForPractice && !draft?.reviewed;
     if (!sawOpeningState.current) {
       sawOpeningState.current = true;
       reviewWasReady.current = ready;
@@ -225,7 +226,9 @@ function AiAnswerBody({
       })
       .filter(Boolean);
     const prompt = draftText
-      ? buildFinishedWorkReviewPrompt({ draftText, incorrectAnswers, originalQuestion })
+      ? buildFinishedWorkReviewPrompt({
+        draftText, incorrectAnswers, originalQuestion, quizPresent: waitsForQuiz,
+      })
       : composeFinishedQuizPrompt({ incorrectAnswers, draftText: '' });
     if (!prompt || !onSubmitGuidedPractice) return;
     reviewSent.current = true;

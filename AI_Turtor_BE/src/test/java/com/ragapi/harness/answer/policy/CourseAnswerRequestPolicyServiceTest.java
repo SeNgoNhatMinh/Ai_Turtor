@@ -39,6 +39,8 @@ class CourseAnswerRequestPolicyServiceTest {
     void finishedWorkReviewIsRecognizedWithoutTreatingANormalQuestionAsOne() {
         assertTrue(CourseAnswerRequestPolicyService.isFinishedWorkReview(
                 "Học sinh đã nộp cả bài tập có hướng dẫn và quiz. Hãy sửa bài.\ndoPost()"));
+        assertTrue(CourseAnswerRequestPolicyService.isFinishedWorkReview(
+                "Học sinh đã nộp bài tập có hướng dẫn. Hãy sửa bài.\ninput()"));
         assertFalse(CourseAnswerRequestPolicyService.isFinishedWorkReview("doPost() khác doGet() thế nào?"));
     }
 }

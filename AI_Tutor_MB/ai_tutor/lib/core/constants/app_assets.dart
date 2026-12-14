@@ -41,10 +41,3 @@ abstract final class AppAssets {
   static const loginCampusIllustration =
       'assets/images/login_campus_illustration.jpg';
 }
-
-/// Chuỗi thương hiệu hiển thị giống nhau ở mọi ngôn ngữ (không dịch).
-abstract final class AppBrand {
-  static const portalTagline = 'Academic Portal';
-  static const slogan = 'Học tập chủ động – Kiến tạo tương lai';
-  static const versionLabel = 'Version 2.0.3';
-}
