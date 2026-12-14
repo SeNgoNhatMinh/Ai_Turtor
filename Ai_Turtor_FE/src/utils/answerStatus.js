@@ -5,6 +5,8 @@
 const KNOWN_STATUSES = new Set([
   'VERIFIED',
   'PARTIAL',
+  'INCOMPLETE',
+  'ROADMAP',
   'INSUFFICIENT_MATERIAL',
   'VERIFICATION_UNAVAILABLE',
   'GENERATION_UNAVAILABLE',
@@ -23,13 +25,14 @@ export const isPartialAnswer = (message) => normalizeAnswerStatus(message?.answe
 /** The busy message was shown because no lesson could be written or checked. */
 export const isUnavailableAnswer = (message) => {
   const status = normalizeAnswerStatus(message?.answerStatus);
-  return status === 'GENERATION_UNAVAILABLE' || status === 'VERIFICATION_UNAVAILABLE';
+  return status === 'GENERATION_UNAVAILABLE' || status === 'VERIFICATION_UNAVAILABLE'
+    || status === 'INCOMPLETE';
 };
 
 /** true or false when the status says whether the material supports the answer; null when unknown. */
 export const answerHasMaterialSupport = (message) => {
   const status = normalizeAnswerStatus(message?.answerStatus);
-  if (status === 'VERIFIED' || status === 'PARTIAL') return true;
+  if (status === 'VERIFIED' || status === 'PARTIAL' || status === 'ROADMAP') return true;
   if (status) return false;
   return null;
 };

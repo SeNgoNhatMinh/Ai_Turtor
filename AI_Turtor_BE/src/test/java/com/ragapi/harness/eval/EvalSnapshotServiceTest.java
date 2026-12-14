@@ -3,6 +3,7 @@ package com.ragapi.harness.eval;
 import com.ragapi.controller.AdminEvalController;
 import com.ragapi.dto.CourseRagAnswer;
 import com.ragapi.dto.RagSourceEvidence;
+import com.ragapi.entity.CourseMaterial;
 import com.ragapi.harness.aiworker.AiWorkerTraceService;
 import com.ragapi.harness.answer.orchestration.CourseAnswerGenerationStageService;
 import com.ragapi.harness.answer.orchestration.CourseAnswerPreparation;
@@ -10,6 +11,7 @@ import com.ragapi.harness.answer.orchestration.CourseAnswerPreparationService;
 import com.ragapi.harness.answer.orchestration.CourseAnswerResultService;
 import com.ragapi.harness.model.CourseAnswerRequest;
 import com.ragapi.harness.model.RetrievedCourseChunk;
+import com.ragapi.service.course.gateway.CourseMaterialStoreGateway;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,6 +43,7 @@ class EvalSnapshotServiceTest {
     private CourseAnswerResultService results;
     private CourseAnswerGenerationStageService generation;
     private AiWorkerTraceService traces;
+    private CourseMaterialStoreGateway materialStore;
     private EvalSnapshotService service;
 
     @BeforeEach
@@ -49,8 +52,9 @@ class EvalSnapshotServiceTest {
         results = mock(CourseAnswerResultService.class);
         generation = mock(CourseAnswerGenerationStageService.class);
         traces = mock(AiWorkerTraceService.class);
+        materialStore = mock(CourseMaterialStoreGateway.class);
         when(traces.newTraceId()).thenReturn("eval-trace-1");
-        service = new EvalSnapshotService(preparation, results, generation, traces);
+        service = new EvalSnapshotService(preparation, results, generation, traces, materialStore);
     }
 
     @AfterEach
@@ -92,6 +96,11 @@ class EvalSnapshotServiceTest {
 
     @Test
     void frozenAnswerUsesTheStoredContextAndNeverTheCache() {
+        CourseMaterial material = new CourseMaterial();
+        material.setId("m1");
+        material.setCourseId("PRJ301");
+        material.setTitle("Course material");
+        when(materialStore.findMetadataByIds(List.of("m1"))).thenReturn(List.of(material));
         AtomicReference<String> traceDuringGeneration = new AtomicReference<>();
         when(generation.generate(any())).thenAnswer(invocation -> {
             traceDuringGeneration.set(MDC.get("aiTraceId"));
@@ -117,12 +126,36 @@ class EvalSnapshotServiceTest {
         assertEquals("COURSE MATERIAL CONTEXT: A servlet is a Java class.", prepared.context());
         assertTrue(prepared.skipAnswerCache());
         assertEquals("m1#c7", prepared.chunks().get(0).chunkId());
+        assertEquals(material, prepared.materialsById().get("m1"));
         assertEquals("EXPLAIN_CONCEPT", prepared.request().teachingMode());
         assertEquals("eval-trace-1", traceDuringGeneration.get());
         assertEquals("eval-trace-1", result.get("aiTraceId"));
         assertEquals(List.of("m1#c7"), result.get("citedChunkIds"));
+        assertEquals(true, result.get("citationMetadataComplete"));
         assertNull(MDC.get("aiTraceId"));
         verify(preparation, never()).prepare(any(), anyLong());
+    }
+
+    @Test
+    void frozenAnswerDoesNotUseMetadataFromAnotherCourse() {
+        CourseMaterial otherCourse = new CourseMaterial();
+        otherCourse.setId("m1");
+        otherCourse.setCourseId("OTHER");
+        when(materialStore.findMetadataByIds(List.of("m1"))).thenReturn(List.of(otherCourse));
+        when(generation.generate(any())).thenReturn(CourseRagAnswer.builder()
+                .answer("Example lesson").build());
+
+        Map<String, Object> result = service.answerFromFrozenMaterial(
+                new EvalSnapshotService.FrozenMaterialRequest(
+                        new EvalSnapshotService.EvalQuestion("learn a topic", "PRJ301", null, "LESSON_TEACH"),
+                        null, "Source material", List.of(new EvalSnapshotService.FrozenChunk(
+                        "chunk-1", "m1", "Source material", 0.9, "Chapter", "Section")),
+                        List.of(), 0.9));
+
+        ArgumentCaptor<CourseAnswerPreparation> captured = ArgumentCaptor.forClass(CourseAnswerPreparation.class);
+        verify(generation).generate(captured.capture());
+        assertTrue(captured.getValue().materialsById().isEmpty());
+        assertEquals(false, result.get("citationMetadataComplete"));
     }
 
     @Test

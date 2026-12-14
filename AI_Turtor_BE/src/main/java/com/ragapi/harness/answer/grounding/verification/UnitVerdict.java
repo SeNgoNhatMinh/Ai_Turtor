@@ -9,7 +9,7 @@ import java.util.Map;
  * reason, and nothing it covers is delivered.
  */
 public record UnitVerdict(boolean valid, Coverage coverage, Map<String, UnitResult> results, String problem,
-                          String raw) {
+                          String raw, boolean pedagogicallyComplete) {
 
     public enum Coverage {
         COVERED,
@@ -54,11 +54,16 @@ public record UnitVerdict(boolean valid, Coverage coverage, Map<String, UnitResu
     }
 
     public static UnitVerdict valid(Coverage coverage, Map<String, UnitResult> results, String raw) {
-        return new UnitVerdict(true, coverage, results, null, raw);
+        return valid(coverage, results, raw, true);
+    }
+
+    public static UnitVerdict valid(Coverage coverage, Map<String, UnitResult> results, String raw,
+                                    boolean pedagogicallyComplete) {
+        return new UnitVerdict(true, coverage, results, null, raw, pedagogicallyComplete);
     }
 
     public static UnitVerdict invalid(String problem, String raw) {
-        return new UnitVerdict(false, Coverage.NOT_ASSESSED, Map.of(), problem, raw);
+        return new UnitVerdict(false, Coverage.NOT_ASSESSED, Map.of(), problem, raw, false);
     }
 
     /** True when the unit was judged and may be delivered. */

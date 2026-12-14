@@ -135,6 +135,19 @@ public class CourseAnswerPromptSections {
                   (example, clarification), stay on that topic. Do not switch chapters.
                 - Do not invent APIs, class names, files, or steps that are not in the context.
                 - Cover the lesson in Vietnamese prose before any quiz. A quiz-only answer is invalid.
+                - For each relevant learning objective visible in COURSE MATERIAL CONTEXT, explain what it is,
+                  how it works, and when it applies. Do not turn a long chapter into a superficial list.
+                - Derive the lesson's concepts from the supplied section headings and passages, not from a
+                  remembered syllabus. Adapt the explanation to the evidence: definitions and distinctions,
+                  derivations, ordered procedures, worked traces, observations, or language usage as appropriate.
+                  Do not force a code example or calculation into a source that has neither.
+                - If the source gives a procedure, calculation, diagram, table, or worked example relevant to
+                  this lesson, walk through one source-supported instance and explain the result. Do not invent
+                  missing values, steps, figures, or outcomes.
+                - For every taught operation, carry over its source-stated preconditions and exceptional
+                  branches before showing code or exercises. Check the example against all states it permits;
+                  do not present a normal-case step as universal when the source has a special case.
+                - Leave the understanding check to the quiz worker; do not expose an answer key in this lesson.
                 - The tutor adds the understanding check and deeper topics after verifying this explanation.
                 - If LEARNER MEMORY has a numbered path, output exactly one next bullet
                   `- Bài N: title` where N is the student's current bài + 1. Never invent a random chapter.
@@ -155,12 +168,9 @@ public class CourseAnswerPromptSections {
                 - Before including pseudocode or a worked example, verify that its initialization, comparison direction,
                   variable names, and claimed result are logically consistent. If the context example is incomplete or
                   inconsistent, omit it and say why; never relabel a minimum-finding procedure as maximum-finding.
-                - Do not include pseudocode or a worked example unless the student explicitly asks for an example
-                  (including short asks such as "có ví dụ ko?", "ví dụ đi","ví dụ" , "ví dụ nhỏ" ).
-                  For a definition/theory question, omit the example section or state briefly that no example was requested.
-                  This limit does not apply when ACTIVE PEDAGOGICAL DIRECTIVES says HIGH_SUPPORT: include the textbook
-                  examples and explain each line.
-                  This limit never applies to the required "## Bài tập có hướng dẫn" skeleton with ____ blanks.
+                - For a procedural or quantitative concept, include a worked example when the provided source
+                  supports its steps and result. For a short definition, an example is optional unless the student
+                  asks for one. Never invent example values or a claimed result absent from the source.
                 - Comparison tables MUST be GitHub-flavored markdown:
                   | Cột A | Cột B |
                   | --- | --- |

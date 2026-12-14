@@ -12,9 +12,8 @@ import java.util.Set;
 /**
  * The course material one answer-writing call actually read: the material section of the prompt
  * as it was sent, privacy-masked and, when it did not fit the token budget, shortened. It is
- * recorded for the trace only, so the trace shows whether a passage the grounding check relied on
- * was ever in front of the model that wrote the answer. The check itself still reads the whole
- * retrieved material: a correct sentence is not removed because the writer's prompt was shortened.
+ * recorded for the trace and grounding check, so a claim supported only by material the writer
+ * never received can be removed. The checker still reads the complete retrieved material.
  * Its fingerprint hashes different text from {@link EvidenceSnapshot#fingerprint()}; the two are
  * not comparable.
  */

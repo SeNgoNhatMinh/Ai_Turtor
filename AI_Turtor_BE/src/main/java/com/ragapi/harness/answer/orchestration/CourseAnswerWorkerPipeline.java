@@ -125,22 +125,12 @@ class CourseAnswerWorkerPipeline {
                 : """
 
                 WORKER-1 SCOPE (three-worker pipeline):
-                - Write only the grounded answer (explanation / example / sources as required).
-                - TEACH FIRST, ALWAYS: even when the student asks for practice, exercises,
-                  a knowledge check or a quiz ("bài tập", "kiểm tra kiến thức", "ôn tập"…),
-                  first explain the concept in clear teaching paragraphs (with a small
-                  example when supported). Any requested quiz is written after verification.
-                  An answer made only of questions or exercises is invalid.
-                - Do NOT include "## Kiểm tra hiểu", "Understanding Check", or any multiple-choice quiz.
-                - Do NOT include "## Quiz tự luyện". Worker 2 owns all quiz content.
-                - Do NOT include "## Học chuyên sâu". Worker 3 owns clickable deep-study titles.
-                - Follow the requested activities in RESPONSE FORMAT and any active teacher directives.
-                - Number every bold section title in this answer: "## 1. ...", "## 2. ...", with no gaps.
-                  This applies to every heading you write, not only explanation-style sections.
-                - If STUDENT-SPECIFIC EXPLANATION STYLE is present, render each selected style as its
-                  own numbered section: "## 1. Giải thích khái niệm", "## 2. Ví dụ thực tế", and so on.
-                  Apply the style to THIS question.
-                  Do not reopen an older topic named in the style. Do not write an A/B/C quiz here.
+                - Teach the selected concept in prose before activities, even for a practice request.
+                  Explain prerequisite ideas and source-stated conditions before worked steps.
+                - Write only the lesson; Worker 2 writes the quiz and Worker 3 writes further-study
+                  titles. Omit those sections and every A/B/C question from this answer.
+                - Follow RESPONSE FORMAT and active teacher directives. Number section headings
+                  in order. Apply student-specific styles only to this question.
                 """)
                 + (workReview ? "\nREVIEW PRACTICE LEVEL:\n" + supportLevel.guidedPracticeInstruction() + "\n" : "");
     }
@@ -239,6 +229,13 @@ class CourseAnswerWorkerPipeline {
                 %s
                 Each question must have exactly 4 options (A-D), one correct answer,
                 and a concise explanation for the answer. Vary difficulty from basic to applied when writing more than one item.
+                Map every question to a concept actually explained in VERIFIED LESSON. Prefer an application
+                or interpretation question when the lesson contains enough evidence for defensible options.
+                Check that the keyed answer follows from the lesson and each distractor is clearly incorrect;
+                distinguish an operation described in theory from one implemented by the supplied class or
+                system. State any needed precondition in the stem. If two options can be defensible under
+                the stated conditions, rewrite the item before returning it.
+                if the lesson cannot support a sound question, return no quiz instead of guessing.
                 ALWAYS write every question, option, and explanation in Vietnamese, even when the course material is in English. Translate technical terms naturally.
                 Do not invent facts outside context.
                 %s
@@ -269,13 +266,6 @@ class CourseAnswerWorkerPipeline {
                 omit a title if the context cannot support it. No intro, no closing, no headings.
                 ALWAYS write every title in Vietnamese, even when the course material is in English.
                 Translate technical terms naturally; do not leave entire titles in English.
-
-                Example shape:
-                - So sánh nested conditionals với chained conditionals
-                - Khi nào nên tránh lồng điều kiện quá sâu
-                - Refactor nested if thành hàm riêng
-                - Vòng đời của Servlet: init, service, destroy
-                - So sánh doGet và doPost khi xử lý form HTML
 
                 STUDENT QUESTION:
                 %s
@@ -458,7 +448,7 @@ class CourseAnswerWorkerPipeline {
             - one line per option, starting with "A. ", "B. ", "C. ", "D. "; never two options on one line;
             - a line "Đáp án đúng: " followed by the single correct letter;
             - a line "Giải thích: " followed by one short sentence.
-            Use the real names from the material (Servlet, web container, Movies...). Only when an item
+            Use the real names from the material. Only when an item
             needs abstract labels, such as processes and resources in a deadlock, write P1, P2, R1, R2:
             never a lone capital letter A-D followed by a period, which reads as an option.""";
 

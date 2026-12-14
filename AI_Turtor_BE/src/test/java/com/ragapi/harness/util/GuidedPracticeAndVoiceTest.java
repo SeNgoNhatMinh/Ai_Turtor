@@ -16,21 +16,16 @@ class GuidedPracticeAndVoiceTest {
             """;
 
     @Test
-    void everySupportLevelGetsAFillableExerciseBeforeSources() {
+    void noSupportLevelInventsAnExerciseWhenNoCheckedExerciseExists() {
         for (SupportLevelPrompt level : SupportLevelPrompt.values()) {
             String out = GuidedPracticeGuard.ensure(LESSON, "Bắt đầu bài 2: Servlet", level);
-            assertThat(GuidedPracticeGuard.hasUsablePractice(out)).as(level.name()).isTrue();
-            assertThat(out.indexOf("## Bài tập có hướng dẫn")).isLessThan(out.indexOf("## Nguồn tài liệu"));
-            assertThat(out).contains("\"Servlet\"");
+            assertThat(GuidedPracticeGuard.hasUsablePractice(out)).as(level.name()).isFalse();
+            assertThat(out).contains("Servlet nhận request GET qua doGet.");
         }
-        String high = GuidedPracticeGuard.ensure(LESSON, "Servlet", SupportLevelPrompt.HIGH_SUPPORT);
-        String challenge = GuidedPracticeGuard.ensure(LESSON, "Servlet", SupportLevelPrompt.CHALLENGE);
-        assertThat(high).contains("gợi ý");
-        assertThat(count(challenge, "____")).isGreaterThan(count(high, "____"));
     }
 
     @Test
-    void fallbackExerciseUsesTheTopicNotTheWholeStudentRequest() {
+    void topicExtractionDoesNotCreateAnUnverifiedExercise() {
         assertThat(GuidedPracticeGuard.topicOf("Tôi muốn tìm hiểu về Bài 1: Giới thiệu nền tảng Java EE."))
                 .isEqualTo("\"Giới thiệu nền tảng Java EE\"");
         assertThat(GuidedPracticeGuard.topicOf("Giải thích Cấu trúc rẽ nhánh & Vòng lặp bằng ví dụ đơn giản."))
@@ -38,7 +33,8 @@ class GuidedPracticeAndVoiceTest {
         assertThat(GuidedPracticeGuard.topicOf("Bắt đầu bài 2: Servlet")).isEqualTo("\"Servlet\"");
         String out = GuidedPracticeGuard.ensure(LESSON,
                 "Tôi muốn tìm hiểu về Bài 1: Giới thiệu nền tảng Java EE", SupportLevelPrompt.HIGH_SUPPORT);
-        assertThat(out).doesNotContain("Tôi muốn tìm hiểu").contains("Ý chính của \"Giới thiệu nền tảng Java EE\"");
+        assertThat(out).doesNotContain("Tôi muốn tìm hiểu", "Bài tập có hướng dẫn")
+                .contains("Servlet nhận request GET qua doGet.");
     }
 
     @Test
@@ -84,7 +80,7 @@ class GuidedPracticeAndVoiceTest {
     }
 
     @Test
-    void fallbackBuildsTheExerciseFromTheTermsTheLessonTaught() {
+    void lessonTermsAloneDoNotAuthorizeAnExercise() {
         // Lesson from 2026-12-08 where Worker 1 wrote no exercise.
         String lesson = """
                 ## 3. Điều kiện cần thiết để xảy ra deadlock
@@ -101,17 +97,9 @@ class GuidedPracticeAndVoiceTest {
                 "Tôi muốn tìm hiểu về Bài 6: Trạng thái deadlock (Deadlocks).", SupportLevelPrompt.STANDARD);
         String high = GuidedPracticeGuard.ensure(lesson, "Deadlock", SupportLevelPrompt.HIGH_SUPPORT);
 
-        assertThat(standard).doesNotContain("Ý chính của", "phần lưu ý");
-        assertThat(standard).contains(
-                "1. ____: tài nguyên chỉ được một tiến trình duy nhất nắm giữ.",
-                "3. ____: tài nguyên không thể lấy lại từ tiến trình mà không đồng ý.");
-        assertThat(count(standard, "____")).isEqualTo(3);
-        assertThat(count(high, "____")).isEqualTo(2);
-        assertThat(high).contains("(gợi ý: bắt đầu bằng chữ M)");
-        // The exercise section sits before the sources and the answers stay hidden.
-        String practice = standard.substring(standard.indexOf("## Bài tập có hướng dẫn"),
-                standard.indexOf("## Nguồn tài liệu"));
-        assertThat(practice).doesNotContain("Mutual exclusion", "Hold and wait");
+        assertThat(standard).contains("Mutual exclusion", "Hold and wait")
+                .doesNotContain("Bài tập có hướng dẫn", "____");
+        assertThat(high).doesNotContain("Bài tập có hướng dẫn", "____");
     }
 
     @Test

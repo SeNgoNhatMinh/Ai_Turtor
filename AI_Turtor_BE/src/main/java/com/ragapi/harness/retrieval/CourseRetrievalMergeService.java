@@ -94,6 +94,9 @@ public class CourseRetrievalMergeService {
         if (excerpt == null || excerpt.text() == null || excerpt.text().isBlank()) {
             return chunks;
         }
+        if (excerpt.totalChars() > excerpt.text().length()) {
+            return chunks;
+        }
         if (chunks != null && chunks.stream().anyMatch(chunk -> "INDEXED_CHAPTER".equals(chunk.sourceType()))) {
             return chunks;
         }

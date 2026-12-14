@@ -66,14 +66,23 @@ public final class GroundingVerdictParser {
                     : root.path("falsePremise").asBoolean(false) ? Coverage.COVERED_FALSE_PREMISE
                     : Coverage.COVERED;
         }
+        boolean pedagogicallyComplete = true;
+        if (request.assessPedagogy()) {
+            JsonNode pedagogy = root.get("pedagogicallyComplete");
+            if (pedagogy == null || !pedagogy.isBoolean()) {
+                return UnitVerdict.invalid("\"pedagogicallyComplete\" is missing or not true/false", raw);
+            }
+            pedagogicallyComplete = pedagogy.booleanValue();
+        }
         JsonNode units = root.get("units");
         if (units == null || !units.isObject()) {
             return UnitVerdict.invalid("\"units\" is missing or not an object", raw);
         }
-        return readResults(units, request, coverage, raw);
+        return readResults(units, request, coverage, raw, pedagogicallyComplete);
     }
 
-    private static UnitVerdict readResults(JsonNode units, VerificationRequest request, Coverage coverage, String raw) {
+    private static UnitVerdict readResults(JsonNode units, VerificationRequest request, Coverage coverage,
+                                           String raw, boolean pedagogicallyComplete) {
         Set<String> expected = request.unitIds();
         Set<String> evidence = request.evidence().ids();
         Map<String, UnitResult> results = new LinkedHashMap<>();
@@ -109,7 +118,7 @@ public final class GroundingVerdictParser {
         if (!missing.isEmpty()) {
             return UnitVerdict.invalid("no result for " + String.join(", ", missing), raw);
         }
-        return UnitVerdict.valid(coverage, results, raw);
+        return UnitVerdict.valid(coverage, results, raw, pedagogicallyComplete);
     }
 
     /** A reply wrapped in one code fence, or after a reasoning block, is read without the wrapping. */

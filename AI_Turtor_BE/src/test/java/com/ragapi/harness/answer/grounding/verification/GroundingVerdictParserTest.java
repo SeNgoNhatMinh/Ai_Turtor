@@ -39,6 +39,19 @@ class GroundingVerdictParserTest {
     }
 
     @Test
+    void groundedButDisconnectedLessonIsNotPedagogicallyComplete() {
+        VerificationRequest lesson = new VerificationRequest(
+                request(true).question(), request(true).evidence(), request(true).units(), true, true);
+        String units = "\"units\":{\"C1\":\"S E1\",\"C2\":\"S E2\",\"C3\":\"U\"}";
+
+        assertThat(GroundingVerdictParser.parse(
+                "{\"covered\":true,\"pedagogicallyComplete\":false," + units + "}", lesson)
+                .pedagogicallyComplete()).isFalse();
+        assertThat(GroundingVerdictParser.parse(
+                "{\"covered\":true," + units + "}", lesson).valid()).isFalse();
+    }
+
+    @Test
     void aFalsePremiseIsReadOnlyWhenCovered() {
         assertThat(parse("{\"covered\": true, \"falsePremise\": true, \"units\": {\"C1\": \"S E1\", \"C2\": \"N\", \"C3\": \"U\"}}")
                 .coverage()).isEqualTo(Coverage.COVERED_FALSE_PREMISE);

@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 import java.text.Normalizer;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -30,6 +31,7 @@ public class CourseChapterExcerptCache {
 
     private final CourseChapterOutlineRepository outlineRepository;
     private final ConcurrentHashMap<String, Map<String, ChapterExcerpt>> courses = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Set<String>> ambiguousTitles = new ConcurrentHashMap<>();
 
     public void loadCourse(String courseId) {
         String key = normalize(courseId);
@@ -45,57 +47,130 @@ public class CourseChapterExcerptCache {
         if (key == null) {
             return;
         }
-        Map<String, StringBuilder> text = new LinkedHashMap<>();
-        Map<String, String> titles = new LinkedHashMap<>();
-        Map<String, String> materials = new LinkedHashMap<>();
+        Map<String, ChunkAccumulator> grouped = new LinkedHashMap<>();
+        Set<String> ambiguous = new LinkedHashSet<>();
         if (chunks != null) {
             for (RetrievedCourseChunk chunk : chunks) {
                 if (chunk == null || chunk.content() == null || chunk.content().isBlank()) {
                     continue;
                 }
-                if ("vi".equalsIgnoreCase(chunk.language()) || "SECTION".equalsIgnoreCase(chunk.nodeType())) {
+                if (chunk.courseId() == null || !key.equalsIgnoreCase(chunk.courseId().trim())) {
+                    continue;
+                }
+                // The indexer suffixes translated representations with -vi. A source
+                // document written in Vietnamese must remain eligible for preview.
+                if ((chunk.chunkId() != null && chunk.chunkId().endsWith("-vi"))
+                        || "SECTION".equalsIgnoreCase(chunk.nodeType())) {
                     continue;
                 }
                 String title = chunk.chapterTitle() == null || chunk.chapterTitle().isBlank()
                         ? chunk.chapterId()
                         : chunk.chapterTitle();
-                String chapterKey = ChapterKeyUtils.toChapterKey(title);
-                StringBuilder builder = text.computeIfAbsent(chapterKey, ignored -> new StringBuilder());
-                if (builder.length() >= EXCERPT_LIMIT) {
-                    continue;
+                if (title != null && !title.isBlank()) {
+                    addIndexedExcerpt(grouped, ambiguous, title, chunk,
+                            chunk.materialId() + "|" + chunk.chapterId(), null);
                 }
-                if (!builder.isEmpty()) {
-                    builder.append("\n\n");
-                }
-                String piece = chunk.content().trim();
-                int room = EXCERPT_LIMIT - builder.length();
-                builder.append(piece.length() > room ? piece.substring(0, room) : piece);
-                titles.putIfAbsent(chapterKey, title == null ? "" : title.trim());
-                if (chunk.materialId() != null && !chunk.materialId().isBlank()) {
-                    materials.putIfAbsent(chapterKey, chunk.materialId());
+                String sectionTitle = chunk.sectionTitle();
+                if (sectionTitle != null && !sectionTitle.isBlank()
+                        && !ChapterKeyUtils.toChapterKey(sectionTitle).equals(
+                        ChapterKeyUtils.toChapterKey(title))) {
+                    addIndexedExcerpt(grouped, ambiguous, sectionTitle, chunk,
+                            chunk.materialId() + "|" + chunk.chapterId() + "|" + chunk.sectionId(),
+                            ChapterKeyUtils.toChapterKey(title));
                 }
             }
         }
         Map<String, ChapterExcerpt> loaded = new LinkedHashMap<>();
-        for (Map.Entry<String, StringBuilder> entry : text.entrySet()) {
-            String body = entry.getValue().toString().trim();
+        for (Map.Entry<String, ChunkAccumulator> entry : grouped.entrySet()) {
+            if (ambiguous.contains(entry.getKey())) {
+                continue;
+            }
+            ChunkAccumulator group = entry.getValue();
+            String body = group.text.toString().trim();
             if (body.isBlank()) {
                 continue;
             }
             loaded.put(entry.getKey(), new ChapterExcerpt(
                     entry.getKey(),
-                    titles.getOrDefault(entry.getKey(), ""),
+                    group.title,
                     body,
-                    materials.getOrDefault(entry.getKey(), "")
+                    group.materialId,
+                    group.totalChars,
+                    group.parentChapterKey,
+                    group.sourceChapterId,
+                    group.sourceChapterTitle,
+                    group.sourceSectionId
             ));
         }
+        ambiguousTitles.put(key, Set.copyOf(ambiguous));
         courses.put(key, Map.copyOf(loaded));
+        if (!ambiguous.isEmpty()) {
+            log.warn("Withheld {} ambiguous indexed headings for courseId={}; outline keys need source identity",
+                    ambiguous.size(), key);
+        }
         log.info("Loaded {} indexed chapter chunk groups into memory (courseId={})", loaded.size(), key);
+    }
+
+    private static void addIndexedExcerpt(Map<String, ChunkAccumulator> grouped, Set<String> ambiguous,
+                                          String title,
+                                          RetrievedCourseChunk chunk, String sourceIdentity,
+                                          String parentChapterKey) {
+        String key = ChapterKeyUtils.toChapterKey(title);
+        ChunkAccumulator group = grouped.computeIfAbsent(key, ignored ->
+                new ChunkAccumulator(title.trim(), chunk.materialId(), sourceIdentity,
+                        parentChapterKey, chunk.chapterId(), chunk.chapterTitle(),
+                        parentChapterKey == null ? null : chunk.sectionId()));
+        // A title-only outline key cannot identify either source after a collision.
+        // Withhold both until the caller supplies a source-qualified identity.
+        if (!group.sourceIdentity.equals(sourceIdentity)) {
+            ambiguous.add(key);
+            return;
+        }
+        String piece = chunk.content().trim();
+        group.totalChars += piece.length();
+        if (group.text.length() >= EXCERPT_LIMIT) {
+            return;
+        }
+        if (!group.text.isEmpty()) {
+            group.text.append("\n\n");
+        }
+        int room = EXCERPT_LIMIT - group.text.length();
+        group.text.append(piece, 0, Math.min(piece.length(), room));
+    }
+
+    private static final class ChunkAccumulator {
+        private final String title;
+        private final String materialId;
+        private final String sourceIdentity;
+        private final String parentChapterKey;
+        private final String sourceChapterId;
+        private final String sourceChapterTitle;
+        private final String sourceSectionId;
+        private final StringBuilder text = new StringBuilder();
+        private long totalChars;
+
+        private ChunkAccumulator(String title, String materialId, String sourceIdentity,
+                                 String parentChapterKey, String sourceChapterId,
+                                 String sourceChapterTitle, String sourceSectionId) {
+            this.title = title;
+            this.materialId = materialId;
+            this.sourceIdentity = sourceIdentity;
+            this.parentChapterKey = parentChapterKey;
+            this.sourceChapterId = sourceChapterId;
+            this.sourceChapterTitle = sourceChapterTitle;
+            this.sourceSectionId = sourceSectionId;
+        }
     }
 
     public boolean isLoaded(String courseId) {
         String key = normalize(courseId);
         return key != null && courses.containsKey(key);
+    }
+
+    public boolean hasAmbiguousTitle(String courseId, String chapterKey) {
+        String key = normalize(courseId);
+        return key != null && chapterKey != null
+                && ambiguousTitles.getOrDefault(key, Set.of()).contains(chapterKey.trim());
     }
 
     public List<ChapterExcerpt> chapters(String courseId) {
@@ -104,7 +179,26 @@ public class CourseChapterExcerptCache {
             return List.of();
         }
         Map<String, ChapterExcerpt> loaded = courses.get(key);
-        return loaded == null ? List.of() : List.copyOf(loaded.values());
+        return loaded == null ? List.of() : loaded.values().stream()
+                .filter(excerpt -> excerpt.parentChapterKey() == null)
+                .toList();
+    }
+
+    /** Indexed section titles under one source chapter, in natural title order. */
+    public List<String> sectionsUnder(String courseId, String materialId, String chapterTitle) {
+        String key = normalize(courseId);
+        Map<String, ChapterExcerpt> loaded = key == null ? null : courses.get(key);
+        if (loaded == null || materialId == null || chapterTitle == null) {
+            return List.of();
+        }
+        String parentKey = ChapterKeyUtils.toChapterKey(chapterTitle);
+        return loaded.values().stream()
+                .filter(section -> materialId.equals(section.materialId())
+                        && parentKey.equals(section.parentChapterKey()))
+                .map(ChapterExcerpt::title)
+                .distinct()
+                .sorted(ChapterOutlineService::compareNaturalTitle)
+                .toList();
     }
 
     public Optional<String> excerpt(String courseId, String chapterKey) {
@@ -147,6 +241,7 @@ public class CourseChapterExcerptCache {
         String key = normalize(courseId);
         if (key != null) {
             courses.remove(key);
+            ambiguousTitles.remove(key);
         }
     }
 
@@ -166,6 +261,7 @@ public class CourseChapterExcerptCache {
             return Map.of();
         }
         Map<String, ChapterExcerpt> loaded = new LinkedHashMap<>();
+        Set<String> ambiguous = new LinkedHashSet<>();
         for (CourseChapterOutline outline : outlines) {
             if (outline == null || outline.getChapterKey() == null || outline.getChapterKey().isBlank()) {
                 continue;
@@ -175,13 +271,22 @@ public class CourseChapterExcerptCache {
                 continue;
             }
             String chapterKey = outline.getChapterKey().trim();
+            if (loaded.containsKey(chapterKey)) {
+                ambiguous.add(chapterKey);
+                continue;
+            }
             loaded.put(chapterKey, new ChapterExcerpt(
                     chapterKey,
                     outline.getTitle() == null ? "" : outline.getTitle().trim(),
                     text,
-                    firstMaterialId(outline)
+                    firstMaterialId(outline),
+                    outline.getApproxChars() == null || outline.getApproxChars() <= 0
+                            ? text.length() : outline.getApproxChars(),
+                    null, null, null, null
             ));
         }
+        ambiguous.forEach(loaded::remove);
+        ambiguousTitles.put(courseId, Set.copyOf(ambiguous));
         log.info("Loaded {} stored chapter excerpts into memory (courseId={})", loaded.size(), courseId);
         return Map.copyOf(loaded);
     }
@@ -266,6 +371,9 @@ public class CourseChapterExcerptCache {
                 .toLowerCase(Locale.ROOT);
     }
 
-    public record ChapterExcerpt(String chapterKey, String title, String text, String materialId) {
+    public record ChapterExcerpt(String chapterKey, String title, String text,
+                                 String materialId, long totalChars, String parentChapterKey,
+                                 String sourceChapterId, String sourceChapterTitle,
+                                 String sourceSectionId) {
     }
 }

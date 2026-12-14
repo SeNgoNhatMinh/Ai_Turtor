@@ -70,14 +70,32 @@ describe('answer status in the student chat', () => {
     expect(screen.queryByText(PARTIAL_ANSWER_NOTICE)).not.toBeInTheDocument();
   });
 
+  it('shows source roadmap units as study actions without claiming the chapter is learned', async () => {
+    const onStudySuggestion = vi.fn();
+    render(<ChatMessageList {...baseProps} onStudySuggestion={onStudySuggestion} messages={[{
+      ...lesson('ROADMAP'),
+      answer: 'Chương này học theo thứ tự:\n- Bài 1: Using Arrays\n- Bài 2: Linked Lists\nChương chưa hoàn thành.',
+    }]} />);
+
+    expect(await screen.findByText('Lộ trình học theo tài liệu')).toBeVisible();
+    expect(screen.queryByText(PARTIAL_ANSWER_NOTICE)).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Học ngay' })[0]);
+    expect(onStudySuggestion).toHaveBeenCalledWith(expect.objectContaining({
+      suggestionText: 'Bắt đầu bài 1: Using Arrays',
+    }));
+  });
+
   it('treats a reloaded lesson withheld by a failed check as an unfinished turn, whatever its text', () => {
-    render(<ChatMessageList {...baseProps} messages={[{
+    const { rerender } = render(<ChatMessageList {...baseProps} messages={[{
       ...lesson('VERIFICATION_UNAVAILABLE'),
       answer: 'Một thông báo mới chưa có trong danh sách mẫu.',
     }]} />);
 
     expect(screen.getByText('Mình chưa soạn xong lượt này.')).toBeVisible();
     expect(screen.queryByText(PARTIAL_ANSWER_NOTICE)).not.toBeInTheDocument();
+
+    rerender(<ChatMessageList {...baseProps} messages={[lesson('INCOMPLETE')]} />);
+    expect(screen.getByText('Mình chưa soạn xong lượt này.')).toBeVisible();
   });
 
   it('lets the status, not the wording, decide whether the material backs the answer', () => {

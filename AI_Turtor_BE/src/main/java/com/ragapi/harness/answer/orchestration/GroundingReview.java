@@ -12,6 +12,7 @@ import com.ragapi.harness.answer.grounding.verification.UnitVerdict;
 import com.ragapi.harness.answer.grounding.verification.VerificationRequest;
 import com.ragapi.harness.answer.grounding.verification.VerificationUnit;
 import com.ragapi.harness.model.RetrievedCourseChunk;
+import com.ragapi.harness.turn.TutorAction;
 import com.ragapi.harness.util.CheckerMaterialSelector;
 import com.ragapi.service.llm.PrivacySanitizer;
 import lombok.extern.slf4j.Slf4j;
@@ -21,7 +22,10 @@ import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.function.Predicate;
 
 /**
@@ -37,6 +41,8 @@ import java.util.function.Predicate;
  */
 @Slf4j
 final class GroundingReview {
+    /** Acronyms, identifiers and example values must be present in the evidence as written. */
+    private static final Pattern SOURCE_VALUE = Pattern.compile("[\"'“‘]([A-Z]{3,})[\"'”’]");
 
     enum Outcome {
         /** Deliver {@link Lesson#markdown()}: covered, with every unit the check did not accept removed. */
@@ -84,7 +90,7 @@ final class GroundingReview {
     record CheckedTurn(Lesson lesson, String probe, boolean probeDropped, List<String> rejectedTexts) {
     }
 
-    private enum Status { CHECKED, NOT_COVERED, FAILED }
+    private enum Status { CHECKED, NOT_COVERED, PEDAGOGY_INCOMPLETE, FAILED }
 
     /**
      * What the checks of one piece of content concluded. {@code rejected}: units not to deliver;
@@ -140,7 +146,8 @@ final class GroundingReview {
         SegmentedContent content = new ContentSegmenter().lesson(lesson);
         Verification verification = verify(content.units(), prepared, true, true,
                 "grounding-check", "Kiểm tra câu trả lời bám tài liệu");
-        return lessonOutcome(lesson, content, verification, teachable, true, content.units().size(), List.of());
+        return lessonOutcome(lesson, content, verification, prepared, teachable, true,
+                content.units().size(), List.of());
     }
 
     /**
@@ -167,7 +174,7 @@ final class GroundingReview {
                 "grounding-check", "Kiểm tra câu trả lời và câu hỏi kiểm tra bám tài liệu");
         boolean probeKept = probeUnit != null && verification.status() == Status.CHECKED
                 && !verification.rejected().contains(probeUnit.id());
-        Lesson checked = lessonOutcome(lesson, content, verification, teachable, assessCoverage, units.size(),
+        Lesson checked = lessonOutcome(lesson, content, verification, prepared, teachable, assessCoverage, units.size(),
                 probeKept ? List.of(probeUnit.id()) : List.of());
         boolean delivered = checked.outcome() == Outcome.DELIVER;
         if (probeUnit != null) {
@@ -189,13 +196,16 @@ final class GroundingReview {
      * lesson and delivered after it (a planned turn's probe), whose cited passages count as the lesson's.
      */
     private Lesson lessonOutcome(String lesson, SegmentedContent content, Verification verification,
-                                 Predicate<String> teachable, boolean lessonShaped, int units,
+                                 CourseAnswerPreparation prepared, Predicate<String> teachable, boolean lessonShaped, int units,
                                  List<String> extraDelivered) {
         if (verification.status() == Status.FAILED) {
             return recordOutcome(new Lesson(Outcome.CHECK_FAILED, lesson, 0), units, Set.of());
         }
         if (verification.status() == Status.NOT_COVERED) {
             return recordOutcome(new Lesson(Outcome.NOT_COVERED, lesson, 0), units, Set.of());
+        }
+        if (verification.status() == Status.PEDAGOGY_INCOMPLETE) {
+            return recordOutcome(new Lesson(Outcome.NO_TEACHABLE_BODY, lesson, 0), units, Set.of());
         }
         if (lessonShaped && supportedUnitsLookUnrelated(content, verification)) {
             log.warn("Grounding check accepted units whose technical terms the material never uses; not covered");
@@ -220,6 +230,20 @@ final class GroundingReview {
         log.warn("Grounding check removed {} of {} unit(s): {}", removed.size(), content.units().size(), removed);
         if (!teachable.test(kept)) {
             return recordOutcome(new Lesson(Outcome.NO_TEACHABLE_BODY, kept, removed.size()), units, removed);
+        }
+        if (lessonShaped && requiresPedagogy(prepared)) {
+            // The first pedagogy verdict describes the draft, not the text left after removals.
+            // Check the exact surviving lesson again; a missing foundation must not be published.
+            SegmentedContent finalContent = new ContentSegmenter().lesson(kept);
+            Verification finalCheck = verify(finalContent.units(), prepared, true, true,
+                    "grounding-check-final", "Final lesson completeness check");
+            if (finalCheck.status() != Status.CHECKED || !finalCheck.rejected().isEmpty()) {
+                return recordOutcome(new Lesson(finalCheck.status() == Status.FAILED
+                        ? Outcome.CHECK_FAILED : Outcome.NO_TEACHABLE_BODY, kept, removed.size()), units, removed);
+            }
+            cited = finalCheck.citedFor(finalContent.units().stream().map(VerificationUnit::id).toList());
+            return recordOutcome(new Lesson(Outcome.DELIVER, kept, removed.size(), cited,
+                    finalCheck.fingerprints(), finalCheck.falsePremise()), units, removed);
         }
         return recordOutcome(new Lesson(Outcome.DELIVER, kept, removed.size(), cited, verification.fingerprints(),
                 verification.falsePremise()), units, removed);
@@ -357,7 +381,8 @@ final class GroundingReview {
         }
         for (int index = 0; index < parts.size(); index++) {
             String key = index == 0 ? traceKey : traceKey + "-" + (index + 1);
-            VerificationRequest request = request(parts.get(index), prepared, assessCoverage && index == 0);
+            VerificationRequest request = request(parts.get(index), prepared, assessCoverage && index == 0,
+                    writtenFromPrompt ? generations : List.of());
             Set<String> unread = writtenFromPrompt && !generations.isEmpty()
                     ? GenerationEvidence.unread(request.evidence(), generations) : null;
             recordEvidence(key, request.evidence(), prepared, writtenFromPrompt, unread);
@@ -375,17 +400,28 @@ final class GroundingReview {
             if (request.assessCoverage() && verdict.coverage() == UnitVerdict.Coverage.NOT_COVERED) {
                 return Verification.of(Status.NOT_COVERED);
             }
+            if (request.assessPedagogy() && !verdict.pedagogicallyComplete()) {
+                log.warn("Grounded lesson lacks foundational teaching or coherent concept order");
+                return Verification.of(Status.PEDAGOGY_INCOMPLETE);
+            }
             if (request.assessCoverage() && verdict.coverage() == UnitVerdict.Coverage.COVERED_FALSE_PREMISE) {
                 falsePremise = true;
             }
             fingerprints.add(request.evidence().fingerprint());
             for (VerificationUnit unit : request.units()) {
-                if (!verdict.accepts(unit) || !maskedValuesInMaterial(unit, request.evidence())) {
+                if (!verdict.accepts(unit) || !maskedValuesInMaterial(unit, request.evidence())
+                        || !sourceValuesInMaterial(unit, request.evidence())) {
                     rejected.add(unit.id());
                     continue;
                 }
                 UnitVerdict.UnitResult result = verdict.results().get(unit.id());
                 if (result != null && result.support() == UnitVerdict.Support.SUPPORTED) {
+                    if (unread != null && unread.containsAll(result.evidenceIds())) {
+                        // The validator may read more material than the generator did.
+                        // A source the generator never saw cannot ground its claim.
+                        rejected.add(unit.id());
+                        continue;
+                    }
                     support.put(unit.id(), request.evidence().passages().stream()
                             .filter(passage -> result.evidenceIds().contains(passage.id()))
                             .toList());
@@ -403,7 +439,8 @@ final class GroundingReview {
      */
     private static boolean maskedValuesInMaterial(VerificationUnit unit, EvidenceSnapshot evidence) {
         for (String value : PrivacySanitizer.maskedValues(unit.text())) {
-            if (!evidence.contains(value)) {
+            if (evidence.passages().stream().noneMatch(passage -> passage.text()
+                    .toLowerCase(Locale.ROOT).contains(value.toLowerCase(Locale.ROOT)))) {
                 log.warn("Unit {} names a value the check saw only masked and the material does not contain",
                         unit.id());
                 return false;
@@ -412,10 +449,41 @@ final class GroundingReview {
         return true;
     }
 
+    private static boolean sourceValuesInMaterial(VerificationUnit unit, EvidenceSnapshot evidence) {
+        Matcher values = SOURCE_VALUE.matcher(unit.text());
+        while (values.find()) {
+            String value = values.group(1);
+            if (!evidence.contains(value)) {
+                log.warn("Unit {} introduced a named value absent from the source evidence", unit.id());
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static VerificationRequest request(List<VerificationUnit> part, CourseAnswerPreparation prepared,
-                                               boolean assessCoverage) {
-        EvidenceSnapshot evidence = EvidenceSnapshot.ofBlocks(checkerBlocks(prepared, VerificationRequest.render(part)));
-        return new VerificationRequest(prepared.question(), evidence, part, assessCoverage);
+                                               boolean assessCoverage, List<GenerationEvidence> generations) {
+        List<String> blocks = checkerBlocks(prepared, VerificationRequest.render(part));
+        if (prepared.chunks() != null && !prepared.chunks().isEmpty()
+                && !generations.isEmpty() && generations.stream().anyMatch(GenerationEvidence::hasMaterial)) {
+            // A verifier must not use a passage the writer never received to certify its text.
+            // Keep complete passages only, so citations also resolve against actual writer evidence.
+            blocks = blocks.stream().filter(block -> generations.stream()
+                    .anyMatch(generation -> generation.hasMaterial()
+                            && generation.read(new EvidenceSnapshot.Passage("writer", block))))
+                    .toList();
+        }
+        EvidenceSnapshot evidence = EvidenceSnapshot.ofBlocks(blocks);
+        boolean assessPedagogy = assessCoverage && requiresPedagogy(prepared);
+        return new VerificationRequest(prepared.question(), evidence, part, assessCoverage, assessPedagogy);
+    }
+
+    private static boolean requiresPedagogy(CourseAnswerPreparation prepared) {
+        if (prepared.request() == null) return false;
+        var plan = prepared.request().turnPlan();
+        return plan != null ? plan.action() == TutorAction.TEACH_LESSON
+                : "LESSON_TEACH".equalsIgnoreCase(prepared.request().teachingMode())
+                || "LESSON_DEEP_PATH".equalsIgnoreCase(prepared.request().teachingMode());
     }
 
     /**

@@ -96,6 +96,27 @@ class CourseRetrievalCandidateServiceTest {
     }
 
     @Test
+    void offTopicVectorHitDoesNotSuppressExactLexicalEvidence() throws Exception {
+        CourseKnowledgeSearchGateway gateway = mock(CourseKnowledgeSearchGateway.class);
+        CourseMaterialTextSearchService lexical = mock(CourseMaterialTextSearchService.class);
+        String question = "What is write-through allocation?";
+        RetrievedCourseChunk exact = new RetrievedCourseChunk(
+                "Write-through updates main memory on every cache write.", 0.7,
+                "material-1", "course-1", null, null, "COURSE");
+        when(gateway.searchTextbookWithScores(question, "course-1", null))
+                .thenReturn(List.of(new RetrievedCourseChunk(
+                        "Parallel applications use cluster middleware.", 0.9,
+                        "material-1", "course-1", null, null, "COURSE")));
+        when(lexical.searchTextbook(question, "course-1", null, 8)).thenReturn(List.of(exact));
+
+        var result = new CourseRetrievalCandidateService(gateway, lexical).retrievePrimary(
+                new CourseRetrievalQuery(question, question), "course-1", null, List.of());
+
+        assertThat(result.chunks()).extracting(RetrievedCourseChunk::content).contains(exact.content());
+        verify(lexical).searchTextbook(question, "course-1", null, 8);
+    }
+
+    @Test
     void storedChapterChunksSkipQueryEmbedding() {
         CourseKnowledgeSearchGateway gateway = mock(CourseKnowledgeSearchGateway.class);
         CourseChapterExcerptCache cache = new CourseChapterExcerptCache(
@@ -132,5 +153,25 @@ class CourseRetrievalCandidateServiceTest {
         assertThat(result.chunks().get(0).content()).contains("loop invariant");
         assertThat(result.queryEmbedding()).isNull();
         verify(gateway, never()).prepareQueryEmbedding(any());
+    }
+
+    @Test
+    void truncatedStoredChapterDoesNotSuppressElasticsearchRetrieval() throws Exception {
+        CourseKnowledgeSearchGateway gateway = mock(CourseKnowledgeSearchGateway.class);
+        CourseChapterExcerptCache cache = new CourseChapterExcerptCache(
+                mock(com.ragapi.harness.repository.CourseChapterOutlineRepository.class));
+        cache.replaceFromChunks("MATH", List.of(new RetrievedCourseChunk(
+                "A proof step. ".repeat(1100), 1.0, "math-book", "MATH", null, null,
+                null, "PDF", "math-book", "proofs", "Proof methods", null, null,
+                "chunk-1", 0, "CHUNK")));
+        CourseRetrievalCandidateService service = new CourseRetrievalCandidateService(
+                gateway, mock(CourseMaterialTextSearchService.class), Runnable::run, cache);
+
+        var result = service.retrievePrimary(
+                new CourseRetrievalQuery("Proof methods", "Proof methods"),
+                "MATH", null, List.of());
+
+        assertThat(result.chunks()).isEmpty();
+        verify(gateway).searchTextbookWithScores("Proof methods", "MATH", null);
     }
 }

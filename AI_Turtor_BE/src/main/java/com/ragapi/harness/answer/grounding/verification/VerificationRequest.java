@@ -10,7 +10,12 @@ import java.util.Set;
  * every check judges each of its units.
  */
 public record VerificationRequest(String question, EvidenceSnapshot evidence, List<VerificationUnit> units,
-                                  boolean assessCoverage) {
+                                  boolean assessCoverage, boolean assessPedagogy) {
+
+    public VerificationRequest(String question, EvidenceSnapshot evidence, List<VerificationUnit> units,
+                               boolean assessCoverage) {
+        this(question, evidence, units, assessCoverage, false);
+    }
 
     public VerificationRequest {
         units = List.copyOf(units);

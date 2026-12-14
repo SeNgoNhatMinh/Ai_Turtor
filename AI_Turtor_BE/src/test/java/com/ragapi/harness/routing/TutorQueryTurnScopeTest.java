@@ -29,10 +29,15 @@ class TutorQueryTurnScopeTest {
         com.ragapi.dto.CourseRagAnswer lesson = com.ragapi.dto.CourseRagAnswer.builder()
                 .answer("## 1. Giải thích khái niệm\nServlet là một lớp Java xử lý yêu cầu HTTP.")
                 .escalationRecommended(false).groundingType("COURSE_MATERIAL").build();
+        com.ragapi.dto.CourseRagAnswer roadmap = com.ragapi.dto.CourseRagAnswer.builder()
+                .answer("Lộ trình: Bài 1, Bài 2")
+                .answerStatus(com.ragapi.dto.AnswerStatus.ROADMAP)
+                .escalationRecommended(false).groundingType("COURSE_MATERIAL").build();
 
         assertThat(TutorQueryTurn.answerTeaches(escalation)).isFalse();
         assertThat(TutorQueryTurn.answerTeaches(busy)).isFalse();
         assertThat(TutorQueryTurn.answerTeaches(lesson)).isTrue();
+        assertThat(TutorQueryTurn.answerTeaches(roadmap)).isFalse();
         assertThat(TutorQueryTurn.answerTeaches(null)).isFalse();
     }
 

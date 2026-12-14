@@ -96,8 +96,8 @@ function AnswerImproveSuggestions({
             >
               <span>{text}</span>
               {isLearned ? (
-                <span className="answer-improve-suggestion__learned" aria-label={`${text} - Đã học`}>
-                  <CheckCircle2 size={14} aria-hidden="true" /> Đã học
+                <span className="answer-improve-suggestion__learned" aria-label={`${text} - Đã xem bài`}>
+                  <CheckCircle2 size={14} aria-hidden="true" /> Đã xem bài
                 </span>
               ) : !readOnly && (onStudy || onCreateQuiz) ? (
                 <div className="answer-improve-suggestion__actions">

@@ -21,7 +21,8 @@ public final class VerificationPrompt {
         return "<course_material>\n" + request.evidence().render() + "\n</course_material>\n"
                 + "<student_question>\n" + question(request.question()) + "\n</student_question>\n"
                 + "<tutor_content>\n" + request.renderUnits() + "\n</tutor_content>\n\n"
-                + GroundingPromptRules.verifierInstructions(request.assessCoverage(), request.unitIds());
+                + GroundingPromptRules.verifierInstructions(
+                        request.assessCoverage(), request.assessPedagogy(), request.unitIds());
     }
 
     private static String question(String question) {

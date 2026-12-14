@@ -140,6 +140,27 @@ Với khoảng 60 ca, **chỉ đọc khoảng tin cậy**. Không kết luận "
 
 ## Kiểm thử
 
+### Nhãn chất lượng học thuật bổ sung
+
+`review-sheet` nay thêm các cột tùy chọn `learning_objectives_total`,
+`learning_objectives_explained`, `missing_objectives`, `critical_contradiction`,
+`retrieval_scope_correct`, `citations_supported`, `assessment_correct`,
+`exercise_schema_valid`, `pedagogical_depth_adequate`, `evidence_refs` và
+`repair_recommendation`. Người chấm đối chiếu từng mục tiêu với nguồn gốc và
+câu trả lời; chỉ nhắc lại thuật ngữ không tính là đã giải thích. `score` báo
+`quality_gates` với tử số, mẫu số và số ca chưa đánh giá. File nhãn cũ vẫn đọc
+được; trường để trống không được tính là đạt.
+
+Audit metadata Elasticsearch chỉ đọc:
+
+```bash
+python3 -I scripts/eval/audit_hierarchy.py --index course_material_vectors_nemotron_3_5_embed_1b_2048
+```
+
+Audit chỉ lấy ID/tiêu đề/vị trí nguồn, không lấy nội dung hoặc embedding. Khóa
+tiêu đề trùng là ứng viên cần người duyệt, chưa phải lệnh di trú. Xem kế hoạch
+và giới hạn trong `../../../docs/AI_TUTOR_RELEASE_QA_2026-12-14_VI.md`.
+
 ```bash
 python3 -I -m unittest discover -s scripts/eval/tests -v                    # bộ công cụ, dữ liệu tổng hợp
 mvn -o -q test -Dtest=EvalSnapshotServiceTest                                # hai route eval

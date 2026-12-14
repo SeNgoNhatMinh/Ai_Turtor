@@ -203,6 +203,10 @@ public class CourseAnswerGenerationService {
                     Write ONLY the guided exercise for the lesson below, in Vietnamese.
                     It practices exactly what LESSON teaches, using only facts from LESSON and
                     COURSE MATERIAL CONTEXT. Do not ask the student to search the web or use outside sources.
+                    If the source gives a condition, exception or special case for the practiced
+                    operation, state the applicable precondition in the task or include that branch.
+                    A step valid only for a nonempty or initialized state must never be presented
+                    as an unconditional step. Check the expected blanks under every state the task allows.
                     Start with the heading "## Bài tập có hướng dẫn", write no other heading,
                     no answers, and no quiz.
 
@@ -219,8 +223,8 @@ public class CourseAnswerGenerationService {
                     """.formatted(
                     support.guidedPracticeInstruction(),
                     question == null ? "" : question.strip(),
-                    clip(lesson, 2_500),
-                    clip(courseContext, 3_000)));
+                    clip(lesson, 1_800),
+                    clip(courseContext, 6_000)));
             return com.ragapi.harness.util.GuidedPracticeGuard.hasUsablePractice(generated) ? generated.strip() : null;
         } catch (ChatGenerationGate.GenerationCancelledException cancelled) {
             throw cancelled;

@@ -23,6 +23,7 @@ import com.ragapi.harness.util.NumberedAnswerHeadings;
 import com.ragapi.harness.util.LessonExplanationCompleter;
 import com.ragapi.harness.util.StudentAnswerCompletenessGuard;
 import com.ragapi.harness.util.StudentChatIntentDetector;
+import com.ragapi.harness.util.SourceExampleAttribution;
 import com.ragapi.harness.util.StudentFacingMessages;
 import com.ragapi.harness.aiworker.AiWorkerOrchestrator;
 import com.ragapi.harness.aiworker.AiWorkerTraceService;
@@ -256,6 +257,17 @@ public class CourseAnswerGenerationStageService {
             boolean checkGrounding = groundingCheckEnabled && !workReview;
             List<GenerationEvidence> writers = generationEvidenceLog == null ? List.of()
                     : generationEvidenceLog.forTrace(traceService.currentTraceId());
+            boolean completeLessonRequested = "LESSON_TEACH".equalsIgnoreCase(request.teachingMode())
+                    || "LESSON_DEEP_PATH".equalsIgnoreCase(request.teachingMode());
+            if (completeLessonRequested && writers.stream().anyMatch(GenerationEvidence::shortened)
+                    && writers.stream().noneMatch(writer -> writer.hasMaterial() && !writer.shortened())) {
+                // Verification cannot make an answer complete when every writer saw only a
+                // prefix of its required source. Keep the document and learner state intact;
+                // the caller can offer a smaller source-backed learning unit instead.
+                log.warn("Withholding lesson because every answer writer received shortened course material");
+                return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY,
+                        prepared.sourceLabels(), AnswerStatus.INCOMPLETE);
+            }
             GroundingReview review = new GroundingReview(generationService, traceService, writers);
             GroundingReview.Lesson checkedLesson = null;
             workers.remainingWait();
@@ -272,8 +284,48 @@ public class CourseAnswerGenerationStageService {
                         return cannotTeachFromMaterial(request, prepared);
                     }
                     case NO_TEACHABLE_BODY -> {
-                        log.warn("Grounding check removed {} unit(s) and no lesson is left", lesson.removed());
-                        return cannotTeachFromMaterial(request, prepared);
+                        // The original draft may have been supported before a foundational unit
+                        // was removed. One bounded rewrite uses the same retrieved evidence; it
+                        // must pass a fresh check before anything is shown to the student.
+                        workers.remainingWait();
+                        String repaired = generationService.generateGroundedQualityFallbackAnswer(
+                                primaryPrompt + "\nFINAL LESSON REPAIR: The checked draft lost required "
+                                        + "foundational teaching. Rewrite the complete lesson from the "
+                                        + "provided material, define prerequisites before examples, and "
+                                        + "explain applicable conditions and exceptions. Do not copy "
+                                        + "unsupported claims from the draft.",
+                                prepared.question(), request.teachingMode(), prepared.context(),
+                                request.learnerMemoryContext(), false);
+                        if (hasText(repaired) && !StudentFacingMessages.isUnavailableMessage(repaired)
+                                && !StudentFacingMessages.isInsufficientMaterialAnswer(repaired)) {
+                            repaired = GroundedContentGuard.stripUnsupportedOptionalSections(repaired,
+                                    prepared.context());
+                            repaired = AnswerSourceSection.remove(
+                                    stripSection(stripSection(stripSection(repaired.trim(), "học chuyên sâu"),
+                                            "kiểm tra hiểu"), "quiz tự luyện"));
+                            if (hasTeachableBody(repaired)) {
+                                GroundingReview repairReview = new GroundingReview(generationService, traceService,
+                                        generationEvidenceLog == null ? List.of()
+                                                : generationEvidenceLog.forTrace(traceService.currentTraceId()));
+                                GroundingReview.Lesson repairedLesson = repairReview.reviewLesson(repaired,
+                                        prepared, this::hasTeachableBody);
+                                workers.remainingWait();
+                                if (repairedLesson.outcome() == GroundingReview.Outcome.DELIVER) {
+                                    answerBody = repairedLesson.falsePremise()
+                                            ? StudentFacingMessages.withPremiseCorrection(repairedLesson.markdown())
+                                            : repairedLesson.markdown();
+                                    checkedLesson = repairedLesson;
+                                } else if (repairedLesson.outcome() == GroundingReview.Outcome.CHECK_FAILED) {
+                                    return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY,
+                                            prepared.sourceLabels(), AnswerStatus.VERIFICATION_UNAVAILABLE);
+                                }
+                            }
+                        }
+                        if (checkedLesson == null) {
+                            log.warn("Grounding check withheld an incomplete lesson after one repair");
+                            return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY,
+                                    prepared.sourceLabels(), AnswerStatus.INCOMPLETE);
+                        }
                     }
                     case DELIVER -> {
                         answerBody = lesson.falsePremise()
@@ -287,6 +339,7 @@ public class CourseAnswerGenerationStageService {
             // the passages its check cited for what is delivered; an unchecked answer lists retrieval.
             List<RetrievedCourseChunk> lessonCited = checkedLesson == null ? null
                     : CitedChunks.of(passageTexts(checkedLesson.cited()), prepared.chunks());
+            answerBody = SourceExampleAttribution.labelGeneratedCode(answerBody, prepared.context());
             answerBody = AnswerSourceSection.replace(answerBody, lessonCited == null
                     ? prepared.sourceLabels()
                     : evidenceService.buildSourceLabels(lessonCited, prepared.materialsById()));
@@ -311,7 +364,15 @@ public class CourseAnswerGenerationStageService {
                     ? review.reviewSupplement(followUps.practice(), followUps.quiz(),
                             CourseAnswerWorkerPipeline.normalizeDeepStudyTitles(followUps.deepStudy()), prepared)
                     : GroundingReview.Supplement.EMPTY;
-            if (needsPractice) {
+            boolean practiceRequired = needsPractice && prepared.chunks() != null
+                    && !prepared.chunks().isEmpty()
+                    && !GuidedPracticeGuard.hasUsablePractice(checkedLesson == null ? null : checkedLesson.markdown());
+            if (practiceRequired && !GuidedPracticeGuard.hasUsablePractice(supplement.practice())) {
+                log.warn("Required guided practice was not verified; withholding the lesson");
+                return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY,
+                        prepared.sourceLabels(), AnswerStatus.INCOMPLETE);
+            }
+            if (needsPractice && GuidedPracticeGuard.hasUsablePractice(supplement.practice())) {
                 answerBody = GuidedPracticeGuard.ensure(answerBody,
                         CourseAnswerRequestPolicyService.reviewConcept(prepared.question()),
                         CourseAnswerWorkerPipeline.resolveSupportLevel(request), supplement.practice());

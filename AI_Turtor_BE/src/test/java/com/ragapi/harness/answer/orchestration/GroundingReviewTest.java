@@ -3,9 +3,12 @@ package com.ragapi.harness.answer.orchestration;
 import com.ragapi.harness.aiworker.AiWorkerTraceService;
 import com.ragapi.harness.answer.generation.CourseAnswerGenerationService;
 import com.ragapi.harness.answer.grounding.verification.GenerationEvidence;
+import com.ragapi.harness.answer.grounding.verification.VerdictStubs;
 import com.ragapi.harness.gateway.CourseAnswerModelGateway;
 import com.ragapi.harness.model.CourseAnswerRequest;
 import com.ragapi.harness.model.RetrievedCourseChunk;
+import com.ragapi.harness.turn.TurnPlan;
+import com.ragapi.harness.turn.TutorAction;
 import com.ragapi.harness.util.GroundingPromptRules;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -73,6 +76,157 @@ class GroundingReviewTest {
     private GroundingReview.Lesson reviewSchemaLessonWith(String reply) {
         when(model.generateGroundedUtility(anyString())).thenReturn(reply);
         return review.reviewLesson(SCHEMA_LESSON, prepared(), text -> true);
+    }
+
+    @Test
+    void removingAFundamentalDefinitionRequiresCheckingTheFinalLesson() {
+        String source = "A node contains an element and a next reference. The last next reference is null. "
+                + "A list also keeps a head reference.";
+        CourseAnswerRequest request = CourseAnswerRequest.builder()
+                .question("Teach linked lists").courseId("CSD201").teachingMode("LESSON_TEACH").build();
+        CourseAnswerPreparation prepared = new CourseAnswerPreparation(request, System.nanoTime(),
+                request.question(), "CSD201", request.question(), List.of(), source, Map.of(),
+                "COURSE_MATERIAL", List.of("CSD201"), 0.9, true, false, false, null);
+        java.util.concurrent.atomic.AtomicInteger checks = new java.util.concurrent.atomic.AtomicInteger();
+        when(model.generateGroundedUtility(anyString())).thenAnswer(invocation -> {
+            String prompt = invocation.getArgument(0);
+            String verdict = VerdictStubs.allSupportedJson(prompt);
+            if (checks.getAndIncrement() == 0) {
+                assertThat(verdict).contains("\"C2\":");
+                return verdict.replaceAll("\"C2\":\"S E[0-9]+\"", "\"C2\":\"U\"");
+            }
+            return verdict.replace("\"pedagogicallyComplete\":true", "\"pedagogicallyComplete\":false");
+        });
+        String draft = "A node contains an element.\n\nnext reference explains the link.\n\n"
+                + "The head identifies the first node.";
+        GroundingReview.Lesson result = review.reviewLesson(draft, prepared, text -> true);
+        assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.NO_TEACHABLE_BODY);
+        assertThat(result.markdown()).doesNotContain("next reference explains the link");
+        verify(model, times(2)).generateGroundedUtility(anyString());
+    }
+
+    @Test
+    void verifierCannotUsePassagesTheWriterDidNotReceive() {
+        String first = "The relation MovieStar records a name and address.";
+        String unseen = "The relation MovieExec records a certificate and net worth.";
+        List<RetrievedCourseChunk> chunks = List.of(
+                new RetrievedCourseChunk(first, 1.0, "book", "DBI202", null, null, "COURSE"),
+                new RetrievedCourseChunk(unseen, 1.0, "book", "DBI202", null, null, "COURSE"));
+        CourseAnswerRequest request = CourseAnswerRequest.builder()
+                .question("Explain MovieStar").courseId("DBI202").teachingMode("EXPLAIN_CONCEPT").build();
+        CourseAnswerPreparation prepared = new CourseAnswerPreparation(request, System.nanoTime(),
+                request.question(), "DBI202", request.question(), chunks, first + "\n" + unseen,
+                Map.of(), "COURSE_MATERIAL", List.of("DBI202"), 0.9, true, false, false, null);
+        GroundingReview writerBoundReview = new GroundingReview(new CourseAnswerGenerationService(model),
+                mock(AiWorkerTraceService.class), List.of(GenerationEvidence.of("writer", "test", "test",
+                        "COURSE MATERIAL CONTEXT:\n" + first + "\nSTUDENT QUESTION:\nExplain MovieStar")));
+        when(model.generateGroundedUtility(anyString())).thenAnswer(invocation ->
+                VerdictStubs.allSupportedJson(invocation.getArgument(0)));
+        writerBoundReview.reviewLesson("MovieStar records a name.", prepared, text -> true);
+        ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
+        verify(model).generateGroundedUtility(prompt.capture());
+        assertThat(prompt.getValue()).contains(first).doesNotContain(unseen);
+    }
+
+    @Test
+    void modelApprovalCannotIntroduceAnExampleValueAbsentFromTheSource() {
+        String source = "An airport list contains LAX and MSP. A linked list connects nodes with next references.";
+        CourseAnswerRequest request = CourseAnswerRequest.builder()
+                .question("Explain a linked list").courseId("CSD201").teachingMode("EXPLAIN_CONCEPT").build();
+        CourseAnswerPreparation prepared = new CourseAnswerPreparation(request, System.nanoTime(),
+                request.question(), "CSD201", request.question(), List.of(), source, Map.of(),
+                "COURSE_MATERIAL", List.of("CSD201"), 0.9, true, false, false, null);
+        when(model.generateGroundedUtility(anyString())).thenAnswer(invocation ->
+                VerdictStubs.allSupportedJson(invocation.getArgument(0)));
+        GroundingReview.Lesson result = review.reviewLesson(
+                "A linked list connects nodes with next references.\n\nAdd \"JFK\" after LAX.",
+                prepared, text -> true);
+        assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.DELIVER);
+        assertThat(result.markdown()).doesNotContain("JFK");
+    }
+
+    @Test
+    void sourceSupportedButDisconnectedLessonIsWithheld() {
+        TurnPlan plan = new TurnPlan("turn-1", TutorAction.TEACH_LESSON, "Servlet", "teach",
+                null, null, "STANDARD", null, null, null, TurnPlan.AwaitStudent.NONE,
+                false, false, false, false, 0, "rules", List.of());
+        CourseAnswerRequest request = CourseAnswerRequest.builder()
+                .question("Bắt đầu bài 1: Servlet").courseId("DBI202")
+                .teachingMode("LESSON_TEACH").turnPlan(plan).build();
+        CourseAnswerPreparation prepared = new CourseAnswerPreparation(request, System.nanoTime(),
+                request.question(), "DBI202", request.question(), List.of(), BOOK, Map.of(),
+                "COURSE_MATERIAL", List.of("DBI202"), 0.9, true, false, false, null);
+        when(model.generateGroundedUtility(anyString())).thenAnswer(invocation ->
+                VerdictStubs.allSupportedJson(invocation.getArgument(0))
+                        .replace("\"pedagogicallyComplete\":true", "\"pedagogicallyComplete\":false"));
+
+        GroundingReview.CheckedTurn result = review.reviewLessonWithProbe(
+                "A servlet overrides doGet. Tomcat listens on port 8080.", null,
+                prepared, text -> true, true);
+
+        assertThat(result.lesson().outcome()).isEqualTo(GroundingReview.Outcome.NO_TEACHABLE_BODY);
+        assertThat(result.lesson().cited()).isEmpty();
+    }
+
+    @Test
+    void observedChildExamplesCannotPassAsAParentDataStructuresLesson() {
+        String source = """
+                Chapter 3. Fundamental Data Structures.
+                3.1 Using Arrays. An array stores an indexed sequence of elements.
+                A game-score example maintains high scores in an array.
+                3.2 Singly Linked Lists. A linked list connects nodes by references.
+                """;
+        String shallowLesson = """
+                ## Fundamental Data Structures
+
+                A game-score array stores high scores.
+                A linked list connects nodes by references.
+                Try inserting a score into the array.
+                """;
+        TurnPlan plan = new TurnPlan("turn-dsa", TutorAction.TEACH_LESSON,
+                "Fundamental Data Structures", "teach", null, null, "STANDARD",
+                null, null, null, TurnPlan.AwaitStudent.NONE,
+                false, false, false, false, 0, "rules", List.of());
+        CourseAnswerRequest request = CourseAnswerRequest.builder()
+                .question("Tôi muốn học về Fundamental Data Structures")
+                .courseId("CSD201").teachingMode("LESSON_TEACH").turnPlan(plan).build();
+        CourseAnswerPreparation prepared = new CourseAnswerPreparation(request, System.nanoTime(),
+                request.question(), "CSD201", request.question(), List.of(), source, Map.of(),
+                "COURSE_MATERIAL", List.of("CSD201"), 0.9, true, false, false, null);
+        when(model.generateGroundedUtility(anyString())).thenAnswer(invocation ->
+                VerdictStubs.allSupportedJson(invocation.getArgument(0))
+                        .replace("\"pedagogicallyComplete\":true", "\"pedagogicallyComplete\":false"));
+
+        GroundingReview.CheckedTurn result = review.reviewLessonWithProbe(
+                shallowLesson, null, prepared, text -> true, true);
+
+        assertThat(result.lesson().outcome()).isEqualTo(GroundingReview.Outcome.NO_TEACHABLE_BODY);
+        assertThat(result.lesson().cited()).isEmpty();
+        ArgumentCaptor<String> verifierPrompt = ArgumentCaptor.forClass(String.class);
+        verify(model).generateGroundedUtility(verifierPrompt.capture());
+        assertThat(verifierPrompt.getValue())
+                .contains("game-score", "linked list", "pedagogicallyComplete");
+    }
+
+    @Test
+    void legacyGuidedLessonAlsoRequiresPedagogicalVerdict() {
+        CourseAnswerRequest request = CourseAnswerRequest.builder()
+                .question("Tôi muốn học về khóa ngoại").courseId("DBI202")
+                .teachingMode("LESSON_TEACH").build();
+        CourseAnswerPreparation prepared = new CourseAnswerPreparation(request, System.nanoTime(),
+                request.question(), "DBI202", request.question(), List.of(), BOOK, Map.of(),
+                "COURSE_MATERIAL", List.of("DBI202"), 0.9, true, false, false, null);
+        when(model.generateGroundedUtility(anyString())).thenAnswer(invocation ->
+                VerdictStubs.allSupportedJson(invocation.getArgument(0))
+                        .replace("\"pedagogicallyComplete\":true", "\"pedagogicallyComplete\":false"));
+
+        GroundingReview.Lesson result = review.reviewLesson(
+                "MovieStar has a name. MovieExec has a name.", prepared, text -> true);
+
+        assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.NO_TEACHABLE_BODY);
+        ArgumentCaptor<String> verifierPrompt = ArgumentCaptor.forClass(String.class);
+        verify(model).generateGroundedUtility(verifierPrompt.capture());
+        assertThat(verifierPrompt.getValue()).contains("pedagogicallyComplete");
     }
 
     private void assertRejectedAfterOneRetry(String reply) {
@@ -592,12 +746,11 @@ class GroundingReviewTest {
     }
 
     /**
-     * Decision (1) of WP B: the check still reads the whole retrieved material, so a correct
-     * sentence is kept even when the writer's prompt was shortened; the trace says which passages
-     * the writer never read and which units only those passages support.
+     * The checker can read more than the writer after prompt truncation. A claim supported
+     * exclusively by unseen passages must be removed even if the check calls it supported.
      */
     @Test
-    void theTraceNamesPassagesTheWriterNeverReadWithoutChangingTheLesson() {
+    void aClaimSupportedOnlyByUnreadPassagesIsNotDelivered() {
         AiWorkerTraceService traces = mock(AiWorkerTraceService.class);
         GenerationEvidence shortened = GenerationEvidence.of("worker-1-answer", "groq-worker1", "openai/gpt-oss-120b",
                 GroundingPromptRules.HEADER + "\nrules\n\nCOURSE MATERIAL CONTEXT:\n" + SERVLET_LINE
@@ -611,7 +764,7 @@ class GroundingReviewTest {
                 preparedWith(SERVLET_LINE + "\n" + TOMCAT_LINE), text -> true);
 
         assertThat(result.outcome()).isEqualTo(GroundingReview.Outcome.DELIVER);
-        assertThat(result.markdown()).isEqualTo(TWO_PASSAGE_LESSON);
+        assertThat(result.markdown()).contains("HttpServlet").doesNotContain("8080");
         ArgumentCaptor<String> label = ArgumentCaptor.forClass(String.class);
         verify(traces).recordOutput(any(), eq("grounding-check-material"), label.capture(),
                 eq("VERIFY_GROUNDING"), anyString(), any());

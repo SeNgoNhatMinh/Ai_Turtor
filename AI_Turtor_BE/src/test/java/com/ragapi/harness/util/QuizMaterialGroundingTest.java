@@ -86,6 +86,8 @@ class QuizMaterialGroundingTest {
                 JDBC_BODY
         ));
         assertFalse(QuizMaterialGrounding.quoteMatches("JDBC connects applications", JDBC_BODY));
+        assertFalse(QuizMaterialGrounding.quoteMatches(
+                "JDBC is a standard API for connecting users to a fake service", JDBC_BODY));
     }
 
     @Test

@@ -82,6 +82,9 @@ public final class VerdictStubs {
         if (prompt.contains(GroundingPromptRules.COVERAGE_INSTRUCTION)) {
             json.append("\"covered\":true,");
         }
+        if (prompt.contains(GroundingPromptRules.PEDAGOGY_INSTRUCTION)) {
+            json.append("\"pedagogicallyComplete\":true,");
+        }
         json.append("\"units\":{");
         List<String> unitIds = List.of(ids.group(1).split(",\\s*"));
         for (int index = 0; index < unitIds.size(); index++) {

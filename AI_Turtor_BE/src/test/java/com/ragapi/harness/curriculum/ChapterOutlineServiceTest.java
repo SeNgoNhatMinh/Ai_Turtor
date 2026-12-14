@@ -92,6 +92,95 @@ class ChapterOutlineServiceTest {
     }
 
     @Test
+    void expandedSectionUsesIndexedSectionTextAfterCourseCacheLoads() {
+        String course = "MATH";
+        String key = "substitution-method";
+        CourseChapterOutline outline = CourseChapterOutline.builder()
+                .courseId(course).chapterKey(key).title("Substitution method")
+                .detectedFrom("PDF_BOOKMARK").sourceMaterialIds(List.of("math-book"))
+                .approxChars(5000L).build();
+        excerptCache.replaceFromChunks(course, List.of(
+                new com.ragapi.harness.model.RetrievedCourseChunk(
+                        "Transform the integral using a new variable.", 1.0, "math-book", course,
+                        null, null, null, "PDF", "math-book", "integration", "Integration",
+                        "substitution", "Substitution method", "chunk-1", 0, "CHUNK")));
+        when(outlineRepository.findByCourseIdAndChapterKey(course, key)).thenReturn(Optional.of(outline));
+        when(materialRepository.countByCourseIdAndIndexingStatus(course, "INDEXED")).thenReturn(1L);
+
+        ChapterPreviewView preview = service.previewChapter(course, key, true);
+
+        assertTrue(preview.isHasMaterialContent());
+        assertTrue(preview.getExcerpt().contains("Transform the integral"));
+        assertEquals("math-book", preview.getPrimarySourceMaterialId());
+        assertEquals("integration", preview.getIndexedChapterId());
+        assertEquals("substitution", preview.getIndexedSectionId());
+    }
+
+    @Test
+    void cachedExcerptKeepsItsOwnDocumentIdentityForCitation() {
+        excerptCache.replaceFromChunks("SCI", List.of(
+                new com.ragapi.harness.model.RetrievedCourseChunk(
+                        "Evidence from book A.", 1.0, "book-a", "SCI", null, null, null,
+                        "PDF", "book-a", "chapter-a", "Shared chapter", "section-a",
+                        "Shared topic", "chunk-a", 0, "CHUNK")));
+        CourseChapterOutline outline = CourseChapterOutline.builder()
+                .courseId("SCI").chapterKey("shared-topic").title("Shared topic")
+                .detectedFrom("PDF_BOOKMARK")
+                .sourceMaterialIds(List.of("book-b", "book-a"))
+                .build();
+        when(outlineRepository.findByCourseIdAndChapterKey("SCI", "shared-topic"))
+                .thenReturn(Optional.of(outline));
+
+        ChapterPreviewView preview = service.previewChapter("SCI", "shared-topic", true);
+
+        assertEquals("book-a", preview.getPrimarySourceMaterialId());
+        assertEquals("Evidence from book A.", preview.getExcerpt());
+    }
+
+    @Test
+    void ambiguousLegacyTitleDoesNotFallBackToAStoredMixedExcerpt() {
+        excerptCache.replaceFromChunks("SCI", List.of(
+                new com.ragapi.harness.model.RetrievedCourseChunk(
+                        "First source.", 1.0, "book-a", "SCI", null, null, null,
+                        "PDF", "book-a", "chapter-a", "Matter", "section-a",
+                        "Introduction", "chunk-a", 0, "CHUNK"),
+                new com.ragapi.harness.model.RetrievedCourseChunk(
+                        "Second source.", 1.0, "book-b", "SCI", null, null, null,
+                        "PDF", "book-b", "chapter-b", "Cells", "section-b",
+                        "Introduction", "chunk-b", 0, "CHUNK")));
+        CourseChapterOutline outline = CourseChapterOutline.builder()
+                .courseId("SCI").chapterKey("introduction").title("Introduction")
+                .sourceMaterialIds(List.of("book-a", "book-b"))
+                .mentorExcerpt("First source. Second source.").build();
+        when(outlineRepository.findByCourseIdAndChapterKey("SCI", "introduction"))
+                .thenReturn(Optional.of(outline));
+
+        ChapterPreviewView preview = service.previewChapter("SCI", "introduction", true);
+
+        assertFalse(preview.isHasMaterialContent());
+        assertEquals("", preview.getExcerpt());
+        verify(materialRepository, never()).findById(anyString());
+    }
+
+    @Test
+    void sectionMissingFromOldIndexFallsBackToStoredOutlineExcerpt() {
+        excerptCache.replaceFromChunks("LANG", List.of());
+        CourseChapterOutline outline = CourseChapterOutline.builder()
+                .courseId("LANG").chapterKey("past-perfect").title("Past perfect")
+                .detectedFrom("PDF_BOOKMARK").sourceMaterialIds(List.of("grammar-book"))
+                .mentorExcerpt("An earlier past event uses the past perfect.")
+                .build();
+        when(outlineRepository.findByCourseIdAndChapterKey("LANG", "past-perfect"))
+                .thenReturn(Optional.of(outline));
+        when(materialRepository.countByCourseIdAndIndexingStatus("LANG", "INDEXED")).thenReturn(1L);
+
+        ChapterPreviewView preview = service.previewChapter("LANG", "past-perfect", true);
+
+        assertTrue(preview.isHasMaterialContent());
+        assertTrue(preview.getExcerpt().contains("earlier past event"));
+    }
+
+    @Test
     void storedMentorExcerptDoesNotReadTheBookAgain() {
         CourseChapterOutline outline = CourseChapterOutline.builder()
                 .courseId("OSG203")

@@ -82,7 +82,28 @@ def score(results, case_labels, output_labels):
             "busy_or_error": sum(1 for r in partial if r["outcome"] in (BUSY, ERROR)),
         },
         "provider_or_verifier_failures": sum(1 for r in scored if r["outcome"] in (BUSY, ERROR)),
+        "quality_gates": quality_gates(answered, output_labels),
     }
+
+
+def quality_gates(answered, output_labels):
+    """Human-reviewed dimensions; missing labels remain unknown, never a passing score."""
+    fields = ("critical_contradiction", "retrieval_scope_correct", "citations_supported",
+              "assessment_correct", "exercise_schema_valid", "pedagogical_depth_adequate")
+    rows = [output_labels.get((r["case_id"], r.get("output_sha256")), {}) for r in answered]
+    report = {}
+    for field in fields:
+        assessed = [row[field] for row in rows if row.get(field) is not None]
+        report[field] = {**_rate(sum(value is True for value in assessed), len(assessed)),
+                         "unassessed": len(rows) - len(assessed)}
+    objectives = [row for row in rows if isinstance(row.get("learning_objectives_total"), int)
+                  and row["learning_objectives_total"] > 0]
+    required = sum(row["learning_objectives_total"] for row in objectives)
+    explained = sum(row["learning_objectives_explained"] for row in objectives)
+    report["learning_objective_coverage"] = {**_rate(explained, required),
+                                              "cases_assessed": len(objectives),
+                                              "cases_unassessed": len(rows) - len(objectives)}
+    return report
 
 
 def compare(baseline, candidate, case_labels, output_labels):

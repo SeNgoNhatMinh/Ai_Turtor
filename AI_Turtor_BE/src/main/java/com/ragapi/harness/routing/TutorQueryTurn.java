@@ -759,6 +759,7 @@ class TutorQueryTurn {
         return answer != null
                 && !Boolean.TRUE.equals(answer.getEscalationRecommended())
                 && answer.getAnswerStatus() != com.ragapi.dto.AnswerStatus.INSUFFICIENT_MATERIAL
+                && answer.getAnswerStatus() != com.ragapi.dto.AnswerStatus.ROADMAP
                 && !StudentFacingMessages.isUnavailableMessage(answer.getAnswer());
     }
 

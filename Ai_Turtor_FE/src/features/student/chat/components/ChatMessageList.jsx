@@ -288,12 +288,26 @@ function StudentLiveAnswer({
           activeSuggestionKey={activeLessonKey}
           learnedSuggestionKeys={learnedSuggestionKeys}
           heading="Gợi ý học tập"
-          hint="Chọn một bài trong tài liệu để bắt đầu học. Bài đã học được đánh dấu."
+          hint="Chọn một bài trong tài liệu để bắt đầu học. Bài đã xem được đánh dấu; mức độ hiểu được kiểm tra riêng."
           pageSize={5}
           showMoreLabel="Hiển thị thêm"
           collapseLabel="Ẩn bớt"
           enableSearch
           searchPlaceholder="Tìm bài học…"
+        />
+      )}
+      {done && showStudySuggestions && !message.canceled && !isWelcomeTurn
+        && message.answerStatus === 'ROADMAP' && pathSuggestions.length > 0 && (
+        <AnswerImproveSuggestions
+          suggestions={pathSuggestions}
+          onStudy={onStudySuggestion}
+          sourceMode={message.mode}
+          actionsLocked={lessonActionsLocked}
+          activeSuggestionKey={activeLessonKey}
+          learnedSuggestionKeys={learnedSuggestionKeys}
+          heading="Lộ trình học theo tài liệu"
+          hint="Bắt đầu từ bài đầu tiên. Chỉ xem lộ trình chưa tính là đã xem bài hay nắm vững kiến thức."
+          pageSize={8}
         />
       )}
       {done && showStudySuggestions && !message.canceled && offerLessonContinuations && !isWelcomeTurn

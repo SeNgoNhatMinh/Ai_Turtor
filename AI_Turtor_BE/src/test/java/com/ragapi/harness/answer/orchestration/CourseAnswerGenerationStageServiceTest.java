@@ -7,6 +7,8 @@ import com.ragapi.harness.review.CanonicalTutorAnswerCacheService;
 import com.ragapi.harness.answer.generation.CourseAnswerGenerationService;
 import com.ragapi.harness.answer.generation.CourseAnswerPromptSections;
 import com.ragapi.harness.answer.grounding.CourseAnswerEvidenceService;
+import com.ragapi.harness.answer.grounding.GenerationEvidenceLog;
+import com.ragapi.harness.answer.grounding.verification.GenerationEvidence;
 import com.ragapi.harness.answer.grounding.verification.VerdictStubs;
 import com.ragapi.harness.answer.grounding.verification.VerificationRequest;
 import com.ragapi.harness.aiworker.AiWorkerTraceService;
@@ -264,8 +266,8 @@ class CourseAnswerGenerationStageServiceTest {
         CourseRagAnswer result = service.generate(prepared);
 
         assertTrue(result.getAnswer().startsWith(
-                "## 1. Explanation\nExpression Language reads scoped values without embedding Java code.\n"));
-        assertTrue(result.getAnswer().contains("Bài tập có hướng dẫn"));
+                "## 1. Explanation\nExpression Language reads scoped values without embedding Java code."), result.getAnswer());
+        assertTrue(!result.getAnswer().contains("Bài tập có hướng dẫn"));
         verify(generationService, never()).generateGroundedQualityFallbackAnswer(
                 anyString(), anyString(), anyString(), anyString(), anyString(), anyBoolean());
     }
@@ -947,6 +949,26 @@ class CourseAnswerGenerationStageServiceTest {
         org.mockito.Mockito.verifyNoInteractions(h.cache());
     }
 
+    @Test
+    void aLessonIsWithheldWhenEveryWriterSawOnlyTruncatedSource() {
+        Harness h = harness();
+        CourseAnswerPreparation prepared = servletQuestion("LESSON_TEACH", SERVLET_BOOK);
+        GenerationEvidenceLog evidenceLog = mock(GenerationEvidenceLog.class);
+        when(evidenceLog.forTrace(null)).thenReturn(List.of(new GenerationEvidence(
+                "worker-1", "test", "test", SERVLET_BOOK.substring(0, 40), true, "shortened")));
+        h.service().setGenerationEvidenceLog(evidenceLog);
+        when(h.generation().generateWorker1GroundedAnswer(anyString(), anyString(), anyString(),
+                anyString(), org.mockito.ArgumentMatchers.any(), anyBoolean())).thenReturn(SERVLET_LESSON);
+        CourseRagAnswer busy = CourseRagAnswer.builder().answer(StudentFacingMessages.GENERATION_BUSY).build();
+        when(h.results().softUnavailable(StudentFacingMessages.GENERATION_BUSY,
+                List.of("PRJ301 material"), AnswerStatus.INCOMPLETE)).thenReturn(busy);
+
+        assertSame(busy, h.service().generate(prepared));
+        verify(h.generation(), never()).verifyUnits(org.mockito.ArgumentMatchers.any());
+        verify(h.generation(), never()).generateWorkerUtilityAnswer(anyString());
+        org.mockito.Mockito.verifyNoInteractions(h.cache());
+    }
+
     /** H13: the flagged sentences are never put back, not even in a pinned lesson. */
     @Test
     void aPinnedLessonWithNothingLeftAfterRemovalIsNotDeliveredWithItsFlaggedSentences() {
@@ -960,7 +982,7 @@ class CourseAnswerGenerationStageServiceTest {
                         "Servlet kế thừa GenericServlet; HttpServlet xử lý yêu cầu",
                         "Container gọi init một lần, gọi service cho"));
         when(h.results().softUnavailable(StudentFacingMessages.GENERATION_BUSY, List.of("PRJ301 material"),
-                AnswerStatus.INSUFFICIENT_MATERIAL)).thenReturn(busy);
+                AnswerStatus.INCOMPLETE)).thenReturn(busy);
 
         assertSame(busy, h.service().generate(prepared));
         verify(h.generation(), never()).generateWorkerUtilityAnswer(anyString());
@@ -1066,13 +1088,13 @@ class CourseAnswerGenerationStageServiceTest {
 
         verify(h.generation(), times(1)).generateWorkerUtilityAnswer(contains("Worker 2"));
         assertTrue(result.getAnswer().contains("GenericServlet"));
-        assertTrue(result.getAnswer().contains("Bài tập có hướng dẫn"));
+        assertTrue(!result.getAnswer().contains("Bài tập có hướng dẫn"));
         assertTrue(!result.getAnswer().contains("Kiểm tra hiểu"));
         assertTrue(!result.getAnswer().contains("1997"));
     }
 
     @Test
-    void aSeparatelyWrittenExerciseThatFailsTheCheckFallsBackToTheTemplate() {
+    void aSeparatelyWrittenExerciseThatFailsTheCheckIsNotReplacedWithAGenericTemplate() {
         Harness h = harness();
         when(h.generation().generateWorker1GroundedAnswer(anyString(), anyString(), anyString(), anyString(),
                 org.mockito.ArgumentMatchers.any(), anyBoolean())).thenReturn(SERVLET_LESSON);
@@ -1085,7 +1107,7 @@ class CourseAnswerGenerationStageServiceTest {
 
         verify(h.generation()).writeGuidedPractice(contains("Servlet kế thừa GenericServlet"),
                 eq("servlet là gì"), contains("HttpServlet"), org.mockito.ArgumentMatchers.any());
-        assertTrue(result.getAnswer().contains("Bài tập có hướng dẫn"));
+        assertTrue(!result.getAnswer().contains("Bài tập có hướng dẫn"));
         assertTrue(!result.getAnswer().contains("WebFlux"));
     }
 

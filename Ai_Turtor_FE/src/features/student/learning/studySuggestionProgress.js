@@ -44,6 +44,7 @@ export function getStudySuggestionStorageKey(studentId, courseId) {
 export function isSuccessfulStudySuggestionAnswer(message) {
   const mode = String(message?.mode || '').toUpperCase();
   const outcome = String(message?.outcome || '').toUpperCase();
+  const answerStatus = String(message?.answerStatus || '').toUpperCase();
   return Boolean(
     message?.studySuggestionKey
     && String(message?.answer || '').trim()
@@ -52,6 +53,10 @@ export function isSuccessfulStudySuggestionAnswer(message) {
     && !message?.aiServiceError
     && !message?.escalated
     && !message?.questionEscalationId
+    // A source outline or an answer with removed material is an in-progress
+    // learning turn, not evidence that the whole selected topic was learned.
+    && answerStatus !== 'PARTIAL'
+    && answerStatus !== 'ROADMAP'
     && mode !== 'ESCALATE'
     && outcome !== 'NEEDS_MENTOR',
   );

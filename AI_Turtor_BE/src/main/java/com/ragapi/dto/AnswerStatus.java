@@ -10,6 +10,10 @@ public enum AnswerStatus {
     VERIFIED,
     /** Passed the check after parts the material does not support were removed. */
     PARTIAL,
+    /** A generated lesson lost required teaching content during validation and was withheld. */
+    INCOMPLETE,
+    /** Source-grounded chapter plan; its learning units have not yet been taught. */
+    ROADMAP,
     /** The course material does not teach what was asked; nothing was taught. */
     INSUFFICIENT_MATERIAL,
     /** A lesson was written, but the grounding check could not be completed, so it was withheld. */

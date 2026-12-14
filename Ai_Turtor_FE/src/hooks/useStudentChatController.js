@@ -11,6 +11,7 @@ import {
   isN8nTimeoutError,
   recoverCanonicalAnswer,
   recoverInFlightAnswer,
+  recoverNewConversationAnswer,
 } from '../features/student/chat/chatAnswerRecovery';
 import { useDailyQuestionQuota } from '../features/student/chat/useDailyQuestionQuota';
 import { useTutorSessionController } from '../features/student/chat/useTutorSessionController';
@@ -18,6 +19,7 @@ import { isSuccessfulStudySuggestionAnswer } from '../features/student/learning/
 import { rememberActiveChatConversation } from '../features/student/chat/activeChatGeneration';
 import { useChatRequestLifecycle } from '../features/student/chat/useChatRequestLifecycle';
 import { useUnderstandingCheckAnswer } from '../features/student/chat/useUnderstandingCheckAnswer';
+import { reconcileChatTurn } from '../features/student/chat/reconcileChatTurn';
 import {
   CHAT_TURN_FAILED_MESSAGE,
   buildAnsweredTurn,
@@ -178,6 +180,8 @@ export function useStudentChatController({
     }
     const previousSessionId = activeSessionId;
     const previousSessionTitle = activeSessionTitle;
+    const knownSessionIds = (Array.isArray(sessions) ? sessions : [])
+      .map((session) => session?.id || session?.conversationId).filter(Boolean);
     const request = startRequest({
       userId,
       conversationId: previousSessionId,
@@ -201,16 +205,7 @@ export function useStudentChatController({
     let adoptedSessionId = '';
     const applyToTargetTurn = (transform) => {
       const apply = (list) => {
-        const items = Array.isArray(list) ? [...list] : [];
-        const index = items.findIndex((item) => (
-          item?.requestId === requestId || item?.clientMessageId === `local-${requestId}`
-        ));
-        // The pending turn can vanish if the origin conversation refetches
-        // from the server mid-flight; append the finished turn instead of
-        // overwriting whatever exchange happens to be last.
-        if (index < 0) return [...items, transform({})];
-        items[index] = transform(items[index] || {});
-        return items;
+        return reconcileChatTurn(list, requestId, transform);
       };
       const targetSessionId = previousSessionId || adoptedSessionId;
       if (targetSessionId) {
@@ -241,7 +236,10 @@ export function useStudentChatController({
         }, ownLlm.apiKey, { signal });
         if (request.consumeCanceled()) return;
         applyToTargetTurn((current) => buildOwnLlmTurn(current, text, schoolAnswer));
-        if (requestContext.studySuggestionKey && schoolAnswer?.grounded && String(schoolAnswer?.answer || '').trim()) {
+        if (requestContext.studySuggestionKey && schoolAnswer?.grounded
+          && String(schoolAnswer?.answerStatus || '').toUpperCase() !== 'PARTIAL'
+          && String(schoolAnswer?.answerStatus || '').toUpperCase() !== 'ROADMAP'
+          && String(schoolAnswer?.answer || '').trim()) {
           reportStudySuggestionAnswered(requestContext, text);
         }
         setAvatarEmotion(schoolAnswer?.grounded ? 'success' : 'idle');
@@ -265,7 +263,32 @@ export function useStudentChatController({
         ...buildRequestContextPayload(text, requestContext),
       }, { signal, conversationId: previousSessionId, userId, text });
 
-      const responseConversationId = data.conversationId || previousSessionId;
+      let responseConversationId = data.conversationId || previousSessionId;
+      if (!String(data.answer || '').trim()) {
+        const canonicalExchange = responseConversationId
+          ? await recoverCanonicalAnswer({
+            conversationId: responseConversationId,
+            userId,
+            question: text,
+            signal,
+          })
+          : await recoverNewConversationAnswer({
+            userId,
+            question: text,
+            signal,
+            loadSessions: loadChatSessions,
+            knownSessionIds,
+          });
+        if (canonicalExchange) {
+          responseConversationId = canonicalExchange.conversationId || responseConversationId;
+          data = {
+            ...data,
+            ...canonicalExchange,
+            answer: canonicalExchange.answer,
+            conversationId: responseConversationId,
+          };
+        }
+      }
       await syncQuotaAfterAnswer(data);
       // The reply is completed in the conversation where the question was
       // asked, whatever id the backend reports back. Only a question sent
@@ -276,22 +299,6 @@ export function useStudentChatController({
         courseId,
       );
 
-      if (!String(data.answer || '').trim() && responseConversationId) {
-        const canonicalExchange = await recoverCanonicalAnswer({
-          conversationId: responseConversationId,
-          userId,
-          question: text,
-          signal,
-        });
-        if (canonicalExchange) {
-          data = {
-            ...data,
-            ...canonicalExchange,
-            answer: canonicalExchange.answer,
-            conversationId: responseConversationId,
-          };
-        }
-      }
       if (!String(data.answer || '').trim()) {
         throw createMissingChatAnswerError();
       }

@@ -14,12 +14,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import build_candidates  # noqa: E402
+import audit_hierarchy  # noqa: E402
 import run_eval  # noqa: E402
 from evalkit import jsonl  # noqa: E402
 from evalkit.anonymize import Redactor  # noqa: E402
 from evalkit.backend import HostNotAllowed, check_host  # noqa: E402
 from evalkit.budget import BudgetError, RunBudget, estimate, load_budget, require_approval  # noqa: E402
-from evalkit.labels import CASE_COLUMNS, OUTPUT_COLUMNS, LabelError, load_case_labels, write_csv  # noqa: E402
+from evalkit.labels import CASE_COLUMNS, OUTPUT_COLUMNS, QUALITY_COLUMNS, LabelError, load_case_labels, load_output_labels, write_csv  # noqa: E402
 from evalkit.metrics import compare, retrieval_recall, score  # noqa: E402
 from evalkit.outcomes import ANSWERED, BUSY, ERROR, REFUSED, classify  # noqa: E402
 
@@ -100,6 +101,57 @@ class LabelAndMetricTest(unittest.TestCase):
     def write_case_labels(self, path, rows):
         write_csv(path, CASE_COLUMNS, rows)
         return path
+
+    def test_hierarchy_audit_separates_repeated_titles_by_source_identity(self):
+        report = audit_hierarchy.audit_sources([
+            {"courseId": "SCI", "materialId": "book-a", "chapterId": "ch-1",
+             "chapterTitle": "Matter", "sectionId": "sec-1", "sectionTitle": "Introduction"},
+            {"courseId": "SCI", "materialId": "book-a", "chapterId": "ch-1",
+             "chapterTitle": "Matter", "sectionId": "sec-1", "sectionTitle": "Introduction"},
+            {"courseId": "SCI", "materialId": "book-b", "chapterId": "ch-2",
+             "chapterTitle": "Cells", "sectionTitle": "Introduction"},
+        ])
+        self.assertEqual(3, report["counts"]["chunks"])
+        self.assertEqual(1, report["counts"]["section_title_without_id"])
+        self.assertEqual(1, report["ambiguous_heading_keys"])
+        self.assertEqual(2, report["collision_examples"][0]["source_identities"])
+
+    def test_quality_gates_use_only_independently_labelled_outputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "quality.csv"
+            write_csv(path, OUTPUT_COLUMNS + QUALITY_COLUMNS, [
+                {"case_id": "a", "output_sha256": "one", "has_unsupported_claim": "no",
+                 "labeler": "reviewer-1", "learning_objectives_total": "3",
+                 "learning_objectives_explained": "2", "missing_objectives": "objective 3",
+                 "critical_contradiction": "no", "assessment_correct": "no",
+                 "citations_supported": "yes", "evidence_refs": "E1", "repair_recommendation": "repair quiz"},
+                {"case_id": "b", "output_sha256": "two", "has_unsupported_claim": "no",
+                 "labeler": "reviewer-2"},
+            ])
+            labels = load_output_labels(path)
+            report = score([{"case_id": "a", "outcome": ANSWERED, "output_sha256": "one"},
+                            {"case_id": "b", "outcome": ANSWERED, "output_sha256": "two"}],
+                           {"a": {"expected_behavior": "ANSWER"},
+                            "b": {"expected_behavior": "ANSWER"}}, labels)
+            gates = report["quality_gates"]
+            self.assertEqual((2, 3), (gates["learning_objective_coverage"]["numerator"],
+                                      gates["learning_objective_coverage"]["denominator"]))
+            self.assertEqual(1, gates["learning_objective_coverage"]["cases_unassessed"])
+            self.assertEqual((0, 1), (gates["assessment_correct"]["numerator"],
+                                      gates["assessment_correct"]["denominator"]))
+            self.assertEqual(1, gates["assessment_correct"]["unassessed"])
+            self.assertEqual("E1", labels[("a", "one")]["evidence_refs"])
+
+    def test_quality_counts_reject_impossible_coverage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "quality.csv"
+            write_csv(path, OUTPUT_COLUMNS + QUALITY_COLUMNS, [
+                {"case_id": "a", "output_sha256": "one", "has_unsupported_claim": "no",
+                 "labeler": "reviewer-1", "learning_objectives_total": "2",
+                 "learning_objectives_explained": "3"},
+            ])
+            with self.assertRaises(LabelError):
+                load_output_labels(path)
 
     def test_holdout_rows_are_refused_outside_the_final_gate(self):
         with tempfile.TemporaryDirectory() as tmp:

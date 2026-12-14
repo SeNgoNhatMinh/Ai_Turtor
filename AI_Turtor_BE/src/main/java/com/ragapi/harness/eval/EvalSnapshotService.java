@@ -2,6 +2,7 @@ package com.ragapi.harness.eval;
 
 import com.ragapi.dto.CourseRagAnswer;
 import com.ragapi.dto.RagSourceEvidence;
+import com.ragapi.entity.CourseMaterial;
 import com.ragapi.harness.aiworker.AiWorkerTraceService;
 import com.ragapi.harness.answer.orchestration.CourseAnswerGenerationStageService;
 import com.ragapi.harness.answer.orchestration.CourseAnswerPreparation;
@@ -9,6 +10,7 @@ import com.ragapi.harness.answer.orchestration.CourseAnswerPreparationService;
 import com.ragapi.harness.answer.orchestration.CourseAnswerResultService;
 import com.ragapi.harness.model.CourseAnswerRequest;
 import com.ragapi.harness.model.RetrievedCourseChunk;
+import com.ragapi.service.course.gateway.CourseMaterialStoreGateway;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.MDC;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -41,6 +43,7 @@ public class EvalSnapshotService {
     private final CourseAnswerResultService resultService;
     private final CourseAnswerGenerationStageService generationStageService;
     private final AiWorkerTraceService traceService;
+    private final CourseMaterialStoreGateway materialStore;
 
     public record EvalQuestion(String question, String courseId, String classId, String teachingMode) {
     }
@@ -83,6 +86,24 @@ public class EvalSnapshotService {
         if (chunks.size() > MAX_FROZEN_CHUNKS) {
             throw new IllegalArgumentException("at most " + MAX_FROZEN_CHUNKS + " chunks");
         }
+        List<String> materialIds = chunks.stream()
+                .map(FrozenChunk::materialId)
+                .filter(EvalSnapshotService::hasText)
+                .distinct()
+                .toList();
+        Map<String, CourseMaterial> materialsById = new LinkedHashMap<>();
+        if (!materialIds.isEmpty()) {
+            List<CourseMaterial> loaded = materialStore.findMetadataByIds(materialIds);
+            if (loaded != null) {
+                for (CourseMaterial material : loaded) {
+                    if (material != null && material.getId() != null
+                            && query.courseId().equalsIgnoreCase(material.getCourseId())) {
+                        materialsById.put(material.getId(), material);
+                    }
+                }
+            }
+        }
+        boolean citationMetadataComplete = materialsById.keySet().containsAll(materialIds);
         CourseAnswerRequest request = toRequest(query);
         CourseAnswerPreparation prepared = new CourseAnswerPreparation(
                 request,
@@ -92,7 +113,7 @@ public class EvalSnapshotService {
                 hasText(frozen.retrievalQuestion()) ? frozen.retrievalQuestion() : query.question().trim(),
                 chunks.stream().map(chunk -> toRetrievedChunk(chunk, query)).toList(),
                 context,
-                Map.of(),
+                materialsById,
                 "COURSE_MATERIAL",
                 frozen.sourceLabels() == null ? List.of() : frozen.sourceLabels(),
                 frozen.confidence() == null ? 0.0 : frozen.confidence(),
@@ -114,6 +135,8 @@ public class EvalSnapshotService {
             result.put("escalationRecommended", Boolean.TRUE.equals(answer.getEscalationRecommended()));
             result.put("escalationReason", answer.getEscalationReason());
             result.put("groundingType", answer.getGroundingType());
+            result.put("answerStatus", answer.getAnswerStatus());
+            result.put("citationMetadataComplete", citationMetadataComplete);
             result.put("confidence", answer.getConfidence());
             result.put("sources", answer.getSources() == null ? List.of() : answer.getSources());
             result.put("citedChunkIds", citedChunkIds(answer.getSourceEvidence()));

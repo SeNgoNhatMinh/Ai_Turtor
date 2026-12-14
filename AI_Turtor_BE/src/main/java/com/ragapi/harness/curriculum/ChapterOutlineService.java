@@ -73,6 +73,16 @@ public class ChapterOutlineService {
         return toViews(safeCourseId, visible);
     }
 
+    /** Uses hierarchy already stored in Elasticsearch when the persisted TOC lacks child entries. */
+    public List<String> indexedSectionsForPreview(ChapterPreviewView preview) {
+        if (preview == null || preview.getCourseId() == null
+                || preview.getPrimarySourceMaterialId() == null || preview.getTitle() == null) {
+            return List.of();
+        }
+        return chapterExcerptCache.sectionsUnder(preview.getCourseId(),
+                preview.getPrimarySourceMaterialId(), preview.getTitle());
+    }
+
     /** Force rebuild chapter outlines from indexed materials (PDF bookmarks + HTML URL sections). */
     public List<ChapterOutlineView> refreshChapters(String courseId) {
         String safeCourseId = requireText(courseId, "courseId");
@@ -281,6 +291,22 @@ public class ChapterOutlineService {
         String safeKey = requireText(chapterKey, "chapterKey");
         CourseChapterOutline found = outlineRepository.findByCourseIdAndChapterKey(safeCourseId, safeKey)
                 .orElse(null);
+        if (expanded && chapterExcerptCache.isLoaded(safeCourseId)
+                && chapterExcerptCache.hasAmbiguousTitle(safeCourseId, safeKey)) {
+            // A legacy title key can refer to multiple sections or documents.
+            // Never substitute the first source or its persisted mixed excerpt.
+            return ChapterPreviewView.builder()
+                    .courseId(safeCourseId)
+                    .chapterKey(safeKey)
+                    .title(found == null ? safeKey : found.getTitle())
+                    .status(found == null ? null : found.getStatus())
+                    .detectedFrom(found == null ? "AMBIGUOUS_HEADING" : found.getDetectedFrom())
+                    .excerpt("")
+                    .hasMaterialContent(false)
+                    .sourceMaterials(List.of())
+                    .imageUrls(List.of())
+                    .build();
+        }
         if (found == null && expanded) {
             CourseChapterExcerptCache.ChapterExcerpt cached = chapterExcerptCache.find(safeCourseId, safeKey).orElse(null);
             if (cached != null && cached.text() != null && !cached.text().isBlank()) {
@@ -293,7 +319,7 @@ public class ChapterOutlineService {
                                 ? List.of()
                                 : List.of(cached.materialId()))
                         .build();
-                return previewFromStoredExcerpt(synthetic, cached.text(), 1);
+                return previewFromIndexedExcerpt(synthetic, cached, 1);
             }
         }
         if (found == null) {
@@ -305,24 +331,33 @@ public class ChapterOutlineService {
 
         int indexedCount = (int) materialRepository.countByCourseIdAndIndexingStatus(safeCourseId, "INDEXED");
         if (expanded && chapterExcerptCache.isLoaded(safeCourseId)) {
-            String cachedExcerpt = chapterExcerptCache.excerpt(safeCourseId, safeKey).orElse(null);
-            if (cachedExcerpt != null) {
-                return previewFromStoredExcerpt(outline, cachedExcerpt, indexedCount);
+            CourseChapterExcerptCache.ChapterExcerpt cached =
+                    chapterExcerptCache.find(safeCourseId, safeKey).orElse(null);
+            if (cached != null && (outline.getSourceMaterialIds() == null
+                    || outline.getSourceMaterialIds().isEmpty()
+                    || outline.getSourceMaterialIds().contains(cached.materialId()))) {
+                return previewFromIndexedExcerpt(outline, cached, indexedCount);
             }
-            return ChapterPreviewView.builder()
-                    .courseId(safeCourseId)
-                    .chapterKey(outline.getChapterKey())
-                    .title(outline.getTitle())
-                    .status(outline.getStatus())
-                    .detectedFrom(outline.getDetectedFrom())
-                    .excerpt("")
-                    .hasMaterialContent(false)
-                    .sourceMaterials(List.of())
-                    .imageUrls(List.of())
-                    .build();
+            if (outline.getMentorExcerpt() == null || outline.getMentorExcerpt().isBlank()) {
+                // Do not load a whole book on a chat turn when neither cache nor
+                // persisted outline has evidence for the selected section.
+                return ChapterPreviewView.builder()
+                        .courseId(safeCourseId)
+                        .chapterKey(outline.getChapterKey())
+                        .title(outline.getTitle())
+                        .status(outline.getStatus())
+                        .detectedFrom(outline.getDetectedFrom())
+                        .excerpt("")
+                        .hasMaterialContent(false)
+                        .sourceMaterials(List.of())
+                        .imageUrls(List.of())
+                        .build();
+            }
+            // Older indexes may have no section metadata; use the persisted excerpt.
         }
         if (expanded && outline.getMentorExcerpt() != null && !outline.getMentorExcerpt().isBlank()) {
-            return previewFromStoredExcerpt(outline, outline.getMentorExcerpt(), indexedCount);
+            return previewFromStoredExcerpt(outline, outline.getMentorExcerpt(), indexedCount,
+                    outline.getApproxChars() == null ? 0L : outline.getApproxChars(), null);
         }
 
         List<ChapterSourceMaterialView> sources = new ArrayList<>();
@@ -407,9 +442,13 @@ public class ChapterOutlineService {
     private ChapterPreviewView previewFromStoredExcerpt(
             CourseChapterOutline outline,
             String excerptText,
-            int indexedCount
+            int indexedCount,
+            long totalChars,
+            String preferredMaterialId
     ) {
-        List<String> materialIds = outline.getSourceMaterialIds() == null ? List.of() : outline.getSourceMaterialIds();
+        List<String> materialIds = preferredMaterialId != null && !preferredMaterialId.isBlank()
+                ? List.of(preferredMaterialId)
+                : (outline.getSourceMaterialIds() == null ? List.of() : outline.getSourceMaterialIds());
         List<ChapterSourceMaterialView> sources = new ArrayList<>();
         for (String materialId : materialIds) {
             materialRepository.findOneByIdWithoutContent(materialId).ifPresent(material -> sources.add(
@@ -442,10 +481,11 @@ public class ChapterOutlineService {
                 .detectedFrom(outline.getDetectedFrom())
                 .materialHealth(materialHealth(outline, indexedCount))
                 .chunkCount(outline.getChunkCount() == null ? 0 : outline.getChunkCount())
-                .approxChars(outline.getApproxChars() == null ? 0L : outline.getApproxChars())
+                .approxChars(Math.max(outline.getApproxChars() == null ? 0L : outline.getApproxChars(), totalChars))
                 .excerpt(excerptText)
-                .excerptTruncated(false)
-                .excerptTotalChars(excerptText.length())
+                .excerptTruncated(totalChars > excerptText.length())
+                .excerptTotalChars((int) Math.min(Integer.MAX_VALUE,
+                        Math.max(totalChars, excerptText.length())))
                 .hasMaterialContent(fromMaterial && !excerptText.isBlank())
                 .pageStart(pageStart)
                 .pageEnd(pageEnd)
@@ -454,6 +494,19 @@ public class ChapterOutlineService {
                 .imageUrls(imageUrls)
                 .sourceMaterials(sources)
                 .build();
+    }
+
+    private ChapterPreviewView previewFromIndexedExcerpt(
+            CourseChapterOutline outline,
+            CourseChapterExcerptCache.ChapterExcerpt cached,
+            int indexedCount
+    ) {
+        ChapterPreviewView preview = previewFromStoredExcerpt(outline, cached.text(), indexedCount,
+                cached.totalChars(), cached.materialId());
+        preview.setIndexedChapterId(cached.sourceChapterId());
+        preview.setIndexedChapterTitle(cached.sourceChapterTitle());
+        preview.setIndexedSectionId(cached.sourceSectionId());
+        return preview;
     }
 
     private int[] resolveDefaultPdfPreviewPages(List<String> materialIds) {

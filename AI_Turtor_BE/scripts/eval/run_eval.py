@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from evalkit import jsonl  # noqa: E402
 from evalkit.backend import Backend, BackendLog, HostNotAllowed, RateLimited, check_host  # noqa: E402
 from evalkit.budget import BudgetError, RunBudget, estimate, load_budget, require_approval  # noqa: E402
-from evalkit.labels import OUTPUT_COLUMNS, LabelError, load_case_labels, load_output_labels, output_sha256, write_csv  # noqa: E402
+from evalkit.labels import OUTPUT_COLUMNS, QUALITY_COLUMNS, LabelError, load_case_labels, load_output_labels, output_sha256, write_csv  # noqa: E402
 from evalkit.metrics import compare, retrieval_recall, score  # noqa: E402
 from evalkit.outcomes import ERROR, classify  # noqa: E402
 
@@ -231,7 +231,7 @@ def cmd_review_sheet(args):
         rows.append({"case_id": r["case_id"], "output_sha256": r["output_sha256"],
                      "question": (cases.get(r["case_id"]) or {}).get("question"), "outcome": r["outcome"],
                      "answer": r.get("answer")})
-    write_csv(args.out, OUTPUT_COLUMNS + ("question", "outcome", "answer"), rows)
+    write_csv(args.out, OUTPUT_COLUMNS + QUALITY_COLUMNS + ("question", "outcome", "answer"), rows)
     print(f"{len(rows)} outputs need a label -> {args.out}")
     return 0
 

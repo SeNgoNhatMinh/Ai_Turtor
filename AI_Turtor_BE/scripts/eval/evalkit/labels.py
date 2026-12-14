@@ -16,6 +16,10 @@ CASE_COLUMNS = ("case_id", "split", "expected_behavior", "relevant_chunk_ids", "
                 "labeler", "notes")
 OUTPUT_COLUMNS = ("case_id", "output_sha256", "has_unsupported_claim", "unsupported_claims",
                   "educationally_acceptable", "labeler", "notes")
+QUALITY_COLUMNS = ("learning_objectives_total", "learning_objectives_explained", "missing_objectives",
+                   "critical_contradiction", "retrieval_scope_correct", "citations_supported",
+                   "assessment_correct", "exercise_schema_valid", "pedagogical_depth_adequate",
+                   "evidence_refs", "repair_recommendation")
 SPLITS = ("dev", "holdout")
 
 
@@ -83,12 +87,34 @@ def load_output_labels(path):
         key = (row["case_id"].strip(), row["output_sha256"].strip())
         if not row["labeler"].strip():
             raise LabelError(f"row {row_no}: labeler is required")
+        total = _optional_count(row.get("learning_objectives_total"), "learning_objectives_total", row_no)
+        explained = _optional_count(row.get("learning_objectives_explained"), "learning_objectives_explained", row_no)
+        if (total is None) != (explained is None) or total is not None and explained > total:
+            raise LabelError(f"row {row_no}: objective counts must both be present and explained <= total")
+        quality = {field: _yes_no(row.get(field), field, row_no, allow_blank=True)
+                   for field in ("critical_contradiction", "retrieval_scope_correct", "citations_supported",
+                                 "assessment_correct", "exercise_schema_valid", "pedagogical_depth_adequate")}
         labels[key] = {
             "has_unsupported_claim": _yes_no(row["has_unsupported_claim"], "has_unsupported_claim", row_no),
             "educationally_acceptable": _yes_no(row["educationally_acceptable"], "educationally_acceptable",
                                                 row_no, allow_blank=True),
+            "learning_objectives_total": total,
+            "learning_objectives_explained": explained,
+            **quality,
+            "missing_objectives": (row.get("missing_objectives") or "").strip(),
+            "evidence_refs": (row.get("evidence_refs") or "").strip(),
+            "repair_recommendation": (row.get("repair_recommendation") or "").strip(),
         }
     return labels
+
+
+def _optional_count(value, field, row_no):
+    text = (value or "").strip()
+    if not text:
+        return None
+    if not text.isdecimal():
+        raise LabelError(f"row {row_no}: {field} must be a non-negative integer")
+    return int(text)
 
 
 def write_csv(path, columns, rows):

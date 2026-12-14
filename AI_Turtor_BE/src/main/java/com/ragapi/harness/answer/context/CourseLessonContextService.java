@@ -2,6 +2,7 @@ package com.ragapi.harness.answer.context;
 
 import com.ragapi.dto.RagQueryIntent;
 import com.ragapi.dto.cotraining.ChapterPreviewView;
+import com.ragapi.dto.cotraining.ChapterOutlineView;
 import com.ragapi.dto.cotraining.ChapterSourceMaterialView;
 import com.ragapi.entity.CourseMaterial;
 import com.ragapi.harness.curriculum.ChapterOutlineService;
@@ -71,6 +72,88 @@ public class CourseLessonContextService {
         return isUsable(preview);
     }
 
+    /** Return source-outline children when a requested chapter cannot fit in one lesson context. */
+    public List<String> oversizedChapterSections(ChapterPreviewView preview) {
+        if (!lessonScopeExceedsBudget(preview)) {
+            return List.of();
+        }
+        return sourceChildSections(preview);
+    }
+
+    private List<String> sourceChildSections(ChapterPreviewView preview) {
+        List<ChapterOutlineView> outlines = chapterOutlineService.suggestChapters(preview.getCourseId());
+        if (outlines == null || outlines.isEmpty()) {
+            return indexedSections(preview);
+        }
+        String materialId = resolvePreviewMaterialId(preview);
+        int selectedIndex = -1;
+        for (int i = 0; i < outlines.size(); i++) {
+            ChapterOutlineView candidate = outlines.get(i);
+            if (candidate == null || !outlineUsesMaterial(candidate, materialId)) {
+                continue;
+            }
+            if (Objects.equals(preview.getChapterKey(), candidate.getChapterKey())
+                    || normalizeChapterIdentity(preview.getTitle()).equals(
+                    normalizeChapterIdentity(candidate.getTitle()))) {
+                selectedIndex = i;
+                break;
+            }
+        }
+        if (selectedIndex < 0) {
+            return indexedSections(preview);
+        }
+        ChapterOutlineView selected = outlines.get(selectedIndex);
+        List<String> sections = new ArrayList<>();
+        for (int i = selectedIndex + 1; i < outlines.size(); i++) {
+            ChapterOutlineView candidate = outlines.get(i);
+            if (candidate == null || !outlineUsesMaterial(candidate, materialId)) {
+                continue;
+            }
+            if (selected.getPageEnd() > 0 && candidate.getPageStart() > selected.getPageEnd()) {
+                break;
+            }
+            boolean nestedLevel = candidate.getTocLevel() > selected.getTocLevel();
+            boolean withinPages = selected.getPageEnd() > selected.getPageStart()
+                    && candidate.getPageStart() >= selected.getPageStart()
+                    && candidate.getPageStart() <= selected.getPageEnd();
+            if (!nestedLevel && !withinPages) {
+                break;
+            }
+            if (candidate.getTitle() != null && !candidate.getTitle().isBlank()) {
+                sections.add(candidate.getTitle().trim());
+            }
+        }
+        return sections.size() >= 2 ? List.copyOf(new LinkedHashSet<>(sections))
+                : indexedSections(preview);
+    }
+
+    /** A source parent needs sequential units even when its short introduction fits the prompt. */
+    public boolean lessonScopeExceedsBudget(ChapterPreviewView preview) {
+        if (!isUsable(preview)) {
+            return false;
+        }
+        int budget = contextLimitService.effectiveContextLimit();
+        if (budget > 0
+                && Math.max(preview.getApproxChars(), preview.getExcerptTotalChars()) > budget) {
+            return true;
+        }
+        // A parent topic remains a parent even if its short TOC excerpt fits the
+        // prompt. Its children are separate learning units, not evidence that the
+        // whole topic has been taught.
+        return sourceChildSections(preview).size() >= 2;
+    }
+
+    private List<String> indexedSections(ChapterPreviewView preview) {
+        List<String> sections = chapterOutlineService.indexedSectionsForPreview(preview);
+        return sections == null || sections.size() < 2 ? List.of() : List.copyOf(sections);
+    }
+
+    private boolean outlineUsesMaterial(ChapterOutlineView outline, String materialId) {
+        return materialId != null && (materialId.equals(outline.getPrimarySourceMaterialId())
+                || (outline.getSourceMaterialIds() != null
+                && outline.getSourceMaterialIds().contains(materialId)));
+    }
+
     public List<RetrievedCourseChunk> pinLessonPreviewChunk(
             ChapterPreviewView preview,
             List<RetrievedCourseChunk> ranked
@@ -134,11 +217,44 @@ public class CourseLessonContextService {
         if (isUsable(exactPreview)) {
             return exactPreview;
         }
+        if (intent != null && ((intent.getChapterKey() != null && !intent.getChapterKey().isBlank())
+                || (intent.getChapterTitle() != null && !intent.getChapterTitle().isBlank()))) {
+            // An explicit chapter selection must not silently become another chapter
+            // through the model-written lesson title fallback.
+            return null;
+        }
         String lessonTitle = extractLessonTitle(question);
+        boolean numberedLesson = lessonTitle != null;
+        if (lessonTitle == null) {
+            lessonTitle = extractPlainLearningTitle(question);
+        }
         if (lessonTitle == null || lessonTitle.isBlank()) {
             return null;
         }
         try {
+            // Match the student's selected scope against the persisted source outline
+            // before searching for passages. A chapter title may carry a number in the
+            // book even when the student selected only its name. Require one unique match.
+            String wanted = normalizeScopeTitle(lessonTitle);
+            List<ChapterOutlineView> matches = chapterOutlineService.suggestChapters(courseId).stream()
+                    .filter(outline -> outline.getTitle() != null
+                            && wanted.equals(normalizeScopeTitle(outline.getTitle())))
+                    .toList();
+            if (matches.size() == 1) {
+                ChapterPreviewView matched = chapterOutlineService.previewChapter(
+                        courseId, matches.get(0).getChapterKey(), true);
+                return matched;
+            }
+            if (matches.size() > 1) {
+                log.warn("Ambiguous lesson scope '{}' in course {}; refusing title-only selection",
+                        lessonTitle, courseId);
+                return ChapterPreviewView.builder()
+                        .courseId(courseId).title(lessonTitle)
+                        .hasMaterialContent(false).excerpt("").build();
+            }
+            if (!numberedLesson) {
+                return null;
+            }
             ChapterPreviewView preview = chapterOutlineService.previewChapterByTitle(courseId, lessonTitle, true);
             if (isUsable(preview)) {
                 log.info(
@@ -154,6 +270,20 @@ public class CourseLessonContextService {
             log.debug("Could not resolve chapter preview for lesson '{}': {}", lessonTitle, exception.getMessage());
         }
         return null;
+    }
+
+    private String extractPlainLearningTitle(String question) {
+        if (question == null || question.isBlank()) return null;
+        String firstLine = question.strip().split("\\R", 2)[0].strip();
+        String title = firstLine.replaceFirst(
+                "(?iu)^(?:tôi|em|mình)\\s+muốn\\s+học\\s+(?:về\\s+)?|^hôm nay\\s+(?:tôi|em|mình)\\s+(?:muốn\\s+)?học\\s+(?:về\\s+)?|^i\\s+want\\s+to\\s+learn\\s+(?:about\\s+)?|^teach\\s+me\\s+(?:about\\s+)?",
+                "").replaceFirst("[?!.。]+$", "").strip();
+        return title.equals(firstLine) || title.isBlank() ? null : title;
+    }
+
+    private String normalizeScopeTitle(String title) {
+        String normalized = normalizeChapterIdentity(title);
+        return normalized.replaceFirst("^(?:chapter|chuong)\\s+\\d+\\s+", "");
     }
 
     private ChapterPreviewView resolveExactChapter(String courseId, RagQueryIntent intent) {
@@ -206,13 +336,13 @@ public class CourseLessonContextService {
         }
         String materialId = resolvePreviewMaterialId(preview);
         if (materialId == null || materialId.isBlank()) {
-            return ranked == null ? List.of() : ranked;
+            return List.of();
         }
         Optional<CourseMaterial> found = materialRepository.findMetadataById(materialId);
         CourseMaterial material = found == null ? null : found.orElse(null);
         if (material == null || material.getCourseId() == null
                 || !material.getCourseId().equalsIgnoreCase(preview.getCourseId())) {
-            return ranked == null ? List.of() : ranked;
+            return List.of();
         }
         RetrievedCourseChunk previewChunk = new RetrievedCourseChunk(
                 "Chapter: " + preview.getTitle() + "\n" + preview.getExcerpt(),
@@ -224,9 +354,12 @@ public class CourseLessonContextService {
                 material.getMaterialScope(),
                 material.getSourceType(),
                 material.getId(),
-                preview.getChapterKey(),
-                preview.getTitle(),
-                preview.getChapterKey(),
+                preview.getIndexedChapterId() == null
+                        ? preview.getChapterKey() : preview.getIndexedChapterId(),
+                preview.getIndexedChapterTitle() == null
+                        ? preview.getTitle() : preview.getIndexedChapterTitle(),
+                preview.getIndexedSectionId() == null
+                        ? preview.getChapterKey() : preview.getIndexedSectionId(),
                 preview.getTitle(),
                 preview.getChapterKey(),
                 0,
@@ -234,13 +367,59 @@ public class CourseLessonContextService {
         );
 
         LinkedHashMap<String, RetrievedCourseChunk> merged = new LinkedHashMap<>();
-        merged.put(chunkIdentity(previewChunk), previewChunk);
         if (ranked != null) {
             for (RetrievedCourseChunk chunk : ranked) {
+                // A guided lesson is scoped by the persisted outline preview. General course
+                // retrieval may rank a different chapter highly (including review questions);
+                // appending it here lets the writer/verifier mix chapters under the selected
+                // lesson title. Keep only evidence whose document and chapter both match.
+                if (!belongsToPreviewChapter(chunk, preview, materialId)) {
+                    continue;
+                }
                 merged.putIfAbsent(chunkIdentity(chunk), chunk);
             }
         }
+        // Keep the retrieved passage ahead of the outline excerpt. A long preview
+        // otherwise exhausts the prompt budget before the relevant passage arrives.
+        merged.putIfAbsent(chunkIdentity(previewChunk), previewChunk);
         return new ArrayList<>(merged.values());
+    }
+
+    private boolean belongsToPreviewChapter(
+            RetrievedCourseChunk chunk,
+            ChapterPreviewView preview,
+            String previewMaterialId
+    ) {
+        if (chunk == null || !Objects.equals(previewMaterialId, chunk.materialId())) {
+            return false;
+        }
+        if (preview.getIndexedSectionId() != null && !preview.getIndexedSectionId().isBlank()) {
+            return preview.getIndexedSectionId().equals(chunk.sectionId());
+        }
+        if (preview.getIndexedChapterId() != null && !preview.getIndexedChapterId().isBlank()) {
+            return preview.getIndexedChapterId().equals(chunk.chapterId());
+        }
+        String previewKey = normalizeChapterIdentity(preview.getChapterKey());
+        String previewTitle = normalizeChapterIdentity(preview.getTitle());
+        String chunkKey = normalizeChapterIdentity(chunk.chapterId());
+        String chunkTitle = normalizeChapterIdentity(chunk.chapterTitle());
+        String sectionKey = normalizeChapterIdentity(chunk.sectionId());
+        String sectionTitle = normalizeChapterIdentity(chunk.sectionTitle());
+        // Unnumbered titles such as "Introduction" repeat across a textbook. Without a
+        // shared section id they are not safe evidence for a selected section.
+        boolean numberedSection = preview.getTitle() != null
+                && preview.getTitle().trim().matches("^\\d+(?:\\.\\d+)+\\b.*");
+        return (!previewKey.isBlank() && previewKey.equals(chunkKey))
+                || (!previewTitle.isBlank() && previewTitle.equals(chunkTitle))
+                || (!previewKey.isBlank() && previewKey.equals(sectionKey))
+                || (numberedSection && !previewTitle.isBlank() && previewTitle.equals(sectionTitle));
+    }
+
+    private String normalizeChapterIdentity(String value) {
+        return value == null ? "" : TextSanitizer.normalizeAccentInsensitive(value)
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("[^\\p{L}\\p{N}]+", " ")
+                .trim();
     }
 
     private String extractLessonTitle(String question) {

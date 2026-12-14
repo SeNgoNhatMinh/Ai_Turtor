@@ -40,6 +40,7 @@ import com.ragapi.harness.util.StudentAnswerCompletenessGuard;
 import com.ragapi.harness.util.StudentChatIntentDetector;
 import com.ragapi.harness.util.StudentFacingMessages;
 import com.ragapi.harness.util.StudentVoiceFilter;
+import com.ragapi.harness.util.SourceExampleAttribution;
 import com.ragapi.service.chat.ChatGenerationGate;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.task.TaskTimeoutException;
@@ -215,16 +216,20 @@ final class TurnAnswerPipeline {
                     return stage.cannotTeachFromMaterial(request, prepared);
                 }
                 case NO_TEACHABLE_BODY -> {
-                    trace.rejectedRule = "check-removed-body";
+                    boolean shallowLesson = lesson.removed() == 0 && action == TutorAction.TEACH_LESSON;
+                    trace.rejectedRule = shallowLesson ? "pedagogy-incomplete" : "check-removed-body";
                     if (trace.repairs < settings.maxRepairs()) {
                         trace.repairs++;
-                        repairNote = removedNote(checked.rejectedTexts());
+                        repairNote = shallowLesson
+                                ? "The lesson lacks a source-grounded foundation, prerequisite order, or an explanation of how its ideas relate. Define and motivate the selected concept before any example; explain only the scope actually supported by the evidence."
+                                : removedNote(checked.rejectedTexts());
                         continue;
                     }
                     log.warn("Planned turn: the check removed {} unit(s) and no usable answer is left",
                             lesson.removed());
-                    trace.verification = "REFUSED";
-                    return stage.cannotTeachFromMaterial(request, prepared);
+                    trace.verification = "INCOMPLETE";
+                    return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY,
+                            prepared.sourceLabels(), AnswerStatus.INCOMPLETE);
                 }
                 case DELIVER -> {
                     return deliver(prepared, plan, checked, review, reply, deadline, trace);
@@ -280,6 +285,7 @@ final class TurnAnswerPipeline {
                 : lesson.markdown();
         // Citations come from the course material the check cited, never from the model.
         List<RetrievedCourseChunk> lessonCited = CitedChunks.of(passageTexts(lesson.cited()), prepared.chunks());
+        answerBody = SourceExampleAttribution.labelGeneratedCode(answerBody, prepared.context());
         answerBody = AnswerSourceSection.replace(answerBody,
                 evidenceService.buildSourceLabels(lessonCited, prepared.materialsById()));
 
@@ -300,6 +306,12 @@ final class TurnAnswerPipeline {
             supplement = review.reviewSupplement(followUps.practice(), followUps.quiz(),
                     CourseAnswerWorkerPipeline.normalizeDeepStudyTitles(followUps.deepStudy()), prepared);
             deadline.remaining();
+        }
+        if (practice && !GuidedPracticeGuard.hasUsablePractice(supplement.practice())) {
+            log.warn("Planned lesson requires guided practice, but none passed verification");
+            trace.verification = "INCOMPLETE";
+            return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY,
+                    prepared.sourceLabels(), AnswerStatus.INCOMPLETE);
         }
         if (practice) {
             answerBody = GuidedPracticeGuard.ensure(answerBody,

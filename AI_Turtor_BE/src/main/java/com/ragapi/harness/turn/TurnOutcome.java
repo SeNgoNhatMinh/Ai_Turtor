@@ -2,6 +2,7 @@ package com.ragapi.harness.turn;
 
 import com.ragapi.dto.UnderstandingCheckPayload;
 import com.ragapi.harness.util.UnderstandingCheckExtractor;
+import com.ragapi.harness.util.GuidedPracticeGuard;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -91,7 +92,10 @@ public record TurnOutcome(
             }
             items.add(new AskedItem(kind, i + 1, TurnText.clip(check.getQuestion(), 160)));
         }
-        if (items.isEmpty() && plan.awaitStudent() == TurnPlan.AwaitStudent.TRY_EXERCISE) {
+        // The plan may request an exercise that generation or grounding later drops.
+        // Only a delivered, usable exercise can become a pending learner item.
+        if (items.isEmpty() && plan.awaitStudent() == TurnPlan.AwaitStudent.TRY_EXERCISE
+                && GuidedPracticeGuard.hasUsablePractice(answer)) {
             items.add(new AskedItem(PendingItem.Kind.EXERCISE, 1, plan.targetConcept()));
         }
         return items;

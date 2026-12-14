@@ -40,8 +40,16 @@ final class TurnOutputContract {
                     """;
             case TEACH_LESSON -> """
                     - TEACH FIRST: a complete guided lesson under numbered headings ("## 1. ...", "## 2. ..."):
-                      what the concept is, each key idea explained in its own section, the material's own example
-                      when it has one (copied unchanged), and a short summary.
+                      define the selected concept, explain why it is needed and where it fits in the source's
+                      hierarchy, then teach its key ideas in prerequisite order. Explain the relationship
+                      between ideas before showing the material's own example (copied unchanged).
+                      An example is an application of an explained idea, not the definition of the topic.
+                      End with a short summary of what was actually taught.
+                    - Derive the key ideas from the source headings and passages. Explain the mechanism, reasoning,
+                      or usage appropriate to the material. For a relevant procedure, quantitative result, worked
+                      trace, observation or language example, explain the source-supported steps and outcome.
+                      Never claim to have covered a parent topic or longer source section when only a child
+                      concept or excerpt was supplied. State which part remains for later lessons.
                     """;
             case RETEACH -> """
                     - Start with "## 1. Chẩn đoán lỗi sai": name the option the student chose and the correct option

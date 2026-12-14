@@ -82,12 +82,72 @@ class CourseChapterExcerptCacheTest {
                 new com.ragapi.harness.model.RetrievedCourseChunk(
                         "vietnamese duplicate", 1.0, "material-1", "CSD203", null, null, null,
                         "PDF", "material-1", "algorithm-analysis", "Algorithm Analysis",
-                        null, null, null, 1, "CHUNK", "vi", List.of())
+                        null, null, "source-chunk-vi", 1, "CHUNK", "vi", List.of())
         ));
 
         assertTrue(cache.isLoaded("CSD203"));
         assertEquals(1, cache.chapters("CSD203").size());
         assertEquals("loop body", cache.excerpt("CSD203", "algorithm-analysis").orElseThrow());
         verify(repository, times(0)).findByCourseIdOrderByTitleAsc("CSD203");
+    }
+
+    @Test
+    void indexedSectionExcerptsWorkAcrossUnrelatedDisciplines() {
+        CourseChapterExcerptCache cache = new CourseChapterExcerptCache(mock(CourseChapterOutlineRepository.class));
+        cache.replaceFromChunks("MATH", List.of(
+                indexed("MATH", "math-book", "Integration", "Substitution method", 0,
+                        "Replace the inner expression with a new variable."),
+                indexed("MATH", "math-book", "Integration", "Substitution method", 1,
+                        "Transform the differential and integrate.")));
+        cache.replaceFromChunks("LANG", List.of(
+                indexed("LANG", "grammar-book", "Verb Tenses", "Past perfect", 0,
+                        "Use the past perfect for an earlier past event.")));
+
+        assertTrue(cache.excerpt("MATH", "substitution-method").orElseThrow()
+                .contains("Transform the differential"));
+        assertTrue(cache.excerpt("LANG", "past-perfect").orElseThrow()
+                .contains("earlier past event"));
+        assertFalse(cache.excerpt("MATH", "past-perfect").isPresent());
+        assertEquals(List.of("Substitution method"),
+                cache.sectionsUnder("MATH", "math-book", "Integration"));
+        assertEquals(List.of("Past perfect"),
+                cache.sectionsUnder("LANG", "grammar-book", "Verb Tenses"));
+        assertTrue(cache.find("MATH", "substitution-method").orElseThrow().totalChars()
+                >= cache.excerpt("MATH", "substitution-method").orElseThrow().length() - 2);
+    }
+
+    @Test
+    void repeatedSectionTitleIsWithheldUntilItsSourceIdentityIsKnown() {
+        CourseChapterExcerptCache cache = new CourseChapterExcerptCache(mock(CourseChapterOutlineRepository.class));
+        cache.replaceFromChunks("SCI", List.of(
+                indexed("SCI", "book-a", "Matter", "Introduction", 0, "Atoms and molecules."),
+                indexed("SCI", "book-b", "Cells", "Introduction", 0, "Cell membranes and nuclei."),
+                indexed("OTHER", "book-c", "Ecology", "Food webs", 0, "Unrelated course.")));
+
+        assertTrue(cache.hasAmbiguousTitle("SCI", "introduction"));
+        assertFalse(cache.excerpt("SCI", "introduction").isPresent());
+        assertFalse(cache.match("SCI", "Introduction").isPresent());
+        assertFalse(cache.sectionsUnder("SCI", "book-a", "Matter").contains("Introduction"));
+        assertFalse(cache.excerpt("SCI", "food-webs").isPresent());
+    }
+
+    @Test
+    void nativeVietnameseSourceIsNotMistakenForTranslatedDuplicate() {
+        CourseChapterExcerptCache cache = new CourseChapterExcerptCache(mock(CourseChapterOutlineRepository.class));
+        cache.replaceFromChunks("SOC", List.of(
+                new com.ragapi.harness.model.RetrievedCourseChunk(
+                        "Khái niệm và ví dụ từ tài liệu gốc.", 1.0, "book-vi", "SOC",
+                        null, null, null, "PDF", "book-vi", "ch-1", "Lý thuyết xã hội",
+                        "sec-1", "Khái niệm", "book-vi-chunk-1", 0, "CHUNK", "vi", List.of())));
+
+        assertTrue(cache.excerpt("SOC", "khai-niem").orElseThrow().contains("tài liệu gốc"));
+    }
+
+    private com.ragapi.harness.model.RetrievedCourseChunk indexed(
+            String course, String material, String chapter, String section, int index, String text) {
+        return new com.ragapi.harness.model.RetrievedCourseChunk(
+                text, 1.0, material, course, null, null, null, "PDF", material,
+                material + ":" + chapter, chapter, material + ":" + chapter + ":" + section,
+                section, material + ":" + index, index, "CHUNK", "en", List.of());
     }
 }

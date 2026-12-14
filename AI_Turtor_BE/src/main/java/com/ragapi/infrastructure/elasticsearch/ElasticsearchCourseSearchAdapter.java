@@ -386,8 +386,9 @@ public class ElasticsearchCourseSearchAdapter implements CourseKnowledgeSearchGa
                                 .from(offset)
                                 .size(pageSize)
                                 .source(source -> source.filter(filter -> filter.includes(
-                                        "content", "chapterTitle", "chapterId", "materialId",
-                                        "chunkIndex", "courseId", "nodeType", "language", "sourceType")))
+                                        "content", "chapterTitle", "chapterId", "sectionTitle", "sectionId",
+                                        "materialId", "documentId", "chunkId", "chunkIndex",
+                                        "courseId", "nodeType", "language", "sourceType")))
                                 .query(query -> query.bool(bool -> bool
                                         .filter(filter -> filter.term(term -> term
                                                 .field("courseId.keyword")
