@@ -552,6 +552,36 @@ test('work review prompt asks for the mistake only and is recognized as a hidden
   assert.doesNotMatch(prompt, /Giải thích khái niệm và Minh họa trực quan/);
 });
 
+test('practice can still be reviewed honestly when an unsafe quiz was withheld', () => {
+  const prompt = buildFinishedWorkReviewPrompt({
+    draftText: 'Mình điền biến name.',
+    originalQuestion: 'Học về input trong Python',
+    quizPresent: false,
+  });
+
+  assert.equal(isFinishedWorkReviewQuestion(prompt), true);
+  assert.match(prompt, /^Học sinh đã nộp bài tập có hướng dẫn\./);
+  assert.match(prompt, /Lượt này không có quiz để chấm/);
+  assert.doesNotMatch(prompt, /Các câu trắc nghiệm đều đúng/);
+});
+
+test('keeps a newline escape inside a code answer option', () => {
+  const answer = [
+    '## Kiểm tra hiểu',
+    'Q1.',
+    'Which call prints a newline?',
+    "A. print(x, end='')",
+    "B. print(x, end='\\n')",
+    "C. print(x, end=' ')",
+    "D. print(x, end='-')",
+    'Đáp án đúng: B',
+    'Giải thích: The newline escape prints a line break.',
+  ].join('\n');
+
+  const quiz = extractUnderstandingCheck(answer).quizzes[0];
+  assert.equal(quiz.options.find((option) => option.key === 'B').text, "print(x, end='\\n')");
+});
+
 
 // 2026-12-08 deadlock lesson: the old normalizer broke "tài nguyên B. P2" onto its own line.
 test('keeps a letter inside the question text and reads only the A-D run as options', () => {

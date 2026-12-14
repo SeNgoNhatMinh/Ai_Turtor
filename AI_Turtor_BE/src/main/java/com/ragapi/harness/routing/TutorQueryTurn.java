@@ -601,7 +601,7 @@ class TutorQueryTurn {
                     state.intent.setRoutingStrategy("GUIDED_LESSON");
                 }
             }
-            applyCourseScope(state, finishedWorkReview);
+            applyCourseScope(state, finishedWorkReview, request);
             log.info("Tutor routing decision: worker={}, harnessMode={}, subIntent={}, strategy={}, confidence={}, improvePlanId={}, planItemId={}",
                     state.routingMode, request.getHarnessMode(), state.intent.getSubIntent(),
                     state.intent.getRoutingStrategy(), state.intent.getConfidence(),
@@ -628,21 +628,25 @@ class TutorQueryTurn {
      * course questions keep their course reading for retrieval and the answer.
      * Lesson flows, quiz grading and app-sent prompts are already course-bound.
      */
-    private void applyCourseScope(TurnState state, boolean finishedWorkReview) {
+    private void applyCourseScope(TurnState state, boolean finishedWorkReview, AiQueryRequest request) {
+        // An explicitly selected Code Mentor session has its own support contract.
+        boolean explicitCodeMode = request != null
+                && "CODE".equalsIgnoreCase(request.getRequestedMode());
         boolean freeTextRoute = IntentClassifierService.MODE_RAG.equals(state.routingMode)
                 || IntentClassifierService.MODE_REFUSE.equals(state.routingMode)
-                || IntentClassifierService.MODE_CURRICULUM.equals(state.routingMode);
-        if (queries.courseScopeGate == null
-                || !freeTextRoute
-                || state.intent == null
-                || !state.persistTurn
-                || state.guidedLesson
-                || state.provenanceIntent != null
-                || finishedWorkReview
-                || queries.isUnderstandingRemediation(state.question)
+                || IntentClassifierService.MODE_CURRICULUM.equals(state.routingMode)
+                || (IntentClassifierService.MODE_CODE.equals(state.routingMode) && !explicitCodeMode);
+        boolean preserveAuthorizedRoute = state.guidedLesson
                 || StudentChatIntentDetector.isLessonStart(state.question)
                 || StudentChatIntentDetector.isLessonDeepPath(state.question)
                 || StudentChatIntentDetector.isLessonDeepTeach(state.question)
+                || IntentClassifierService.MODE_CODE.equals(state.routingMode);
+        if (queries.courseScopeGate == null
+                || !freeTextRoute
+                || state.intent == null
+                || state.provenanceIntent != null
+                || finishedWorkReview
+                || queries.isUnderstandingRemediation(state.question)
                 || com.ragapi.harness.memory.LearningMemoryText.isAppGeneratedPrompt(state.question)) {
             return;
         }
@@ -650,10 +654,16 @@ class TutorQueryTurn {
         try {
             decision = queries.courseScopeGate.assess(state.courseId, state.question, state.recentHistoryContext);
         } catch (RuntimeException error) {
-            log.warn("Course scope gate failed; keeping the normal route: {}", error.getMessage());
-            return;
+            log.warn("Course scope gate failed: {}", error.getMessage());
+            decision = CourseScopeGateService.ScopeDecision.unknown("Course scope gate failed");
         }
         if (decision.verdict() == CourseScopeGateService.Verdict.UNKNOWN) {
+            if ("Scope gate skipped".equals(decision.reason())) return;
+            HarnessRoutePolicy.forceRefuse(state.intent);
+            state.intent.setRoutingStrategy("COURSE_SCOPE_GATE_UNAVAILABLE");
+            state.intent.setReason(decision.reason());
+            state.routingMode = IntentClassifierService.MODE_REFUSE;
+            state.scopeReply = "Mình chưa kiểm tra được phạm vi môn học lúc này. Bạn thử lại sau nhé.";
             return;
         }
         String reason = decision.reason() == null || decision.reason().isBlank()
@@ -684,6 +694,9 @@ class TutorQueryTurn {
             state.intent.setRequiresCourseMaterial(false);
             state.intent.setRoutingStrategy("COURSE_SCOPE_GATE");
             state.intent.setReason(reason);
+            return;
+        }
+        if (preserveAuthorizedRoute && !"Answering only the permitted part".equals(decision.reason())) {
             return;
         }
         // IN_COURSE: the scope model also says what the student wants the tutor to do.
