@@ -319,7 +319,7 @@ public class TutorQueryService {
         List<String> materialIds = cleanProvenanceIds(request.getSourceMaterialIds());
         String chapterKey = normalizeScopeValue(request.getChapterKey());
         String chapterTitle = normalizeScopeValue(request.getChapterTitle());
-        if (materialIds.isEmpty() && chapterKey == null) {
+        if (materialIds.isEmpty() && chapterKey == null && chapterTitle == null) {
             return null;
         }
         String clickedSuggestion = request.getClickedSuggestion() == null

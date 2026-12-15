@@ -135,6 +135,20 @@ public class CourseScopeGateService {
         return decision;
     }
 
+    /** A chapter verified against this course's indexed outline needs no speculative scope verdict. */
+    public ScopeDecision assessVerifiedLesson(String courseId, String question) {
+        String adminContext = contextService.promptContext(courseId);
+        if (adminContext == null || adminContext.isBlank()) {
+            return ScopeDecision.unknown("Course context unavailable");
+        }
+        ScopeDecision inCourse = new ScopeDecision(Verdict.IN_COURSE, null,
+                "Verified source chapter");
+        String exclusions = exclusionSections(adminContext);
+        return exclusions.isBlank()
+                ? inCourse
+                : enforceExclusions(inCourse, courseId, exclusions, question);
+    }
+
     /** Explicit administrator exclusions override both the first classification and its recheck. */
     ScopeDecision enforceExclusions(ScopeDecision decision, String courseId, String exclusions, String question) {
         if (exclusions.length() > POLICY_CONTEXT_CHARS) {

@@ -25,6 +25,7 @@ import com.ragapi.harness.entity.QuestionEscalation;
 import com.ragapi.harness.entity.TutorSession;
 import com.ragapi.harness.learning.LearningPathGroundingService;
 import com.ragapi.harness.util.ChapterHeadingUtils;
+import com.ragapi.harness.util.ChapterKeyUtils;
 import com.ragapi.harness.util.HarnessRouting;
 import com.ragapi.harness.util.LearningPathParser;
 import com.ragapi.harness.answer.policy.CourseAnswerRequestPolicyService;
@@ -642,10 +643,16 @@ class TutorQueryTurn {
                 || StudentChatIntentDetector.isLessonDeepPath(state.question)
                 || StudentChatIntentDetector.isLessonDeepTeach(state.question)
                 || IntentClassifierService.MODE_CODE.equals(state.routingMode);
+        // The clicked lesson carries its original outline title. Verify that it
+        // resolves to an indexed chapter of THIS course before trusting that
+        // provenance over a probabilistic scope classification.
+        boolean verifiedLesson = state.guidedLesson
+                && StudentChatIntentDetector.isLessonStart(state.question)
+                && verifiedCourseLesson(queries.chapterExcerptCache, state.courseId, request);
         if (queries.courseScopeGate == null
                 || !freeTextRoute
                 || state.intent == null
-                || state.provenanceIntent != null
+                || (state.provenanceIntent != null && !state.guidedLesson)
                 || finishedWorkReview
                 || queries.isUnderstandingRemediation(state.question)
                 || com.ragapi.harness.memory.LearningMemoryText.isAppGeneratedPrompt(state.question)) {
@@ -653,7 +660,9 @@ class TutorQueryTurn {
         }
         CourseScopeGateService.ScopeDecision decision;
         try {
-            decision = queries.courseScopeGate.assess(state.courseId, state.question, state.recentHistoryContext);
+            decision = verifiedLesson
+                    ? queries.courseScopeGate.assessVerifiedLesson(state.courseId, state.question)
+                    : queries.courseScopeGate.assess(state.courseId, state.question, state.recentHistoryContext);
         } catch (RuntimeException error) {
             log.warn("Course scope gate failed: {}", error.getMessage());
             decision = CourseScopeGateService.ScopeDecision.unknown("Course scope gate failed");
@@ -746,6 +755,22 @@ class TutorQueryTurn {
             // The ask-back is written by the scope model from the course context, per question.
             state.scopeClarification = decision.studentMessage().strip();
         }
+    }
+
+    static boolean verifiedCourseLesson(
+            com.ragapi.harness.curriculum.CourseChapterExcerptCache cache,
+            String courseId, AiQueryRequest request) {
+        if (cache == null || courseId == null || courseId.isBlank() || request == null) return false;
+        String title = request.getChapterTitle();
+        String key = request.getChapterKey();
+        if (title != null && !title.isBlank()) {
+            String titleKey = ChapterKeyUtils.toChapterKey(title);
+            if (key != null && !key.isBlank() && !key.equals(titleKey)) return false;
+            key = titleKey;
+        }
+        if (key == null || key.isBlank()) return false;
+        return cache.find(courseId, key).filter(chapter -> chapter.text() != null
+                && !chapter.text().isBlank()).isPresent();
     }
 
     /** A request for exercises must stay on the selected lesson, or ask which lesson to use. */

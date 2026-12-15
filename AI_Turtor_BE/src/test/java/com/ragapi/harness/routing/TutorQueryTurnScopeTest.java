@@ -1,10 +1,50 @@
 package com.ragapi.harness.routing;
 
+import com.ragapi.dto.AiQueryRequest;
+import com.ragapi.harness.curriculum.CourseChapterExcerptCache;
+import com.ragapi.harness.util.ChapterKeyUtils;
 import org.junit.jupiter.api.Test;
 
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class TutorQueryTurnScopeTest {
+
+    @Test
+    void clickedLessonWithOnlySourceChapterTitleKeepsItsRetrievalProvenance() {
+        TutorQueryService service = mock(TutorQueryService.class, CALLS_REAL_METHODS);
+        AiQueryRequest request = new AiQueryRequest();
+        request.setInteractionType("GUIDED_LESSON");
+        request.setChapterTitle("Chapter 2: Using Web Containers");
+
+        var intent = service.buildSourceBackedIntent(request,
+                "Tôi muốn tìm hiểu về Bài 2: Sử dụng Web Container (Web Containers).");
+
+        assertThat(intent).isNotNull();
+        assertThat(intent.getChapterTitle()).isEqualTo("Chapter 2: Using Web Containers");
+    }
+
+    @Test
+    void courseChapterEvidenceOverridesOnlyMatchingGuidedLessonScope() {
+        CourseChapterExcerptCache cache = mock(CourseChapterExcerptCache.class);
+        String title = "Chapter 2: Using Web Containers";
+        String key = ChapterKeyUtils.toChapterKey(title);
+        when(cache.find("PRJ301", key)).thenReturn(Optional.of(
+                new CourseChapterExcerptCache.ChapterExcerpt(key, title,
+                        "A web container manages web application components.", "material-1")));
+        AiQueryRequest request = new AiQueryRequest();
+        request.setInteractionType("GUIDED_LESSON");
+        request.setChapterTitle(title);
+
+        assertThat(TutorQueryTurn.verifiedCourseLesson(cache, "PRJ301", request)).isTrue();
+        assertThat(TutorQueryTurn.verifiedCourseLesson(cache, "UNRELATED", request)).isFalse();
+        request.setChapterKey("unrelated-chapter");
+        assertThat(TutorQueryTurn.verifiedCourseLesson(cache, "PRJ301", request)).isFalse();
+    }
 
     @Test
     void askBackWrittenByTheModelOpensTheAnswerOnce() {

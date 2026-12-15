@@ -58,6 +58,31 @@ class CourseScopeGateServiceTest {
     }
 
     @Test
+    void verifiedSourceLessonDoesNotDependOnScopeModelGuess() {
+        when(contextService.promptContext("PRJ301")).thenReturn("# PRJ301 — Java Web");
+
+        var decision = gate.assessVerifiedLesson("PRJ301",
+                "Tôi muốn tìm hiểu về Bài 2: Sử dụng Web Container.");
+
+        assertThat(decision.verdict()).isEqualTo(CourseScopeGateService.Verdict.IN_COURSE);
+        verify(chatService, never()).generateUtility(anyString());
+    }
+
+    @Test
+    void verifiedSourceLessonStillHonorsExplicitAdminExclusion() {
+        when(contextService.promptContext("PRJ301")).thenReturn("""
+                # PRJ301
+                ## Ngoài phạm vi
+                - Chủ đề X không được giảng trong môn này.
+                """);
+        when(chatService.generateUtility(anyString())).thenReturn("{\"status\":\"EXCLUDED\"}");
+
+        var decision = gate.assessVerifiedLesson("PRJ301", "Bài 2: Chủ đề X");
+
+        assertThat(decision.verdict()).isEqualTo(CourseScopeGateService.Verdict.OUT_OF_SCOPE);
+    }
+
+    @Test
     void unrelatedQuestionIsOutOfScopeWithoutRewrite() {
         when(contextService.promptContext("PRJ301")).thenReturn("# PRJ301 — Java Web");
         when(chatService.generateUtility(anyString())).thenReturn(
