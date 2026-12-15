@@ -353,6 +353,7 @@ class CourseAnswerWorkerPipeline {
                 Use only a fact explained in STUDENT LESSON and supported by COURSE MATERIAL CONTEXT.
                 Do not ask about an example, operation, exception or prerequisite absent from the lesson.
                 Give four distinct options and exactly one correct answer. No unstated assumptions.
+                Do not prefix choices with passage IDs or unrelated process/resource markers.
                 Return only these plain-text lines, with no Markdown fence or introduction:
                 Q1.
                 <full question>
@@ -508,6 +509,7 @@ class CourseAnswerWorkerPipeline {
         String question = item.substring(0, firstOption.start())
                 .replaceFirst("(?m)^Q\\d+\\.\\s*", "").trim();
         if (question.length() < 12) return false;
+        if (hasUnintroducedRepeatedMarker(item, question)) return false;
         for (String letter : List.of("A", "B", "C", "D")) {
             Matcher option = Pattern.compile("(?m)^" + letter + "\\.\\s+\\S.*$").matcher(item);
             int count = 0;
@@ -520,6 +522,25 @@ class CourseAnswerWorkerPipeline {
         if (correct.equals("D") && !Pattern.compile("(?m)^D\\.\\s+\\S").matcher(item).find()) return false;
         if (key.find()) return false;
         return Pattern.compile("(?im)^Giải thích\\s*:\\s*\\S.+$").matcher(item).find();
+    }
+
+    /** A copied marker on every choice is not a meaningful process/resource scenario. */
+    private static boolean hasUnintroducedRepeatedMarker(String item, String question) {
+        Matcher options = Pattern.compile("(?m)^[A-D]\\.\\s+([^\\r\\n]+)").matcher(item);
+        Pattern marker = Pattern.compile("(?iu)^([\\p{L}]{1,3}\\d{1,3}):\\s+");
+        String repeated = null;
+        int count = 0;
+        while (options.find()) {
+            Matcher prefix = marker.matcher(options.group(1));
+            if (!prefix.find()) return false;
+            String identifier = prefix.group(1);
+            if (repeated != null && !repeated.equalsIgnoreCase(identifier)) return false;
+            repeated = identifier;
+            count++;
+        }
+        return count >= 3 && repeated != null
+                && !Pattern.compile("(?i)(?<![\\p{L}\\p{N}])" + Pattern.quote(repeated)
+                        + "(?![\\p{L}\\p{N}])").matcher(question).find();
     }
 
     private String limitWorkerContext(String context) {
@@ -568,8 +589,10 @@ class CourseAnswerWorkerPipeline {
             - one line per option, starting with "A. ", "B. ", "C. ", "D. "; never two options on one line;
             - a line "Đáp án đúng: " followed by the single correct letter;
             - a line "Giải thích: " followed by one short sentence.
-            Inside a question or option, name processes and resources P1, P2, R1, R2,
-            never with a lone capital letter A-D followed by a period.""";
+            Avoid a lone capital letter A-D followed by a period inside question or option text;
+            it can be confused with an option label. Use natural names for entities instead.
+            Use identifiers only when they are necessary to understand the actual taught scenario.
+            Never copy passage IDs or prefix choices with source markers.""";
 
     private static final Pattern INLINE_OPTION = Pattern.compile("(?<=\\s)([A-D])\\.\\s+");
     private static final Pattern ANSWER_OR_EXPLANATION_LINE =

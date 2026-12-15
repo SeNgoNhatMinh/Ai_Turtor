@@ -7,6 +7,38 @@ import static org.assertj.core.api.Assertions.assertThat;
 class WorkerQuizMarkdownNormalizerTest {
 
     @Test
+    void rejectsRepeatedUnintroducedMarkerCopiedIntoEveryChoice() {
+        String quiz = """
+                Q1.
+                Web container làm gì với servlet?
+                A. P1: biên dịch mã nguồn Java.
+                B. P1: quản lý kết nối cơ sở dữ liệu.
+                C. P1: cung cấp giao diện đồ họa.
+                D. P1: gọi init(), service(), destroy().
+                Đáp án đúng: D
+                Giải thích: Web container quản lý vòng đời servlet.
+                """;
+
+        assertThat(CourseAnswerWorkerPipeline.isUsableQuiz(quiz)).isFalse();
+    }
+
+    @Test
+    void keepsRealProcessIdentifierWhenQuestionIntroducesIt() {
+        String quiz = """
+                Q1.
+                Trong tình huống deadlock, P1 đang chờ tài nguyên nào?
+                A. P1: đang chờ tài nguyên R1.
+                B. P1: đang chờ tài nguyên R2.
+                C. P1: đang chờ cả hai tài nguyên.
+                D. P1: không chờ tài nguyên nào.
+                Đáp án đúng: B
+                Giải thích: Theo tình huống, P1 chờ R2.
+                """;
+
+        assertThat(CourseAnswerWorkerPipeline.isUsableQuiz(quiz)).isTrue();
+    }
+
+    @Test
     void rejectsMultiItemQuizWhenOneItemHasNoAnswerOrExplanation() {
         String quiz = """
                 Q1.
