@@ -25,7 +25,6 @@ services:
       - ./n8n-import:/import:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
-      - "ai-tutor-api:host-gateway"
 
 volumes:
   ai_tutor_n8n_data:
