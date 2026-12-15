@@ -83,4 +83,13 @@ class TutorQueryTurnScopeTest {
         assertThat(TutorQueryTurn.practiceQuestion("cho tôi bài tập về CPU", null,
                 "Cache Memory", null)).isEqualTo("Cho tôi bài tập luyện tập về CPU");
     }
+
+    @Test
+    void submittedWorkCannotBeRewrittenAsANewPracticeLesson() {
+        String review = "Học sinh đã nộp bài tập có hướng dẫn. Hãy sửa bài.\n"
+                + "Đề bài tập gốc: print(____)\nQuiz bắt buộc chưa tạo được ở bài trước.";
+        assertThat(TutorQueryTurn.isStandalonePracticeRequest(review, "EXAM_PRACTICE")).isFalse();
+        assertThat(TutorQueryTurn.isStandalonePracticeRequest("Cho tôi bài tập về print", "EXAM_PRACTICE"))
+                .isTrue();
+    }
 }

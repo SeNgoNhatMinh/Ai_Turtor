@@ -159,6 +159,8 @@ public class CourseAnswerGenerationStageService {
                     }
                     if (!hasReviewGrading(answer)) {
                         log.warn("Work review still has no per-blank grading after the retry");
+                        return resultService.softUnavailable(
+                                StudentFacingMessages.GENERATION_BUSY, prepared.sourceLabels());
                     }
                 } else if (isDeliverableLesson(retried)) {
                     answer = retried;
@@ -255,6 +257,10 @@ public class CourseAnswerGenerationStageService {
             answerBody = stripSection(answerBody, "quiz tự luyện");
             // Citations come from retrieval, not from the model: an invented source is never shown.
             answerBody = AnswerSourceSection.replace(answerBody, prepared.sourceLabels());
+            if (workReview && !CourseAnswerWorkerPipeline.hasReviewGradeCoverage(prepared.question(), answerBody)) {
+                log.warn("Work review did not grade every practice blank; withholding an incomplete result");
+                return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY, prepared.sourceLabels());
+            }
             if (!hasTeachableBody(answerBody)) {
                 // Never deliver a quiz-only answer: Worker 1 produced no lesson to check.
                 log.warn("Worker 1 produced headings without a teachable body; refusing to deliver a quiz-only answer");
@@ -287,11 +293,12 @@ public class CourseAnswerGenerationStageService {
             // A review adds another quiz only when the graded work still has an error.
             String checkedQuiz = hasText(workerOutputs.quiz())
                     ? workerPipeline.verifyQuizItems(workerOutputs.quiz(), answerBody, prepared.context()) : "";
-            boolean quizRequired = ("LESSON_TEACH".equalsIgnoreCase(request.teachingMode())
-                    || "EXAM_PRACTICE".equalsIgnoreCase(request.teachingMode()))
-                    && !request.textbookOnly()
+            boolean quizRequired = !request.textbookOnly()
                     && !StudentFacingMessages.isInsufficientMaterialAnswer(answerBody)
-                    && (!workReview || CourseAnswerWorkerPipeline.reviewNeedsFollowUp(prepared.question(), answerBody));
+                    && (workReview
+                    ? CourseAnswerWorkerPipeline.reviewNeedsFollowUp(prepared.question(), answerBody)
+                    : ("LESSON_TEACH".equalsIgnoreCase(request.teachingMode())
+                    || "EXAM_PRACTICE".equalsIgnoreCase(request.teachingMode())));
             if (quizRequired && !hasText(checkedQuiz)) {
                 log.warn("Lesson quiz missing or rejected; recovering against the final lesson and source");
                 checkedQuiz = workerPipeline.recoverQuizForFinalLesson(
@@ -350,7 +357,8 @@ public class CourseAnswerGenerationStageService {
             return false;
         }
         if (workReview) {
-            return CourseAnswerWorkerPipeline.reviewNeedsFollowUp(prepared.question(), answerBody);
+            return CourseAnswerWorkerPipeline.reviewHasIncorrectPractice(prepared.question(), answerBody)
+                    || hasText(CourseAnswerRequestPolicyService.reviewQuizMistakes(prepared.question()));
         }
         if (prepared.understandingRemediation()) {
             return false;
@@ -797,16 +805,13 @@ public class CourseAnswerGenerationStageService {
     /** The required "## 1. Chỗ điền" grading heading. */
     private static final java.util.regex.Pattern REVIEW_GRADE_HEADING = java.util.regex.Pattern.compile(
             "(?imu)^#{1,6}\\s*(?:\\d+\\.\\s*)?chỗ điền");
-    /** A per-blank verdict; "đáp án đúng" / "câu trả lời đúng" from a quiz does not count. */
+    /** A per-blank verdict; "đáp án đúng" from a quiz does not count. */
     private static final java.util.regex.Pattern REVIEW_VERDICT = java.util.regex.Pattern.compile(
-            "(?iu)(?<![\\p{L}])(?:chưa đúng|chưa điền|(?<!án )(?<!lời )đúng)(?![\\p{L}])");
+            "(?imu)^\\s*[-*]?\\s*chỗ\\s+\\d+\\s*[:.\\-]\\s*(?:đúng|chưa\\s+đúng|chưa\\s+điền)\\b");
 
     /** A finished-work review must grade the blanks before anything else. */
     static boolean hasReviewGrading(String answer) {
         if (answer == null) return false;
-        if (REVIEW_GRADE_HEADING.matcher(answer).find()) return true;
-        int quiz = answer.toLowerCase(java.util.Locale.ROOT).indexOf("kiểm tra hiểu");
-        String body = quiz > 0 ? answer.substring(0, quiz) : answer;
-        return REVIEW_VERDICT.matcher(body).find();
+        return REVIEW_GRADE_HEADING.matcher(answer).find() && REVIEW_VERDICT.matcher(answer).find();
     }
 }

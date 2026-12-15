@@ -537,10 +537,16 @@ test('work review prompt asks for the mistake only and is recognized as a hidden
       selected: { key: 'A', text: 'init()' },
     }],
     originalQuestion: 'Servlet xử lý request GET như thế nào?',
+    blankCount: 2,
+    practiceSection: '## Bài tập có hướng dẫn\nHàm input() trả về ____.',
+    blankValues: ['str', 'float'],
   });
 
   assert.equal(isFinishedWorkReviewQuestion(prompt), true);
   assert.match(prompt, /Concept học sinh đã hỏi: Servlet xử lý request GET như thế nào\?/);
+  assert.match(prompt, /Số chỗ cần chấm: 2/);
+  assert.match(prompt, /Đề bài tập gốc:/);
+  assert.match(prompt, /Chỗ 2: float/);
   assert.match(prompt, /sai ở đâu và hiểu nhầm gì so với concept học sinh đã hỏi/);
   assert.match(prompt, /Không giảng lại nội dung các câu quiz/);
   assert.match(prompt, /Đã chọn: A\. init\(\)/);
@@ -562,6 +568,18 @@ test('practice can still be reviewed honestly when an unsafe quiz was withheld',
   assert.equal(isFinishedWorkReviewQuestion(prompt), true);
   assert.match(prompt, /^Học sinh đã nộp bài tập có hướng dẫn\./);
   assert.match(prompt, /Lượt này không có quiz để chấm/);
+  assert.doesNotMatch(prompt, /Các câu trắc nghiệm đều đúng/);
+});
+
+test('a required but withheld quiz does not certify the lesson as completed', () => {
+  const prompt = buildFinishedWorkReviewPrompt({
+    draftText: 'Em điền str.',
+    originalQuestion: 'Bắt đầu bài input',
+    quizPresent: false,
+    quizRequiredButMissing: true,
+    blankCount: 1,
+  });
+  assert.match(prompt, /Quiz bắt buộc chưa tạo được/);
   assert.doesNotMatch(prompt, /Các câu trắc nghiệm đều đúng/);
 });
 

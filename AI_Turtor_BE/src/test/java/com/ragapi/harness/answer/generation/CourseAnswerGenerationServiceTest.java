@@ -28,6 +28,9 @@ class CourseAnswerGenerationServiceTest {
 
                         ## Học chuyên sâu
                         - Dữ liệu trả về từ input
+
+                        ## Bài tiếp theo
+                        - Bài 2: biến và kiểu dữ liệu
                         """);
         when(model.generateUtility(contains("Create exactly one short Vietnamese multiple-choice"))).thenReturn("""
                 ## Kiểm tra hiểu
@@ -45,12 +48,13 @@ class CourseAnswerGenerationServiceTest {
                 "Bắt đầu bài 1: print và input",
                 "LESSON_TEACH",
                 "Tài liệu: print hiển thị dữ liệu; input nhận dữ liệu người dùng nhập.",
-                ""
+                "Bài 1: print và input\nBài 2: biến và kiểu dữ liệu"
         );
 
         assertTrue(answer.contains("## Giải thích"));
         assertTrue(answer.contains("## Kiểm tra hiểu"));
         assertTrue(answer.contains("Đáp án: B"));
+        org.junit.jupiter.api.Assertions.assertFalse(answer.contains("## Bài tiếp theo"));
     }
 
     @Test

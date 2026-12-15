@@ -272,6 +272,33 @@ class CourseScopeGateServiceTest {
     }
 
     @Test
+    void inCourseReadingSurvivesAnEchoInTheOptionalStudentMessage() {
+        when(contextService.promptContext("TEST101")).thenReturn("# Python\nInput and numeric types");
+        when(chatService.generateUtility(anyString())).thenReturn("""
+                {"verdict":"IN_COURSE","interpretedQuestion":"How to convert input text to an integer?", "studyIntent":"FOLLOW_UP", "studentMessage":"Vậy nếu cần số nguyên thì sao?"}
+                """);
+
+        var decision = gate.assess("TEST101", "Vậy nếu cần số nguyên thì sao?", "- Student: input() returns text");
+
+        assertThat(decision.verdict()).isEqualTo(CourseScopeGateService.Verdict.IN_COURSE);
+        assertThat(decision.interpretedQuestion()).isEqualTo("How to convert input text to an integer?");
+        assertThat(decision.studentMessage()).isNull();
+    }
+
+    @Test
+    void compactScopePromptKeepsTheStudentTopicWithALongTutorReply() {
+        String history = "- Student topic: Đang học về hàm input trong Python\n"
+                + "- Student topic: Vậy chuyển sang số nguyên thế nào?\n"
+                + "- Student: input() trả về gì?\n- Tutor: " + "Giải thích từ tài liệu. ".repeat(45);
+
+        String compact = CourseScopeGateService.scopeHistory(history);
+
+        assertThat(compact).contains("Student topic: Đang học về hàm input trong Python");
+        assertThat(compact).contains("Student topic: Vậy chuyển sang số nguyên thế nào?");
+        assertThat(compact.length()).isLessThanOrEqualTo(701);
+    }
+
+    @Test
     void promptKnowsACourseOnlyThroughTheAdminContext() {
         String prompt = CourseScopeGateService.prompt("PRJ301", "# PRJ301 - Servlet, JSP", "", "câu hỏi");
 

@@ -775,8 +775,8 @@ class TutorQueryTurn {
 
     /** A request for exercises must stay on the selected lesson, or ask which lesson to use. */
     private void applyPracticeIntent(TurnState state, AiQueryRequest request) {
-        if (!(StudentChatIntentDetector.isPracticeRequest(state.question)
-                || state.intent != null && "EXAM_PRACTICE".equalsIgnoreCase(state.intent.getSubIntent()))
+        if (!isStandalonePracticeRequest(state.question,
+                state.intent == null ? null : state.intent.getSubIntent())
                 || !IntentClassifierService.MODE_RAG.equals(state.routingMode)
                 || state.intent == null || state.scopeReply != null) return;
         String selectedLesson = null;
@@ -804,6 +804,14 @@ class TutorQueryTurn {
         } else {
             state.scopedQuestion = practiceQuestion;
         }
+    }
+
+    static boolean isStandalonePracticeRequest(String question, String subIntent) {
+        // A hidden grading turn quotes the exercise text. Its quoted "bài tập" must
+        // never turn the student's submission into a request for a fresh lesson.
+        return !CourseAnswerRequestPolicyService.isFinishedWorkReview(question)
+                && (StudentChatIntentDetector.isPracticeRequest(question)
+                || "EXAM_PRACTICE".equalsIgnoreCase(subIntent));
     }
 
     static String practiceQuestion(String studentQuestion, String scopedQuestion,
@@ -974,7 +982,8 @@ class TutorQueryTurn {
             String pathContext = LearningPathParser.activePathContext(state.sessionSuggestedTopics);
             if (!pathContext.isBlank()
                     && ("LESSON_TEACH".equalsIgnoreCase(teachingMode)
-                    || "LESSON_DEEP_PATH".equalsIgnoreCase(teachingMode))) {
+                    || "LESSON_DEEP_PATH".equalsIgnoreCase(teachingMode)
+                    || CourseAnswerRequestPolicyService.isFinishedWorkReview(state.question))) {
                 learnerContext = learnerContext.isBlank()
                         ? pathContext
                         : pathContext + "\n" + learnerContext;
@@ -1239,6 +1248,9 @@ class TutorQueryTurn {
                 && (directive == null || directive.isBlank())
                 && !queries.isUnderstandingRemediation(state.question)
                 && !CourseAnswerRequestPolicyService.isFinishedWorkReview(state.question)
+                // A turn in an existing conversation must receive its conversation context.
+                // The shared cache deliberately omits learner history, so only a first turn qualifies.
+                && (state.recentHistoryContext == null || state.recentHistoryContext.isBlank())
                 && !state.followUp;
     }
 

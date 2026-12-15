@@ -82,7 +82,7 @@ public class CourseScopeGateService {
 
     private static final String CACHE = "course-scope-gate";
     /** Bump when the prompt or the cached fields change, so old decisions are not reused. */
-    private static final String PROMPT_VERSION = "v19";
+    private static final String PROMPT_VERSION = "v20";
     private static final Duration CACHE_TTL = Duration.ofHours(6);
     private static final ObjectMapper JSON = new ObjectMapper();
     /** Keeps the whole prompt inside the gateway budget (~10,000 characters). */
@@ -466,8 +466,22 @@ public class CourseScopeGateService {
                 .formatted(
                 courseId,
                 cut(context, CONTEXT_CHARS),
-                recentHistory == null || recentHistory.isBlank() ? "(none)" : tail(recentHistory, HISTORY_CHARS),
+                scopeHistory(recentHistory),
                 cut(question, QUESTION_CHARS));
+    }
+
+    /** Keep the actual student topic when a long assistant turn fills the compact history budget. */
+    static String scopeHistory(String recentHistory) {
+        if (recentHistory == null || recentHistory.isBlank()) return "(none)";
+        java.util.List<String> anchors = recentHistory.lines()
+                .filter(line -> line.startsWith("- Student topic: "))
+                .toList();
+        if (anchors.isEmpty()) return tail(recentHistory, HISTORY_CHARS);
+        String boundedAnchors = anchors.subList(Math.max(0, anchors.size() - 2), anchors.size()).stream()
+                .map(anchor -> cut(anchor, 160))
+                .collect(java.util.stream.Collectors.joining("\n"));
+        String recent = tail(recentHistory, HISTORY_CHARS - boundedAnchors.length() - 6);
+        return boundedAnchors + "\n" + recent;
     }
 
     /**
@@ -477,6 +491,14 @@ public class CourseScopeGateService {
     static ScopeDecision rejectEcho(ScopeDecision decision, String question) {
         if (decision == null || decision.studentMessage() == null || question == null) return decision;
         if (comparable(decision.studentMessage()).equals(comparable(question))) {
+            // The optional message to the student is malformed, but an explicit
+            // in-course reading is still usable. Drop the echo, not the verdict.
+            if (decision.verdict() == Verdict.IN_COURSE
+                    && decision.interpretedQuestion() != null
+                    && !decision.interpretedQuestion().isBlank()) {
+                return new ScopeDecision(Verdict.IN_COURSE, decision.interpretedQuestion(),
+                        decision.reason(), null, decision.studyIntent(), decision.domain());
+            }
             return ScopeDecision.unknown("Scope model echoed the student message");
         }
         return decision;
@@ -532,7 +554,7 @@ public class CourseScopeGateService {
 
     private static String cacheKey(String courseId, String version, String question, String history) {
         String input = PROMPT_VERSION + "|" + courseId + '\u0000' + version + '\u0000' + question.strip().toLowerCase(Locale.ROOT)
-                + '\u0000' + (history == null ? "" : tail(history, HISTORY_CHARS));
+                + '\u0000' + scopeHistory(history);
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                     .digest(input.getBytes(StandardCharsets.UTF_8)));

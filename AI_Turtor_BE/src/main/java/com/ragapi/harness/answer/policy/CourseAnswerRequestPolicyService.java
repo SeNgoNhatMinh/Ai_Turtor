@@ -99,6 +99,12 @@ public class CourseAnswerRequestPolicyService {
         return block.find() ? block.group(1).trim() : "";
     }
 
+    /** The original lesson required a quiz, but no verified item could be shown. */
+    public static boolean reviewMissingRequiredQuiz(String question) {
+        return isFinishedWorkReview(question)
+                && question.contains("Quiz bắt buộc chưa tạo được");
+    }
+
     public boolean isGuidedLessonMode(String teachingMode) {
         return "LEARNING_PATH".equalsIgnoreCase(teachingMode)
                 || "LESSON_TEACH".equalsIgnoreCase(teachingMode)

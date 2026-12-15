@@ -2,7 +2,6 @@ package com.ragapi.harness.answer.generation;
 
 import com.ragapi.dto.CourseRagAnswer;
 import com.ragapi.harness.gateway.CourseAnswerModelGateway;
-import com.ragapi.harness.util.LearningPathParser;
 import com.ragapi.harness.util.NumberedAnswerHeadings;
 import com.ragapi.harness.util.NumberedTitlePrompt;
 import com.ragapi.harness.util.LessonExplanationCompleter;
@@ -157,13 +156,14 @@ public class CourseAnswerGenerationService {
                 answer = completeLessonUnderstandingCheck(answer, question, courseContext);
                 answer = completeUnderstandingCheckKey(answer);
             }
-            answer = restoreNextLesson(answer, question, learnerMemoryContext);
+            // A numbered successor is offered after the student's practice and quiz are graded.
+            answer = PromptLeakFilter.dropNextLesson(PromptLeakFilter.strip(answer));
         } else if ("LESSON_DEEP_PATH".equalsIgnoreCase(teachingMode)) {
             if (allowUnderstandingCheck) {
                 answer = completeUnderstandingCheckKey(answer);
             }
             answer = PromptLeakFilter.stripNumberedCurriculum(answer);
-            answer = restoreNextLesson(answer, question, learnerMemoryContext);
+            answer = PromptLeakFilter.dropNextLesson(PromptLeakFilter.strip(answer));
         } else if (!"LEARNING_PATH".equalsIgnoreCase(teachingMode)) {
             answer = completeRemediationSections(answer, question, courseContext);
             if (allowUnderstandingCheck) {
@@ -552,18 +552,4 @@ public class CourseAnswerGenerationService {
         }
     }
 
-    private String restoreNextLesson(String answer, String question, String learnerMemoryContext) {
-        String cleaned = PromptLeakFilter.strip(answer);
-        String next = LearningPathParser.nextLessonBullet(question, learnerMemoryContext);
-        if (next != null) {
-            log.info("Restored next-lesson bullet from numbered path: {}", next);
-            return PromptLeakFilter.replaceNextLesson(cleaned, next);
-        }
-        if (LearningPathParser.hasNumberedPath(learnerMemoryContext)
-                && LearningPathParser.currentLessonNumber(question) != null) {
-            log.info("Dropped next-lesson bullet; numbered path has no following bài");
-            return PromptLeakFilter.dropNextLesson(cleaned);
-        }
-        return cleaned;
-    }
 }

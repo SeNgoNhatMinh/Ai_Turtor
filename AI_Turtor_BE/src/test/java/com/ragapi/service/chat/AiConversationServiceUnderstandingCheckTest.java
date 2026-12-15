@@ -90,6 +90,26 @@ class AiConversationServiceUnderstandingCheckTest {
     }
 
     @Test
+    void compactHistoryRetainsTheRealStudentTopicAfterAutomaticQuizReviews() {
+        AiMessage topic = AiMessage.builder().role("STUDENT")
+                .content("Tôi đang học về Web Container và servlet lifecycle").build();
+        AiMessage automatic = AiMessage.builder().role("STUDENT")
+                .content("Học sinh đã nộp cả bài tập có hướng dẫn và quiz. Hãy sửa bài.").build();
+        AiMessage reply = AiMessage.builder().role("ASSISTANT")
+                .content("## 1. Chỗ điền\n- Chỗ 1: Chưa đúng.").build();
+        when(messageRepository.findByConversationIdOrderByCreatedAtAsc("conversation-1"))
+                .thenReturn(List.of(topic, reply, automatic, reply, automatic, reply, automatic, reply));
+
+        String classifier = service.buildRecentTutorContextForClassifier("conversation-1", "student-1");
+        String generator = service.buildRecentTutorContext("conversation-1", "student-1");
+
+        assertTrue(classifier.contains("Student topic: Tôi đang học về Web Container và servlet lifecycle"));
+        assertTrue(generator.contains("Student topic: Tôi đang học về Web Container và servlet lifecycle"));
+        assertFalse(classifier.contains("Student topic: Học sinh đã nộp"));
+        assertFalse(classifier.contains("Hãy sửa bài"));
+    }
+
+    @Test
     void deletingConversationDetachesPreservedLearningRecords() {
         service.deleteConversation("conversation-1", "student-1");
 

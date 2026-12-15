@@ -9,6 +9,7 @@ import com.ragapi.dto.UnderstandingCheckResultResponse;
 import com.ragapi.entity.AiConversation;
 import com.ragapi.entity.AiMessage;
 import com.ragapi.harness.review.AdaptiveLearningReviewService;
+import com.ragapi.harness.memory.LearningMemoryText;
 import com.ragapi.harness.util.UnderstandingCheckExtractor;
 import com.ragapi.repository.AiMessageRepository;
 import java.time.LocalDateTime;
@@ -70,9 +71,27 @@ class ConversationUnderstanding {
             throw exception;
         }
         List<AiMessage> messages = messageRepository.findByConversationIdOrderByCreatedAtAsc(safeConversationId);
-        int fromIndex = Math.max(0, messages.size() - maxMessages);
-        return messages.subList(fromIndex, messages.size()).stream()
+        List<AiMessage> relevant = messages.stream()
                 .filter(message -> message.getContent() != null && !message.getContent().isBlank())
+                .filter(message -> !"STUDENT".equalsIgnoreCase(message.getRole())
+                        || !LearningMemoryText.isAppGeneratedPrompt(message.getContent()))
+                .toList();
+        int fromIndex = Math.max(0, relevant.size() - maxMessages);
+        // Automatic grading turns can fill the compact window and hide what the student
+        // actually asked. Keep the last two real student questions as a small topic anchor.
+        List<String> anchors = messages.stream()
+                .filter(message -> "STUDENT".equalsIgnoreCase(message.getRole()))
+                .map(message -> LearningMemoryText.studentQuestion(message.getContent()))
+                .filter(question -> question != null && !question.isBlank())
+                .toList();
+        int anchorStart = Math.max(0, anchors.size() - 2);
+        String topicAnchor = anchors.subList(anchorStart, anchors.size()).stream()
+                .map(question -> {
+                    String compact = question.replaceAll("\\s+", " ").strip();
+                    return "- Student topic: " + compact.substring(0, Math.min(compact.length(), 240));
+                })
+                .collect(Collectors.joining("\n"));
+        String recent = relevant.subList(fromIndex, relevant.size()).stream()
                 .map(message -> {
                     String content = message.getContent().trim().replaceAll("\\s+", " ");
                     if (content.length() > maxCharsPerMessage) {
@@ -82,6 +101,7 @@ class ConversationUnderstanding {
                             + ": " + content;
                 })
                 .collect(Collectors.joining("\n"));
+        return topicAnchor.isBlank() ? recent : topicAnchor + (recent.isBlank() ? "" : "\n" + recent);
     }
 
     List<UnderstandingCheckAttempt> ensureCheckAttempts(AiMessage message) {

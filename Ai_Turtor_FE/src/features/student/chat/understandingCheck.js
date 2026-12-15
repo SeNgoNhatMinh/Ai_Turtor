@@ -498,7 +498,7 @@ function finishedQuizMistakes(incorrectAnswers) {
  * says where the mistake is, and re-explains only that misunderstanding — it must not
  * re-teach the quiz topics from the course material.
  */
-export function buildFinishedWorkReviewPrompt({ draftText = '', incorrectAnswers = [], originalQuestion = '', quizPresent = true } = {}) {
+export function buildFinishedWorkReviewPrompt({ draftText = '', incorrectAnswers = [], originalQuestion = '', quizPresent = true, quizRequiredButMissing = false, blankCount = 0, practiceSection = '', blankValues = [] } = {}) {
   const draft = String(draftText || '').trim();
   if (!draft) return '';
   // A follow-up review keeps the concept of the review it came from.
@@ -511,9 +511,15 @@ export function buildFinishedWorkReviewPrompt({ draftText = '', incorrectAnswers
       ? 'Học sinh đã nộp cả bài tập có hướng dẫn và quiz. Hãy sửa bài.'
       : 'Học sinh đã nộp bài tập có hướng dẫn. Hãy sửa bài.',
     concept ? `Concept học sinh đã hỏi: ${concept}` : '',
+    Number(blankCount) > 0 ? `Số chỗ cần chấm: ${Math.floor(Number(blankCount))}` : '',
+    practiceSection ? `Đề bài tập gốc:\n${String(practiceSection).slice(0, 2500)}` : '',
+    Array.isArray(blankValues) && blankValues.length
+      ? ['Giá trị từng chỗ đã điền:', ...blankValues.map((value, index) => `- Chỗ ${index + 1}: ${String(value || '').slice(0, 300)}`)].join('\n')
+      : '',
     'Bài tập có hướng dẫn đã điền:',
     draft,
-    !quizPresent ? 'Lượt này không có quiz để chấm.' : mistakes.length
+    quizRequiredButMissing ? 'Quiz bắt buộc chưa tạo được ở bài trước; chưa được xác nhận hoàn thành. Hãy tạo một quiz đã kiểm chứng để học sinh làm trước khi chuyển bài.'
+      : !quizPresent ? 'Lượt này không có quiz để chấm.' : mistakes.length
       ? ['Câu trắc nghiệm chưa đúng:', ...mistakes].join('\n')
       : 'Các câu trắc nghiệm đều đúng.',
     'Chấm từng chỗ đã điền: Đúng hoặc Chưa đúng. Chỗ sai thì viết lại đúng đoạn đó.',

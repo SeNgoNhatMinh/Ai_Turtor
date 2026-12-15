@@ -148,6 +148,22 @@ class WorkerQuizMarkdownNormalizerTest {
     }
 
     @Test
+    void reviewCompletionRequiresEveryPracticeVerdictAndNoWrongQuiz() {
+        String question = "Học sinh đã nộp cả bài tập có hướng dẫn và quiz.\n"
+                + "Số chỗ cần chấm: 2\nCác câu trắc nghiệm đều đúng.";
+        String allCorrect = "## 1. Chỗ điền\n- Chỗ 1: Đúng.\n- Chỗ 2: Đúng.\n";
+        assertThat(CourseAnswerWorkerPipeline.reviewNeedsFollowUp(question, allCorrect)).isFalse();
+        assertThat(CourseAnswerWorkerPipeline.reviewNeedsFollowUp(question,
+                "## 1. Chỗ điền\n- Chỗ 1: Đúng.\nĐáp án đúng là A.\n")).isTrue();
+        assertThat(CourseAnswerWorkerPipeline.reviewNeedsFollowUp(question,
+                "## 1. Chỗ điền\n- Chỗ 1: Đúng.\n- Chỗ 2: Chưa đúng.\n")).isTrue();
+        assertThat(CourseAnswerWorkerPipeline.reviewNeedsFollowUp(question,
+                "Đáp án đúng. Không có phần chấm từng chỗ.")).isTrue();
+        assertThat(CourseAnswerWorkerPipeline.reviewNeedsFollowUp(
+                question + "\nCâu trắc nghiệm chưa đúng:\n- Câu 1: Sai\n", allCorrect)).isTrue();
+    }
+
+    @Test
     void semanticReviewDropsUnsupportedQuizItemAndRenumbersTheRest() {
         String quiz = """
                 Q1.
@@ -178,9 +194,9 @@ class WorkerQuizMarkdownNormalizerTest {
         String lesson = "The lesson says input returns text and print displays text.";
         String verdict = """
                 {"items":[
-                  {"index":1,"valid":true,"lessonQuote":"input returns text"},
+                  {"index":1,"valid":true,"lessonQuote":"input returns text","optionTruth":{"A":true,"B":false,"C":false,"D":false}},
                   {"index":2,"valid":false,"lessonQuote":""},
-                  {"index":3,"valid":true,"lessonQuote":"print displays text"}
+                  {"index":3,"valid":true,"lessonQuote":"print displays text","optionTruth":{"A":false,"B":false,"C":true,"D":false}}
                 ]}
                 """;
 
@@ -192,6 +208,39 @@ class WorkerQuizMarkdownNormalizerTest {
         assertThat(CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson,
                 verdict.replace("input returns text", "invented quote")))
                 .doesNotContain("What does the lesson say about input?");
+    }
+
+    @Test
+    void multipleDefensibleOptionsOrMissingPerOptionVerdictsAreRejected() {
+        String quiz = """
+                Q1.
+                Cách nào tránh chương trình dừng khi chuyển abc sang số?
+                A. try: int('abc') except ValueError: pass
+                B. try: int('abc') except ValueError: print('Lỗi')
+                C. int('abc')
+                D. str('abc')
+                Đáp án đúng: B
+                Giải thích: Bắt ValueError để tránh chương trình dừng.
+                """;
+        String lesson = "Bắt ValueError để tránh chương trình dừng.";
+        String bothCorrect = """
+                {"items":[{"index":1,"valid":true,"lessonQuote":"Bắt ValueError để tránh chương trình dừng",
+                "optionTruth":{"A":true,"B":true,"C":false,"D":false}}]}
+                """;
+        assertThat(CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson, bothCorrect)).isBlank();
+        assertThat(CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson,
+                bothCorrect.replace("\"A\":true,", "\"A\":false,"))).isNotBlank();
+        assertThat(CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson,
+                bothCorrect.replaceAll(",\\s*\"optionTruth\":\\{[^}]+}", ""))).isBlank();
+    }
+
+    @Test
+    void missingRequiredQuizCannotCompleteAnOtherwiseCorrectReview() {
+        String question = "Học sinh đã nộp bài tập có hướng dẫn. Hãy sửa bài.\n"
+                + "Số chỗ cần chấm: 1\nQuiz bắt buộc chưa tạo được ở bài trước; chưa được xác nhận hoàn thành.";
+        String graded = "## 1. Chỗ điền\n- Chỗ 1: Đúng. input trả về str.";
+        assertThat(CourseAnswerWorkerPipeline.reviewHasIncorrectPractice(question, graded)).isFalse();
+        assertThat(CourseAnswerWorkerPipeline.reviewNeedsFollowUp(question, graded)).isTrue();
     }
 
     @Test

@@ -203,7 +203,12 @@ function AiAnswer({
     const reviewQuizzes = quizzes.length
       ? quizzes
       : [normalizeStructuredUnderstandingQuiz(understandingCheck)].filter(Boolean);
-    const incorrectAnswers = (Array.isArray(understandingAttempts) ? understandingAttempts : [])
+    const recordedAttempts = Array.isArray(understandingAttempts) ? understandingAttempts : [];
+    const attempts = understandingSelectedKey
+      && !recordedAttempts.some((attempt) => Number(attempt?.quizIndex ?? -1) === 0)
+      ? [{ quizIndex: 0, selectedKey: understandingSelectedKey }, ...recordedAttempts]
+      : recordedAttempts;
+    const incorrectAnswers = attempts
       .map((attempt) => {
         const index = Number(attempt?.quizIndex ?? -1);
         const quiz = withAttemptAnswer(reviewQuizzes[index], attempt);
@@ -226,14 +231,22 @@ function AiAnswer({
     const prompt = draftText
       ? buildFinishedWorkReviewPrompt({
         draftText, incorrectAnswers, originalQuestion, quizPresent: waitsForQuiz,
+        quizRequiredButMissing: /Phần trắc nghiệm[^\n]*chưa tạo được câu hỏi đã kiểm chứng/i.test(markdown),
+        blankCount: Math.max(Number(practice?.blankCount || 0), Array.isArray(draft?.values) ? draft.values.length : 0, 1),
+        practiceSection: practice?.section || '',
+        blankValues: Array.isArray(draft?.values) ? draft.values : [],
       })
       : composeFinishedQuizPrompt({ incorrectAnswers, draftText: '' });
     if (!prompt || !onSubmitGuidedPractice) return;
+    const accepted = onSubmitGuidedPractice(prompt);
+    if (accepted === false) {
+      reviewWasReady.current = false;
+      return;
+    }
     reviewSent.current = true;
     if (draftText) {
       writeGuidedPracticeDraft(attemptId, { ...draft, text: draftText, locked: true, reviewed: true });
     }
-    onSubmitGuidedPractice(prompt);
   }, [
     attemptId,
     markdown,
@@ -245,6 +258,7 @@ function AiAnswer({
     reviewer,
     understandingAttempts,
     understandingCheck,
+    understandingSelectedKey,
     waitsForQuiz,
   ]);
   const shared = {

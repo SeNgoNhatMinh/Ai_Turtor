@@ -512,7 +512,8 @@ class CourseAnswerGenerationStageServiceTest {
                     String workerPrompt = invocation.getArgument(0);
                     if (workerPrompt.contains("independent assessment checker")) {
                         return "{\"items\":[{\"index\":1,\"valid\":true,"
-                                + "\"lessonQuote\":\"mọi thread non-daemon đã kết thúc\"}]}";
+                                + "\"lessonQuote\":\"mọi thread non-daemon đã kết thúc\","
+                                + "\"optionTruth\":{\"A\":false,\"B\":true,\"C\":false,\"D\":false}}]}";
                     }
                     return workerPrompt.contains("Worker 2")
                             ? "Q1.\nChương trình Java kết thúc khi nào?\nA. Khi daemon xong\nB. Khi mọi non-daemon kết thúc\nC. Khi gọi System.gc()\nD. Khi có exception\nĐáp án đúng: B\nGiải thích: Theo tài liệu, chương trình kết thúc khi mọi non-daemon đã kết thúc."
@@ -594,7 +595,8 @@ class CourseAnswerGenerationStageServiceTest {
                     String workerPrompt = invocation.getArgument(0);
                     if (workerPrompt.contains("independent assessment checker")) {
                         return "{\"items\":[{\"index\":1,\"valid\":true,"
-                                + "\"lessonQuote\":\"ALU thực hiện phép toán số học và logic\"}]}";
+                                + "\"lessonQuote\":\"ALU thực hiện phép toán số học và logic\","
+                                + "\"optionTruth\":{\"A\":true,\"B\":false,\"C\":false,\"D\":false}}]}";
                     }
                     return workerPrompt.contains("Worker 2")
                             ? "Q1.\nKhối nào thực hiện phép toán số học?\nA. ALU\nB. CU\nC. Thanh ghi\nD. Bus\nĐáp án đúng: A\nGiải thích: ALU thực hiện phép toán số học và logic."
@@ -741,7 +743,8 @@ class CourseAnswerGenerationStageServiceTest {
                     String workerPrompt = invocation.getArgument(0);
                     if (workerPrompt.contains("independent assessment checker")) {
                         return "{\"items\":[{\"index\":1,\"valid\":true,"
-                                + "\"lessonQuote\":\"tham chiếu next tới nút kế tiếp\"}]}";
+                                + "\"lessonQuote\":\"tham chiếu next tới nút kế tiếp\","
+                                + "\"optionTruth\":{\"A\":false,\"B\":true,\"C\":false,\"D\":false}}]}";
                     }
                     if (workerPrompt.contains("Worker 2")) {
                         quizAttempts.incrementAndGet();
