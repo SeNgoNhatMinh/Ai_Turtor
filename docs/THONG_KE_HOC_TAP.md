@@ -1,7 +1,7 @@
 # Thống kê học tập và Hồ sơ sinh viên: đã làm những gì
 
 - Nhánh: `long/features` (không merge vào main).
-- Cập nhật: 13/12/2026.
+- Cập nhật: 15/12/2026. Thêm Hồ sơ Teacher / Senior, xem mục 9. Mục 1 đến 8 mô tả bản 13/12.
 - Code nền: nhánh `fix/phase3-grounded-generation` (commit `2c1641aa`).
 
 ## 1. Tóm tắt
@@ -299,3 +299,74 @@ Trang hồ sơ sinh viên đã xem trên trình duyệt với dữ liệu giả 
 - Mỗi lần mở tab, trang thống kê đọc dữ liệu toàn hệ thống. Dữ liệu lớn thì tải chậm hơn.
 - Câu chuyển sang mentor ngoài lớp (sau khi môn kết thúc) được tính cho mentor đó, không tính cho giảng viên của lớp.
 - Nhánh chưa có 2 commit dọn code mobile mới nhất trên main (13/12).
+
+## 9. Hồ sơ Teacher và Senior (15/12)
+
+Một trang chung cho cả hai vai trò, cùng bố cục với trang sinh viên.
+
+### 9.1 Mở ở đâu
+
+| Vai trò | Ở đâu | Làm được gì |
+|---|---|---|
+| Giảng viên | Bấm vào tên trên header (`/teacher/profile`) | Xem hồ sơ, sửa thông tin cá nhân, đổi mật khẩu |
+| Senior | Bấm vào tên trên header (`/senior/profile`) | Như giảng viên |
+| ADMIN | Menu Hệ thống > Hồ sơ Teacher / Senior (`/admin/staff-profiles`) | Xem, tạo, sửa, xóa; tìm và lọc theo vai trò, theo đã có hoặc chưa có hồ sơ |
+
+Menu "Hồ sơ giảng viên" có sẵn là trang import giảng viên, không đổi.
+
+### 9.2 Thông tin trên trang
+
+| Nhóm | Các ô | Chủ hồ sơ sửa được? |
+|---|---|---|
+| Định danh | Mã cán bộ, họ và tên, ngày sinh, giới tính, quốc tịch | Được, trừ mã và họ tên |
+| Công tác | Cơ sở, bộ môn, chức danh, loại hợp đồng, ngày vào trường, trạng thái | Không, chỉ ADMIN |
+| Chuyên môn | Học vị, chuyên ngành, số năm kinh nghiệm, giới thiệu ngắn | Được, trừ học vị |
+| Liên hệ | Email trường, email khác, số điện thoại, phòng làm việc, giờ tiếp sinh viên | Được, trừ email trường |
+
+Cuối trang là phần chỉ xem:
+
+- Giảng viên: số câu hỏi đã trả lời, số câu đang chờ, bảng lớp được phân công (môn, lớp, số sinh viên, trạng thái).
+- Senior: số câu trả lời AI đã duyệt, nhiệm vụ đánh giá đã tạo, tri thức đã duyệt và đã từ chối.
+
+Cách tính giống trang Thống kê học tập, tính trên toàn thời gian.
+
+### 9.3 Quy tắc
+
+- Chỉ chủ hồ sơ hoặc ADMIN xem và sửa được. Danh sách và xóa chỉ dành cho ADMIN. Người khác bị chặn (403).
+- Chủ hồ sơ gửi thay đổi ô của ADMIN thì bị từ chối (403), không lưu gì.
+- Số năm kinh nghiệm là số nguyên từ 0 đến 60. Ngày, email, số điện thoại kiểm tra như hồ sơ sinh viên.
+- Hồ sơ lưu ở collection mới `staff_profiles`. Không dùng `mentors`, vì `mentors` được dùng để chuyển câu hỏi cho giảng viên.
+- Xóa hồ sơ không xóa tài khoản. Hồ sơ đã xóa không khôi phục được.
+
+### 9.4 API
+
+| API | Nội dung |
+|---|---|
+| `GET /api/staff/{userId}/profile-details` | Xem hồ sơ |
+| `PUT /api/staff/{userId}/profile-details` | Tạo hoặc sửa hồ sơ |
+| `GET /api/staff/{userId}/work-summary` | Lớp và câu hỏi của giảng viên, hoặc số liệu duyệt của Senior |
+| `GET /api/admin/staff-profiles` | Danh sách Teacher, Senior và hồ sơ (chỉ ADMIN) |
+| `DELETE /api/admin/staff-profiles/{userId}` | Xóa hồ sơ (chỉ ADMIN) |
+
+### 9.5 Lỗi có sẵn đã sửa
+
+Mỗi lần backend khởi động, họ tên và số điện thoại của giảng viên bị ghi đè từ `mentors`, nên số vừa đổi quay về số cũ. Bây giờ khi lưu tài khoản giảng viên hoặc Senior, `UserService` cập nhật luôn bản ghi trong `mentors`.
+
+### 9.6 Code dùng chung với hồ sơ sinh viên
+
+| File | Nội dung |
+|---|---|
+| `service/profile/ProfileFieldRules.java` | Kiểm tra và làm sạch giá trị từng ô |
+| `features/profile/ProfileEditModal.jsx` | Form sửa hồ sơ |
+| `features/profile/ProfileTiles.jsx` | Ô thông tin và khung nhóm |
+
+### 9.7 Đã kiểm tra
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Toàn bộ test backend | 1017 test, 0 lỗi, 3 bỏ qua |
+| Unit test frontend | 298 đạt |
+| Contract test frontend | 231 đạt |
+| `eslint`, `vite build` | Không lỗi |
+
+Các ô được đề xuất theo dữ liệu hệ thống, chưa đối chiếu với mẫu hồ sơ của trường.
