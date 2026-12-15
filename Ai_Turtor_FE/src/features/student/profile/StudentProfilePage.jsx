@@ -13,6 +13,7 @@ import {
 import { getAccountRoleLabel } from '../../../constants/roles';
 import { useProfile } from '../../../hooks/useProfile';
 import { getUserFacingError } from '../../../services/apiClient';
+import { InfoTile, ProfileSection } from '../../profile/ProfileTiles';
 import EnrolledCourses from './EnrolledCourses';
 import ProfileCompletion from './ProfileCompletion';
 import { STUDENT_PROFILE_SECTIONS } from './studentProfileFields';
@@ -26,27 +27,6 @@ const StudentProfileEditModal = lazy(() => import('./StudentProfileEditModal'));
 
 const EMPTY_ENROLLMENTS = [];
 const MISSING = '-';
-
-function InfoTile({ icon: Icon, label, value }) {
-  return (
-    <div className="student-profile-tile">
-      <Icon size={17} aria-hidden="true" />
-      <div>
-        <span>{label}</span>
-        <strong>{value || MISSING}</strong>
-      </div>
-    </div>
-  );
-}
-
-function ProfileSection({ title, span, columns = 2, children }) {
-  return (
-    <section className={`student-profile-section student-profile-section--${span}`}>
-      <h2>{title}</h2>
-      <div className={`student-profile-tiles student-profile-tiles--${columns}`}>{children}</div>
-    </section>
-  );
-}
 
 export default function StudentProfilePage({ currentUser, switchTab, enrollment }) {
   const userId = currentUser?.id || currentUser?.userId;

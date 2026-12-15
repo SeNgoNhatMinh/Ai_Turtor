@@ -19,6 +19,8 @@ export const appRoutes = [
   { role: 'teacher', tab: 'teacher-classes', path: '/teacher/classes', allowedAccountRoles: ['TEACHER'] },
   { role: 'teacher', tab: 'teacher-escalations', path: '/teacher/review-queue', allowedAccountRoles: ['TEACHER'] },
   { role: 'teacher', tab: 'teacher-tutoring', path: '/teacher/ai-tutoring', allowedAccountRoles: ['TEACHER'] },
+  { role: 'teacher', tab: 'teacher-profile', path: '/teacher/profile', allowedAccountRoles: ['TEACHER'] },
+  { role: 'senior', tab: 'senior-profile', path: '/senior/profile', allowedAccountRoles: ['SENIOR_MENTOR'] },
   {
     role: 'senior',
     tab: 'senior-review',
@@ -59,6 +61,13 @@ export const appRoutes = [
     role: 'admin',
     tab: 'admin-student-profiles',
     path: '/admin/student-profiles',
+    allowedAccountRoles: ['ADMIN'],
+    navigationPath: true,
+  },
+  {
+    role: 'admin',
+    tab: 'admin-staff-profiles',
+    path: '/admin/staff-profiles',
     allowedAccountRoles: ['ADMIN'],
     navigationPath: true,
   },

@@ -188,7 +188,25 @@ public class UserService {
             user.setCity(trimToNull(request.getCity()));
         }
         user.setUpdatedAt(LocalDateTime.now());
-        return userRepository.save(user);
+        User saved = userRepository.save(user);
+        syncMentorContact(saved);
+        return saved;
+    }
+
+    /**
+     * MentorAccountSyncInitializer copies name and phone from the mentor record to the account at every
+     * start, so the mentor record must carry the new values or the old ones come back.
+     */
+    private void syncMentorContact(User user) {
+        if (!"TEACHER".equalsIgnoreCase(user.getRole()) && !"SENIOR_MENTOR".equalsIgnoreCase(user.getRole())) {
+            return;
+        }
+        mentorRepository.findByEmail(user.getEmail()).ifPresent(mentor -> {
+            mentor.setMentorName(user.getFullName());
+            mentor.setPhone(user.getPhone());
+            mentor.setUpdatedAt(user.getUpdatedAt());
+            mentorRepository.save(mentor);
+        });
     }
 
     private String hashPassword(String password) {

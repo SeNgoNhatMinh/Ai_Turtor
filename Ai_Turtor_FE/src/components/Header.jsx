@@ -107,7 +107,7 @@ function Header({
           className={`user-profile-info ${isStudentCard ? 'user-profile-info--student' : ''}`}
           onClick={() => {
             if (!currentUser) return;
-            // Students get the full student profile page; other roles keep the account modal.
+            // Students, teachers and seniors have a profile page; admins keep the account modal.
             if (onOpenProfilePage) onOpenProfilePage();
             else setIsProfileModalOpen(true);
           }}

@@ -5,20 +5,17 @@ import com.ragapi.entity.StudentProfile;
 import com.ragapi.entity.User;
 import com.ragapi.repository.StudentProfileRepository;
 import com.ragapi.repository.UserRepository;
+import com.ragapi.service.profile.ProfileFieldRules;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanWrapper;
 import org.springframework.beans.BeanWrapperImpl;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
@@ -34,15 +31,6 @@ public class StudentProfileService {
             "major", "specialization", "cohort", "programCode", "programDescription",
             "currentTerm", "trainingSystem", "academicStatus", "enrollmentStatus", "startTerm"
     );
-
-    private static final Set<String> DATE_FIELDS = Set.of("dateOfBirth");
-    private static final Set<String> EMAIL_FIELDS = Set.of("secondaryEmail");
-    // Saved without separators: 0901 234 567 is stored as 0901234567.
-    private static final Set<String> PHONE_FIELDS = Set.of("homePhone");
-    private static final Pattern SEPARATORS = Pattern.compile("[\\s.()-]");
-    private static final Pattern PHONE = Pattern.compile("^(0|\\+84)[0-9]{9,10}$");
-    private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
-    private static final int MAX_LENGTH = 300;
 
     private final StudentProfileRepository studentProfileRepository;
     private final UserRepository userRepository;
@@ -83,39 +71,9 @@ public class StudentProfileService {
         for (String field : fields) {
             String value = (String) source.getPropertyValue(field);
             if (value != null) {
-                target.setPropertyValue(field, normalize(field, value));
+                target.setPropertyValue(field, ProfileFieldRules.normalize(field, value));
             }
         }
-    }
-
-    private String normalize(String field, String raw) {
-        String value = raw.trim();
-        if (PHONE_FIELDS.contains(field)) {
-            value = SEPARATORS.matcher(value).replaceAll("");
-        }
-        if (value.isEmpty()) {
-            return null;
-        }
-        if (value.length() > MAX_LENGTH) {
-            throw new IllegalArgumentException(field + " must be at most " + MAX_LENGTH + " characters");
-        }
-        if (DATE_FIELDS.contains(field)) {
-            try {
-                LocalDate date = LocalDate.parse(value);
-                if ("dateOfBirth".equals(field) && !date.isBefore(LocalDate.now())) {
-                    throw new IllegalArgumentException("dateOfBirth must be in the past");
-                }
-            } catch (DateTimeParseException e) {
-                throw new IllegalArgumentException(field + " must be a date in yyyy-MM-dd format");
-            }
-        }
-        if (EMAIL_FIELDS.contains(field) && !EMAIL.matcher(value).matches()) {
-            throw new IllegalArgumentException(field + " must be a valid email");
-        }
-        if (PHONE_FIELDS.contains(field) && !PHONE.matcher(value).matches()) {
-            throw new IllegalArgumentException(field + " must be a valid phone number");
-        }
-        return value;
     }
 
     private User requireStudent(String userId) {

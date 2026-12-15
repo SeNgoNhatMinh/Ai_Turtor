@@ -34,6 +34,8 @@ public interface UserRepository extends MongoRepository<User, String> {
      */
     Optional<User> findByEmailAndIsActiveTrue(String email);
 
+    List<User> findByRoleIn(Collection<String> roles);
+
     List<User> findByRoleInAndIsActiveTrue(Collection<String> roles);
 }
 

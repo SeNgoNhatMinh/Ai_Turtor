@@ -65,6 +65,13 @@ public class StatisticsDataReader {
         return mongoTemplate.find(query, QuestionEscalation.class);
     }
 
+    /** Status of every question assigned to one teacher. */
+    public List<String> escalationStatusesOf(String teacherId) {
+        Query query = new Query(Criteria.where("assignedMentorId").is(teacherId));
+        query.fields().include("status");
+        return mongoTemplate.find(query, QuestionEscalation.class).stream().map(QuestionEscalation::getStatus).toList();
+    }
+
     public List<CourseEnrollment> enrollments(Collection<String> courseIds, String studentId) {
         Query query = scope(courseIds, "studentId", studentId);
         query.fields().include("studentId", "studentCode", "studentName", "studentEmail", "courseId", "classId");

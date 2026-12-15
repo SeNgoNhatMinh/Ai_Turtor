@@ -9,6 +9,9 @@ import { useStudentProfileDetails } from '../../features/student/profile/useStud
 import useResponsiveViewport from '../../hooks/useResponsiveViewport';
 import './AuthedLayout.css';
 
+// Admins have no profile page; they keep the account modal.
+const PROFILE_TABS = { student: 'student-profile', teacher: 'teacher-profile', senior: 'senior-profile' };
+
 export default function AuthedLayout({
   activeRole,
   activeTab,
@@ -44,12 +47,13 @@ export default function AuthedLayout({
     const firstNavigationKey = navigationItems[0]?.key;
     if (firstNavigationKey) switchTab?.(firstNavigationKey);
   }, [navigationItems, switchTab]);
-  const openStudentProfilePage = useCallback(() => switchTab?.('student-profile'), [switchTab]);
+  const profileTab = PROFILE_TABS[activeRole];
+  const openProfilePage = useCallback(() => switchTab?.(profileTab), [profileTab, switchTab]);
   const openProfileFromNavigation = useCallback(() => {
     setIsMobileNavigationOpen(false);
-    if (activeRole === 'student') openStudentProfilePage();
+    if (profileTab) openProfilePage();
     else setProfileOpenSignal((signal) => signal + 1);
-  }, [activeRole, openStudentProfilePage]);
+  }, [openProfilePage, profileTab]);
 
   useEffect(() => {
     // A confirm portal must never survive a page/tab change and cover the app.
@@ -77,7 +81,7 @@ export default function AuthedLayout({
         onLogout={onLogout}
         onProfileUpdated={onProfileUpdated}
         profileOpenSignal={profileOpenSignal}
-        onOpenProfilePage={activeRole === 'student' ? openStudentProfilePage : undefined}
+        onOpenProfilePage={profileTab ? openProfilePage : undefined}
       />
       <div className="main-layout">
         {!isMobile && (

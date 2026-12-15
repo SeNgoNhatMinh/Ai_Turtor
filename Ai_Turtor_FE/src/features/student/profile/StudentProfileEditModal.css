@@ -22,6 +22,10 @@
   margin-bottom: 12px;
 }
 
+.student-profile-form-grid .student-profile-form-wide {
+  grid-column: 1 / -1;
+}
+
 .student-profile-form-identity {
   margin: 4px 0 14px;
 }

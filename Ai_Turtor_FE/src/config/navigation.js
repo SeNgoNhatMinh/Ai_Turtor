@@ -173,6 +173,15 @@ const navigationItems = [
     icon: GraduationCap,
   },
   {
+    key: 'admin-staff-profiles',
+    workspace: 'admin',
+    allowedAccountRoles: [ACCOUNT_ROLES.ADMIN],
+    group: 'Hệ thống',
+    label: 'Hồ sơ Teacher / Senior',
+    description: 'Xem, tạo, sửa và xóa hồ sơ cá nhân của giảng viên và Senior Mentor.',
+    icon: GraduationCap,
+  },
+  {
     key: 'admin-users-mentors',
     workspace: 'admin',
     group: 'Hệ thống',

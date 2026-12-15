@@ -7,6 +7,7 @@ const teacherPages = {
   'teacher-classes': lazy(() => import('../../features/teacher/classes/TeacherClassesPage')),
   'teacher-escalations': lazy(() => import('../../features/teacher/review/TeacherReviewPage')),
   'teacher-tutoring': lazy(() => import('../../features/teacher/tutoring/TeacherTutoringPage')),
+  'teacher-profile': lazy(() => import('../../features/staff/profile/StaffProfilePage')),
 };
 const TeacherExpertTasksPage = lazy(() => import('../../features/expert-training/TeacherExpertTasksPage'));
 const TeacherExpertContributionPage = lazy(() => import('../../features/expert-training/TeacherExpertContributionPage'));
@@ -45,6 +46,7 @@ export default function TeacherWorkspace({
           setClassId={setClassId}
           triggerToast={triggerToast}
           switchTab={switchTab}
+          homeTab="teacher-classes"
           role="teacher"
         />
       </Suspense>

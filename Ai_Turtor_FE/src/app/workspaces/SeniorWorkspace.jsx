@@ -6,6 +6,7 @@ const seniorPages = {
   'senior-review': lazy(() => import('../../features/senior/review/SeniorReviewPage')),
   'senior-v2': lazy(() => import('../../features/senior/expert-training/SeniorExpertTrainingPage')),
   'senior-answer-cache': lazy(() => import('../../features/senior/answer-cache/SeniorAnswerCachePage')),
+  'senior-profile': lazy(() => import('../../features/staff/profile/StaffProfilePage')),
 };
 
 function SeniorPageFallback() {
@@ -18,6 +19,7 @@ export default function SeniorWorkspace({
   courseId,
   setCourseId,
   triggerToast,
+  switchTab,
 }) {
   const Page = seniorPages[activeTab];
   if (!Page) return null;
@@ -31,6 +33,8 @@ export default function SeniorWorkspace({
           courseId={courseId}
           setCourseId={setCourseId}
           triggerToast={triggerToast}
+          switchTab={switchTab}
+          homeTab="senior-review"
         />
       </Suspense>
     </FeatureErrorBoundary>
