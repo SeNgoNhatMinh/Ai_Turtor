@@ -104,7 +104,7 @@ public class OpenRouterChatService {
     private double cloudTemperature;
 
     /** Preferred models for Worker 1 (main answer), in order, before the rest of the chain. */
-    @Value("${ai.worker.worker-1.models:openai/gpt-oss-120b,nvidia/nemotron-3-ultra-550b-a55b:free}")
+    @Value("${ai.worker.worker-1.models:openai/gpt-oss-120b,qwen/qwen4-35b-a3b}")
     private String worker1ModelNames;
 
     @Value("${ollama.chat.temperature:0.2}")
@@ -220,8 +220,8 @@ public class OpenRouterChatService {
 
     /**
      * Worker 1 (main answer generator): tries the configured Worker 1 models
-     * first (dedicated Groq key with llama-3.3-70b-versatile, then Nemotron
-     * Ultra free, then GPT-OSS 120B) before the rest of the provider chain.
+     * first (dedicated Groq key, then NVIDIA-hosted Qwen) before the rest of
+     * the provider chain.
      */
     public String generateWorker1Answer(String prompt, String studentQuestion) {
         String wrapped = VietnameseOutputEnforcer.wrapPrompt(prompt);
