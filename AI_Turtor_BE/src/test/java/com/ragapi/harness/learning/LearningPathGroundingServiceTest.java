@@ -56,6 +56,72 @@ class LearningPathGroundingServiceTest {
     }
 
     @Test
+    void databaseCourseKeepsItsOwnLessonNumbersWhenFocusingOnALaterChapter() {
+        when(curriculumOverviewService.materialLessonChipsForRetrieval("DBI202")).thenReturn(List.of(
+                new StudyLessonTitles.Chip("Bài 1: Giới thiệu cơ sở dữ liệu", "Introduction to Databases"),
+                new StudyLessonTitles.Chip("Bài 2: Mô hình quan hệ", "Relational Model"),
+                new StudyLessonTitles.Chip("Bài 3: Chuẩn hóa (Normalization)", "Database Normalization"),
+                new StudyLessonTitles.Chip("Bài 4: Truy vấn SQL", "SQL Queries")
+        ));
+        when(chapterOutlineService.suggestChapters("DBI202")).thenReturn(List.of(
+                chapter("intro", "Introduction to Databases", 1, "database-book"),
+                chapter("relational", "Relational Model", 20, "database-book"),
+                chapter("normalization", "Database Normalization", 40, "database-book"),
+                chapter("sql", "SQL Queries", 60, "database-book")
+        ));
+
+        List<SuggestionItem> result = service.ground(
+                "DBI202", "Tôi muốn học Normalization", List.of(), List.of(), "STANDARD", false);
+        assertThat(result).extracting(SuggestionItem::getChapterTitle)
+                .containsExactly("Database Normalization", "SQL Queries");
+        assertThat(service.pathAnswer(result)).contains("3. Bài 3: Chuẩn hóa (Normalization)")
+                .doesNotContain("1. Bài 3:");
+        assertThat(service.canonicalLesson("DBI202", 2)).get()
+                .extracting(SuggestionItem::getChapterTitle).isEqualTo("Relational Model");
+    }
+
+    @Test
+    void dataStructuresSubsectionDoesNotBecomeAFakeNumberedLesson() {
+        when(curriculumOverviewService.materialLessonChipsForRetrieval("CSD201")).thenReturn(List.of(
+                new StudyLessonTitles.Chip("Bài 1: Cấu trúc dữ liệu cơ bản", "Fundamental Data Structures"),
+                new StudyLessonTitles.Chip("Bài 2: Cây", "Trees")
+        ));
+        when(chapterOutlineService.suggestChapters("CSD201")).thenReturn(List.of(
+                chapter("fundamental", "Fundamental Data Structures", 1, "structures-book"),
+                chapter("linked", "Singly Linked Lists", 12, "structures-book"),
+                chapter("trees", "Trees", 70, "structures-book")
+        ));
+
+        List<SuggestionItem> result = service.ground(
+                "CSD201", "Singly Linked Lists", List.of(), List.of(), "STANDARD", false);
+        assertThat(result).extracting(SuggestionItem::getChapterTitle).containsExactly("Singly Linked Lists");
+        assertThat(result.get(0).getTitle()).startsWith("Học mục:").doesNotContain("Bài 1:");
+        assertThat(service.canonicalLesson("CSD201", 1)).get()
+                .extracting(SuggestionItem::getChapterTitle).isEqualTo("Fundamental Data Structures");
+    }
+
+    @Test
+    void mathematicsCatalogUsesTheSameGenericChapterSelection() {
+        when(curriculumOverviewService.materialLessonChipsForRetrieval("MAT101")).thenReturn(List.of(
+                new StudyLessonTitles.Chip("Bài 1: Phương trình tuyến tính", "Linear Equations"),
+                new StudyLessonTitles.Chip("Bài 2: Đạo hàm", "Derivatives"),
+                new StudyLessonTitles.Chip("Bài 3: Tích phân", "Integrals")
+        ));
+        when(chapterOutlineService.suggestChapters("MAT101")).thenReturn(List.of(
+                chapter("linear", "Linear Equations", 1, "math-book"),
+                chapter("derivatives", "Derivatives", 30, "math-book"),
+                chapter("integrals", "Integrals", 60, "math-book")
+        ));
+
+        List<SuggestionItem> result = service.ground("MAT101", "Derivatives", List.of(), List.of(), "STANDARD", false);
+        assertThat(result).extracting(SuggestionItem::getChapterTitle)
+                .containsExactly("Derivatives", "Integrals");
+        assertThat(service.pathAnswer(result)).contains("2. Bài 2: Đạo hàm");
+        assertThat(service.canonicalLesson("MAT101", 2)).get()
+                .extracting(SuggestionItem::getChapterKey).isEqualTo("derivatives");
+    }
+
+    @Test
     void exposesOnlyMaterialBackedHeadingsWithPerLessonIdentity() {
         when(chapterOutlineService.suggestChapters("PFP191")).thenReturn(List.of(
                 chapter("debug-list", "Debugging Lists", 20, "material-main"),

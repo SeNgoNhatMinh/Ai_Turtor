@@ -116,7 +116,19 @@ public class LearningPathGroundingService {
         List<SuggestionItem> catalog = courseLessonCatalog(courseId);
         if (!catalog.isEmpty()) {
             int start = topicless ? 0 : catalogFocusIndex(catalog, studentQuestion);
-            return List.copyOf(catalog.subList(start, Math.min(catalog.size(), start + lessonCount)));
+            if (start >= 0) {
+                return List.copyOf(catalog.subList(start, Math.min(catalog.size(), start + lessonCount)));
+            }
+            // A named subsection can be studied, but it is not a new numbered course lesson.
+            Set<String> focus = tokens(studentQuestion);
+            boolean namedSubsection = chapterOutlineService.suggestChapters(courseId).stream()
+                    .filter(this::isStudentLessonChapter)
+                    .filter(chapter -> catalog.stream().noneMatch(item ->
+                            item.getChapterKey().equals(chapter.getChapterKey())))
+                    .anyMatch(chapter -> relevance(chapter.getTitle(), focus) > 0);
+            if (!namedSubsection) {
+                return List.copyOf(catalog.subList(0, Math.min(catalog.size(), lessonCount)));
+            }
         }
         if (topicless) {
             return openingLessons(courseId, lessonCount);
@@ -159,14 +171,16 @@ public class LearningPathGroundingService {
                 .toList(), requestedCount);
 
         if (ranked.isEmpty()) {
-            return evidenceLessonsFor(retrievedEvidence, anchors, requestedCount);
+            List<SuggestionItem> evidenceLessons = evidenceLessonsFor(retrievedEvidence, anchors, requestedCount);
+            return catalog.isEmpty() ? evidenceLessons : asSubsectionSuggestions(evidenceLessons);
         }
 
         List<SuggestionItem> grounded = new ArrayList<>();
         for (int index = 0; index < ranked.size(); index++) {
             ChapterOutlineView chapter = ranked.get(index).chapter();
             grounded.add(new SuggestionItem(
-                    lessonPrompt(index + 1, chapter.getTitle()),
+                    catalog.isEmpty() ? lessonPrompt(index + 1, chapter.getTitle())
+                            : "Học mục: " + ChapterHeadingUtils.plainStudyTitle(chapter.getTitle()),
                     "Bài học được liên kết trực tiếp với tiêu đề trong tài liệu môn học",
                     List.of("AI Tutor mở đúng chương và hướng dẫn từng bước như một gia sư."),
                     "MATERIAL_OUTLINE",
@@ -177,6 +191,14 @@ public class LearningPathGroundingService {
             ));
         }
         return List.copyOf(grounded);
+    }
+
+    private static List<SuggestionItem> asSubsectionSuggestions(List<SuggestionItem> lessons) {
+        return lessons.stream().map(item -> new SuggestionItem(
+                "Học mục: " + ChapterHeadingUtils.plainStudyTitle(item.getChapterTitle()),
+                item.getReason(), item.getNextSteps(), item.getSource(), item.getChapterKey(),
+                item.getChapterTitle(), item.getSourceMaterialIds(), item.getSourceChunkIds()
+        )).toList();
     }
 
     private List<SuggestionItem> evidenceLessonsFor(
@@ -374,7 +396,7 @@ public class LearningPathGroundingService {
 
     private static int catalogFocusIndex(List<SuggestionItem> catalog, String question) {
         Set<String> focus = tokens(question);
-        int selected = 0;
+        int selected = -1;
         int best = 0;
         for (int index = 0; index < catalog.size(); index++) {
             SuggestionItem lesson = catalog.get(index);
@@ -413,7 +435,7 @@ public class LearningPathGroundingService {
                 }
             }
         }
-        message.append("\n\nEm muốn học bài nào, hãy gửi đúng dòng bài đó.");
+        message.append("\n\nEm muốn học bài hoặc mục nào, hãy gửi đúng dòng đó.");
         return message.toString().trim();
     }
 
