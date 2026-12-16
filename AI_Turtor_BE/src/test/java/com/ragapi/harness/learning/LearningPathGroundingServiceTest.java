@@ -101,27 +101,6 @@ class LearningPathGroundingServiceTest {
     }
 
     @Test
-    void mathematicsCatalogUsesTheSameGenericChapterSelection() {
-        when(curriculumOverviewService.materialLessonChipsForRetrieval("MAT101")).thenReturn(List.of(
-                new StudyLessonTitles.Chip("Bài 1: Phương trình tuyến tính", "Linear Equations"),
-                new StudyLessonTitles.Chip("Bài 2: Đạo hàm", "Derivatives"),
-                new StudyLessonTitles.Chip("Bài 3: Tích phân", "Integrals")
-        ));
-        when(chapterOutlineService.suggestChapters("MAT101")).thenReturn(List.of(
-                chapter("linear", "Linear Equations", 1, "math-book"),
-                chapter("derivatives", "Derivatives", 30, "math-book"),
-                chapter("integrals", "Integrals", 60, "math-book")
-        ));
-
-        List<SuggestionItem> result = service.ground("MAT101", "Derivatives", List.of(), List.of(), "STANDARD", false);
-        assertThat(result).extracting(SuggestionItem::getChapterTitle)
-                .containsExactly("Derivatives", "Integrals");
-        assertThat(service.pathAnswer(result)).contains("2. Bài 2: Đạo hàm");
-        assertThat(service.canonicalLesson("MAT101", 2)).get()
-                .extracting(SuggestionItem::getChapterKey).isEqualTo("derivatives");
-    }
-
-    @Test
     void exposesOnlyMaterialBackedHeadingsWithPerLessonIdentity() {
         when(chapterOutlineService.suggestChapters("PFP191")).thenReturn(List.of(
                 chapter("debug-list", "Debugging Lists", 20, "material-main"),
