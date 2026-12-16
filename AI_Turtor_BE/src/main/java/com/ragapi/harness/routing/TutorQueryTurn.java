@@ -512,6 +512,31 @@ class TutorQueryTurn {
             } catch (RuntimeException historyError) {
                 log.warn("Tutor history unavailable; continuing without chat context: {}", historyError.getMessage());
             }
+            Integer bareLessonNumber = LearningPathParser.bareLessonNumber(state.question);
+            if (bareLessonNumber != null) {
+                state.resolvedLesson = queries.learningPathGroundingService
+                        .canonicalLesson(state.courseId, bareLessonNumber).orElse(null);
+                if (state.resolvedLesson == null) {
+                    state.lessonSelectionReply = "Mình chưa tìm thấy Bài " + bareLessonNumber
+                            + " trong Gợi ý học tập của môn " + state.courseId
+                            + ". Bạn hãy chọn một bài trong danh sách hoặc gửi tên bài cụ thể nhé.";
+                } else {
+                    try {
+                        String previousTitle = queries.aiConversationService.latestRoadmapLessonTitle(
+                                request.getConversationId(), state.userId, state.courseId, bareLessonNumber);
+                        state.lessonSelectionReply = conflictingLessonReply(state.resolvedLesson.getTitle(), previousTitle);
+                    } catch (RuntimeException historyError) {
+                        log.warn("Could not check prior roadmap in conversation: {}", historyError.getMessage());
+                    }
+                    if (state.lessonSelectionReply == null) {
+                        request.setInteractionType("GUIDED_LESSON");
+                        request.setClickedSuggestion(state.resolvedLesson.getTitle());
+                        request.setChapterKey(state.resolvedLesson.getChapterKey());
+                        request.setChapterTitle(state.resolvedLesson.getChapterTitle());
+                        request.setSourceMaterialIds(state.resolvedLesson.getSourceMaterialIds());
+                    }
+                }
+            }
             state.sessionTopic = null;
             state.sessionPhase = request.getSessionPhase();
             state.sessionSupportLevel = state.canonicalSupportLevel;
@@ -548,6 +573,9 @@ class TutorQueryTurn {
             }
             boolean workerLocked = IntentClassifierService.MODE_REFUSE.equals(state.routingMode)
                     || IntentClassifierService.MODE_CURRICULUM.equals(state.routingMode);
+            if (state.resolvedLesson != null && state.lessonSelectionReply == null) {
+                workerLocked = false;
+            }
             if (!workerLocked && !state.persistTurn) {
                 state.routingMode = IntentClassifierService.MODE_RAG;
             }
@@ -604,6 +632,20 @@ class TutorQueryTurn {
             }
             applyCourseScope(state, finishedWorkReview, request);
             applyPracticeIntent(state, request);
+            if (state.lessonSelectionReply != null) {
+                state.routingMode = IntentClassifierService.MODE_REFUSE;
+                state.intent.setMode(IntentClassifierService.MODE_REFUSE);
+                state.intent.setSubIntent("LESSON_SELECTION");
+                state.intent.setRequiresCourseMaterial(false);
+                state.intent.setRoutingStrategy("COURSE_LESSON_CATALOG");
+                state.scopeReply = state.lessonSelectionReply;
+                state.scopedQuestion = null;
+            } else if (state.resolvedLesson != null
+                    && IntentClassifierService.MODE_RAG.equals(state.routingMode)
+                    && state.scopeReply == null) {
+                state.scopedQuestion = state.resolvedLesson.getTitle();
+                state.scopeClarification = null;
+            }
             log.info("Tutor routing decision: worker={}, harnessMode={}, subIntent={}, strategy={}, confidence={}, improvePlanId={}, planItemId={}",
                     state.routingMode, request.getHarnessMode(), state.intent.getSubIntent(),
                     state.intent.getRoutingStrategy(), state.intent.getConfidence(),
@@ -647,7 +689,7 @@ class TutorQueryTurn {
         // resolves to an indexed chapter of THIS course before trusting that
         // provenance over a probabilistic scope classification.
         boolean verifiedLesson = state.guidedLesson
-                && StudentChatIntentDetector.isLessonStart(state.question)
+                && (state.resolvedLesson != null || StudentChatIntentDetector.isLessonStart(state.question))
                 && verifiedCourseLesson(queries.chapterExcerptCache, state.courseId, request);
         if (queries.courseScopeGate == null
                 || !freeTextRoute
@@ -660,9 +702,10 @@ class TutorQueryTurn {
         }
         CourseScopeGateService.ScopeDecision decision;
         try {
+            String scopeQuestion = state.resolvedLesson == null ? state.question : state.resolvedLesson.getTitle();
             decision = verifiedLesson
-                    ? queries.courseScopeGate.assessVerifiedLesson(state.courseId, state.question)
-                    : queries.courseScopeGate.assess(state.courseId, state.question, state.recentHistoryContext);
+                    ? queries.courseScopeGate.assessVerifiedLesson(state.courseId, scopeQuestion)
+                    : queries.courseScopeGate.assess(state.courseId, scopeQuestion, state.recentHistoryContext);
         } catch (RuntimeException error) {
             log.warn("Course scope gate failed: {}", error.getMessage());
             decision = CourseScopeGateService.ScopeDecision.unknown("Course scope gate failed");
@@ -1326,5 +1369,18 @@ class TutorQueryTurn {
         boolean topiclessStudyStart;
         /** Lecturer-style sentence that checks the course reading, shown above the answer. */
         String scopeClarification;
+        SuggestionItem resolvedLesson;
+        String lessonSelectionReply;
+    }
+
+    static String conflictingLessonReply(String canonicalTitle, String previousTitle) {
+        if (canonicalTitle == null || previousTitle == null || previousTitle.isBlank()) return null;
+        String canonicalTopic = LearningPathParser.retrievalFocus(canonicalTitle);
+        String previousTopic = LearningPathParser.retrievalFocus(previousTitle);
+        if (com.ragapi.util.TextSanitizer.normalizeAccentInsensitive(canonicalTopic)
+                .equalsIgnoreCase(com.ragapi.util.TextSanitizer.normalizeAccentInsensitive(previousTopic))) return null;
+        return "Danh sách mình vừa đưa ra chưa khớp với Gợi ý học tập của môn. "
+                + canonicalTitle + " trong Gợi ý học tập, còn " + previousTitle
+                + " trong danh sách vừa rồi. Bạn muốn học phần nào? Hãy gửi tên bài cụ thể nhé.";
     }
 }

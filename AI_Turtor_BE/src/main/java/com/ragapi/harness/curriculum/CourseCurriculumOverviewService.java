@@ -197,6 +197,20 @@ public class CourseCurriculumOverviewService {
     }
 
     private List<String> materialChapterTitles(String courseId) {
+        return materialLessonChips(courseId).stream().map(StudyLessonTitles.Chip::markdownLine).toList();
+    }
+
+    /** The same ordered, source-linked lesson catalog shown in the welcome message. */
+    public List<StudyLessonTitles.Chip> materialLessonChips(String courseId) {
+        return materialLessonChips(courseId, true);
+    }
+
+    /** Retrieval uses persisted names and never waits for the display-title LLM. */
+    public List<StudyLessonTitles.Chip> materialLessonChipsForRetrieval(String courseId) {
+        return materialLessonChips(courseId, false);
+    }
+
+    private List<StudyLessonTitles.Chip> materialLessonChips(String courseId, boolean localize) {
         if (chapterOutlineService == null || courseId == null || courseId.isBlank()) {
             return List.of();
         }
@@ -218,9 +232,10 @@ public class CourseCurriculumOverviewService {
             }
             Map<String, String> names = chapterTitleLocalizer == null
                     ? Map.of()
-                    : chapterTitleLocalizer.namesFor(courseId, lessons);
+                    : (localize ? chapterTitleLocalizer.namesFor(courseId, lessons)
+                    : chapterTitleLocalizer.storedNamesFor(courseId));
             UnaryOperator<String> localizedName = source -> names.get(ChapterTitleLocalizer.key(source));
-            return StudyLessonTitles.welcomeLines(lessons, localizedName);
+            return StudyLessonTitles.chips(lessons, localizedName);
         } catch (Exception error) {
             log.warn("Could not load material chapters for course {}: {}", courseId, error.getMessage());
             return List.of();

@@ -11,6 +11,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class LearningPathParserTest {
 
     @Test
+    void bareLessonNumberOnlyAcceptsAStandaloneNumberedSelection() {
+        assertEquals(5, LearningPathParser.bareLessonNumber("bài 5"));
+        assertEquals(5, LearningPathParser.bareLessonNumber("Tôi muốn học bài 5."));
+        assertEquals(null, LearningPathParser.bareLessonNumber("Bài 5: Sessions"));
+        assertEquals(null, LearningPathParser.bareLessonNumber("Bài 5 dùng để làm gì?"));
+    }
+
+    @Test
     void parsesNumberedBaiLessonsFromRoadmap() {
         String answer = """
                 ## Lộ trình học

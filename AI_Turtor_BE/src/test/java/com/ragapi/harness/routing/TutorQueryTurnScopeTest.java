@@ -15,6 +15,17 @@ import static org.mockito.Mockito.when;
 class TutorQueryTurnScopeTest {
 
     @Test
+    void conflictingPriorRoadmapPromptsForTheLessonTitleInsteadOfGuessing() {
+        assertThat(TutorQueryTurn.conflictingLessonReply(
+                "Bắt đầu Bài 5: Sessions",
+                "Bắt đầu bài 5: Configuring RESTful Web Services with Spring MVC"))
+                .contains("Sessions", "Spring MVC", "chưa khớp");
+        assertThat(TutorQueryTurn.conflictingLessonReply(
+                "Bắt đầu Bài 5: Sessions", "Bắt đầu bài 5: Sessions"))
+                .isNull();
+    }
+
+    @Test
     void clickedLessonWithOnlySourceChapterTitleKeepsItsRetrievalProvenance() {
         TutorQueryService service = mock(TutorQueryService.class, CALLS_REAL_METHODS);
         AiQueryRequest request = new AiQueryRequest();

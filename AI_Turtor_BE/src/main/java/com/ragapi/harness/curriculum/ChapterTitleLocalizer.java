@@ -97,6 +97,11 @@ public class ChapterTitleLocalizer {
         }
     }
 
+    /** Read already approved/stored display names without waiting for an LLM translation job. */
+    public Map<String, String> storedNamesFor(String courseId) {
+        return courseId == null || courseId.isBlank() ? Map.of() : storedNames(courseId.trim());
+    }
+
     private Map<String, String> storedNames(String courseId) {
         Map<String, String> names = new HashMap<>();
         for (CourseChapterOutline outline : outlineRepository.findByCourseIdOrderByTitleAsc(courseId)) {

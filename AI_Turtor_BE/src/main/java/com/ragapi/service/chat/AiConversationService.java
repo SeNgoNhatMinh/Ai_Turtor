@@ -348,6 +348,31 @@ public class AiConversationService {
         return understanding().buildRecentTutorContext(conversationId, userId, 6, 500, false);
     }
 
+    /** Read the last numbered roadmap from the student's own conversation, beyond compact prompt history. */
+    public String latestRoadmapLessonTitle(String conversationId, String userId, String courseId, int number) {
+        String safeConversationId = trimToNull(conversationId);
+        String safeUserId = trimToNull(userId);
+        if (safeConversationId == null || safeUserId == null || courseId == null || number < 1) return null;
+        AiConversation conversation = requireConversation(safeConversationId, safeUserId);
+        if (!courseId.equalsIgnoreCase(conversation.getCourseId())) return null;
+        List<AiMessage> messages = messageRepository.findByConversationIdOrderByCreatedAtAsc(safeConversationId);
+        for (int index = messages.size() - 1; index >= 0; index--) {
+            AiMessage message = messages.get(index);
+            if (!"ASSISTANT".equalsIgnoreCase(message.getRole()) || Boolean.TRUE.equals(message.getProactive())) {
+                continue;
+            }
+            List<com.ragapi.dto.SuggestionItem> lessons =
+                    com.ragapi.harness.util.LearningPathParser.parseLessonSuggestions(message.getContent());
+            if (lessons.size() < 2) continue;
+            return lessons.stream()
+                    .filter(item -> Integer.valueOf(number).equals(
+                            com.ragapi.harness.util.LearningPathParser.currentLessonNumber(item.getTitle())))
+                    .map(com.ragapi.dto.SuggestionItem::getTitle)
+                    .findFirst().orElse(null);
+        }
+        return null;
+    }
+
     /** The last numbered lesson the student selected in this course, even if it fell out of compact history. */
     public String latestSelectedLessonTopic(String conversationId, String userId, String courseId) {
         String safeConversationId = trimToNull(conversationId);
