@@ -30,6 +30,7 @@ public interface MentorRepository extends MongoRepository<Mentor, String> {
      * Tìm mentor theo email
      */
     Optional<Mentor> findByEmail(String email);
+    Optional<Mentor> findByEmailIgnoreCase(String email);
     
     /**
      * Tìm mentor active (�'ang hoạt �'�Tng)

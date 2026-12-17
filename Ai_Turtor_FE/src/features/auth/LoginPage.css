@@ -332,6 +332,8 @@
 .login-auth-card .login-input-wrap,
 .login-auth-card .login-submit,
 .login-auth-card .login-google-btn { min-height: 54px; }
+  .login-google-rendered { display: flex; justify-content: center; min-height: 44px; }
+  .login-google-unavailable { text-align: center; color: #64748b; font-size: .9rem; }
 .login-auth-card .login-card-header h2 { font-size: 1.95rem; }
 .login-input-wrap { border-color: #dbe5f1; }
 .login-input-wrap:focus-within { border-color: #0b3b82; box-shadow: 0 0 0 4px rgba(11,59,130,.1); }

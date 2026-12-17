@@ -18,6 +18,20 @@ export const authApi = {
     return normalized.user;
   },
 
+  async googleLogin(credential) {
+    const res = await request(`${API_BASE_URL}/users/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential }),
+      skipUnauthorizedRedirect: true,
+      skipAuthRefresh: true,
+      credentials: 'include',
+    });
+    const normalized = normalizeLoginResponse(res);
+    if (normalized.token) setAuthToken(normalized.token);
+    return normalized.user;
+  },
+
   async register(userData) {
     const res = await request(`${API_BASE_URL}/users/register`, {
       method: 'POST',

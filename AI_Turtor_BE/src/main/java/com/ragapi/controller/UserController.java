@@ -3,6 +3,7 @@ package com.ragapi.controller;
 import com.ragapi.dto.ChangePasswordRequest;
 import com.ragapi.dto.UpdateUserProfileRequest;
 import com.ragapi.dto.UserLoginRequest;
+import com.ragapi.dto.GoogleLoginRequest;
 import com.ragapi.dto.UserLoginResponse;
 import com.ragapi.dto.UserRegisterRequest;
 import com.ragapi.dto.UserRegisterResponse;
@@ -11,6 +12,7 @@ import com.ragapi.service.student.UserService;
 import com.ragapi.service.notification.RealtimeEventService;
 import com.ragapi.service.auth.RefreshTokenCookieService;
 import com.ragapi.service.auth.JwtService;
+import com.ragapi.service.auth.GoogleLoginService;
 import com.ragapi.service.security.RateLimiter;
 import com.ragapi.service.auth.RefreshTokenService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -47,6 +49,7 @@ public class UserController {
     private RefreshTokenCookieService refreshTokenCookieService;
     private JwtService jwtService;
     private RateLimiter rateLimiter;
+    private GoogleLoginService googleLoginService;
 
     // Password guessing: 10 failures per account, or 300 per client address (a whole class
     // behind one school NAT shares an address), per 15 minutes.
@@ -114,6 +117,39 @@ public class UserController {
             log.warn("Login failed: {}", e.getMessage());
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("error", "Email hoặc mật khẩu không chính xác"));
+        }
+    }
+
+    @PostMapping("/google")
+    @Operation(summary = "Sign in a student using a verified Google ID token")
+    public ResponseEntity<?> googleLogin(
+            @RequestBody GoogleLoginRequest request,
+            @CookieValue(value = RefreshTokenCookieService.COOKIE_NAME, required = false) String existingRefreshToken,
+            HttpServletRequest httpRequest
+    ) {
+        String ipKey = "login:google:ip:" + RateLimiter.clientIp(httpRequest);
+        if (rateLimiter.count(ipKey, LOGIN_WINDOW_MS) >= LOGIN_FAILURES_PER_IP) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(Map.of("error", "Đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau."));
+        }
+        try {
+            UserLoginResponse response = googleLoginService.login(request == null ? null : request.credential());
+            refreshTokenService.revoke(existingRefreshToken);
+            RefreshTokenService.SignedInSession session = refreshTokenService.startSession(response.getUserId());
+            response.setToken(jwtService.generateToken(response.getUserId(), response.getEmail(),
+                    response.getFullName(), response.getRole(), session.sessionId()));
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.SET_COOKIE,
+                            refreshTokenCookieService.create(session.refreshToken().value()).toString())
+                    .body(response);
+        } catch (IllegalArgumentException exception) {
+            rateLimiter.record(ipKey, LOGIN_WINDOW_MS);
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "Không thể đăng nhập bằng tài khoản Google này."));
+        } catch (IllegalStateException exception) {
+            log.warn("Google sign-in unavailable: {}", exception.getMessage());
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("error", "Đăng nhập Google tạm thời không khả dụng."));
         }
     }
 
