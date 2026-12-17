@@ -7,6 +7,95 @@ import static org.assertj.core.api.Assertions.assertThat;
 class WorkerQuizMarkdownNormalizerTest {
 
     @Test
+    void sourceEvidenceMustActuallyExistBeforeQuizIsAccepted() {
+        String quiz = """
+                Q1.
+                What does a servlet container call for each request?
+                A. The service method
+                B. A printer driver
+                C. The database backup
+                D. The operating system shutdown
+                Đáp án đúng: A
+                Giải thích: The service method handles requests.
+                """;
+        String lesson = "The servlet container calls the service method for each request.";
+        String source = "The servlet container invokes the service method for every request.";
+        String verdict = "{\"items\":[{\"index\":1,\"valid\":true,"
+                + "\"lessonQuote\":\"calls the service method for each request\","
+                + "\"sourceQuote\":\"%s\","
+                + "\"optionTruth\":{\"A\":true,\"B\":false,\"C\":false,\"D\":false}}]}";
+
+        assertThat(CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson, source,
+                verdict.formatted("A fabricated passage that is not in the source"))).isBlank();
+        assertThat(CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson, source,
+                verdict.formatted("invokes the service method for every request")))
+                .contains("Đáp án đúng: A");
+    }
+
+    @Test
+    void semanticCheckerDoesNotSeeTheAuthorsMarkedAnswerOrExplanation() {
+        String quiz = """
+                Q1.
+                Which expression accesses the value?
+                A. ${user['name']}
+                B. ${user.name}
+                C. ${other.name}
+                D. A literal string
+                Đáp án đúng: B
+                Giải thích: The author believes only B works.
+                """;
+
+        String blind = CourseAnswerWorkerPipeline.blindQuizForValidation(quiz);
+
+        assertThat(blind).contains("${user['name']}", "${user.name}")
+                .doesNotContain("Đáp án đúng", "The author believes");
+    }
+
+    @Test
+    void rejectsNotationAlternativesEvenWhenTheModelMarksOnlyOneAsCorrect() {
+        String bracketAndDot = """
+                Q1.
+                Which expression reads the name?
+                A. ${user['name']}
+                B. ${user.name}
+                C. An unrelated literal
+                D. Another unrelated literal
+                Đáp án đúng: B
+                Giải thích: This author chose B.
+                """;
+        String twoPrefixes = """
+                Q1.
+                Which expression delimiter is valid?
+                A. <%%>
+                B. #{...}
+                C. A literal
+                D. ${...}
+                Đáp án đúng: D
+                Giải thích: This author chose D.
+                """;
+        String distinctFacts = """
+                Q1.
+                What is the purpose of this concept?
+                A. Display a value
+                B. Restart the computer
+                C. Compress a file
+                D. Delete the database
+                Đáp án đúng: A
+                Giải thích: The lesson explains displaying a value.
+                """;
+
+        assertThat(CourseAnswerWorkerPipeline.hasNearEquivalentOptions(bracketAndDot)).isTrue();
+        assertThat(CourseAnswerWorkerPipeline.hasNearEquivalentOptions(twoPrefixes)).isTrue();
+        assertThat(CourseAnswerWorkerPipeline.hasNearEquivalentOptions(distinctFacts)).isFalse();
+        assertThat(CourseAnswerWorkerPipeline.filterValidatedQuiz(bracketAndDot,
+                "Which expression reads the name?",
+                "{\"items\":[{\"index\":1,\"valid\":true,"
+                        + "\"lessonQuote\":\"Which expression reads the name?\","
+                        + "\"optionTruth\":{\"A\":false,\"B\":true,\"C\":false,\"D\":false}}]}"))
+                .isBlank();
+    }
+
+    @Test
     void rejectsRepeatedUnintroducedMarkerCopiedIntoEveryChoice() {
         String quiz = """
                 Q1.

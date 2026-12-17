@@ -513,6 +513,7 @@ class CourseAnswerGenerationStageServiceTest {
                     if (workerPrompt.contains("independent assessment checker")) {
                         return "{\"items\":[{\"index\":1,\"valid\":true,"
                                 + "\"lessonQuote\":\"mọi thread non-daemon đã kết thúc\","
+                                + "\"sourceQuote\":\"mọi thread non-daemon đã kết thúc\","
                                 + "\"optionTruth\":{\"A\":false,\"B\":true,\"C\":false,\"D\":false}}]}";
                     }
                     return workerPrompt.contains("Worker 2")
@@ -558,7 +559,7 @@ class CourseAnswerGenerationStageServiceTest {
                 "CEA201",
                 request.question(),
                 List.of(),
-                "CPU gồm ALU, đơn vị điều khiển CU và tập thanh ghi; pipeline chia chu kỳ lệnh thành nhiều giai đoạn chồng lấp.",
+                "CPU gồm ALU, đơn vị điều khiển CU và tập thanh ghi. ALU thực hiện phép toán số học và logic; pipeline chia chu kỳ lệnh thành nhiều giai đoạn chồng lấp.",
                 Map.of(),
                 "COURSE_MATERIAL",
                 List.of("CEA material"),
@@ -596,6 +597,7 @@ class CourseAnswerGenerationStageServiceTest {
                     if (workerPrompt.contains("independent assessment checker")) {
                         return "{\"items\":[{\"index\":1,\"valid\":true,"
                                 + "\"lessonQuote\":\"ALU thực hiện phép toán số học và logic\","
+                                + "\"sourceQuote\":\"ALU thực hiện phép toán số học và logic\","
                                 + "\"optionTruth\":{\"A\":true,\"B\":false,\"C\":false,\"D\":false}}]}";
                     }
                     return workerPrompt.contains("Worker 2")
@@ -744,6 +746,7 @@ class CourseAnswerGenerationStageServiceTest {
                     if (workerPrompt.contains("independent assessment checker")) {
                         return "{\"items\":[{\"index\":1,\"valid\":true,"
                                 + "\"lessonQuote\":\"tham chiếu next tới nút kế tiếp\","
+                                + "\"sourceQuote\":\"tham chiếu next tới nút kế tiếp\","
                                 + "\"optionTruth\":{\"A\":false,\"B\":true,\"C\":false,\"D\":false}}]}";
                     }
                     if (workerPrompt.contains("Worker 2")) {

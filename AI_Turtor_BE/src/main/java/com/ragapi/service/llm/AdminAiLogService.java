@@ -10,7 +10,8 @@ import com.ragapi.repository.UserRepository;
 import com.ragapi.harness.util.LessonExplanationCompleter;
 import com.ragapi.harness.util.LessonUnderstandingCheckCompleter;
 import com.ragapi.harness.util.StudentFacingMessages;
-import com.ragapi.util.TextSanitizer;
+import com.ragapi.harness.util.StudentChatIntentDetector;
+import com.ragapi.harness.answer.policy.CourseAnswerRequestPolicyService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -19,7 +20,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -97,20 +97,15 @@ public class AdminAiLogService {
         if (StudentFacingMessages.isUnavailableMessage(answer.getContent())) {
             return "FAILED";
         }
-        if (isLessonStart(question == null ? null : question.getContent())
+        String questionText = question == null ? null : question.getContent();
+        if (StudentChatIntentDetector.isLessonStart(questionText)
+                && !CourseAnswerRequestPolicyService.isFinishedWorkReview(questionText)
+                && !StudentChatIntentDetector.isPracticeRequest(questionText)
                 && (LessonExplanationCompleter.missingLessonBody(answer.getContent())
                 || !LessonUnderstandingCheckCompleter.hasUsableCheck(answer.getContent()))) {
             return "INCOMPLETE";
         }
         return "COMPLETED";
-    }
-
-    private boolean isLessonStart(String question) {
-        if (question == null || question.isBlank()) return false;
-        String normalized = TextSanitizer.normalizeAccentInsensitive(question)
-                .toLowerCase(Locale.ROOT)
-                .trim();
-        return normalized.startsWith("bat dau bai ");
     }
 
     private int estimateTokens(String text) { return text == null ? 0 : (int) Math.ceil(text.length() / 4.0); }
