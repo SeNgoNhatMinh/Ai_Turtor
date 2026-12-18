@@ -136,7 +136,7 @@ class CourseAnswerWorkerPipelineQuizRecoveryTest {
     }
 
     @Test
-    void doesNotCountRewordedCopyAsSecondQuestion() {
+    void keepsVerifiedFirstQuestionButDoesNotCountRepeatedQuestionAsSecond() {
         CourseAnswerGenerationService generation = mock(CourseAnswerGenerationService.class);
         AtomicInteger attempts = new AtomicInteger();
         when(generation.generateWorkerUtilityAnswer(anyString())).thenAnswer(invocation -> {
@@ -145,8 +145,10 @@ class CourseAnswerWorkerPipelineQuizRecoveryTest {
         });
 
         assertThat(pipeline(generation).completeVerifiedLessonQuiz(
-                "Học về tệp tin", FILE_LESSON, FILE_SOURCE, VERIFIED_FILE_QUIZ)).isBlank();
-        assertThat(attempts.get()).isEqualTo(2);
+                "Học về tệp tin", FILE_LESSON, FILE_SOURCE, VERIFIED_FILE_QUIZ))
+                .contains("Q1.\nwrite()")
+                .doesNotContain("Q2.");
+        assertThat(attempts.get()).isEqualTo(3);
     }
 
     @Test
@@ -162,8 +164,10 @@ class CourseAnswerWorkerPipelineQuizRecoveryTest {
         });
 
         assertThat(pipeline(generation).completeVerifiedLessonQuiz(
-                "Học về tệp tin", FILE_LESSON, FILE_SOURCE, VERIFIED_FILE_QUIZ)).isBlank();
-        assertThat(checks.get()).isEqualTo(2);
+                "Học về tệp tin", FILE_LESSON, FILE_SOURCE, VERIFIED_FILE_QUIZ))
+                .contains("Q1.\nwrite()")
+                .doesNotContain("Q2.");
+        assertThat(checks.get()).isEqualTo(3);
     }
 
     private static String fileModeVerdict() {

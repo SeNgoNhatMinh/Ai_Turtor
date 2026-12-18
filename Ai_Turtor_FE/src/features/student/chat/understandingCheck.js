@@ -518,7 +518,7 @@ export function buildFinishedWorkReviewPrompt({ draftText = '', incorrectAnswers
       : '',
     'Bài tập có hướng dẫn đã điền:',
     draft,
-    quizRequiredButMissing ? 'Quiz bắt buộc chưa tạo được ở bài trước; chưa được xác nhận hoàn thành. Hãy tạo một quiz đã kiểm chứng để học sinh làm trước khi chuyển bài.'
+    quizRequiredButMissing ? 'Quiz bắt buộc chưa tạo được đủ số câu ở bài trước; chưa được xác nhận hoàn thành. Hãy tạo thêm quiz đã kiểm chứng, bám bài giảng và tài liệu trước khi chuyển bài.'
       : !quizPresent ? 'Lượt này không có quiz để chấm.' : mistakes.length
       ? ['Câu trắc nghiệm chưa đúng:', ...mistakes].join('\n')
       : 'Các câu trắc nghiệm đều đúng.',

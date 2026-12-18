@@ -246,7 +246,7 @@ class CourseAnswerWorkerPipeline {
             String reviewedAnswer = PromptLeakFilter.dropNextLesson(answer);
             Map<String, AiWorkerResult<String>> reviewQuiz = workerOrchestrator.executeParallel(
                     Map.of("worker-2", () -> produceQuizUntilUsable(
-                            quizForTaughtLesson(voicedQuizPrompt, reviewedAnswer),
+                            quizForTaughtLesson(voicedQuizPrompt, reviewedAnswer, context),
                             quizTopic, reviewedAnswer, context)),
                     LOCAL_FALLBACK_WAIT);
             String quiz = successfulOutput(reviewQuiz.get("worker-2"));
@@ -258,7 +258,7 @@ class CourseAnswerWorkerPipeline {
             log.warn("Worker 1 failed to generate the main answer");
             answer = StudentFacingMessages.GENERATION_UNAVAILABLE;
         }
-        String lessonAlignedQuizPrompt = quizForTaughtLesson(voicedQuizPrompt, answer);
+        String lessonAlignedQuizPrompt = quizForTaughtLesson(voicedQuizPrompt, answer, context);
         String quizLesson = answer;
         Map<String, Supplier<String>> followUpWorkers = new LinkedHashMap<>();
         followUpWorkers.put("worker-2", () -> produceQuizUntilUsable(
@@ -472,15 +472,28 @@ class CourseAnswerWorkerPipeline {
     }
 
     static String quizForTaughtLesson(String quizPrompt, String lesson) {
+        return quizForTaughtLesson(quizPrompt, lesson, "");
+    }
+
+    static String quizForTaughtLesson(String quizPrompt, String lesson, String context) {
         return quizPrompt + """
 
                 STUDENT LESSON:
                 %s
 
+                Choose distinct facts from STUDENT LESSON before writing any questions.
                 Test only concepts explicitly explained in STUDENT LESSON and supported by
-                COURSE MATERIAL CONTEXT. Check code and conditions as written.
+                COURSE MATERIAL CONTEXT. A fact present only in the source, but absent from
+                the taught lesson, is NOT eligible for this quiz. Prefer straightforward
+                questions about the lesson's definitions, mechanisms and explained examples.
+                Do not introduce a new example, operation, edge case or API in a question.
+                Check code and conditions as written.
                 Exactly one choice must be true without unstated assumptions. Ignore future study topics.
-                """.formatted(limitLessonForQuiz(lesson));
+
+                LESSON-ALIGNED COURSE EXCERPTS (prefer these over unrelated chapter passages):
+                %s
+                """.formatted(limitLessonForQuiz(lesson),
+                QuizEvidenceSelector.select(context, taughtLesson(lesson), 1_800));
     }
 
     static String quizRecoveryPrompt(String topic, String lesson, String context) {
@@ -591,6 +604,8 @@ class CourseAnswerWorkerPipeline {
             log.warn("Quiz assessment check failed: {}", error.getClass().getSimpleName());
             return "";
         }
+        traceService.recordOutput(traceService.currentTraceId(), "quiz-validator",
+                "Quiz evidence and answer check", "QUIZ_VALIDATE_PRIMARY", result, null);
         String accepted = filterValidatedQuiz(quiz, taught, source, result);
         if (accepted.isBlank()) {
             log.warn("Quiz withheld because its items did not pass lesson and answer validation");
@@ -637,6 +652,8 @@ class CourseAnswerWorkerPipeline {
             log.warn("Quiz counterexample check failed: {}", error.getClass().getSimpleName());
             return "";
         }
+        traceService.recordOutput(traceService.currentTraceId(), "quiz-validator",
+                "Quiz counterexample check", "QUIZ_VALIDATE_CHALLENGE", challenged, null);
         String confirmed = filterValidatedQuiz(accepted, taught, challengeSource, challenged);
         if (confirmed.isBlank()) log.warn("Quiz withheld after counterexample check");
         return confirmed;
@@ -649,6 +666,8 @@ class CourseAnswerWorkerPipeline {
                 String focusLesson = attempt == 1 ? lesson : cutForValidation(taughtLesson(lesson), 1_100);
                 String candidate = generationService.generateWorkerUtilityAnswer(
                         quizRecoveryPrompt(question, focusLesson, context));
+                traceService.recordOutput(traceService.currentTraceId(), "quiz-recovery",
+                        "Quiz candidate after final lesson", "QUIZ_RECOVERY", candidate, null);
                 if (!isUsableQuiz(candidate)) {
                     log.warn("Final lesson quiz recovery attempt {} produced no usable item", attempt);
                     continue;
@@ -672,11 +691,13 @@ class CourseAnswerWorkerPipeline {
                 if (usableQuizItem(block) && !duplicatesQuizQuestion(block, accepted)) accepted.add(block);
             }
         }
-        for (int attempt = 1; accepted.size() < 2 && attempt <= 2; attempt++) {
+        for (int attempt = 1; accepted.size() < 2 && attempt <= 3; attempt++) {
             String candidate;
             try {
                 candidate = generationService.generateWorkerUtilityAnswer(
-                        quizTopUpPrompt(question, lesson, context, accepted, 2 - accepted.size()));
+                        quizTopUpPrompt(question, lesson, context, accepted, 3 - accepted.size()));
+                traceService.recordOutput(traceService.currentTraceId(), "quiz-top-up",
+                        "Quiz candidate from taught lesson", "QUIZ_TOP_UP", candidate, null);
             } catch (RuntimeException error) {
                 log.warn("Quiz top-up attempt {} failed: {}", attempt, error.getClass().getSimpleName());
                 continue;
@@ -701,7 +722,6 @@ class CourseAnswerWorkerPipeline {
         if (accepted.size() < 2) {
             log.warn("Lesson has only {} independently verified distinct quiz item(s) after bounded top-up",
                     accepted.size());
-            return "";
         }
         return usableQuizItems(String.join("\n\n", accepted));
     }
@@ -717,7 +737,7 @@ class CourseAnswerWorkerPipeline {
                 topics, supplementary facts absent from the source, or unstated assumptions.
                 Each question must have four distinct options, exactly one correct answer, and a short
                 explanation. If the lesson and source cannot support a distinct question, return NONE.
-                Return only the Q1/Q2 blocks in this format, without a heading or Markdown fence:
+                Return only the requested Q1/Q2/Q3 blocks in this format, without a heading or Markdown fence:
                 %s
 
                 STUDENT QUESTION:
@@ -750,6 +770,10 @@ class CourseAnswerWorkerPipeline {
                 .replaceFirst("(?m)^Q\\d+\\.\\s*", "");
         return question.toLowerCase(java.util.Locale.ROOT)
                 .replaceAll("[^\\p{L}\\p{N}]+", " ").trim().replaceAll("\\s+", " ");
+    }
+
+    static int quizItemCount(String quiz) {
+        return hasText(quiz) ? quizBlocks(normalizeWorkerQuizMarkdown(quiz)).size() : 0;
     }
 
     private static String cutForValidation(String text, int max) {
@@ -832,8 +856,16 @@ class CourseAnswerWorkerPipeline {
     }
 
     private static boolean normalizedContains(String lesson, String quote) {
-        return (lesson == null ? "" : lesson).replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT)
-                .contains(quote.replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT));
+        String source = normalizeEvidencePhrase(lesson);
+        String claimed = normalizeEvidencePhrase(quote);
+        return !claimed.isBlank() && source.contains(claimed);
+    }
+
+    private static String normalizeEvidencePhrase(String text) {
+        if (text == null) return "";
+        return java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFKC)
+                .toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^\\p{L}\\p{N}]+", " ").trim().replaceAll("\\s+", " ");
     }
 
     /** Fail closed on code-like distractors that differ only by notation or one symbol. */

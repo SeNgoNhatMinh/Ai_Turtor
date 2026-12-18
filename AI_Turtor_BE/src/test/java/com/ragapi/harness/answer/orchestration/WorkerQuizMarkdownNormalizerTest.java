@@ -108,6 +108,31 @@ class WorkerQuizMarkdownNormalizerTest {
     }
 
     @Test
+    void evidenceQuoteMayOmitPunctuationButMustPreserveTheActualWords() {
+        String quiz = """
+                Q1.
+                Which mode opens a file for writing?
+                A. 'r'
+                B. 'w'
+                C. 'a'
+                D. 'rb'
+                Đáp án đúng: B
+                Giải thích: The w mode writes a file.
+                """;
+        String lesson = "The mode 'w' opens a file for writing.";
+        String source = "The mode 'w' opens a file for writing.";
+        String verdict = "{\"items\":[{\"index\":1,\"valid\":true,"
+                + "\"lessonQuote\":\"The mode w opens a file for writing\","
+                + "\"sourceQuote\":\"The mode w opens a file for writing\","
+                + "\"optionTruth\":{\"A\":false,\"B\":true,\"C\":false,\"D\":false}}]}";
+
+        assertThat(CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson, source, verdict))
+                .contains("Đáp án đúng: B");
+        assertThat(CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson, "Only reading is covered.", verdict))
+                .isBlank();
+    }
+
+    @Test
     void semanticCheckerDoesNotSeeTheAuthorsMarkedAnswerOrExplanation() {
         String quiz = """
                 Q1.
@@ -272,7 +297,7 @@ class WorkerQuizMarkdownNormalizerTest {
 
         assertThat(prompt).contains("STUDENT LESSON:", "The lesson explains operation A")
                 .doesNotContain("Operation B is a future topic")
-                .contains("Exactly one choice must be true");
+                .contains("Exactly one choice must be true", "A fact present only in the source");
     }
 
     @Test

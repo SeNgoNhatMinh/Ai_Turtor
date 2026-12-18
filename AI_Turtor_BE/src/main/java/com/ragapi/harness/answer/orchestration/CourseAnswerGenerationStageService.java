@@ -310,7 +310,14 @@ public class CourseAnswerGenerationStageService {
                 checkedQuiz = workerPipeline.completeVerifiedLessonQuiz(
                         prepared.question(), answerBody, prepared.context(), checkedQuiz);
             }
+            boolean newLessonQuiz = quizRequired && !workReview && !prepared.understandingRemediation();
+            boolean enoughQuizItems = !newLessonQuiz
+                    || CourseAnswerWorkerPipeline.quizItemCount(checkedQuiz) >= 2;
             if (hasText(checkedQuiz)) {
+                if (!enoughQuizItems) {
+                    finalContent.append("\n\n*Phần trắc nghiệm của bài này chưa đủ 2 câu hỏi đã kiểm chứng. "
+                            + "Bài học chưa hoàn tất; vui lòng thử lại sau.*");
+                }
                 finalContent.append("\n\n## Kiểm tra hiểu\n\n")
                         .append(CourseAnswerWorkerPipeline.normalizeWorkerQuizMarkdown(checkedQuiz));
             } else if (quizRequired) {
@@ -340,7 +347,7 @@ public class CourseAnswerGenerationStageService {
                     .escalationRecommended(false)
                     .escalationReason(null)
                     .build();
-            if (!prepared.skipAnswerCache() && (!quizRequired || hasText(checkedQuiz))) {
+            if (!prepared.skipAnswerCache() && (!quizRequired || (hasText(checkedQuiz) && enoughQuizItems))) {
                 answerCacheService.storeRagAnswerAsync(
                         prepared.courseId(), request.classId(), prepared.question(), generated,
                         request.teachingStrategyCode());
