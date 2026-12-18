@@ -70,7 +70,7 @@ public class ApprovedKnowledgeSearchService {
                     ? vectorService.searchApprovedKnowledgeWithScores(question, courseId, classId, candidateCount)
                     : vectorService.searchApprovedKnowledgeWithScores(
                             question, courseId, classId, candidateCount, queryEmbedding);
-        } catch (IOException error) {
+        } catch (IOException | RuntimeException error) {
             log.warn("Semantic approved knowledge retrieval unavailable for courseId={}: {}",
                     courseId, error.getMessage());
             semanticCandidates = List.of();
@@ -78,8 +78,15 @@ public class ApprovedKnowledgeSearchService {
 
         // Search the complete approved answer text lexically as well. This catches
         // named concepts buried deep in long answers even when vector top-K misses them.
-        List<RetrievedCourseChunk> lexicalCandidates =
-                fallbackSearchService.searchApprovedKnowledge(question, courseId, classId, candidateCount);
+        List<RetrievedCourseChunk> lexicalCandidates;
+        try {
+            lexicalCandidates = fallbackSearchService.searchApprovedKnowledge(
+                    question, courseId, classId, candidateCount);
+        } catch (RuntimeException error) {
+            log.warn("Lexical approved knowledge retrieval unavailable for courseId={}: {}",
+                    courseId, error.getMessage());
+            lexicalCandidates = List.of();
+        }
         if (semanticCandidates == null) {
             semanticCandidates = List.of();
         }

@@ -88,6 +88,22 @@ public class CourseMaterialTextSearchService {
                 continue;
             }
 
+            // A reviewed Q&A is one academic unit. Splitting its question from its
+            // answer can retrieve a convincing title with none of the approved facts.
+            if (approvedKnowledgeOnly) {
+                String content = material.getContent();
+                double relevance = relevance(queryTokens, query, content);
+                if (relevance > 0) {
+                    relevant.add(new RetrievedCourseChunk(
+                            content,
+                            RELEVANT_BASE_SCORE + Math.min(0.25, relevance * 0.25),
+                            material.getId(), material.getCourseId(), material.getClassId(),
+                            material.getTeacherId(), material.getMaterialScope(), material.getSourceType()
+                    ));
+                }
+                continue;
+            }
+
             List<CourseMaterialChunkingService.HierarchicalChunk> chunks =
                     chunkingService.chunkHierarchically(material);
             if (chunks.isEmpty()) {
@@ -157,6 +173,7 @@ public class CourseMaterialTextSearchService {
 
     private boolean isApprovedKnowledgeMaterial(CourseMaterial material) {
         return material != null
+                && "INDEXED".equalsIgnoreCase(material.getIndexingStatus())
                 && ("KNOWLEDGE_CANDIDATE".equalsIgnoreCase(material.getSourceType())
                 || "senior-approved-knowledge".equalsIgnoreCase(material.getCategory()));
     }

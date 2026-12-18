@@ -97,6 +97,34 @@ class ApprovedKnowledgeSearchServiceTest {
                 .containsExactly(chunk);
     }
 
+    @Test
+    void lexicalApprovedKnowledgeStillWorksWhenElasticsearchFailsUnchecked() throws Exception {
+        CourseKnowledgeSearchGateway vectorService = mock(CourseKnowledgeSearchGateway.class);
+        CourseMaterialTextSearchService fallback = mock(CourseMaterialTextSearchService.class);
+        ApprovedKnowledgeSearchService service = service(vectorService, fallback);
+        var approved = chunk("Câu hỏi: Hàm là gì? Câu trả lời: Hàm là khối lệnh tái sử dụng.", 0.70);
+        when(vectorService.searchApprovedKnowledgeWithScores("Hàm là gì?", "PFP191", null, 8))
+                .thenThrow(new IllegalStateException("Elasticsearch unavailable"));
+        when(fallback.searchApprovedKnowledge("Hàm là gì?", "PFP191", null, 8))
+                .thenReturn(List.of(approved));
+
+        assertThat(service.retrieveRelevant("Hàm là gì?", "PFP191", null)).containsExactly(approved);
+    }
+
+    @Test
+    void semanticApprovedKnowledgeSurvivesLexicalFallbackFailure() throws Exception {
+        CourseKnowledgeSearchGateway vectorService = mock(CourseKnowledgeSearchGateway.class);
+        CourseMaterialTextSearchService fallback = mock(CourseMaterialTextSearchService.class);
+        ApprovedKnowledgeSearchService service = service(vectorService, fallback);
+        var approved = chunk("Câu hỏi: Hàm là gì? Câu trả lời: Hàm là khối lệnh tái sử dụng.", 0.90);
+        when(vectorService.searchApprovedKnowledgeWithScores("Hàm là gì?", "PFP191", null, 8))
+                .thenReturn(List.of(approved));
+        when(fallback.searchApprovedKnowledge("Hàm là gì?", "PFP191", null, 8))
+                .thenThrow(new IllegalStateException("Mongo unavailable"));
+
+        assertThat(service.retrieveRelevant("Hàm là gì?", "PFP191", null)).containsExactly(approved);
+    }
+
     private ApprovedKnowledgeSearchService service(CourseKnowledgeSearchGateway vectorService) {
         CourseMaterialTextSearchService fallback = mock(CourseMaterialTextSearchService.class);
         return service(vectorService, fallback);
