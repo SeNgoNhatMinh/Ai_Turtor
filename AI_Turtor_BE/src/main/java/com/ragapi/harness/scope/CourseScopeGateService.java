@@ -3,6 +3,7 @@ package com.ragapi.harness.scope;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ragapi.harness.routing.LlmIntentClassifierService;
+import com.ragapi.harness.util.QuestionOverlapUtil;
 import com.ragapi.service.cache.SharedRedisCacheService;
 import com.ragapi.service.llm.OpenRouterChatService;
 import lombok.RequiredArgsConstructor;
@@ -82,7 +83,7 @@ public class CourseScopeGateService {
 
     private static final String CACHE = "course-scope-gate";
     /** Bump when the prompt or the cached fields change, so old decisions are not reused. */
-    private static final String PROMPT_VERSION = "v21";
+    private static final String PROMPT_VERSION = "v22";
     private static final Duration CACHE_TTL = Duration.ofHours(6);
     private static final ObjectMapper JSON = new ObjectMapper();
     /** Keeps the whole prompt inside the gateway budget (~10,000 characters). */
@@ -123,6 +124,13 @@ public class CourseScopeGateService {
         if (decision.verdict() == Verdict.OUT_OF_SCOPE) {
             // Refusing a real course question is the costlier mistake for a tutor: look once more.
             decision = recheckRefusal(decision, courseId, recheckContext, question);
+        }
+        if ((decision.verdict() == Verdict.OUT_OF_SCOPE || decision.verdict() == Verdict.UNKNOWN)
+                && matchesIndexedApprovedQuestion(question, approvedMap)) {
+            // A reviewed question is independent course evidence. Do not let an LLM
+            // scope guess hide it before retrieval, but still check admin exclusions.
+            decision = new ScopeDecision(Verdict.IN_COURSE, question,
+                    "Question matches indexed senior-approved course knowledge");
         }
         if (!exclusions.isBlank() && (decision.verdict() == Verdict.IN_COURSE
                 || decision.verdict() == Verdict.OUT_OF_SCOPE)) {
@@ -349,6 +357,19 @@ public class CourseScopeGateService {
         if (approvedMap == null || approvedMap.isBlank()) return "";
         return "\n\n## Additional course topics approved by senior review (titles only)\n"
                 + approvedMap.strip();
+    }
+
+    private static boolean matchesIndexedApprovedQuestion(String question, String approvedMap) {
+        if (question == null || question.isBlank() || approvedMap == null || approvedMap.isBlank()) {
+            return false;
+        }
+        String asked = QuestionOverlapUtil.canonicalQuestionKey(question);
+        return approvedMap.lines()
+                .map(line -> line.replaceFirst("^\\s*-\\s*", "").trim())
+                .filter(line -> !line.isBlank())
+                .anyMatch(title -> asked.equals(QuestionOverlapUtil.canonicalQuestionKey(title))
+                        || (QuestionOverlapUtil.areSimilarQuestions(question, title, 0.55)
+                        && QuestionOverlapUtil.queryKeywordCoverageRatio(question, title) >= 0.75));
     }
 
     static String recheckPrompt(String courseId, String context, String question) {

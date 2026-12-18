@@ -76,6 +76,35 @@ class CourseScopeGateServiceTest {
     }
 
     @Test
+    void exactIndexedApprovedQuestionOverrulesTwoModelScopeRefusals() {
+        String question = "Explain actor model in distributed systems?";
+        when(contextService.promptContext("CS101")).thenReturn("# CS101\n## Topics\n- Basic algorithms");
+        when(contextService.approvedKnowledgeMap("CS101", question))
+                .thenReturn("- Explain actor model in distributed systems?");
+        when(chatService.generateUtility(anyString())).thenReturn(
+                "{\"verdict\":\"OUT_OF_SCOPE\",\"reason\":\"Not in textbook\"}",
+                "{\"inCourse\":false,\"courseQuestion\":\"\"}");
+
+        var decision = gate.assess("CS101", question, "");
+
+        assertThat(decision.verdict()).isEqualTo(CourseScopeGateService.Verdict.IN_COURSE);
+        assertThat(decision.interpretedQuestion()).isEqualTo(question);
+    }
+
+    @Test
+    void unrelatedQuestionDoesNotInheritApprovedScope() {
+        String question = "Explain marine ecology?";
+        when(contextService.promptContext("CS101")).thenReturn("# CS101");
+        when(contextService.approvedKnowledgeMap("CS101", question))
+                .thenReturn("- Explain actor model in distributed systems?");
+        when(chatService.generateUtility(anyString())).thenReturn(
+                "{\"verdict\":\"OUT_OF_SCOPE\"}",
+                "{\"inCourse\":false}");
+
+        assertThat(gate.assess("CS101", question, "").outOfScope()).isTrue();
+    }
+
+    @Test
     void approvedTopicDoesNotOverrideExplicitAdminExclusion() {
         when(contextService.promptContext("CS101")).thenReturn("""
                 # CS101
