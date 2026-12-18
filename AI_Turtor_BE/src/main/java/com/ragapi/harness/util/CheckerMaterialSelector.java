@@ -26,12 +26,7 @@ public final class CheckerMaterialSelector {
     }
 
     public static String select(List<String> passages, String answer, String question, int budget) {
-        return String.join("\n\n", selectPassages(passages, answer, question, budget));
-    }
-
-    /** The chosen passages, each cut to at most 1,800 characters, in their original order. */
-    public static List<String> selectPassages(List<String> passages, String answer, String question, int budget) {
-        if (passages == null || passages.isEmpty()) return List.of();
+        if (passages == null || passages.isEmpty()) return "";
         Set<String> wanted = words(answer + "\n" + (question == null ? "" : question));
         record Ranked(int index, String text, long score) {
         }
@@ -55,7 +50,12 @@ public final class CheckerMaterialSelector {
             used += cost;
         }
         chosen.sort(Comparator.comparingInt(Ranked::index));
-        return chosen.stream().map(Ranked::text).toList();
+        StringBuilder material = new StringBuilder();
+        for (Ranked passage : chosen) {
+            if (!material.isEmpty()) material.append("\n\n");
+            material.append(passage.text());
+        }
+        return material.toString();
     }
 
     static Set<String> words(String text) {

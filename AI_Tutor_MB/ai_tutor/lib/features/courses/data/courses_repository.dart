@@ -40,18 +40,6 @@ class CoursesRepository {
     return parseList(list, CourseMaterial.fromJson);
   }
 
-  Future<void> downloadMaterialPdf({
-    required String courseId,
-    required String materialId,
-    required String savePath,
-  }) async {
-    await _dio.download(
-      '/api/courses/$courseId/materials/$materialId/pdf',
-      savePath,
-      options: Options(receiveTimeout: const Duration(minutes: 5)),
-    );
-  }
-
   String materialPdfApiPath(String courseId, String materialId) =>
       '/api/courses/$courseId/materials/$materialId/pdf';
 
@@ -62,20 +50,6 @@ class CoursesRepository {
     required String materialId,
   }) =>
       '/api/students/$studentId/courses/$courseId/classes/$classId/materials/$materialId/pdf';
-
-  String materialPdfUrl(String courseId, String materialId) {
-    final base = _dio.options.baseUrl.replaceAll(RegExp(r'/$'), '');
-    return '$base/api/courses/$courseId/materials/$materialId/pdf';
-  }
-
-  String materialPageImageUrl(
-    String courseId,
-    String materialId,
-    int pageNumber,
-  ) {
-    final base = _dio.options.baseUrl.replaceAll(RegExp(r'/$'), '');
-    return '$base/api/courses/$courseId/materials/$materialId/pages/$pageNumber/image';
-  }
 }
 
 final coursesRepositoryProvider = Provider<CoursesRepository>((ref) {

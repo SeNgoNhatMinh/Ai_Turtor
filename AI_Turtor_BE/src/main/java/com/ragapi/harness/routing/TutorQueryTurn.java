@@ -25,6 +25,7 @@ import com.ragapi.harness.entity.QuestionEscalation;
 import com.ragapi.harness.entity.TutorSession;
 import com.ragapi.harness.learning.LearningPathGroundingService;
 import com.ragapi.harness.util.ChapterHeadingUtils;
+import com.ragapi.harness.util.ChapterKeyUtils;
 import com.ragapi.harness.util.HarnessRouting;
 import com.ragapi.harness.util.LearningPathParser;
 import com.ragapi.harness.answer.policy.CourseAnswerRequestPolicyService;
@@ -202,16 +203,12 @@ class TutorQueryTurn {
         }
     }
 
-    /** The trace id this turn's answer is recorded under, so the route log joins the same trace. */
     String currentTraceId() {
-        if (generationTraceId != null && !generationTraceId.isBlank()) {
-            return generationTraceId;
-        }
         var attributes = RequestContextHolder.getRequestAttributes();
         if (attributes instanceof ServletRequestAttributes servletAttributes) {
-            String traceId = com.ragapi.config.RagTraceFilter.traceIdOf(servletAttributes.getRequest());
-            if (traceId != null) {
-                return traceId;
+            String header = servletAttributes.getRequest().getHeader("X-Trace-Id");
+            if (header != null && !header.isBlank()) {
+                return header.trim();
             }
         }
         return UUID.randomUUID().toString();
@@ -515,6 +512,31 @@ class TutorQueryTurn {
             } catch (RuntimeException historyError) {
                 log.warn("Tutor history unavailable; continuing without chat context: {}", historyError.getMessage());
             }
+            Integer bareLessonNumber = LearningPathParser.bareLessonNumber(state.question);
+            if (bareLessonNumber != null) {
+                state.resolvedLesson = queries.learningPathGroundingService
+                        .canonicalLesson(state.courseId, bareLessonNumber).orElse(null);
+                if (state.resolvedLesson == null) {
+                    state.lessonSelectionReply = "Mình chưa tìm thấy Bài " + bareLessonNumber
+                            + " trong Gợi ý học tập của môn " + state.courseId
+                            + ". Bạn hãy chọn một bài trong danh sách hoặc gửi tên bài cụ thể nhé.";
+                } else {
+                    try {
+                        String previousTitle = queries.aiConversationService.latestRoadmapLessonTitle(
+                                request.getConversationId(), state.userId, state.courseId, bareLessonNumber);
+                        state.lessonSelectionReply = conflictingLessonReply(state.resolvedLesson.getTitle(), previousTitle);
+                    } catch (RuntimeException historyError) {
+                        log.warn("Could not check prior roadmap in conversation: {}", historyError.getMessage());
+                    }
+                    if (state.lessonSelectionReply == null) {
+                        request.setInteractionType("GUIDED_LESSON");
+                        request.setClickedSuggestion(state.resolvedLesson.getTitle());
+                        request.setChapterKey(state.resolvedLesson.getChapterKey());
+                        request.setChapterTitle(state.resolvedLesson.getChapterTitle());
+                        request.setSourceMaterialIds(state.resolvedLesson.getSourceMaterialIds());
+                    }
+                }
+            }
             state.sessionTopic = null;
             state.sessionPhase = request.getSessionPhase();
             state.sessionSupportLevel = state.canonicalSupportLevel;
@@ -551,6 +573,9 @@ class TutorQueryTurn {
             }
             boolean workerLocked = IntentClassifierService.MODE_REFUSE.equals(state.routingMode)
                     || IntentClassifierService.MODE_CURRICULUM.equals(state.routingMode);
+            if (state.resolvedLesson != null && state.lessonSelectionReply == null) {
+                workerLocked = false;
+            }
             if (!workerLocked && !state.persistTurn) {
                 state.routingMode = IntentClassifierService.MODE_RAG;
             }
@@ -605,7 +630,22 @@ class TutorQueryTurn {
                     state.intent.setRoutingStrategy("GUIDED_LESSON");
                 }
             }
-            applyCourseScope(state, finishedWorkReview);
+            applyCourseScope(state, finishedWorkReview, request);
+            applyPracticeIntent(state, request);
+            if (state.lessonSelectionReply != null) {
+                state.routingMode = IntentClassifierService.MODE_REFUSE;
+                state.intent.setMode(IntentClassifierService.MODE_REFUSE);
+                state.intent.setSubIntent("LESSON_SELECTION");
+                state.intent.setRequiresCourseMaterial(false);
+                state.intent.setRoutingStrategy("COURSE_LESSON_CATALOG");
+                state.scopeReply = state.lessonSelectionReply;
+                state.scopedQuestion = null;
+            } else if (state.resolvedLesson != null
+                    && IntentClassifierService.MODE_RAG.equals(state.routingMode)
+                    && state.scopeReply == null) {
+                state.scopedQuestion = state.resolvedLesson.getTitle();
+                state.scopeClarification = null;
+            }
             log.info("Tutor routing decision: worker={}, harnessMode={}, subIntent={}, strategy={}, confidence={}, improvePlanId={}, planItemId={}",
                     state.routingMode, request.getHarnessMode(), state.intent.getSubIntent(),
                     state.intent.getRoutingStrategy(), state.intent.getConfidence(),
@@ -632,32 +672,51 @@ class TutorQueryTurn {
      * course questions keep their course reading for retrieval and the answer.
      * Lesson flows, quiz grading and app-sent prompts are already course-bound.
      */
-    private void applyCourseScope(TurnState state, boolean finishedWorkReview) {
+    private void applyCourseScope(TurnState state, boolean finishedWorkReview, AiQueryRequest request) {
+        // An explicitly selected Code Mentor session has its own support contract.
+        boolean explicitCodeMode = request != null
+                && "CODE".equalsIgnoreCase(request.getRequestedMode());
         boolean freeTextRoute = IntentClassifierService.MODE_RAG.equals(state.routingMode)
                 || IntentClassifierService.MODE_REFUSE.equals(state.routingMode)
-                || IntentClassifierService.MODE_CURRICULUM.equals(state.routingMode);
-        if (queries.courseScopeGate == null
-                || !freeTextRoute
-                || state.intent == null
-                || !state.persistTurn
-                || state.guidedLesson
-                || state.provenanceIntent != null
-                || finishedWorkReview
-                || queries.isUnderstandingRemediation(state.question)
+                || IntentClassifierService.MODE_CURRICULUM.equals(state.routingMode)
+                || (IntentClassifierService.MODE_CODE.equals(state.routingMode) && !explicitCodeMode);
+        boolean preserveAuthorizedRoute = state.guidedLesson
                 || StudentChatIntentDetector.isLessonStart(state.question)
                 || StudentChatIntentDetector.isLessonDeepPath(state.question)
                 || StudentChatIntentDetector.isLessonDeepTeach(state.question)
+                || IntentClassifierService.MODE_CODE.equals(state.routingMode);
+        // The clicked lesson carries its original outline title. Verify that it
+        // resolves to an indexed chapter of THIS course before trusting that
+        // provenance over a probabilistic scope classification.
+        boolean verifiedLesson = state.guidedLesson
+                && (state.resolvedLesson != null || StudentChatIntentDetector.isLessonStart(state.question))
+                && verifiedCourseLesson(queries.chapterExcerptCache, state.courseId, request);
+        if (queries.courseScopeGate == null
+                || !freeTextRoute
+                || state.intent == null
+                || (state.provenanceIntent != null && !state.guidedLesson)
+                || finishedWorkReview
+                || queries.isUnderstandingRemediation(state.question)
                 || com.ragapi.harness.memory.LearningMemoryText.isAppGeneratedPrompt(state.question)) {
             return;
         }
         CourseScopeGateService.ScopeDecision decision;
         try {
-            decision = queries.courseScopeGate.assess(state.courseId, state.question, state.recentHistoryContext);
+            String scopeQuestion = state.resolvedLesson == null ? state.question : state.resolvedLesson.getTitle();
+            decision = verifiedLesson
+                    ? queries.courseScopeGate.assessVerifiedLesson(state.courseId, scopeQuestion)
+                    : queries.courseScopeGate.assess(state.courseId, scopeQuestion, state.recentHistoryContext);
         } catch (RuntimeException error) {
-            log.warn("Course scope gate failed; keeping the normal route: {}", error.getMessage());
-            return;
+            log.warn("Course scope gate failed: {}", error.getMessage());
+            decision = CourseScopeGateService.ScopeDecision.unknown("Course scope gate failed");
         }
         if (decision.verdict() == CourseScopeGateService.Verdict.UNKNOWN) {
+            if ("Scope gate skipped".equals(decision.reason())) return;
+            HarnessRoutePolicy.forceRefuse(state.intent);
+            state.intent.setRoutingStrategy("COURSE_SCOPE_GATE_UNAVAILABLE");
+            state.intent.setReason(decision.reason());
+            state.routingMode = IntentClassifierService.MODE_REFUSE;
+            state.scopeReply = "Mình chưa kiểm tra được phạm vi môn học lúc này. Bạn thử lại sau nhé.";
             return;
         }
         String reason = decision.reason() == null || decision.reason().isBlank()
@@ -673,6 +732,9 @@ class TutorQueryTurn {
             return;
         }
         if (decision.verdict() == CourseScopeGateService.Verdict.TEACHER_MATTER) {
+            // A selected source lesson is a study request even if the scope model
+            // mistakes its numbered title for a class/teacher matter.
+            if (state.guidedLesson) return;
             state.routingMode = IntentClassifierService.MODE_ESCALATE;
             state.intent.setMode(IntentClassifierService.MODE_ESCALATE);
             state.intent.setSubIntent("TEACHER_POLICY");
@@ -688,6 +750,9 @@ class TutorQueryTurn {
             state.intent.setRequiresCourseMaterial(false);
             state.intent.setRoutingStrategy("COURSE_SCOPE_GATE");
             state.intent.setReason(reason);
+            return;
+        }
+        if (preserveAuthorizedRoute && !"Answering only the permitted part".equals(decision.reason())) {
             return;
         }
         // IN_COURSE: the scope model also says what the student wants the tutor to do.
@@ -714,6 +779,7 @@ class TutorQueryTurn {
         state.followUp = studyIntent == CourseScopeGateService.StudyIntent.FOLLOW_UP;
         state.topiclessStudyStart = studyIntent == CourseScopeGateService.StudyIntent.START_NO_TOPIC;
         switch (studyIntent) {
+            case PRACTICE -> state.intent.setSubIntent("EXAM_PRACTICE");
             case START_TOPIC, START_NO_TOPIC -> {
                 state.intent.setSubIntent("LEARNING_PATH");
                 state.intent.setAnswerPolicy("Propose a numbered lesson path from course material. Do not dump a full definition yet.");
@@ -734,6 +800,80 @@ class TutorQueryTurn {
         }
     }
 
+    static boolean verifiedCourseLesson(
+            com.ragapi.harness.curriculum.CourseChapterExcerptCache cache,
+            String courseId, AiQueryRequest request) {
+        if (cache == null || courseId == null || courseId.isBlank() || request == null) return false;
+        String title = request.getChapterTitle();
+        String key = request.getChapterKey();
+        if (title != null && !title.isBlank()) {
+            String titleKey = ChapterKeyUtils.toChapterKey(title);
+            if (key != null && !key.isBlank() && !key.equals(titleKey)) return false;
+            key = titleKey;
+        }
+        if (key == null || key.isBlank()) return false;
+        return cache.find(courseId, key).filter(chapter -> chapter.text() != null
+                && !chapter.text().isBlank()).isPresent();
+    }
+
+    /** A request for exercises must stay on the selected lesson, or ask which lesson to use. */
+    private void applyPracticeIntent(TurnState state, AiQueryRequest request) {
+        if (!isStandalonePracticeRequest(state.question,
+                state.intent == null ? null : state.intent.getSubIntent())
+                || !IntentClassifierService.MODE_RAG.equals(state.routingMode)
+                || state.intent == null || state.scopeReply != null) return;
+        String selectedLesson = null;
+        if (StudentChatIntentDetector.explicitPracticeTopic(state.question) == null
+                && (state.sessionTopic == null || state.sessionTopic.isBlank())) {
+            try {
+                selectedLesson = queries.aiConversationService.latestSelectedLessonTopic(
+                        request.getConversationId(), state.userId, state.courseId);
+            } catch (RuntimeException error) {
+                log.warn("Could not resolve the selected lesson for practice: {}", error.getClass().getSimpleName());
+            }
+        }
+        String practiceQuestion = practiceQuestion(
+                state.question, state.scopedQuestion, state.sessionTopic, selectedLesson);
+        state.intent.setSubIntent("EXAM_PRACTICE");
+        state.intent.setRoutingStrategy("PRACTICE_CONTEXT");
+        state.intent.setAnswerPolicy("Give exercises on the selected course topic with a grounded check; do not create a learning path.");
+        state.topiclessStudyStart = false;
+        state.followUp = true;
+        state.scopeClarification = null;
+        if (practiceQuestion == null) {
+            state.scopedQuestion = null;
+            state.scopeReply = "Bạn muốn luyện tập về bài hoặc khái niệm nào trong môn "
+                    + state.courseId + "? Hãy chọn một bài đã học hoặc nêu chủ đề nhé.";
+        } else {
+            state.scopedQuestion = practiceQuestion;
+        }
+    }
+
+    static boolean isStandalonePracticeRequest(String question, String subIntent) {
+        // A hidden grading turn quotes the exercise text. Its quoted "bài tập" must
+        // never turn the student's submission into a request for a fresh lesson.
+        return !CourseAnswerRequestPolicyService.isFinishedWorkReview(question)
+                && (StudentChatIntentDetector.isPracticeRequest(question)
+                || "EXAM_PRACTICE".equalsIgnoreCase(subIntent));
+    }
+
+    static String practiceQuestion(String studentQuestion, String scopedQuestion,
+                                   String sessionTopic, String lastSelectedLesson) {
+        String explicit = StudentChatIntentDetector.explicitPracticeTopic(studentQuestion);
+        String topic;
+        if (explicit != null) {
+            String scopedExplicit = StudentChatIntentDetector.explicitPracticeTopic(scopedQuestion);
+            topic = scopedExplicit != null ? scopedExplicit
+                    : scopedQuestion != null && !scopedQuestion.isBlank()
+                    && !StudentChatIntentDetector.isPracticeRequest(scopedQuestion)
+                    ? scopedQuestion.strip() : explicit;
+        } else {
+            topic = sessionTopic != null && !sessionTopic.isBlank() ? sessionTopic.strip()
+                    : lastSelectedLesson;
+        }
+        return topic == null || topic.isBlank() ? null : "Cho tôi bài tập luyện tập về " + topic.strip();
+    }
+
     /**
      * The refusal the scope model wrote from the course context. The fixed sentence is only
      * a fallback for a model reply without one.
@@ -748,48 +888,6 @@ class TutorQueryTurn {
     static String replyOrFallback(String generated, String courseId) {
         if (generated != null && !generated.isBlank()) return generated.strip();
         return "Bạn muốn hỏi phần nào của môn " + courseId + "? Bạn nói rõ chủ đề hoặc câu hỏi giúp mình nhé.";
-    }
-
-    /**
-     * True when the turn delivers a lesson. The scope model writes its ask-back before any material
-     * is read ("Môn PRJ301 có đề cập đến phần này, nên mình có thể hỗ trợ bạn"), so above an
-     * escalation or a busy notice it promised help the next line withdrew.
-     */
-    static boolean answerTeaches(CourseRagAnswer answer) {
-        return answer != null
-                && !Boolean.TRUE.equals(answer.getEscalationRecommended())
-                && answer.getAnswerStatus() != com.ragapi.dto.AnswerStatus.INSUFFICIENT_MATERIAL
-                && !StudentFacingMessages.isUnavailableMessage(answer.getAnswer());
-    }
-
-    /**
-     * What the student's own question takes for granted that the course does not have: a chapter
-     * number beyond the last chapter, or a method, annotation or tag no material mentions. Null when
-     * there is nothing to correct or it cannot be checked.
-     */
-    private String premiseNote(String question, String courseId, String classId) {
-        try {
-            if (queries.chapterExcerptCache != null) {
-                queries.chapterExcerptCache.loadCourse(courseId);
-                List<String> titles = queries.chapterExcerptCache.chapters(courseId).stream()
-                        .map(com.ragapi.harness.curriculum.CourseChapterExcerptCache.ChapterExcerpt::title)
-                        .toList();
-                var missingChapter = com.ragapi.harness.util.MissingChapterNote.forQuestion(question, titles);
-                if (missingChapter.isPresent()) {
-                    return StudentFacingMessages.chapterNotInMaterial(courseId,
-                            missingChapter.get().chapter(), missingChapter.get().highest());
-                }
-            }
-            if (queries.nameLookup != null) {
-                List<String> names = queries.nameLookup.namesMissingFromCourse(courseId, classId, question);
-                if (!names.isEmpty()) {
-                    return StudentFacingMessages.namesNotInMaterialNote(courseId, names);
-                }
-            }
-        } catch (RuntimeException checkFailed) {
-            log.warn("Premise check of the student question failed: {}", checkFailed.getMessage());
-        }
-        return null;
     }
 
     /** Puts the clarification above the answer, once. */
@@ -927,7 +1025,8 @@ class TutorQueryTurn {
             String pathContext = LearningPathParser.activePathContext(state.sessionSuggestedTopics);
             if (!pathContext.isBlank()
                     && ("LESSON_TEACH".equalsIgnoreCase(teachingMode)
-                    || "LESSON_DEEP_PATH".equalsIgnoreCase(teachingMode))) {
+                    || "LESSON_DEEP_PATH".equalsIgnoreCase(teachingMode)
+                    || CourseAnswerRequestPolicyService.isFinishedWorkReview(state.question))) {
                 learnerContext = learnerContext.isBlank()
                         ? pathContext
                         : pathContext + "\n" + learnerContext;
@@ -1005,14 +1104,8 @@ class TutorQueryTurn {
                 state.ragAnswer = queries.courseAnswerService.askWithConfidence(
                         askQuestion, state.courseId, state.classId, teachingMode, retrievalHint);
             }
-            if (answerTeaches(state.ragAnswer)) {
-                // A premise the material contradicts, read from the student's own words, replaces the
-                // scope model's ask-back: that ask-back is written before any material is read.
-                String premiseNote = premiseNote(state.question, state.courseId, state.classId);
-                String lead = premiseNote != null ? premiseNote : state.scopeClarification;
-                if (lead != null) {
-                    state.ragAnswer.setAnswer(withClarification(state.ragAnswer.getAnswer(), lead));
-                }
+            if (state.scopeClarification != null && state.ragAnswer != null) {
+                state.ragAnswer.setAnswer(withClarification(state.ragAnswer.getAnswer(), state.scopeClarification));
             }
             state.answer = state.ragAnswer.getAnswer();
             state.lessonSuggestions = courseGreeting
@@ -1099,8 +1192,7 @@ class TutorQueryTurn {
                         state.ragAnswer.getSources(),
                         state.ragAnswer.getSourceEvidence(),
                         state.ragAnswer.getGroundingType(),
-                        strategyTag(state),
-                        com.ragapi.dto.AnswerStatus.nameOf(state.ragAnswer.getAnswerStatus())
+                        strategyTag(state)
                 );
                 conversationId = savedExchange.conversationId();
                 userMessageId = savedExchange.userMessageId();
@@ -1134,7 +1226,6 @@ class TutorQueryTurn {
             response.setSources(state.ragAnswer.getSources());
             response.setSourceEvidence(state.ragAnswer.getSourceEvidence());
             response.setGroundingType(state.ragAnswer.getGroundingType());
-            response.setAnswerStatus(com.ragapi.dto.AnswerStatus.nameOf(state.ragAnswer.getAnswerStatus()));
             response.setEscalated(escalated);
             boolean aiUnavailableEscalation = escalated
                     && state.ragAnswer.getEscalationReason() != null
@@ -1200,6 +1291,9 @@ class TutorQueryTurn {
                 && (directive == null || directive.isBlank())
                 && !queries.isUnderstandingRemediation(state.question)
                 && !CourseAnswerRequestPolicyService.isFinishedWorkReview(state.question)
+                // A turn in an existing conversation must receive its conversation context.
+                // The shared cache deliberately omits learner history, so only a first turn qualifies.
+                && (state.recentHistoryContext == null || state.recentHistoryContext.isBlank())
                 && !state.followUp;
     }
 
@@ -1275,5 +1369,18 @@ class TutorQueryTurn {
         boolean topiclessStudyStart;
         /** Lecturer-style sentence that checks the course reading, shown above the answer. */
         String scopeClarification;
+        SuggestionItem resolvedLesson;
+        String lessonSelectionReply;
+    }
+
+    static String conflictingLessonReply(String canonicalTitle, String previousTitle) {
+        if (canonicalTitle == null || previousTitle == null || previousTitle.isBlank()) return null;
+        String canonicalTopic = LearningPathParser.retrievalFocus(canonicalTitle);
+        String previousTopic = LearningPathParser.retrievalFocus(previousTitle);
+        if (com.ragapi.util.TextSanitizer.normalizeAccentInsensitive(canonicalTopic)
+                .equalsIgnoreCase(com.ragapi.util.TextSanitizer.normalizeAccentInsensitive(previousTopic))) return null;
+        return "Danh sách mình vừa đưa ra chưa khớp với Gợi ý học tập của môn. "
+                + canonicalTitle + " trong Gợi ý học tập, còn " + previousTitle
+                + " trong danh sách vừa rồi. Bạn muốn học phần nào? Hãy gửi tên bài cụ thể nhé.";
     }
 }

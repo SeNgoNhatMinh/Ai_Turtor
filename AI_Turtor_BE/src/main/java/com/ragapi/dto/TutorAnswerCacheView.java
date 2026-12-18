@@ -25,8 +25,6 @@ public class TutorAnswerCacheView {
     private String seniorReviewNotes;
     private String linkedReviewId;
     private LocalDateTime seniorReviewedAt;
-    /** Set when course material changed after the senior review: the answer waits for a new review. */
-    private LocalDateTime materialChangedAt;
     private long reuseCount;
     private LocalDateTime lastReusedAt;
     private LocalDateTime createdAt;

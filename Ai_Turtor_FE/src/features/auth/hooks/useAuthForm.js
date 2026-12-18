@@ -66,10 +66,28 @@ export function useAuthForm({ onLoginSuccess, triggerToast }) {
     }
   };
 
+  const handleGoogleCredential = async (credential) => {
+    if (isLoading || !credential) return;
+    setFieldErrors({});
+    setIsLoading(true);
+    try {
+      const user = await authApi.googleLogin(credential);
+      triggerToast?.('Đăng nhập bằng Google thành công.');
+      onLoginSuccess?.(user);
+    } catch (error) {
+      const message = getUserFacingError(error, 'Không thể đăng nhập bằng Google.');
+      setFieldErrors({ form: message });
+      triggerToast?.(message, 'error');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return {
     email,
     fieldErrors,
     handleSubmit,
+    handleGoogleCredential,
     isLoading,
     password,
     setEmail: handleEmailChange,

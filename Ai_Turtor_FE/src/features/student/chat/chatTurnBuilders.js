@@ -6,14 +6,13 @@ import { buildAiServiceErrorMessage, isAiServiceErrorText } from '../../../utils
 import { hasBrokenTextEncoding, repairMojibake } from '../../../utils/textEncoding';
 import { DAILY_SESSION_COMPLETE_MESSAGE } from '../../../constants/sessionQuota';
 import { isGuidedLessonPrompt } from '../learning/studySuggestionPrompt';
-import { isUnavailableAnswer, normalizeAnswerStatus } from '../../../utils/answerStatus';
 
 export const OWN_LLM_REQUIRED_MESSAGE = 'Hết 10 câu của hệ thống cho môn này. Gắn API LLM của bạn để học tiếp bằng tài liệu nhà trường.';
 export const CHAT_TURN_FAILED_MESSAGE = 'Mình chưa soạn xong lượt này. Thử lại giúp mình nhé.';
 
 // Hidden grading turn built by buildFinishedWorkReviewPrompt; it quotes the lesson title.
 const isFinishedWorkReviewText = (text) => (
-  /^\s*Học sinh đã nộp cả bài tập có hướng dẫn và quiz\./i.test(String(text || ''))
+  /^\s*Học sinh đã nộp (?:cả bài tập có hướng dẫn và quiz|bài tập có hướng dẫn)\./i.test(String(text || ''))
 );
 
 export const getSafeConversationTitle = (value, courseId) => {
@@ -108,10 +107,7 @@ const responseMessageId = (data) => (
 export function buildAnsweredTurn({ text, requestContext, requestedMode, data, conversationId }) {
   const answerText = String(data.answer || '');
   const outcome = String(data.outcome || '').toUpperCase();
-  const answerStatus = normalizeAnswerStatus(data.answerStatus);
-  const isAiServiceError = outcome === 'AI_UNAVAILABLE'
-    || isUnavailableAnswer({ answerStatus })
-    || isAiServiceErrorText(answerText);
+  const isAiServiceError = outcome === 'AI_UNAVAILABLE' || isAiServiceErrorText(answerText);
   const messageId = responseMessageId(data);
   return {
     question: text,
@@ -133,7 +129,6 @@ export function buildAnsweredTurn({ text, requestContext, requestedMode, data, c
     sources: data.sources || [],
     sourceEvidence: asArray(data.sourceEvidence),
     groundingType: data.groundingType || null,
-    answerStatus,
     teachingStrategy: getMessageTeachingStrategy(data),
     nextImproveSuggestions: Array.isArray(data.nextImproveSuggestions)
       ? data.nextImproveSuggestions

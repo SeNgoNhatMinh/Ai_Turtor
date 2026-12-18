@@ -1,6 +1,7 @@
 package com.ragapi.controller;
 
 import com.ragapi.entity.User;
+import com.ragapi.service.auth.GoogleLoginService;
 import com.ragapi.service.auth.JwtService;
 import com.ragapi.service.auth.RefreshTokenCookieService;
 import com.ragapi.service.auth.RefreshTokenService;
@@ -36,7 +37,8 @@ class UserControllerAccountOwnerTest {
             mock(RefreshTokenService.class),
             new RefreshTokenCookieService(true, 30),
             mock(JwtService.class),
-            new RateLimiter()
+            new RateLimiter(),
+            mock(GoogleLoginService.class)
     )).build();
 
     @BeforeEach

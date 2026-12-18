@@ -59,7 +59,6 @@ AiAnswer answerFromRecoveredMessage(
     mode: message.mode,
     confidence: message.confidence,
     groundingType: message.groundingType,
-    answerStatus: message.answerStatus,
     escalated: message.escalated,
     conversationId: conversationId ?? message.conversationId,
     questionEscalationId: message.questionEscalationId,

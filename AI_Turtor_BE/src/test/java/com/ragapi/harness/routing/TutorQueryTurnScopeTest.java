@@ -1,10 +1,61 @@
 package com.ragapi.harness.routing;
 
+import com.ragapi.dto.AiQueryRequest;
+import com.ragapi.harness.curriculum.CourseChapterExcerptCache;
+import com.ragapi.harness.util.ChapterKeyUtils;
 import org.junit.jupiter.api.Test;
 
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class TutorQueryTurnScopeTest {
+
+    @Test
+    void conflictingPriorRoadmapPromptsForTheLessonTitleInsteadOfGuessing() {
+        assertThat(TutorQueryTurn.conflictingLessonReply(
+                "Bắt đầu Bài 5: Sessions",
+                "Bắt đầu bài 5: Configuring RESTful Web Services with Spring MVC"))
+                .contains("Sessions", "Spring MVC", "chưa khớp");
+        assertThat(TutorQueryTurn.conflictingLessonReply(
+                "Bắt đầu Bài 5: Sessions", "Bắt đầu bài 5: Sessions"))
+                .isNull();
+    }
+
+    @Test
+    void clickedLessonWithOnlySourceChapterTitleKeepsItsRetrievalProvenance() {
+        TutorQueryService service = mock(TutorQueryService.class, CALLS_REAL_METHODS);
+        AiQueryRequest request = new AiQueryRequest();
+        request.setInteractionType("GUIDED_LESSON");
+        request.setChapterTitle("Chapter 2: Using Web Containers");
+
+        var intent = service.buildSourceBackedIntent(request,
+                "Tôi muốn tìm hiểu về Bài 2: Sử dụng Web Container (Web Containers).");
+
+        assertThat(intent).isNotNull();
+        assertThat(intent.getChapterTitle()).isEqualTo("Chapter 2: Using Web Containers");
+    }
+
+    @Test
+    void courseChapterEvidenceOverridesOnlyMatchingGuidedLessonScope() {
+        CourseChapterExcerptCache cache = mock(CourseChapterExcerptCache.class);
+        String title = "Chapter 2: Using Web Containers";
+        String key = ChapterKeyUtils.toChapterKey(title);
+        when(cache.find("PRJ301", key)).thenReturn(Optional.of(
+                new CourseChapterExcerptCache.ChapterExcerpt(key, title,
+                        "A web container manages web application components.", "material-1")));
+        AiQueryRequest request = new AiQueryRequest();
+        request.setInteractionType("GUIDED_LESSON");
+        request.setChapterTitle(title);
+
+        assertThat(TutorQueryTurn.verifiedCourseLesson(cache, "PRJ301", request)).isTrue();
+        assertThat(TutorQueryTurn.verifiedCourseLesson(cache, "UNRELATED", request)).isFalse();
+        request.setChapterKey("unrelated-chapter");
+        assertThat(TutorQueryTurn.verifiedCourseLesson(cache, "PRJ301", request)).isFalse();
+    }
 
     @Test
     void askBackWrittenByTheModelOpensTheAnswerOnce() {
@@ -14,26 +65,6 @@ class TutorQueryTurnScopeTest {
 
         assertThat(answer).startsWith("> " + line + "\n\n## 1.");
         assertThat(TutorQueryTurn.withClarification(answer, line)).isEqualTo(answer);
-    }
-
-    /** The ask-back says the course covers the topic; it must not sit above "chưa đủ nội dung". */
-    @Test
-    void theAskBackIsOnlyShownAboveALesson() {
-        com.ragapi.dto.CourseRagAnswer escalation = com.ragapi.dto.CourseRagAnswer.builder()
-                .answer("Tài liệu hiện có của môn PRJ301 chưa đủ nội dung để trả lời chắc chắn. "
-                        + "Câu hỏi sẽ được chuyển cho giáo viên/mentor phụ trách.")
-                .escalationRecommended(true).groundingType("NONE").build();
-        com.ragapi.dto.CourseRagAnswer busy = com.ragapi.dto.CourseRagAnswer.builder()
-                .answer("Tôi chưa soạn xong ý này từ tài liệu. Bạn bấm Thử lại giúp tôi, hoặc hỏi gọn hơn một ý nhé.")
-                .escalationRecommended(false).groundingType("NONE").build();
-        com.ragapi.dto.CourseRagAnswer lesson = com.ragapi.dto.CourseRagAnswer.builder()
-                .answer("## 1. Giải thích khái niệm\nServlet là một lớp Java xử lý yêu cầu HTTP.")
-                .escalationRecommended(false).groundingType("COURSE_MATERIAL").build();
-
-        assertThat(TutorQueryTurn.answerTeaches(escalation)).isFalse();
-        assertThat(TutorQueryTurn.answerTeaches(busy)).isFalse();
-        assertThat(TutorQueryTurn.answerTeaches(lesson)).isTrue();
-        assertThat(TutorQueryTurn.answerTeaches(null)).isFalse();
     }
 
     @Test
@@ -48,5 +79,28 @@ class TutorQueryTurnScopeTest {
         assertThat(TutorQueryTurn.replyOrFallback("Bạn muốn hỏi về Servlet hay JSP?", "PRJ301"))
                 .isEqualTo("Bạn muốn hỏi về Servlet hay JSP?");
         assertThat(TutorQueryTurn.replyOrFallback(null, "PRJ301")).contains("PRJ301");
+    }
+
+    @Test
+    void practiceUsesTheSelectedLessonInsteadOfReopeningTheCourseOutline() {
+        assertThat(TutorQueryTurn.practiceQuestion("cho tôi bài tập luyện tập", null,
+                null, "Bài 2: Web Container"))
+                .isEqualTo("Cho tôi bài tập luyện tập về Bài 2: Web Container");
+        assertThat(TutorQueryTurn.practiceQuestion("cho tôi bài tập luyện tập", null,
+                "Cache Memory", "Bài 2: Web Container"))
+                .isEqualTo("Cho tôi bài tập luyện tập về Cache Memory");
+        assertThat(TutorQueryTurn.practiceQuestion("cho tôi bài tập luyện tập", null,
+                null, null)).isNull();
+        assertThat(TutorQueryTurn.practiceQuestion("cho tôi bài tập về CPU", null,
+                "Cache Memory", null)).isEqualTo("Cho tôi bài tập luyện tập về CPU");
+    }
+
+    @Test
+    void submittedWorkCannotBeRewrittenAsANewPracticeLesson() {
+        String review = "Học sinh đã nộp bài tập có hướng dẫn. Hãy sửa bài.\n"
+                + "Đề bài tập gốc: print(____)\nQuiz bắt buộc chưa tạo được ở bài trước.";
+        assertThat(TutorQueryTurn.isStandalonePracticeRequest(review, "EXAM_PRACTICE")).isFalse();
+        assertThat(TutorQueryTurn.isStandalonePracticeRequest("Cho tôi bài tập về print", "EXAM_PRACTICE"))
+                .isTrue();
     }
 }

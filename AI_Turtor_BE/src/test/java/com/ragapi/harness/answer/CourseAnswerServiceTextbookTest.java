@@ -51,7 +51,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
@@ -146,10 +145,6 @@ class CourseAnswerServiceTextbookTest {
         org.mockito.Mockito.lenient().when(chatService.generateWorker1Answer(anyString(), anyString()))
                 .thenAnswer(invocation -> chatService.generate(
                         invocation.getArgument(0), invocation.getArgument(1)));
-        // These tests cover retrieval and sources; the grounding check (fail-closed) passes here.
-        org.mockito.Mockito.lenient().when(chatService.generateGroundedUtility(org.mockito.ArgumentMatchers.contains("<tutor_content>")))
-                .thenAnswer(invocation -> com.ragapi.harness.answer.grounding.verification.VerdictStubs
-                        .allSupportedJson(invocation.getArgument(0)));
         org.mockito.Mockito.lenient().when(materialRepository.findMetadataByIds(any()))
                 .thenAnswer(invocation -> {
                     List<CourseMaterial> loaded = materialRepository.findAllById(invocation.getArgument(0));
@@ -248,53 +243,10 @@ class CourseAnswerServiceTextbookTest {
         CourseRagAnswer answer = service.askWithConfidence("Java EE vs Java SE", "PRJ301", null);
 
         assertTrue(answer.getAnswer().startsWith("Theo giao trinh, Java EE xay tren Java SE.\n"));
-        assertFalse(answer.getAnswer().contains("Bài tập có hướng dẫn"));
+        assertTrue(answer.getAnswer().contains("Bài tập có hướng dẫn"));
         verify(vectorService).searchTextbookWithScores(anyString(), eq("PRJ301"), isNull());
         verify(vectorService).searchGoldQaTeachingNotesWithScores(anyString(), eq("PRJ301"), isNull(), eq(2));
         verify(vectorService, never()).searchWithScores(anyString(), anyString(), any());
-    }
-
-    /**
-     * A cache hit is the answer as it was checked, with the citations stored with it: it is not
-     * rewritten, and today's retrieval does not add citations it was never checked against.
-     */
-    @Test
-    void aCacheHitIsDeliveredAsCheckedWithItsStoredCitations() throws Exception {
-        RetrievedCourseChunk todaysChunk = new RetrievedCourseChunk(
-                "Java EE builds on Java SE and adds enterprise APIs.",
-                0.91, "pdf-today", "PRJ301", null, "teacher-1", "COURSE_SHARED", "PDF");
-        when(vectorService.searchTextbookWithScores(anyString(), eq("PRJ301"), isNull()))
-                .thenReturn(List.of(todaysChunk));
-        when(vectorService.searchGoldQaTeachingNotesWithScores(anyString(), eq("PRJ301"), isNull(), eq(2)))
-                .thenReturn(List.of());
-        when(approvedKnowledgeRetrievalService.retrieveRelevant(anyString(), eq("PRJ301"), isNull()))
-                .thenReturn(List.of());
-        when(contextBudgetService.applyBudget(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        when(materialRepository.findAllById(any())).thenReturn(List.of());
-        com.ragapi.dto.RagSourceEvidence stored = com.ragapi.dto.RagSourceEvidence.builder()
-                .courseId("PRJ301").materialId("pdf-checked").excerpt("Java EE xây trên Java SE.").build();
-        String checkedText = "Theo giáo trình, Java EE xây trên Java SE.";
-        when(answerCacheService.lookupExactRagAnswer(eq("PRJ301"), isNull(), anyString(), isNull()))
-                .thenReturn(Optional.of(CourseRagAnswer.builder()
-                        .answer(checkedText)
-                        .confidence(0.9)
-                        .sources(List.of("pdf-checked"))
-                        .sourceEvidence(List.of(stored))
-                        .groundingType("COURSE_MATERIAL")
-                        .answerStatus(com.ragapi.dto.AnswerStatus.PARTIAL)
-                        .build()));
-        when(cacheHitAuditService.completeHit(any(), anyLong())).thenAnswer(invocation -> invocation.getArgument(0));
-
-        CourseRagAnswer answer = service.askWithConfidence("Java EE vs Java SE", "PRJ301", null);
-
-        assertEquals(checkedText, answer.getAnswer());
-        assertEquals(List.of("pdf-checked"), answer.getSources());
-        assertEquals(List.of(stored), answer.getSourceEvidence());
-        assertEquals(com.ragapi.dto.AnswerStatus.PARTIAL, answer.getAnswerStatus());
-        verify(chatService, never()).generate(anyString(), anyString());
-        verify(chatService, never()).generateWorker1Answer(anyString(), anyString());
-        verify(answerCacheService, never()).storeVerifiedRagAnswer(any(), any(), any(), any(), any());
-        verify(answerCacheService, never()).storeVerifiedRagAnswerAsync(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -514,7 +466,7 @@ class CourseAnswerServiceTextbookTest {
         CourseRagAnswer answer = service.askWithConfidence(followUp, "PRJ301", null, "EXPLAIN_CONCEPT", previous);
 
         assertTrue(answer.getAnswer().startsWith("Servlet Specification quy định init, service, destroy.\n"));
-        assertFalse(answer.getAnswer().contains("Bài tập có hướng dẫn"));
+        assertTrue(answer.getAnswer().contains("Bài tập có hướng dẫn"));
         ArgumentCaptor<String> promptCaptor = ArgumentCaptor.forClass(String.class);
         verify(chatService).generate(promptCaptor.capture(), eq(followUp));
         assertTrue(promptCaptor.getValue().contains(specChunk.content()));

@@ -17,6 +17,7 @@ import com.ragapi.harness.gateway.CourseAnswerGateway;
 import com.ragapi.harness.improve.ImproveSuggestionService;
 import com.ragapi.harness.quiz.QuizService;
 import com.ragapi.harness.memory.StudentCourseMemoryService;
+import com.ragapi.harness.scope.CourseScopeGateService;
 import com.ragapi.harness.entity.StudentCourseMemory;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -47,6 +48,7 @@ public class QuizController {
     private final StudentCourseMemoryService memoryService;
     private final AiConversationService aiConversationService;
     private final ImproveSuggestionService improveSuggestionService;
+    private final CourseScopeGateService courseScopeGate;
 
     @PostMapping("/students/{studentId}/courses/{courseId}/suggestions/learn")
     @Operation(summary = "Continue the current chat from one clicked improve suggestion")
@@ -57,6 +59,23 @@ public class QuizController {
     ) {
         try {
             String topic = resolveSuggestionTopic(request);
+            CourseScopeGateService.ScopeDecision scope = courseScopeGate.assess(courseId, topic, "");
+            if (scope.verdict() != CourseScopeGateService.Verdict.IN_COURSE) {
+                AiQueryResponse refused = new AiQueryResponse();
+                refused.setMode("REFUSE");
+                refused.setCourseId(courseId);
+                refused.setRequiresCourseMaterial(false);
+                refused.setEscalated(false);
+                refused.setSuggestionConsumed(false);
+                refused.setSources(java.util.List.of());
+                refused.setSourceEvidence(java.util.List.of());
+                refused.setAnswer(scope.verdict() == CourseScopeGateService.Verdict.OUT_OF_SCOPE
+                        ? "Chủ đề này hiện nằm ngoài phạm vi môn học nên mình chưa thể hướng dẫn."
+                        : "Mình chưa xác định được phạm vi chủ đề này. Bạn làm rõ chủ đề hoặc thử lại sau nhé.");
+                return ResponseEntity.ok(refused);
+            }
+            String allowedTopic = scope.rewrittenQuestion(topic);
+            if (allowedTopic != null) topic = allowedTopic;
             String classId = request == null ? null : request.getClassId();
             String clickedSuggestion = resolveClickedSuggestion(request, topic);
             String question = "Em muốn ôn tập phần \"" + topic + "\" từ improve plan. " +

@@ -12,7 +12,7 @@ function LessonDeepDiveCta({ question, answer, onStudy, readOnly = false, disabl
         <span>
           {readOnly
             ? 'Sinh viên thấy nút này sau bài học để xin các hướng đào sâu hơn, chưa nhảy sang bài kế.'
-            : 'Muốn đào sâu bài vừa học? AI sẽ gợi ý thêm hướng từ tài liệu. Nếu đã hiểu, chọn Bài tiếp theo ở trên.'}
+            : 'Muốn đào sâu bài vừa học? AI sẽ gợi ý thêm hướng từ tài liệu. Bài kế tiếp được gợi ý sau khi hoàn thành bài tập và quiz.'}
         </span>
       </div>
       <div className="answer-improve-suggestions__list">

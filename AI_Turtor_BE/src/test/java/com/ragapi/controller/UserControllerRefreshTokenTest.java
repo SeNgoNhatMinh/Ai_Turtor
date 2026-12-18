@@ -1,9 +1,11 @@
 package com.ragapi.controller;
 
 import com.ragapi.dto.UserLoginRequest;
+import com.ragapi.dto.GoogleLoginRequest;
 import com.ragapi.dto.UserLoginResponse;
 import com.ragapi.service.auth.InvalidRefreshTokenException;
 import com.ragapi.service.auth.JwtService;
+import com.ragapi.service.auth.GoogleLoginService;
 import com.ragapi.service.security.RateLimiter;
 import com.ragapi.service.notification.RealtimeEventService;
 import com.ragapi.service.auth.RefreshTokenCookieService;
@@ -26,14 +28,37 @@ class UserControllerRefreshTokenTest {
     private final UserService userService = mock(UserService.class);
     private final RefreshTokenService refreshTokenService = mock(RefreshTokenService.class);
     private final JwtService jwtService = mock(JwtService.class);
+    private final GoogleLoginService googleLoginService = mock(GoogleLoginService.class);
     private final UserController controller = new UserController(
             userService,
             mock(RealtimeEventService.class),
             refreshTokenService,
             new RefreshTokenCookieService(true, 30),
             jwtService,
-            new RateLimiter()
+            new RateLimiter(),
+            googleLoginService
     );
+
+    @Test
+    void googleLoginReturnsTheSameSessionContractAsPasswordLogin() {
+        UserLoginResponse login = UserLoginResponse.builder()
+                .userId("student-1").email("student@gmail.com")
+                .role("STUDENT").build();
+        when(googleLoginService.login("google-credential")).thenReturn(login);
+        when(refreshTokenService.startSession("student-1")).thenReturn(new RefreshTokenService.SignedInSession(
+                "session-1", new RefreshTokenService.IssuedRefreshToken(
+                        "refresh-token", Instant.now().plusSeconds(3600))));
+        when(jwtService.generateToken("student-1", "student@gmail.com", null, "STUDENT", "session-1"))
+                .thenReturn("session-bound-token");
+
+        ResponseEntity<?> response = controller.googleLogin(
+                new GoogleLoginRequest("google-credential"), null, new MockHttpServletRequest());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(login.getToken()).isEqualTo("session-bound-token");
+        assertThat(response.getHeaders().getFirst(HttpHeaders.SET_COOKIE))
+                .contains("ai_tutor_refresh=refresh-token").contains("HttpOnly");
+    }
 
     @Test
     void loginReturnsAccessTokenAndHttpOnlyRefreshCookie() {

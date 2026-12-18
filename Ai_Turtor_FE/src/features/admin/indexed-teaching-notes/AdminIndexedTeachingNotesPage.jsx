@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { isQueryLoading } from '../../../app/queryLoading';
 import {
   Alert,
   Card,
@@ -65,7 +64,7 @@ export default function AdminIndexedTeachingNotesPage({ courseId, setCourseId, t
     [coursesQuery.data],
   );
   const items = notesQuery.data || EMPTY_LIST;
-  const loading = isQueryLoading(notesQuery);
+  const loading = notesQuery.isPending || notesQuery.isFetching;
   const queryError = notesQuery.error || coursesQuery.error;
   const error = queryError
     ? getUserFacingError(queryError, 'Không thể tải dữ liệu index Senior đã duyệt.')

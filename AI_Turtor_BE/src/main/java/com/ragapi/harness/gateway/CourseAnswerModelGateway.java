@@ -12,8 +12,5 @@ public interface CourseAnswerModelGateway {
 
     String generateUtility(String prompt);
 
-    /** A utility call that writes or checks course content: fixed models only. Null when it failed. */
-    String generateGroundedUtility(String prompt);
-
     boolean isOllamaOnlyActive();
 }

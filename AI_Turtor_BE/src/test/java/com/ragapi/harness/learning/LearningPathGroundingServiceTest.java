@@ -1,5 +1,7 @@
 package com.ragapi.harness.learning;
 import com.ragapi.harness.curriculum.ChapterOutlineService;
+import com.ragapi.harness.curriculum.CourseCurriculumOverviewService;
+import com.ragapi.harness.util.StudyLessonTitles;
 
 import com.ragapi.dto.SuggestionItem;
 import com.ragapi.dto.RagSourceEvidence;
@@ -21,7 +23,82 @@ class LearningPathGroundingServiceTest {
 
     @Mock ChapterOutlineService chapterOutlineService;
     @Mock ElasticsearchCourseSearchAdapter courseSearchAdapter;
+    @Mock CourseCurriculumOverviewService curriculumOverviewService;
     @InjectMocks LearningPathGroundingService service;
+
+    @Test
+    void broadTopicKeepsTheSameNumberedLessonsAsTheWelcomeCatalog() {
+        when(curriculumOverviewService.materialLessonChipsForRetrieval("PRJ301")).thenReturn(List.of(
+                new StudyLessonTitles.Chip("Bài 1: Java Enterprise", "Java Platform, Enterprise Edition"),
+                new StudyLessonTitles.Chip("Bài 2: Web Container", "Web Containers"),
+                new StudyLessonTitles.Chip("Bài 3: Servlet đầu tiên", "Writing First Servlet"),
+                new StudyLessonTitles.Chip("Bài 4: JSP", "JavaServer Pages"),
+                new StudyLessonTitles.Chip("Bài 5: Sessions", "Sessions")
+        ));
+        when(chapterOutlineService.suggestChapters("PRJ301")).thenReturn(List.of(
+                chapter("java", "Java Platform, Enterprise Edition", 1, "main"),
+                chapter("web", "Web Containers", 20, "main"),
+                chapter("servlet", "Writing First Servlet", 40, "main"),
+                chapter("jsp", "JavaServer Pages", 60, "main"),
+                chapter("sessions", "Sessions", 80, "main"),
+                chapter("controllers", "Replacing Your Servlets with Controllers", 200, "other"),
+                chapter("spring", "Configuring RESTful Web Services with Spring MVC", 240, "other")
+        ));
+
+        List<SuggestionItem> result = service.ground("PRJ301", "Kiến trúc", List.of(), List.of(), "STANDARD", false);
+        assertThat(result).extracting(SuggestionItem::getChapterTitle).containsExactly(
+                "Java Platform, Enterprise Edition", "Web Containers", "Writing First Servlet",
+                "JavaServer Pages", "Sessions");
+        assertThat(service.pathAnswer(result)).contains("5. Bài 5: Sessions")
+                .doesNotContain("Configuring RESTful Web Services with Spring MVC");
+        assertThat(service.canonicalLesson("PRJ301", 5)).get()
+                .extracting(SuggestionItem::getChapterTitle).isEqualTo("Sessions");
+    }
+
+    @Test
+    void databaseCourseKeepsItsOwnLessonNumbersWhenFocusingOnALaterChapter() {
+        when(curriculumOverviewService.materialLessonChipsForRetrieval("DBI202")).thenReturn(List.of(
+                new StudyLessonTitles.Chip("Bài 1: Giới thiệu cơ sở dữ liệu", "Introduction to Databases"),
+                new StudyLessonTitles.Chip("Bài 2: Mô hình quan hệ", "Relational Model"),
+                new StudyLessonTitles.Chip("Bài 3: Chuẩn hóa (Normalization)", "Database Normalization"),
+                new StudyLessonTitles.Chip("Bài 4: Truy vấn SQL", "SQL Queries")
+        ));
+        when(chapterOutlineService.suggestChapters("DBI202")).thenReturn(List.of(
+                chapter("intro", "Introduction to Databases", 1, "database-book"),
+                chapter("relational", "Relational Model", 20, "database-book"),
+                chapter("normalization", "Database Normalization", 40, "database-book"),
+                chapter("sql", "SQL Queries", 60, "database-book")
+        ));
+
+        List<SuggestionItem> result = service.ground(
+                "DBI202", "Tôi muốn học Normalization", List.of(), List.of(), "STANDARD", false);
+        assertThat(result).extracting(SuggestionItem::getChapterTitle)
+                .containsExactly("Database Normalization", "SQL Queries");
+        assertThat(service.pathAnswer(result)).contains("3. Bài 3: Chuẩn hóa (Normalization)")
+                .doesNotContain("1. Bài 3:");
+        assertThat(service.canonicalLesson("DBI202", 2)).get()
+                .extracting(SuggestionItem::getChapterTitle).isEqualTo("Relational Model");
+    }
+
+    @Test
+    void dataStructuresSubsectionDoesNotBecomeAFakeNumberedLesson() {
+        when(curriculumOverviewService.materialLessonChipsForRetrieval("CSD201")).thenReturn(List.of(
+                new StudyLessonTitles.Chip("Bài 1: Cấu trúc dữ liệu cơ bản", "Fundamental Data Structures"),
+                new StudyLessonTitles.Chip("Bài 2: Cây", "Trees")
+        ));
+        when(chapterOutlineService.suggestChapters("CSD201")).thenReturn(List.of(
+                chapter("fundamental", "Fundamental Data Structures", 1, "structures-book"),
+                chapter("linked", "Singly Linked Lists", 12, "structures-book"),
+                chapter("trees", "Trees", 70, "structures-book")
+        ));
+
+        List<SuggestionItem> result = service.ground(
+                "CSD201", "Singly Linked Lists", List.of(), List.of(), "STANDARD", false);
+        assertThat(result).extracting(SuggestionItem::getChapterTitle).containsExactly("Singly Linked Lists");
+        assertThat(result.get(0).getTitle()).startsWith("Học mục:").doesNotContain("Bài 1:");
+        assertThat(service.canonicalLesson("CSD201", 1)).get()
+                .extracting(SuggestionItem::getChapterTitle).isEqualTo("Fundamental Data Structures");
+    }
 
     @Test
     void exposesOnlyMaterialBackedHeadingsWithPerLessonIdentity() {

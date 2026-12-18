@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { isQueryLoading, useManualRefresh } from '../../../../app/queryLoading';
 import { queryKeys } from '../../../../app/queryKeys';
 import { adminAiLogsApi } from '../../../../services/adminAiLogsApi';
 import { getUserFacingError } from '../../../../services/apiClient';
@@ -82,7 +81,7 @@ export function useAdminAiLogs(section = 'history') {
     setFilters(nextFilters);
   }, [filters, logsQuery]);
 
-  const [refreshing, refreshLogs] = useManualRefresh(logsQuery.refetch);
+  const refreshLogs = useCallback(() => logsQuery.refetch(), [logsQuery]);
 
   const refreshAll = useCallback(async () => {
     setProviderMutationError('');
@@ -159,12 +158,11 @@ export function useAdminAiLogs(section = 'history') {
     providerStats: Array.isArray(providerStatsQuery.data?.providers)
       ? providerStatsQuery.data.providers
       : EMPTY_LIST,
-    loading: isQueryLoading(logsQuery),
-    refreshing,
+    loading: logsQuery.isPending || logsQuery.isFetching,
     autoRefresh,
     setAutoRefresh,
-    providerConfigLoading: isQueryLoading(providerConfigsQuery),
-    providerLoading: isQueryLoading(providerStatsQuery),
+    providerConfigLoading: providerConfigsQuery.isPending || providerConfigsQuery.isFetching,
+    providerLoading: providerStatsQuery.isPending || providerStatsQuery.isFetching,
     providerMutationKey: providerMutation.isPending
       ? providerMutation.variables?.mutationKey || ''
       : '',

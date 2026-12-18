@@ -28,6 +28,9 @@ public class User {
     // Authentication
     private String email;  // Unique
     @JsonIgnore
+    @Indexed(unique = true, sparse = true)
+    private String googleSubject; // Stable Google sub; never use email as the identity key.
+    @JsonIgnore
     private String password;  // Hashed password
     private String phone;  // Optional
     @Indexed(unique = true, sparse = true)

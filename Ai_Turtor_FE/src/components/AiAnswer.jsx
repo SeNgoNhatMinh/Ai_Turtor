@@ -1,7 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { MessageCircleQuestion } from 'lucide-react';
 import MarkdownRenderer from './markdown/MarkdownRenderer';
-import { splitScopeNote } from '../utils/scopeNote';
 import GuidedPracticeFill from '../features/student/chat/components/GuidedPracticeFill';
 import UnderstandingCheckQuiz from '../features/student/chat/components/UnderstandingCheckQuiz';
 import {
@@ -135,7 +133,7 @@ function AnswerWithQuizzes({
   );
 }
 
-function AiAnswerBody({
+function AiAnswer({
   markdown,
   understandingCheck,
   understandingAttempts = [],
@@ -190,7 +188,8 @@ function AiAnswerBody({
     const draft = readGuidedPracticeDraft(attemptId);
     const draftText = String(draft?.text || '').trim();
     const waitingForPractice = Boolean(practice) && waitsForQuiz && !draftText;
-    const ready = quizFinished && !waitingForPractice && !draft?.reviewed;
+    const ready = (quizFinished || (Boolean(practice) && !waitsForQuiz))
+      && !waitingForPractice && !draft?.reviewed;
     if (!sawOpeningState.current) {
       sawOpeningState.current = true;
       reviewWasReady.current = ready;
@@ -204,7 +203,12 @@ function AiAnswerBody({
     const reviewQuizzes = quizzes.length
       ? quizzes
       : [normalizeStructuredUnderstandingQuiz(understandingCheck)].filter(Boolean);
-    const incorrectAnswers = (Array.isArray(understandingAttempts) ? understandingAttempts : [])
+    const recordedAttempts = Array.isArray(understandingAttempts) ? understandingAttempts : [];
+    const attempts = understandingSelectedKey
+      && !recordedAttempts.some((attempt) => Number(attempt?.quizIndex ?? -1) === 0)
+      ? [{ quizIndex: 0, selectedKey: understandingSelectedKey }, ...recordedAttempts]
+      : recordedAttempts;
+    const incorrectAnswers = attempts
       .map((attempt) => {
         const index = Number(attempt?.quizIndex ?? -1);
         const quiz = withAttemptAnswer(reviewQuizzes[index], attempt);
@@ -225,14 +229,24 @@ function AiAnswerBody({
       })
       .filter(Boolean);
     const prompt = draftText
-      ? buildFinishedWorkReviewPrompt({ draftText, incorrectAnswers, originalQuestion })
+      ? buildFinishedWorkReviewPrompt({
+        draftText, incorrectAnswers, originalQuestion, quizPresent: waitsForQuiz,
+        quizRequiredButMissing: /Phần trắc nghiệm[^\n]*chưa tạo được câu hỏi đã kiểm chứng/i.test(markdown),
+        blankCount: Math.max(Number(practice?.blankCount || 0), Array.isArray(draft?.values) ? draft.values.length : 0, 1),
+        practiceSection: practice?.section || '',
+        blankValues: Array.isArray(draft?.values) ? draft.values : [],
+      })
       : composeFinishedQuizPrompt({ incorrectAnswers, draftText: '' });
     if (!prompt || !onSubmitGuidedPractice) return;
+    const accepted = onSubmitGuidedPractice(prompt);
+    if (accepted === false) {
+      reviewWasReady.current = false;
+      return;
+    }
     reviewSent.current = true;
     if (draftText) {
       writeGuidedPracticeDraft(attemptId, { ...draft, text: draftText, locked: true, reviewed: true });
     }
-    onSubmitGuidedPractice(prompt);
   }, [
     attemptId,
     markdown,
@@ -244,6 +258,7 @@ function AiAnswerBody({
     reviewer,
     understandingAttempts,
     understandingCheck,
+    understandingSelectedKey,
     waitsForQuiz,
   ]);
   const shared = {
@@ -290,38 +305,6 @@ function AiAnswerBody({
         headingStart={numberedSectionCount(practice.before) + 1}
         understandingCheck={checkInAfter ? understandingCheck : null}
       />
-    </>
-  );
-}
-
-/**
- * The scope check above a lesson ("Bạn muốn hỏi về … phải không?") is the tutor checking what was
- * asked, not quoted course text: a quiet note with no copy button, saying the lesson below follows
- * that reading.
- */
-function ScopeNote({ note, hasLesson }) {
-  return (
-    <div className="ai-answer-scope-note" role="note">
-      <MessageCircleQuestion size={16} aria-hidden="true" className="ai-answer-scope-note__icon" />
-      <div className="ai-answer-scope-note__content">
-        <p className="ai-answer-scope-note__text">{note}</p>
-        {hasLesson && (
-          <p className="ai-answer-scope-note__hint">
-            Phần dưới đây giải thích theo hướng này. Nếu bạn muốn hỏi ý khác, cứ nhắn lại nhé.
-          </p>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function AiAnswer({ markdown, ...props }) {
-  const { note, body } = useMemo(() => splitScopeNote(markdown), [markdown]);
-  // The lesson keeps its place in the tree whether or not a note opens the answer.
-  return (
-    <>
-      {note && <ScopeNote note={note} hasLesson={Boolean(body.trim())} />}
-      <AiAnswerBody markdown={body} {...props} />
     </>
   );
 }

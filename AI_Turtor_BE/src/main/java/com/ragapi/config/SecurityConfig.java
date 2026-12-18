@@ -106,6 +106,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/material-downloads/*").permitAll()
                         .requestMatchers(
                                 "/api/users/login",
+                                "/api/users/google",
                                 "/api/users/register",
                                  "/api/users/refresh",
                                  "/api/users/logout",

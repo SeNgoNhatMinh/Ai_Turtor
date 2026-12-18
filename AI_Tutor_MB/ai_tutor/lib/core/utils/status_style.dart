@@ -170,8 +170,6 @@ PillStyle statusStyleFor(String domain, String value) => switch ((
 bool isTeacherRole(String role) =>
     {'TEACHER', 'MENTOR', 'SENIOR_MENTOR', 'ADMIN'}.contains(role);
 
-bool isSeniorRole(String role) => {'SENIOR_MENTOR', 'ADMIN'}.contains(role);
-
 bool isAdminRole(String role) => role == 'ADMIN';
 
 /// App mobile chỉ dành cho sinh viên; giảng viên, mentor và admin dùng bản web.

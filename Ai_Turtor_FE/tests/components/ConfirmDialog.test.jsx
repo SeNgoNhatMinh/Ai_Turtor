@@ -41,6 +41,8 @@ describe('confirm dialog click safety', () => {
 
     const overlay = document.querySelector('.app-confirm-overlay');
     expect(overlay).not.toHaveClass('app-confirm-overlay--anchored');
-    expect(document.body).toHaveStyle({ overflow: 'hidden' });
+    await waitFor(() => {
+      expect(document.body).toHaveStyle({ overflow: 'hidden' });
+    });
   });
 });

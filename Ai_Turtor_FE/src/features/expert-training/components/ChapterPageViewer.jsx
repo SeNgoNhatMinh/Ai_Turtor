@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { isQueryLoading } from '../../../app/queryLoading';
 import { Alert, Button, Empty, Skeleton, Space } from 'antd';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { queryKeys } from '../../../app/queryKeys';
@@ -57,7 +56,7 @@ function ChapterPageViewerContent({ courseId, materialId, start, end, title }) {
     gcTime: PAGE_IMAGE_CACHE_TIME,
     retry: 1,
   });
-  const loading = isQueryLoading(pageQuery);
+  const loading = pageQuery.isPending || pageQuery.isFetching;
   const error = pageQuery.error
     ? getUserFacingError(pageQuery.error, 'Không thể render trang sách. Thử lại hoặc mở PDF.')
     : '';

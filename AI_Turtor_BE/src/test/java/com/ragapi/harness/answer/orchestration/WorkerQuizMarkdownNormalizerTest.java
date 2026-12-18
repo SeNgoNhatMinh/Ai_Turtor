@@ -7,6 +7,332 @@ import static org.assertj.core.api.Assertions.assertThat;
 class WorkerQuizMarkdownNormalizerTest {
 
     @Test
+    void sourceEvidenceMustActuallyExistBeforeQuizIsAccepted() {
+        String quiz = """
+                Q1.
+                What does a servlet container call for each request?
+                A. The service method
+                B. A printer driver
+                C. The database backup
+                D. The operating system shutdown
+                Đáp án đúng: A
+                Giải thích: The service method handles requests.
+                """;
+        String lesson = "The servlet container calls the service method for each request.";
+        String source = "The servlet container invokes the service method for every request.";
+        String verdict = "{\"items\":[{\"index\":1,\"valid\":true,"
+                + "\"lessonQuote\":\"calls the service method for each request\","
+                + "\"sourceQuote\":\"%s\","
+                + "\"optionTruth\":{\"A\":true,\"B\":false,\"C\":false,\"D\":false}}]}";
+
+        assertThat(CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson, source,
+                verdict.formatted("A fabricated passage that is not in the source"))).isBlank();
+        assertThat(CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson, source,
+                verdict.formatted("invokes the service method for every request")))
+                .contains("Đáp án đúng: A");
+    }
+
+    @Test
+    void semanticCheckerDoesNotSeeTheAuthorsMarkedAnswerOrExplanation() {
+        String quiz = """
+                Q1.
+                Which expression accesses the value?
+                A. ${user['name']}
+                B. ${user.name}
+                C. ${other.name}
+                D. A literal string
+                Đáp án đúng: B
+                Giải thích: The author believes only B works.
+                """;
+
+        String blind = CourseAnswerWorkerPipeline.blindQuizForValidation(quiz);
+
+        assertThat(blind).contains("${user['name']}", "${user.name}")
+                .doesNotContain("Đáp án đúng", "The author believes");
+    }
+
+    @Test
+    void rejectsNotationAlternativesEvenWhenTheModelMarksOnlyOneAsCorrect() {
+        String bracketAndDot = """
+                Q1.
+                Which expression reads the name?
+                A. ${user['name']}
+                B. ${user.name}
+                C. An unrelated literal
+                D. Another unrelated literal
+                Đáp án đúng: B
+                Giải thích: This author chose B.
+                """;
+        String twoPrefixes = """
+                Q1.
+                Which expression delimiter is valid?
+                A. <%%>
+                B. #{...}
+                C. A literal
+                D. ${...}
+                Đáp án đúng: D
+                Giải thích: This author chose D.
+                """;
+        String distinctFacts = """
+                Q1.
+                What is the purpose of this concept?
+                A. Display a value
+                B. Restart the computer
+                C. Compress a file
+                D. Delete the database
+                Đáp án đúng: A
+                Giải thích: The lesson explains displaying a value.
+                """;
+
+        assertThat(CourseAnswerWorkerPipeline.hasNearEquivalentOptions(bracketAndDot)).isTrue();
+        assertThat(CourseAnswerWorkerPipeline.hasNearEquivalentOptions(twoPrefixes)).isTrue();
+        assertThat(CourseAnswerWorkerPipeline.hasNearEquivalentOptions(distinctFacts)).isFalse();
+        assertThat(CourseAnswerWorkerPipeline.filterValidatedQuiz(bracketAndDot,
+                "Which expression reads the name?",
+                "{\"items\":[{\"index\":1,\"valid\":true,"
+                        + "\"lessonQuote\":\"Which expression reads the name?\","
+                        + "\"optionTruth\":{\"A\":false,\"B\":true,\"C\":false,\"D\":false}}]}"))
+                .isBlank();
+    }
+
+    @Test
+    void rejectsRepeatedUnintroducedMarkerCopiedIntoEveryChoice() {
+        String quiz = """
+                Q1.
+                Web container làm gì với servlet?
+                A. P1: biên dịch mã nguồn Java.
+                B. P1: quản lý kết nối cơ sở dữ liệu.
+                C. P1: cung cấp giao diện đồ họa.
+                D. P1: gọi init(), service(), destroy().
+                Đáp án đúng: D
+                Giải thích: Web container quản lý vòng đời servlet.
+                """;
+
+        assertThat(CourseAnswerWorkerPipeline.isUsableQuiz(quiz)).isFalse();
+    }
+
+    @Test
+    void keepsRealProcessIdentifierWhenQuestionIntroducesIt() {
+        String quiz = """
+                Q1.
+                Trong tình huống deadlock, P1 đang chờ tài nguyên nào?
+                A. P1: đang chờ tài nguyên R1.
+                B. P1: đang chờ tài nguyên R2.
+                C. P1: đang chờ cả hai tài nguyên.
+                D. P1: không chờ tài nguyên nào.
+                Đáp án đúng: B
+                Giải thích: Theo tình huống, P1 chờ R2.
+                """;
+
+        assertThat(CourseAnswerWorkerPipeline.isUsableQuiz(quiz)).isTrue();
+    }
+
+    @Test
+    void rejectsMultiItemQuizWhenOneItemHasNoAnswerOrExplanation() {
+        String quiz = """
+                Q1.
+                Which operation is taught?
+                A. First
+                B. Second
+                C. Third
+                D. Fourth
+                Đáp án đúng: A
+                Giải thích: The first operation is taught.
+                Q2.
+                What follows after the operation?
+                A. First
+                B. Second
+                C. Third
+                D. Fourth
+                """;
+
+        assertThat(CourseAnswerWorkerPipeline.isUsableQuiz(quiz)).isFalse();
+    }
+
+    @Test
+    void acceptsAQuestionWithMultilineCodeWhenEveryItemHasOneKey() {
+        String quiz = """
+                Q1.
+                What will this program print?
+                >>> value = 'Hi'
+                >>> print(value)
+                A. Hi
+                B. Nothing
+                C. An error
+                D. A number
+                Đáp án đúng: A
+                Giải thích: print displays the string.
+                """;
+
+        assertThat(CourseAnswerWorkerPipeline.isUsableQuiz(quiz)).isTrue();
+    }
+
+    @Test
+    void preservesEscapedNewlineInsideARealMultilineCodeOption() {
+        String normalized = CourseAnswerWorkerPipeline.normalizeWorkerQuizMarkdown("""
+                Q1.
+                Which call ends with a newline?
+                A. print(x, end='')
+                B. print(x, end='\\n')
+                C. print(x, end=' ')
+                D. print(x, end='-')
+                Đáp án đúng: B
+                Giải thích: The newline escape prints a line break.
+                """);
+
+        assertThat(normalized).contains("B. print(x, end='\\n')")
+                .doesNotContain("B. print(x, end='\n')");
+        assertThat(CourseAnswerWorkerPipeline.isUsableQuiz(normalized)).isTrue();
+    }
+
+    @Test
+    void quizAuthorReceivesTheActualTaughtLessonWithoutFutureTopics() {
+        String prompt = CourseAnswerWorkerPipeline.quizForTaughtLesson(
+                "COURSE MATERIAL CONTEXT:\nA and B", """
+                        ## Giải thích
+                        The lesson explains operation A.
+                        ## Học chuyên sâu
+                        Operation B is a future topic.
+                        """);
+
+        assertThat(prompt).contains("STUDENT LESSON:", "The lesson explains operation A")
+                .doesNotContain("Operation B is a future topic")
+                .contains("Exactly one choice must be true");
+    }
+
+    @Test
+    void quizRecoveryUsesBoundedSourceAndLessonWithoutDroppingTheDefinition() {
+        String lesson = "A data structure organizes information for efficient use.\n" + "Example. ".repeat(900);
+        String context = "A data structure organizes information.\n" + "Source. ".repeat(900);
+        String prompt = CourseAnswerWorkerPipeline.quizRecoveryPrompt("Teach the topic", lesson, context);
+
+        assertThat(prompt).hasSizeLessThan(6_000)
+                .contains("A data structure organizes information for efficient use")
+                .contains("COURSE MATERIAL CONTEXT:", "STUDENT LESSON:")
+                .doesNotContain("Source. ".repeat(300));
+    }
+
+    @Test
+    void completedReviewDoesNotStartAnotherTeachingCycle() {
+        String question = "Học sinh đã nộp cả bài tập có hướng dẫn và quiz.\n"
+                + "Các câu trắc nghiệm đều đúng.";
+        String grading = """
+                ## 1. Chỗ điền
+                - Chỗ 1: Đúng. Em đã áp dụng quy tắc chính xác.
+                ## 3. Giảng lại theo concept đã hỏi
+                Nội dung lặp không cần thiết.
+                ## Bài tập có hướng dẫn
+                Điền ____.
+                """;
+
+        assertThat(CourseAnswerWorkerPipeline.reviewNeedsFollowUp(question, grading)).isFalse();
+        assertThat(CourseAnswerWorkerPipeline.stripCompletedReviewExtras(grading))
+                .contains("Chỗ 1: Đúng")
+                .doesNotContain("Nội dung lặp", "Điền ____");
+        assertThat(CourseAnswerWorkerPipeline.reviewNeedsFollowUp(question,
+                "## Chỗ điền\n- Chỗ 1: Chưa đúng vì nhầm điều kiện.")).isTrue();
+        assertThat(CourseAnswerWorkerPipeline.reviewNeedsFollowUp(
+                question + "\nCâu trắc nghiệm chưa đúng:\n- Câu 1: hiểu sai điều kiện\n",
+                "## Chỗ điền\n- Chỗ 1: Đúng.")).isTrue();
+    }
+
+    @Test
+    void reviewCompletionRequiresEveryPracticeVerdictAndNoWrongQuiz() {
+        String question = "Học sinh đã nộp cả bài tập có hướng dẫn và quiz.\n"
+                + "Số chỗ cần chấm: 2\nCác câu trắc nghiệm đều đúng.";
+        String allCorrect = "## 1. Chỗ điền\n- Chỗ 1: Đúng.\n- Chỗ 2: Đúng.\n";
+        assertThat(CourseAnswerWorkerPipeline.reviewNeedsFollowUp(question, allCorrect)).isFalse();
+        assertThat(CourseAnswerWorkerPipeline.reviewNeedsFollowUp(question,
+                "## 1. Chỗ điền\n- Chỗ 1: Đúng.\nĐáp án đúng là A.\n")).isTrue();
+        assertThat(CourseAnswerWorkerPipeline.reviewNeedsFollowUp(question,
+                "## 1. Chỗ điền\n- Chỗ 1: Đúng.\n- Chỗ 2: Chưa đúng.\n")).isTrue();
+        assertThat(CourseAnswerWorkerPipeline.reviewNeedsFollowUp(question,
+                "Đáp án đúng. Không có phần chấm từng chỗ.")).isTrue();
+        assertThat(CourseAnswerWorkerPipeline.reviewNeedsFollowUp(
+                question + "\nCâu trắc nghiệm chưa đúng:\n- Câu 1: Sai\n", allCorrect)).isTrue();
+    }
+
+    @Test
+    void semanticReviewDropsUnsupportedQuizItemAndRenumbersTheRest() {
+        String quiz = """
+                Q1.
+                What does the lesson say about input?
+                A. It returns text
+                B. It returns a list
+                C. It returns a file
+                D. It returns nothing
+                Đáp án đúng: A
+                Giải thích: Input returns text.
+                Q2.
+                What happens in the unshown process?
+                A. First state
+                B. Second state
+                C. Third state
+                D. Fourth state
+                Đáp án đúng: B
+                Giải thích: The second state follows.
+                Q3.
+                What does the lesson say about print?
+                A. It deletes text
+                B. It reads text
+                C. It displays text
+                D. It sorts text
+                Đáp án đúng: C
+                Giải thích: Print displays text.
+                """;
+        String lesson = "The lesson says input returns text and print displays text.";
+        String verdict = """
+                {"items":[
+                  {"index":1,"valid":true,"lessonQuote":"input returns text","optionTruth":{"A":true,"B":false,"C":false,"D":false}},
+                  {"index":2,"valid":false,"lessonQuote":""},
+                  {"index":3,"valid":true,"lessonQuote":"print displays text","optionTruth":{"A":false,"B":false,"C":true,"D":false}}
+                ]}
+                """;
+
+        String accepted = CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson, verdict);
+
+        assertThat(accepted).contains("What does the lesson say about input?",
+                "Q2.\nWhat does the lesson say about print?")
+                .doesNotContain("unshown process", "Q3.");
+        assertThat(CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson,
+                verdict.replace("input returns text", "invented quote")))
+                .doesNotContain("What does the lesson say about input?");
+    }
+
+    @Test
+    void multipleDefensibleOptionsOrMissingPerOptionVerdictsAreRejected() {
+        String quiz = """
+                Q1.
+                Cách nào tránh chương trình dừng khi chuyển abc sang số?
+                A. try: int('abc') except ValueError: pass
+                B. try: int('abc') except ValueError: print('Lỗi')
+                C. int('abc')
+                D. str('abc')
+                Đáp án đúng: B
+                Giải thích: Bắt ValueError để tránh chương trình dừng.
+                """;
+        String lesson = "Bắt ValueError để tránh chương trình dừng.";
+        String bothCorrect = """
+                {"items":[{"index":1,"valid":true,"lessonQuote":"Bắt ValueError để tránh chương trình dừng",
+                "optionTruth":{"A":true,"B":true,"C":false,"D":false}}]}
+                """;
+        assertThat(CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson, bothCorrect)).isBlank();
+        assertThat(CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson,
+                bothCorrect.replace("\"A\":true,", "\"A\":false,"))).isNotBlank();
+        assertThat(CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson,
+                bothCorrect.replaceAll(",\\s*\"optionTruth\":\\{[^}]+}", ""))).isBlank();
+    }
+
+    @Test
+    void missingRequiredQuizCannotCompleteAnOtherwiseCorrectReview() {
+        String question = "Học sinh đã nộp bài tập có hướng dẫn. Hãy sửa bài.\n"
+                + "Số chỗ cần chấm: 1\nQuiz bắt buộc chưa tạo được ở bài trước; chưa được xác nhận hoàn thành.";
+        String graded = "## 1. Chỗ điền\n- Chỗ 1: Đúng. input trả về str.";
+        assertThat(CourseAnswerWorkerPipeline.reviewHasIncorrectPractice(question, graded)).isFalse();
+        assertThat(CourseAnswerWorkerPipeline.reviewNeedsFollowUp(question, graded)).isTrue();
+    }
+
+    @Test
     void splitsInlineOptionsAndAnswerLabelsOntoOwnLines() {
         String normalized = CourseAnswerWorkerPipeline.normalizeWorkerQuizMarkdown("""
                 Q1. Khi nào nên dùng encodeURL? A. redirect B. forward C. body D. cookie Đáp án đúng: B Giải thích: forward nội bộ.

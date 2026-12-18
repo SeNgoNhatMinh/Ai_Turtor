@@ -1,103 +1,77 @@
-import { useMemo } from 'react';
-import { Card, Grid, Tag, Typography } from 'antd';
+import { Card, Tag, Typography } from 'antd';
 import SearchableTable from '../../../components/common/SearchableTable';
-import { formatCacheDateTime, formatCachePercent, formatCacheShortTime } from '../cacheFormat';
-import { CACHE_HIT_LABELS } from '../cacheStatus';
 
-const { Link, Text } = Typography;
+const { Text } = Typography;
 
-const formatMs = (value) => (Number.isFinite(value) ? `${value} ms` : '—');
+const HIT_LABELS = {
+  EXACT: 'Exact',
+  SEMANTIC_EARLY: 'Semantic sớm',
+  SEMANTIC_VERIFIED: 'Semantic đã kiểm chứng',
+};
 
-export default function CacheHitAuditTable({
-  hits = [],
-  entries = [],
-  loading = false,
-  failed = false,
-  onOpenEntry,
-}) {
-  const wideTable = Grid.useBreakpoint().md;
-  // The log stores the cache id; the question it answered is what a reviewer recognises.
-  const rows = useMemo(() => {
-    const questions = new Map(entries.map((entry) => [entry.id, entry.question]));
-    return hits.map((hit) => ({ ...hit, question: questions.get(hit.matchedCacheId) || '' }));
-  }, [entries, hits]);
+const formatDateTime = (value) => {
+  if (!value) return '—';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('vi-VN');
+};
 
+export default function CacheHitAuditTable({ hits = [], loading = false }) {
   const columns = [
     {
       title: 'Thời điểm',
       dataIndex: 'createdAt',
-      width: 116,
-      render: (value) => (
-        <Text className="answer-cache-num" title={formatCacheDateTime(value)}>{formatCacheShortTime(value)}</Text>
-      ),
+      width: 170,
+      render: formatDateTime,
     },
     {
-      title: 'Câu hỏi đã khớp',
-      key: 'question',
-      render: (_, row) => (row.question ? (
-        <Link className="answer-cache-hit__question" onClick={() => onOpenEntry?.(row.matchedCacheId)}>
-          {row.question}
-        </Link>
-      ) : (
-        <Text type="secondary">
-          Không có trong danh sách đang xem
-          {row.matchedCacheId && <Text type="secondary" code>{row.matchedCacheId.slice(0, 8)}</Text>}
-        </Text>
-      )),
-    },
-    {
-      title: 'Loại',
+      title: 'Loại cache hit',
       dataIndex: 'hitType',
-      width: 196,
-      responsive: ['md'],
+      width: 170,
       render: (value) => (
-        value ? <Tag color={value === 'EXACT' ? 'green' : 'blue'}>{CACHE_HIT_LABELS[value] || value}</Tag> : '—'
+        value ? <Tag color={value === 'EXACT' ? 'green' : 'blue'}>{HIT_LABELS[value] || value}</Tag> : '—'
       ),
     },
     {
-      title: 'Độ tương đồng',
+      title: 'Similarity',
       dataIndex: 'similarity',
-      width: 124,
-      align: 'right',
-      responsive: ['lg'],
-      render: (value) => <span className="answer-cache-num">{formatCachePercent(value, 1)}</span>,
+      width: 100,
+      render: (value) => (Number.isFinite(value) ? `${(value * 100).toFixed(1)}%` : '—'),
     },
     {
-      title: 'Tra cache',
+      title: 'Cache lookup',
       dataIndex: 'cacheLookupMs',
-      width: 96,
-      align: 'right',
-      responsive: ['lg'],
-      render: (value) => <span className="answer-cache-num">{formatMs(value)}</span>,
+      width: 120,
+      render: (value) => (Number.isFinite(value) ? `${value} ms` : '—'),
     },
     {
       title: 'Backend xử lý',
       dataIndex: 'backendProcessingMs',
-      width: 120,
-      align: 'right',
-      responsive: ['lg'],
-      render: (value) => <span className="answer-cache-num">{formatMs(value)}</span>,
+      width: 130,
+      render: (value) => (Number.isFinite(value) ? `${value} ms` : '—'),
+    },
+    {
+      title: 'Cache ID',
+      dataIndex: 'matchedCacheId',
+      ellipsis: true,
+      render: (value) => <Text code copyable={Boolean(value)}>{value || '—'}</Text>,
     },
   ];
 
   return (
     <Card
       className="answer-cache-table-card"
-      title="Lượt dùng lại gần đây"
-      extra={wideTable && <Text type="secondary">Thời gian đo ở backend, không gồm truyền mạng</Text>}
+      title="Log cache đã phục vụ học sinh"
+      extra={<Text type="secondary">Thời gian Backend, không gồm truyền mạng</Text>}
     >
       <SearchableTable
         rowKey={(row) => row.id || `${row.matchedCacheId}-${row.createdAt}`}
         size="small"
-        tableLayout="fixed"
         loading={loading}
-        dataSource={rows}
+        dataSource={hits}
         columns={columns}
-        searchKeys={['question', 'matchedCacheId']}
-        searchPlaceholder="Tìm theo câu hỏi"
-        scroll={{ x: wideTable ? 760 : undefined, y: undefined }}
-        pagination={{ pageSize: 10, showSizeChanger: false, hideOnSinglePage: true }}
-        locale={{ emptyText: failed ? 'Không tải được lịch sử tái sử dụng.' : 'Chưa ghi nhận lượt tái sử dụng.' }}
+        scroll={{ x: 900 }}
+        pagination={{ pageSize: 10, showSizeChanger: false }}
+        locale={{ emptyText: 'Chưa ghi nhận cache hit cho môn học này.' }}
       />
     </Card>
   );

@@ -20,11 +20,6 @@ public class CourseRagAnswer {
     private String escalationReason;
     @JsonIgnore
     private TutorCacheHitMetadata cacheHitMetadata;
-    /** Set only on an answer whose lesson passed the grounding check; internal, never sent to clients. */
-    @JsonIgnore
-    private AnswerProvenance provenance;
-    /** Set where the outcome is decided; null for an answer not checked against course material. */
-    private AnswerStatus answerStatus;
 
     @Builder
     public CourseRagAnswer(
@@ -35,8 +30,7 @@ public class CourseRagAnswer {
             String groundingType,
             Boolean escalationRecommended,
             String escalationReason,
-            TutorCacheHitMetadata cacheHitMetadata,
-            AnswerStatus answerStatus
+            TutorCacheHitMetadata cacheHitMetadata
     ) {
         setAnswer(answer);
         this.confidence = confidence;
@@ -46,7 +40,6 @@ public class CourseRagAnswer {
         this.escalationRecommended = escalationRecommended;
         setEscalationReason(escalationReason);
         this.cacheHitMetadata = cacheHitMetadata;
-        this.answerStatus = answerStatus;
     }
 
     public void setAnswer(String answer) {

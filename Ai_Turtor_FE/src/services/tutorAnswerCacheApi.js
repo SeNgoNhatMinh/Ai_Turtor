@@ -54,7 +54,7 @@ export function normalizeAnswerCacheEntry(entry = {}) {
     originalAnswer: String(entry.originalAnswer || '').trim(),
     reviewStatus: String(entry.reviewStatus || 'ACTIVE').trim().toUpperCase(),
     groundingType: String(entry.groundingType || '').trim(),
-    confidence: optionalNumber(entry.confidence),
+    confidence: Number(entry.confidence) || 0,
     sources: Array.isArray(entry.sources) ? entry.sources : [],
     semanticReady: entry.semanticReady === true,
     reuseCount: Number(entry.reuseCount) || 0,
@@ -64,7 +64,6 @@ export function normalizeAnswerCacheEntry(entry = {}) {
     seniorReviewerName: String(entry.seniorReviewerName || '').trim(),
     seniorReviewNotes: String(entry.seniorReviewNotes || '').trim(),
     seniorReviewedAt: entry.seniorReviewedAt || null,
-    materialChangedAt: entry.materialChangedAt || null,
     createdAt: entry.createdAt || null,
     expiresAt: entry.expiresAt || null,
   };

@@ -537,10 +537,16 @@ test('work review prompt asks for the mistake only and is recognized as a hidden
       selected: { key: 'A', text: 'init()' },
     }],
     originalQuestion: 'Servlet xử lý request GET như thế nào?',
+    blankCount: 2,
+    practiceSection: '## Bài tập có hướng dẫn\nHàm input() trả về ____.',
+    blankValues: ['str', 'float'],
   });
 
   assert.equal(isFinishedWorkReviewQuestion(prompt), true);
   assert.match(prompt, /Concept học sinh đã hỏi: Servlet xử lý request GET như thế nào\?/);
+  assert.match(prompt, /Số chỗ cần chấm: 2/);
+  assert.match(prompt, /Đề bài tập gốc:/);
+  assert.match(prompt, /Chỗ 2: float/);
   assert.match(prompt, /sai ở đâu và hiểu nhầm gì so với concept học sinh đã hỏi/);
   assert.match(prompt, /Không giảng lại nội dung các câu quiz/);
   assert.match(prompt, /Đã chọn: A\. init\(\)/);
@@ -550,6 +556,48 @@ test('work review prompt asks for the mistake only and is recognized as a hidden
   // The quiz-remediation wording that re-taught the quiz topic must not leak into the review.
   assert.doesNotMatch(prompt, /Ôn lại sau câu/);
   assert.doesNotMatch(prompt, /Giải thích khái niệm và Minh họa trực quan/);
+});
+
+test('practice can still be reviewed honestly when an unsafe quiz was withheld', () => {
+  const prompt = buildFinishedWorkReviewPrompt({
+    draftText: 'Mình điền biến name.',
+    originalQuestion: 'Học về input trong Python',
+    quizPresent: false,
+  });
+
+  assert.equal(isFinishedWorkReviewQuestion(prompt), true);
+  assert.match(prompt, /^Học sinh đã nộp bài tập có hướng dẫn\./);
+  assert.match(prompt, /Lượt này không có quiz để chấm/);
+  assert.doesNotMatch(prompt, /Các câu trắc nghiệm đều đúng/);
+});
+
+test('a required but withheld quiz does not certify the lesson as completed', () => {
+  const prompt = buildFinishedWorkReviewPrompt({
+    draftText: 'Em điền str.',
+    originalQuestion: 'Bắt đầu bài input',
+    quizPresent: false,
+    quizRequiredButMissing: true,
+    blankCount: 1,
+  });
+  assert.match(prompt, /Quiz bắt buộc chưa tạo được/);
+  assert.doesNotMatch(prompt, /Các câu trắc nghiệm đều đúng/);
+});
+
+test('keeps a newline escape inside a code answer option', () => {
+  const answer = [
+    '## Kiểm tra hiểu',
+    'Q1.',
+    'Which call prints a newline?',
+    "A. print(x, end='')",
+    "B. print(x, end='\\n')",
+    "C. print(x, end=' ')",
+    "D. print(x, end='-')",
+    'Đáp án đúng: B',
+    'Giải thích: The newline escape prints a line break.',
+  ].join('\n');
+
+  const quiz = extractUnderstandingCheck(answer).quizzes[0];
+  assert.equal(quiz.options.find((option) => option.key === 'B').text, "print(x, end='\\n')");
 });
 
 

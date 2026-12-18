@@ -144,7 +144,7 @@ export default function GuidedPracticeFill({
             ? 'Bài làm sinh viên đã nộp, kèm kết quả AI chấm cho từng chỗ trống.'
             : 'Sinh viên chưa nộp bài tập này (hoặc bài nộp không khớp đề). Xem lượt nộp bài bên dưới nếu có.')
           : (waitsForQuiz
-            ? 'Lưu bài làm chỉ giữ bản nháp. Làm xong cả bài tập và quiz thì AI giảng lại concept và chỉ ra chỗ sai.'
+            ? 'Lưu bài làm chỉ giữ bản nháp. Làm xong cả bài tập và quiz thì AI chấm; phần nào sai mới được giảng lại và kiểm tra tiếp.'
             : 'Lưu bài làm tại đây. Phần này không tạo câu trả lời mới.')}
       </p>
       <pre className="guided-practice-fill__code">
@@ -186,7 +186,7 @@ export default function GuidedPracticeFill({
           {locked && (
             <p className="guided-practice-fill__status">
               {waitsForQuiz
-                ? 'AI Tutor sẽ giảng lại concept của bài và chỉ ra chỗ sai ở tin nhắn tiếp theo.'
+                ? 'AI Tutor sẽ chấm bài; nếu có chỗ sai, AI chỉ giảng lại phần đó ở tin nhắn tiếp theo.'
                 : 'Đã lưu bài làm. Không tạo câu trả lời mới.'}
             </p>
           )}

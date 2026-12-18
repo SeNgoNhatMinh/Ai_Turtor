@@ -71,6 +71,45 @@ class AiConversationServiceUnderstandingCheckTest {
     }
 
     @Test
+    void practiceCanRecoverTheLastSelectedLessonBeyondCompactChatHistory() {
+        when(conversationRepository.findByIdAndUserId("conversation-1", "student-1"))
+                .thenReturn(Optional.of(AiConversation.builder()
+                        .id("conversation-1").userId("student-1").courseId("CEA201").build()));
+        when(messageRepository.findByConversationIdOrderByCreatedAtAsc("conversation-1"))
+                .thenReturn(List.of(
+                        AiMessage.builder().role("STUDENT")
+                                .content("Tôi muốn tìm hiểu về Bài 2: Cache Memory").build(),
+                        AiMessage.builder().role("ASSISTANT")
+                                .content("Danh sách chương của môn học").build(),
+                        AiMessage.builder().role("STUDENT")
+                                .content("cho tôi bài tập luyện tập").build()));
+
+        assertEquals("Bài 2: Cache Memory",
+                service.latestSelectedLessonTopic("conversation-1", "student-1", "CEA201"));
+        assertEquals(null, service.latestSelectedLessonTopic("conversation-1", "student-1", "PFP191"));
+    }
+
+    @Test
+    void compactHistoryRetainsTheRealStudentTopicAfterAutomaticQuizReviews() {
+        AiMessage topic = AiMessage.builder().role("STUDENT")
+                .content("Tôi đang học về Web Container và servlet lifecycle").build();
+        AiMessage automatic = AiMessage.builder().role("STUDENT")
+                .content("Học sinh đã nộp cả bài tập có hướng dẫn và quiz. Hãy sửa bài.").build();
+        AiMessage reply = AiMessage.builder().role("ASSISTANT")
+                .content("## 1. Chỗ điền\n- Chỗ 1: Chưa đúng.").build();
+        when(messageRepository.findByConversationIdOrderByCreatedAtAsc("conversation-1"))
+                .thenReturn(List.of(topic, reply, automatic, reply, automatic, reply, automatic, reply));
+
+        String classifier = service.buildRecentTutorContextForClassifier("conversation-1", "student-1");
+        String generator = service.buildRecentTutorContext("conversation-1", "student-1");
+
+        assertTrue(classifier.contains("Student topic: Tôi đang học về Web Container và servlet lifecycle"));
+        assertTrue(generator.contains("Student topic: Tôi đang học về Web Container và servlet lifecycle"));
+        assertFalse(classifier.contains("Student topic: Học sinh đã nộp"));
+        assertFalse(classifier.contains("Hãy sửa bài"));
+    }
+
+    @Test
     void deletingConversationDetachesPreservedLearningRecords() {
         service.deleteConversation("conversation-1", "student-1");
 
@@ -97,40 +136,6 @@ class AiConversationServiceUnderstandingCheckTest {
         // Mongo keeps milliseconds only: the answer must still be later after truncation.
         assertTrue(answer.getCreatedAt().truncatedTo(java.time.temporal.ChronoUnit.MILLIS)
                 .isAfter(question.getCreatedAt().truncatedTo(java.time.temporal.ChronoUnit.MILLIS)));
-    }
-
-    /** The answer status is kept with the answer, so history shows the same notice as the live reply. */
-    @Test
-    void anAnswersStatusIsSavedAndShownInHistory() {
-        service.saveExchangeWithMessages("student-1", "conversation-1", "PRJ301", null,
-                "Servlet là gì?", "Servlet là thành phần Java xử lý HTTP.", null, "RAG", 0.9,
-                List.of("PRJ301 material"), List.of(), "COURSE_MATERIAL", null, "PARTIAL");
-
-        org.mockito.ArgumentCaptor<AiMessage> saved = org.mockito.ArgumentCaptor.forClass(AiMessage.class);
-        verify(messageRepository, org.mockito.Mockito.times(2)).save(saved.capture());
-        AiMessage answer = saved.getAllValues().get(1);
-        assertEquals("PARTIAL", answer.getAnswerStatus());
-        assertEquals(null, saved.getAllValues().get(0).getAnswerStatus());
-
-        when(messageRepository.findByConversationId(eq("conversation-1"), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(answer)));
-        assertEquals("PARTIAL", service.getMessages("conversation-1", "student-1", 0, 20)
-                .getMessages().get(0).getAnswerStatus());
-    }
-
-    /** Messages saved before the status existed have none; nothing is inferred from their text. */
-    @Test
-    void anOlderMessageWithoutAStatusHasNone() {
-        AiMessage older = AiMessage.builder()
-                .id("older-1").conversationId("conversation-1").userId("student-1").role("ASSISTANT")
-                .content("Tài liệu hiện có của môn PRJ301 chưa đủ nội dung để trả lời chắc chắn.")
-                .groundingType("NONE")
-                .build();
-        when(messageRepository.findByConversationId(eq("conversation-1"), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(older)));
-
-        assertEquals(null, service.getMessages("conversation-1", "student-1", 0, 20)
-                .getMessages().get(0).getAnswerStatus());
     }
 
     @Test

@@ -71,7 +71,10 @@ public class CourseAnswerRequestPolicyService {
             return false;
         }
         String prefix = "Học sinh đã nộp cả bài tập có hướng dẫn và quiz.";
-        return question.stripLeading().regionMatches(true, 0, prefix, 0, prefix.length());
+        String practiceOnly = "Học sinh đã nộp bài tập có hướng dẫn.";
+        String text = question.stripLeading();
+        return text.regionMatches(true, 0, prefix, 0, prefix.length())
+                || text.regionMatches(true, 0, practiceOnly, 0, practiceOnly.length());
     }
 
     /** The concept line of a finished-work review, or the question itself for any other turn. */
@@ -94,6 +97,12 @@ public class CourseAnswerRequestPolicyService {
                 .compile("(?ms)^\\s*Câu trắc nghiệm chưa đúng:\\s*\\n(.*?)(?=^(?![-\\s])|\\z)")
                 .matcher(question);
         return block.find() ? block.group(1).trim() : "";
+    }
+
+    /** The original lesson required a quiz, but no verified item could be shown. */
+    public static boolean reviewMissingRequiredQuiz(String question) {
+        return isFinishedWorkReview(question)
+                && question.contains("Quiz bắt buộc chưa tạo được");
     }
 
     public boolean isGuidedLessonMode(String teachingMode) {

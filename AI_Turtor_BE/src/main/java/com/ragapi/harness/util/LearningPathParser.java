@@ -32,6 +32,10 @@ public final class LearningPathParser {
             "(?:goi y hoc chuyen sau bai|hoc chuyen sau bai|dao sau bai|"
                     + "bat dau bai|hoc ngay bai)\\s+(\\d+)"
     );
+    private static final Pattern BARE_LESSON = Pattern.compile(
+            "^(?:(?:toi|em|minh)\\s+)?(?:(?:muon|cho\\s+toi|cho\\s+em)\\s+)?"
+                    + "(?:(?:hoc|bat\\s+dau)\\s+)?bai\\s+(\\d{1,3})\\s*[.!?]?$"
+    );
     private static final Pattern LESSON_FOCUS = Pattern.compile(
             "(?iu)(?:bài|bai)\\s+\\d+\\s*[:：.\\-]\\s*(.+)"
     );
@@ -102,6 +106,18 @@ public final class LearningPathParser {
         try {
             return Integer.parseInt(matcher.group(1));
         } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    /** A number without a title needs the displayed course roadmap to supply its meaning. */
+    public static Integer bareLessonNumber(String question) {
+        if (question == null || question.isBlank()) return null;
+        Matcher matcher = BARE_LESSON.matcher(normalizeLessonPrompt(question).toLowerCase(java.util.Locale.ROOT));
+        if (!matcher.matches()) return null;
+        try {
+            return Integer.parseInt(matcher.group(1));
+        } catch (NumberFormatException invalid) {
             return null;
         }
     }

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useManualRefresh } from '../../../app/queryLoading';
 import { useSearchParams } from 'react-router-dom';
 import { Alert, Button, Card, Input, Segmented, Switch, Table, Tag, Tooltip, Typography } from 'antd';
 import { RefreshCw, Search } from 'lucide-react';
@@ -117,7 +116,6 @@ export default function AdminAiTracesPage() {
     refetchInterval: live ? 10_000 : false,
     refetchIntervalInBackground: false,
   });
-  const [refreshing, refreshList] = useManualRefresh(listQuery.refetch);
   const data = listQuery.data;
   const counts = data?.statusCounts || {};
   const totalAll = Object.values(counts).reduce((sum, value) => sum + Number(value || 0), 0);
@@ -181,8 +179,8 @@ export default function AdminAiTracesPage() {
             </label>
             <Button
               icon={<RefreshCw size={15} />}
-              onClick={refreshList}
-              loading={refreshing}
+              onClick={() => listQuery.refetch()}
+              loading={listQuery.isFetching && !listQuery.isPending}
             >
               Làm mới
             </Button>

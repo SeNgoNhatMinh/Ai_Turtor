@@ -1,6 +1,5 @@
 import '../../../core/utils/json_helpers.dart';
 import '../../../shared/models/ai_conversation.dart';
-import '../../../shared/models/course.dart';
 
 final _welcomeOpening = RegExp(
   r'chào mừng bạn đến với (?:buổi học|môn)',
@@ -265,17 +264,6 @@ AiMessage buildCourseWelcomeOpening({
   );
 }
 
-@Deprecated('Use buildCourseWelcomeOpening')
-AiMessage fallbackCourseWelcome({
-  required String courseLabel,
-  String? courseName,
-}) {
-  return buildCourseWelcomeOpening(
-    courseLabel: courseLabel,
-    courseName: courseName,
-  );
-}
-
 List<String> pickOpeningLessonStarters(
   Iterable<String> titles, {
   int limit = 4,
@@ -298,67 +286,6 @@ List<String> pickOpeningLessonStarters(
     if (picked.length >= limit) break;
   }
   return picked;
-}
-
-Set<String> tutorSessionClassIdAliases({Course? course, String? classId}) {
-  final values = <String>{
-    if ((classId ?? '').trim().isNotEmpty) classId!.trim(),
-    if ((course?.classId ?? '').trim().isNotEmpty) course!.classId!.trim(),
-    if ((course?.className ?? '').trim().isNotEmpty) course!.className!.trim(),
-  };
-  final expanded = <String>{};
-  for (final value in values) {
-    expanded.add(value);
-    expanded.add(value.toUpperCase());
-    final stripped = value.replaceFirst(
-      RegExp(r'^Lớp\s+', caseSensitive: false),
-      '',
-    );
-    if (stripped.trim().isNotEmpty) {
-      expanded.add(stripped.trim());
-      expanded.add(stripped.trim().toUpperCase());
-    }
-  }
-  expanded.removeWhere((item) => item.trim().isEmpty);
-  return expanded;
-}
-
-List<(String courseId, String? classId)> tutorSessionOpenAttempts({
-  Course? course,
-  String? courseId,
-  String? classId,
-}) {
-  final seen = <String>{};
-  final attempts = <(String, String?)>[];
-  void offer(String rawCourseId, String? rawClassId) {
-    final cid = rawCourseId.trim();
-    if (cid.isEmpty) return;
-    final cl = (rawClassId ?? '').trim();
-    final key = '$cid|${cl.isEmpty ? '-' : cl}';
-    if (!seen.add(key)) return;
-    attempts.add((cid, cl.isEmpty ? null : cl));
-  }
-
-  final classAliases = tutorSessionClassIdAliases(
-    course: course,
-    classId: classId,
-  );
-  final courseKeys = <String>{
-    if ((course?.id ?? '').trim().isNotEmpty) course!.id.trim(),
-    if ((course?.code ?? '').trim().isNotEmpty) course!.code.trim(),
-    if ((courseId ?? '').trim().isNotEmpty) courseId!.trim(),
-  };
-
-  for (final courseKey in courseKeys) {
-    if (course?.classId?.trim().isNotEmpty == true) {
-      offer(courseKey, course!.classId);
-    }
-    for (final classKey in classAliases) {
-      offer(courseKey, classKey);
-    }
-    offer(courseKey, null);
-  }
-  return attempts;
 }
 
 String resolveTutorClassId({String? classId, String? className}) {

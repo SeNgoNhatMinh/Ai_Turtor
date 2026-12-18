@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { isQueryLoading } from '../../../app/queryLoading';
 import { queryKeys } from '../../../app/queryKeys';
 import { adminAcademicApi } from '../../../services/adminAcademicApi';
 import { expertTrainingApi } from '../../../services/expertTrainingApi';
@@ -149,20 +148,20 @@ export function useExpertTrainingResources({
     tasksQuery.data,
   ]);
   const loading = {
-    courses: Boolean(userId) && isQueryLoading(coursesQuery),
+    courses: Boolean(userId) && (coursesQuery.isPending || coursesQuery.isFetching),
     chapters: Boolean(courseId && resourceMode !== 'teacher')
-      && isQueryLoading(chaptersQuery),
+      && (chaptersQuery.isPending || chaptersQuery.isFetching),
     chapterPreview: Boolean(chapterPreviewRequest)
-      && isQueryLoading(chapterPreviewQuery),
+      && (chapterPreviewQuery.isPending || chapterPreviewQuery.isFetching),
     taskMaterial: Boolean(taskMaterialChapter)
-      && isQueryLoading(taskMaterialQuery),
+      && (taskMaterialQuery.isPending || taskMaterialQuery.isFetching),
     gaps: Boolean(courseId && resourceMode !== 'teacher')
-      && isQueryLoading(gapsQuery),
-    tasks: Boolean(courseId) && isQueryLoading(tasksQuery),
+      && (gapsQuery.isPending || gapsQuery.isFetching),
+    tasks: Boolean(courseId) && (tasksQuery.isPending || tasksQuery.isFetching),
     contributions: Boolean(courseId)
-      && isQueryLoading(contributionsQuery),
+      && (contributionsQuery.isPending || contributionsQuery.isFetching),
     evaluation: Boolean(courseId && resourceMode !== 'teacher')
-      && isQueryLoading(evaluationQuery),
+      && (evaluationQuery.isPending || evaluationQuery.isFetching),
   };
   const errors = {
     courses: errorMessage(coursesQuery.error),
@@ -363,7 +362,7 @@ export function useExpertTrainingResources({
       if (!value) setEvaluationRunId('');
     },
     evaluationDetailLoading: Boolean(evaluationRunId)
-      && isQueryLoading(evaluationDetailQuery),
+      && (evaluationDetailQuery.isPending || evaluationDetailQuery.isFetching),
     connectionState,
     pendingReviewCount,
     loadCourses,

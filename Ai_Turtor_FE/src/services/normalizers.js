@@ -2,7 +2,6 @@ import { getPersonDisplayName } from '../utils/displayNames.js';
 import { extractAnswerSourceLabels } from '../utils/sourceLabels.js';
 import { hasBrokenTextEncoding, repairMojibake } from '../utils/textEncoding.js';
 import { normalizeKnowledgeImages } from './knowledgeImageNormalizers.js';
-import { normalizeAnswerStatus } from '../utils/answerStatus.js';
 
 export const asArray = (data, ...keys) => {
   if (Array.isArray(data)) return data;
@@ -84,10 +83,6 @@ export const getMessageTeachingStrategy = (message = {}) => {
   };
 };
 
-const getMessageAnswerStatus = (message = {}) => normalizeAnswerStatus(
-  message.answerStatus || message.metadata?.answerStatus,
-);
-
 const getMessageGroundingType = (message = {}) => (
   message.groundingType
   || message.grounding_type
@@ -137,7 +132,6 @@ export const pairMessages = (messages) => {
           sources: getMessageSources(nextMsg),
           sourceEvidence: getMessageSourceEvidence(nextMsg),
           groundingType: getMessageGroundingType(nextMsg),
-          answerStatus: getMessageAnswerStatus(nextMsg),
           teachingStrategy: getMessageTeachingStrategy(nextMsg),
           nextImproveSuggestions: storedSuggestions(nextMsg),
           questionEscalationId: nextMsg.questionEscalationId || null,
@@ -164,7 +158,6 @@ export const pairMessages = (messages) => {
         sources: getMessageSources(msg),
         sourceEvidence: getMessageSourceEvidence(msg),
         groundingType: getMessageGroundingType(msg),
-        answerStatus: getMessageAnswerStatus(msg),
         teachingStrategy: getMessageTeachingStrategy(msg),
         nextImproveSuggestions: storedSuggestions(msg),
         questionEscalationId: msg.questionEscalationId || null,
@@ -182,7 +175,6 @@ export const pairMessages = (messages) => {
         sources: getMessageSources(msg),
         sourceEvidence: getMessageSourceEvidence(msg),
         groundingType: getMessageGroundingType(msg),
-        answerStatus: getMessageAnswerStatus(msg),
         teachingStrategy: getMessageTeachingStrategy(msg),
         nextImproveSuggestions: storedSuggestions(msg),
         questionEscalationId: msg.questionEscalationId || null,

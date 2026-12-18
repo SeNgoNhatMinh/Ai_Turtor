@@ -10,7 +10,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -26,8 +25,7 @@ final class LlmProviderChain {
 
     record Provider(String name, String model, Generator generator) {}
 
-    /** {@code prompt}: the prompt the answering provider was actually sent, after any shortening. */
-    record Result(String text, String provider, String model, String prompt) {}
+    record Result(String text, String provider, String model) {}
 
     private final List<Provider> providers;
     private final Duration cooldown;
@@ -116,39 +114,16 @@ final class LlmProviderChain {
     }
 
     Result generateQualityFallback(String prompt, Predicate<String> acceptableAnswer) throws Exception {
-        return generateQualityFallback(prompt, acceptableAnswer, Set.of());
-    }
-
-    /** A quality fallback that never tries the excluded models (see {@link #withoutModels}). */
-    Result generateQualityFallback(String prompt, Predicate<String> acceptableAnswer, Set<String> excludedModels)
-            throws Exception {
-        return generateFromOrder(prompt, withoutModels(orderedProviders(clock.instant()), excludedModels), 1,
-                acceptableAnswer == null ? ignored -> true : acceptableAnswer);
-    }
-
-    /** The normal chain order without the excluded models. */
-    Result generateExcluding(String prompt, Set<String> excludedModels) throws Exception {
-        return generateFromOrder(prompt, withoutModels(orderedProviders(clock.instant()), excludedModels), 0,
-                ignored -> true);
-    }
-
-    /**
-     * Drops providers whose model is excluded (for example the {@code openrouter/free} router, which
-     * picks a different model on each call). Course content and its grounding check use only
-     * fixed models; when every provider is excluded the call fails instead of using one.
-     */
-    static List<Provider> withoutModels(List<Provider> order, Set<String> excludedModels) {
-        if (excludedModels == null || excludedModels.isEmpty()) {
-            return order;
-        }
-        List<Provider> allowed = order.stream()
-                .filter(provider -> provider.model() == null
-                        || !excludedModels.contains(provider.model().trim().toLowerCase(Locale.ROOT)))
+        // A quality retry must not skip the sole healthy provider and then spend
+        // minutes retrying endpoints already in timeout/quota cooldown.
+        List<Provider> ready = orderedProviders(clock.instant()).stream()
+                .filter(provider -> !isCoolingDown(provider.name()))
                 .toList();
-        if (allowed.isEmpty()) {
-            throw new IllegalStateException("No LLM provider with a fixed model is configured");
+        if (ready.isEmpty()) {
+            throw new IllegalStateException("No LLM provider is ready for quality fallback");
         }
-        return allowed;
+        return generateFromOrder(prompt, ready, ready.size() > 1 ? 1 : 0,
+                acceptableAnswer == null ? ignored -> true : acceptableAnswer);
     }
 
     /**
@@ -157,12 +132,7 @@ final class LlmProviderChain {
      * as a safety net. Used by Worker 1 (main answer generation).
      */
     Result generatePreferringModels(String prompt, List<String> preferredModels) throws Exception {
-        return generatePreferringModels(prompt, preferredModels, Set.of());
-    }
-
-    Result generatePreferringModels(String prompt, List<String> preferredModels, Set<String> excludedModels)
-            throws Exception {
-        List<Provider> ordered = withoutModels(orderedProviders(clock.instant()), excludedModels);
+        List<Provider> ordered = orderedProviders(clock.instant());
         if (preferredModels == null || preferredModels.isEmpty()) {
             return generateFromOrder(prompt, ordered, 0, ignored -> true);
         }
@@ -175,6 +145,7 @@ final class LlmProviderChain {
             ordered.stream()
                     .filter(provider -> provider.model() != null
                             && provider.model().trim().toLowerCase(Locale.ROOT).equals(wanted))
+                    .filter(provider -> !isCoolingDown(provider.name()))
                     .filter(provider -> !attemptOrder.contains(provider))
                     .forEach(attemptOrder::add);
         }
@@ -237,7 +208,7 @@ final class LlmProviderChain {
                 providerMetrics.recordLatency(elapsedMs);
                 log.info("LLM provider attempt succeeded: provider={}, model={}, elapsedMs={}",
                         provider.name(), provider.model(), elapsedMs);
-                return new Result(text, provider.name(), provider.model(), activePrompt);
+                return new Result(text, provider.name(), provider.model());
             } catch (ChatGenerationGate.GenerationCancelledException cancelled) {
                 throw cancelled;
             } catch (Exception error) {
@@ -281,7 +252,12 @@ final class LlmProviderChain {
                         moveProviderToEnd(provider);
                     }
                 } else {
-                    applyCooldown(provider.name(), completedAt, cooldown);
+                    // Repeated network timeouts in a multi-stage lesson otherwise
+                    // retry the same unreachable endpoint for every quiz/validator pass.
+                    String failureText = normalizeFailureText(summarize(error));
+                    Duration transientCooldown = containsAny(failureText, "timeout", "timed out")
+                            ? maxDuration(cooldown, Duration.ofMinutes(3)) : cooldown;
+                    applyCooldown(provider.name(), completedAt, transientCooldown);
                 }
                 if (lastFailure != null) {
                     error.addSuppressed(lastFailure);
@@ -341,6 +317,10 @@ final class LlmProviderChain {
         }
     }
 
+    private static Duration maxDuration(Duration first, Duration second) {
+        return first.compareTo(second) >= 0 ? first : second;
+    }
+
     private Duration cooldownFor(Throwable error, FailureKind kind, long quotaStrikeCount) {
         if (kind == FailureKind.AUTH) {
             return dailyQuotaCooldown;
@@ -358,47 +338,29 @@ final class LlmProviderChain {
         return quotaCooldown;
     }
 
-    /**
-     * Status codes are matched as whole numbers: a Groq rate-limit message reads "Used 5758,
-     * Requested 4011", and "4011" must not count as HTTP 401 (that disabled the provider for a day).
-     */
     private static FailureKind classifyFailure(Throwable error) {
         String text = normalizeFailureText(summarize(error));
-        if (containsCode(text, "401")
-                || containsAny(text, "invalid api key", "authentication", "unauthorized", "permission denied")) {
+        if (containsAny(text, "401", "invalid api key", "authentication", "unauthorized", "permission denied")) {
             return FailureKind.AUTH;
         }
-        if (containsCode(text, "429", "402") || containsAny(text,
-                "rate limit", "rate limited", "too many requests", "quota",
+        if (containsAny(text,
+                "429", "402", "rate limit", "rate limited", "too many requests", "quota",
                 "insufficient credits", "otpm", "tpd", "rpd",
                 "tokens per minute", "tokens per day", "output tokens",
                 "request too large for model", "enforced limit")) {
             return FailureKind.QUOTA;
         }
-        if (containsCode(text, "400") || containsAny(text, "bad request", "content policy", "safety")) {
+        if (containsAny(text, "400", "bad request", "content policy", "safety")) {
             return FailureKind.FATAL_REQUEST;
         }
-        if (containsCode(text, "403", "404", "410", "500", "502", "503", "504")
-                || containsAny(text, "forbidden", "model not found", "no endpoints found", "no endpoint",
-                "invalid model", "unsupported model", "end of life", "access denied", "network settings",
-                "timeout", "timed out",
+        if (containsAny(text, "403", "forbidden", "404", "model not found", "no endpoints found", "no endpoint",
+                "invalid model", "unsupported model", "410", "end of life", "access denied", "network settings",
+                "timeout", "timed out", "500", "502", "503", "504",
                 "upstream", "overloaded", "unavailable", "connect", "connection", "reset",
-                // A network failure on this machine is no reason to stop the chain: a local provider may still answer.
-                "socketexception", "unreachable", "unknownhostexception", "no route to host", "broken pipe",
                 "choices() is null", "choices is null", "nullpointerexception", "invalid provider output")) {
             return FailureKind.TRANSIENT;
         }
         return FailureKind.FATAL_REQUEST;
-    }
-
-    /** True when one of the codes appears as a whole number, not inside a longer one. */
-    private static boolean containsCode(String text, String... codes) {
-        for (String code : codes) {
-            if (java.util.regex.Pattern.compile("(?<![0-9])" + code + "(?![0-9])").matcher(text).find()) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static String normalizeFailureText(String raw) {

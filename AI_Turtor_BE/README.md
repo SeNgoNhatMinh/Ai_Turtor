@@ -261,20 +261,19 @@ Tài liệu `.md` được lưu UTF-8. Nếu PowerShell hiển thị tiếng Vi�
 
 ## LLM Fallback va Quiz Sanitizer
 
-Backend dung OpenRouter theo co che primary/fallback:
-
-- `openrouter.model`: model chinh.
-- `openrouter.fallback.model`: model du phong.
-- Fallback chi kich hoat khi model chinh gap loi tam thoi nhu rate limit, timeout, upstream 5xx hoac overloaded.
+Backend dung Groq truoc, sau do NVIDIA NIM (Qwen4-35B-A3B,
+Nemotron 3.5 Lightning) va Ollama local. OpenRouter generation mac dinh tat;
+embedding/retrieval duoc cau hinh rieng va khong doi vector da index.
 
 Quiz generator co buoc sanitize sau khi parse JSON tu LLM. Cac field `questionText`, `options`, `correctAnswer`, `explanation` se duoc loc ky tu script la neu model chen nham vao tieng Viet.
 
 Bien moi khi deploy:
 
 ```env
-OPENROUTER_FALLBACK_ENABLED=true
-OPENROUTER_FALLBACK_API_KEY=...
-OPENROUTER_FALLBACK_MODEL=openai/gpt-oss-120b:free
-OPENROUTER_FALLBACK_TIMEOUT_SECONDS=60
-OPENROUTER_FALLBACK_MAX_RETRIES=0
+NVIDIA_NIM_ENABLED=true
+NVIDIA_NIM_API_KEY=nvapi-your-key
+NVIDIA_NIM_MODELS=qwen/qwen4-35b-a3b,nvidia/nemotron-3.5-lightning-30b-a3b
+OPENROUTER_ENABLED=false
+OPENROUTER_FALLBACK_ENABLED=false
+OPENROUTER_FREE_ROUTER_ENABLED=false
 ```

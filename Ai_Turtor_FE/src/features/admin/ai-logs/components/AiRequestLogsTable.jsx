@@ -137,7 +137,6 @@ const renderExpandedLog = (row) => {
 export default function AiRequestLogsTable({
   logs,
   loading,
-  refreshing,
   pagination,
   query,
   onSearch,
@@ -183,7 +182,7 @@ export default function AiRequestLogsTable({
           <Button
             icon={<RefreshCw size={15} />}
             onClick={onRefresh}
-            loading={refreshing}
+            loading={loading}
           >
             Làm mới
           </Button>

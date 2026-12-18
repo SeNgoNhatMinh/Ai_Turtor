@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, FileText, LifeBuoy, ShieldCheck, Sparkles } from 'lucide-react';
 import { formatSourceItems, studentEvidenceTitle } from '../../../../utils/sourceLabels';
-import { answerHasMaterialSupport } from '../../../../utils/answerStatus';
 
 const getAnswerType = (mode) => {
   if (mode === 'CODE' || mode === 'CODE_MENTOR') return 'Xem xét mã nguồn';
@@ -81,9 +80,7 @@ function AnswerEvidence({ message, sourceMap = {}, onOpenSource }) {
             : 'AI tự phân tích bằng kiến thức chung';
   const isCodeMode = message?.mode === 'CODE' || message?.mode === 'CODE_MENTOR';
   const evidence = deduplicateEvidence(Array.isArray(message?.sourceEvidence) ? message.sourceEvidence : []);
-  // The status says whether the material supports the answer; older messages fall back to the text.
-  const materialSupport = answerHasMaterialSupport(message);
-  const hasMaterialEvidence = (materialSupport ?? !reportsInsufficientMaterial(message))
+  const hasMaterialEvidence = !reportsInsufficientMaterial(message)
     && (sources.length > 0 || evidence.length > 0);
   const hasAnswerEvidence = hasMaterialEvidence || isCodeMode;
   const hasSupportRecord = Boolean(message?.questionEscalationId);

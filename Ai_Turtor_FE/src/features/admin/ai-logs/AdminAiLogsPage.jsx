@@ -109,7 +109,6 @@ export default function AdminAiLogsPage({ section = 'providers' }) {
         <AiRequestLogsTable
           logs={controller.logs}
           loading={controller.loading}
-          refreshing={controller.refreshing}
           pagination={controller.logPagination}
           query={controller.logQuery}
           onSearch={controller.searchLogs}

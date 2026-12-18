@@ -91,14 +91,6 @@ public class TutorQueryService {
     /** Optional: the course-context layer that keeps off-course questions away from RAG. */
     com.ragapi.harness.scope.CourseScopeGateService courseScopeGate;
 
-    /** Optional: code names a question asks about that the course material never mentions. */
-    com.ragapi.harness.retrieval.CourseMaterialNameLookup nameLookup;
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    void setNameLookup(com.ragapi.harness.retrieval.CourseMaterialNameLookup nameLookup) {
-        this.nameLookup = nameLookup;
-    }
-
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setCourseScopeGate(com.ragapi.harness.scope.CourseScopeGateService courseScopeGate) {
         this.courseScopeGate = courseScopeGate;
@@ -204,14 +196,10 @@ public class TutorQueryService {
         }
     }
 
-    /**
-     * The request's one trace id (see {@link com.ragapi.config.RagTraceFilter#traceIdOf}); empty only
-     * without a request. A call without X-Trace-Id used to get "" here, so the answer pipeline made
-     * a second id and its trace lost the student, course and route the router logged.
-     */
     static String resolveGenerationTraceId(AiQueryRequest request, HttpServletRequest httpRequest) {
-        String traceId = com.ragapi.config.RagTraceFilter.traceIdOf(httpRequest);
-        return traceId == null ? "" : traceId;
+        String header = httpRequest == null ? "" : httpRequest.getHeader("X-Trace-Id");
+        if (header != null && !header.isBlank()) return header.trim();
+        return "";
     }
 
     private static boolean isCancelledCause(Throwable error) {
@@ -331,7 +319,7 @@ public class TutorQueryService {
         List<String> materialIds = cleanProvenanceIds(request.getSourceMaterialIds());
         String chapterKey = normalizeScopeValue(request.getChapterKey());
         String chapterTitle = normalizeScopeValue(request.getChapterTitle());
-        if (materialIds.isEmpty() && chapterKey == null) {
+        if (materialIds.isEmpty() && chapterKey == null && chapterTitle == null) {
             return null;
         }
         String clickedSuggestion = request.getClickedSuggestion() == null
