@@ -83,7 +83,7 @@ public class CourseScopeGateService {
 
     private static final String CACHE = "course-scope-gate";
     /** Bump when the prompt or the cached fields change, so old decisions are not reused. */
-    private static final String PROMPT_VERSION = "v22";
+    private static final String PROMPT_VERSION = "v23";
     private static final Duration CACHE_TTL = Duration.ofHours(6);
     private static final ObjectMapper JSON = new ObjectMapper();
     /** Keeps the whole prompt inside the gateway budget (~10,000 characters). */
@@ -114,6 +114,8 @@ public class CourseScopeGateService {
         String context = withMaterialMap(adminContext, materialMap, approvedMap);
         String recheckContext = withTerminologyMap(adminContext, materialMap, approvedMap);
         String exclusions = exclusionSections(adminContext);
+        boolean approvedQuestion = matchesIndexedApprovedQuestion(question, approvedMap);
+        boolean approvedException = approvedQuestion && !explicitlyNamesQuestion(exclusions, question);
         String key = cacheKey(courseId, contextService.version(courseId) + "|" + adminContext + "|" + context,
                 question, recentHistory);
         ScopeDecision cached = cache.get(CACHE, key, ScopeDecision.class).orElse(null);
@@ -121,18 +123,19 @@ public class CourseScopeGateService {
 
         ScopeDecision decision = rejectEcho(
                 parse(chatService.generateUtility(prompt(courseId, context, question, recentHistory))), question);
-        if (decision.verdict() == Verdict.OUT_OF_SCOPE) {
+        if (decision.verdict() == Verdict.OUT_OF_SCOPE && !approvedException) {
             // Refusing a real course question is the costlier mistake for a tutor: look once more.
             decision = recheckRefusal(decision, courseId, recheckContext, question);
         }
-        if ((decision.verdict() == Verdict.OUT_OF_SCOPE || decision.verdict() == Verdict.UNKNOWN)
-                && matchesIndexedApprovedQuestion(question, approvedMap)) {
-            // A reviewed question is independent course evidence. Do not let an LLM
-            // scope guess hide it before retrieval, but still check admin exclusions.
+        if (approvedException) {
+            // A specific indexed review is an exception to a broad category exclusion.
+            // Keep the learner's wording for retrieval; a scope-model rewrite may
+            // otherwise replace the approved topic with the excluded broad category.
             decision = new ScopeDecision(Verdict.IN_COURSE, question,
-                    "Question matches indexed senior-approved course knowledge");
+                    "Question matches indexed senior-approved course knowledge", null,
+                    decision.studyIntent(), decision.domain());
         }
-        if (!exclusions.isBlank() && (decision.verdict() == Verdict.IN_COURSE
+        if (!approvedException && !exclusions.isBlank() && (decision.verdict() == Verdict.IN_COURSE
                 || decision.verdict() == Verdict.OUT_OF_SCOPE)) {
             decision = enforceExclusions(decision, courseId, exclusions, question);
         }
@@ -368,8 +371,21 @@ public class CourseScopeGateService {
                 .map(line -> line.replaceFirst("^\\s*-\\s*", "").trim())
                 .filter(line -> !line.isBlank())
                 .anyMatch(title -> asked.equals(QuestionOverlapUtil.canonicalQuestionKey(title))
+                        || (asked.length() >= 8
+                        && QuestionOverlapUtil.canonicalQuestionKey(title).startsWith(asked + " "))
                         || (QuestionOverlapUtil.areSimilarQuestions(question, title, 0.55)
                         && QuestionOverlapUtil.queryKeywordCoverageRatio(question, title) >= 0.75));
+    }
+
+    /** A broad excluded discipline does not revoke a specifically reviewed question. */
+    private static boolean explicitlyNamesQuestion(String exclusions, String question) {
+        if (exclusions == null || exclusions.isBlank() || question == null || question.isBlank()) {
+            return false;
+        }
+        return exclusions.lines()
+                .map(String::trim)
+                .filter(line -> line.startsWith("-") || line.startsWith("*"))
+                .anyMatch(line -> QuestionOverlapUtil.queryKeywordCoverageRatio(question, line) >= 0.75);
     }
 
     static String recheckPrompt(String courseId, String context, String question) {

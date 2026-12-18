@@ -58,7 +58,7 @@ class CourseScopeGateServiceTest {
     }
 
     @Test
-    void reviewedKnowledgeQuestionIsVisibleBeforeRefusalAndOnRecheck() {
+    void reviewedKnowledgeQuestionIsVisibleAndNotBlockedByScopeGuess() {
         when(contextService.promptContext("CS101")).thenReturn("# Course context\n## Topics\n- Basic algorithms");
         when(contextService.approvedKnowledgeMap("CS101", "Explain actor model"))
                 .thenReturn("- Explain actor model in distributed systems?");
@@ -70,9 +70,30 @@ class CourseScopeGateServiceTest {
 
         assertThat(decision.verdict()).isEqualTo(CourseScopeGateService.Verdict.IN_COURSE);
         var prompts = org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(chatService, org.mockito.Mockito.times(2)).generateUtility(prompts.capture());
+        verify(chatService).generateUtility(prompts.capture());
         assertThat(prompts.getAllValues()).allSatisfy(prompt ->
                 assertThat(prompt).contains("Explain actor model in distributed systems?"));
+    }
+
+    @Test
+    void indexedPyTorchQuestionIsExceptionToBroadMachineLearningExclusion() {
+        String question = "pytorch là gì";
+        when(contextService.promptContext("PFP191")).thenReturn("""
+                # PFP191
+                ## Ngoài phạm vi
+                - Machine Learning và Deep Learning.
+                - Django, Flask và FastAPI chuyên sâu.
+                """);
+        when(contextService.approvedKnowledgeMap("PFP191", question))
+                .thenReturn("- pytorch là gì ? nó được dùng để làm gì ?");
+        when(chatService.generateUtility(anyString())).thenReturn(
+                "{\"verdict\":\"OUT_OF_SCOPE\",\"reason\":\"Machine Learning excluded\"}");
+
+        var decision = gate.assess("PFP191", question, "");
+
+        assertThat(decision.verdict()).isEqualTo(CourseScopeGateService.Verdict.IN_COURSE);
+        assertThat(decision.interpretedQuestion()).isEqualTo(question);
+        verify(chatService).generateUtility(anyString());
     }
 
     @Test
