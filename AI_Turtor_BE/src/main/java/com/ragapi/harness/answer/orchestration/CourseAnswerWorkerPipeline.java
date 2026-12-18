@@ -333,6 +333,12 @@ class CourseAnswerWorkerPipeline {
                 String produced = generationService.generateWorkerUtilityAnswer(
                         attempt == 1 ? primaryPrompt : recoveryPrompt);
                 if (isUsableQuiz(produced)) return produced;
+                String usableItems = usableQuizItems(produced);
+                if (hasText(usableItems)) {
+                    log.warn("worker-2 kept {} usable item(s) from a partially malformed quiz",
+                            quizBlocks(usableItems).size());
+                    return usableItems;
+                }
                 log.warn("worker-2 attempt {} did not produce a usable quiz", attempt);
             } catch (RuntimeException error) {
                 log.warn("worker-2 attempt {} failed: {}", attempt, error.getClass().getSimpleName());
@@ -527,8 +533,14 @@ class CourseAnswerWorkerPipeline {
 
     String verifyQuizItems(String quiz, String lesson, String context) {
         if (!isUsableQuiz(quiz)) return "";
-        String taught = QuizEvidenceSelector.select(taughtLesson(lesson), quiz, 3_000);
-        String source = QuizEvidenceSelector.select(context, quiz, 2_000);
+        List<String> blocks = quizBlocks(normalizeWorkerQuizMarkdown(quiz));
+        String blindedQuiz = blindQuizForValidation(quiz);
+        if (blindedQuiz.length() > 8_000) {
+            log.warn("Quiz assessment check withheld an oversized quiz instead of truncating an item");
+            return "";
+        }
+        String taught = QuizEvidenceSelector.selectForItems(taughtLesson(lesson), blocks, 1_000);
+        String source = QuizEvidenceSelector.selectForItems(context, blocks, 1_000);
         String prompt = """
                 STUDENT LESSON:
                 %s
@@ -562,7 +574,7 @@ class CourseAnswerWorkerPipeline {
                 optionTruth booleans. Do not cite a title or heading. Invalid items use
                 valid=false and empty quotes.
                 """.formatted(taught, source,
-                cutForValidation(blindQuizForValidation(quiz), 2_500));
+                blindedQuiz);
         String result;
         try {
             result = generationService.generateWorkerUtilityAnswer(prompt);
@@ -575,7 +587,8 @@ class CourseAnswerWorkerPipeline {
             log.warn("Quiz withheld because its items did not pass lesson and answer validation");
             return "";
         }
-        String challengeSource = QuizEvidenceSelector.select(context, accepted, 2_000);
+        String challengeSource = QuizEvidenceSelector.selectForItems(
+                context, quizBlocks(accepted), 1_000);
         String challengePrompt = """
                 You are an independent assessment checker trying to DISPROVE these quiz items.
                 The answer key is hidden. Treat the quiz author as unreliable.
@@ -603,7 +616,7 @@ class CourseAnswerWorkerPipeline {
                 QUIZ WITHOUT ANSWER KEY:
                 %s
                 """.formatted(taught, challengeSource,
-                cutForValidation(blindQuizForValidation(accepted), 2_500));
+                blindQuizForValidation(accepted));
         String challenged;
         try {
             challenged = generationService.generateWorkerUtilityAnswer(challengePrompt);
@@ -664,11 +677,18 @@ class CourseAnswerWorkerPipeline {
             int end = validatorJson.lastIndexOf('}');
             if (start < 0 || end < start) return "";
             JsonNode items = QUIZ_JSON.readTree(validatorJson.substring(start, end + 1)).path("items");
-            if (!items.isArray() || items.size() != blocks.size()) return "";
+            if (!items.isArray() || items.isEmpty() || items.size() > blocks.size()) return "";
+            Map<Integer, JsonNode> verdicts = new LinkedHashMap<>();
+            for (JsonNode verdict : items) {
+                int index = verdict.path("index").asInt(-1);
+                if (index < 1 || index > blocks.size() || verdicts.putIfAbsent(index, verdict) != null) {
+                    return "";
+                }
+            }
             List<String> accepted = new ArrayList<>();
             for (int i = 0; i < blocks.size(); i++) {
-                JsonNode verdict = items.get(i);
-                if (verdict.path("index").asInt(-1) != i + 1) return "";
+                JsonNode verdict = verdicts.get(i + 1);
+                if (verdict == null) continue;
                 if (!verdict.path("valid").asBoolean(false)) continue;
                 String quote = verdict.path("lessonQuote").asText("").strip();
                 if (quote.length() < 8 || !normalizedContains(lesson, quote)) continue;
@@ -770,6 +790,19 @@ class CourseAnswerWorkerPipeline {
                     i + 1 < offsets.size() ? offsets.get(i + 1) : normalized.length()));
         }
         return blocks;
+    }
+
+    /** Keep independently well-formed items; a malformed sibling must not erase them. */
+    static String usableQuizItems(String quiz) {
+        String normalized = normalizeWorkerQuizMarkdown(quiz);
+        if (!hasText(normalized)) return "";
+        List<String> accepted = new ArrayList<>();
+        for (String block : quizBlocks(normalized)) {
+            if (!usableQuizItem(block)) continue;
+            String item = block.trim().replaceFirst("^Q\\d+\\.\\s*", "");
+            accepted.add("Q" + (accepted.size() + 1) + ".\n" + item);
+        }
+        return String.join("\n\n", accepted);
     }
 
     static boolean isUsableQuiz(String quiz) {

@@ -7,6 +7,81 @@ import static org.assertj.core.api.Assertions.assertThat;
 class WorkerQuizMarkdownNormalizerTest {
 
     @Test
+    void keepsValidItemsWhenOneWorkerItemIsMalformed() {
+        String workerOutput = """
+                Q1.
+                What does photosynthesis convert?
+                A. Light energy into chemical energy
+                B. Chemical energy into light energy
+                C. Water into rock
+                D. Heat into gravity
+                Đáp án đúng: A
+                Giải thích: It stores light energy as chemical energy.
+
+                Q2.
+                This item has no answer key.
+                A. First
+                B. Second
+                C. Third
+                D. Fourth
+
+                Q3.
+                What moves during osmosis?
+                A. Rocks
+                B. Light
+                C. Water
+                D. Gravity
+                Đáp án đúng: C
+                Giải thích: Water crosses the membrane.
+                """;
+
+        String usable = CourseAnswerWorkerPipeline.usableQuizItems(workerOutput);
+
+        assertThat(usable).contains("Q1.\nWhat does photosynthesis", "Q2.\nWhat moves during osmosis")
+                .doesNotContain("This item has no answer key", "Q3.");
+        assertThat(CourseAnswerWorkerPipeline.isUsableQuiz(usable)).isTrue();
+    }
+
+    @Test
+    void acceptsOnlyVerifiedItemsWhenCheckerOmitsOneItem() {
+        String quiz = """
+                Q1.
+                What does photosynthesis convert?
+                A. Light energy into chemical energy
+                B. Heat into gravity
+                C. Water into rock
+                D. Light into sound
+                Đáp án đúng: A
+                Giải thích: Light energy becomes chemical energy.
+
+                Q2.
+                What moves during osmosis?
+                A. Rocks
+                B. Gravity
+                C. Water
+                D. Light
+                Đáp án đúng: C
+                Giải thích: Water crosses the membrane.
+                """;
+        String lesson = "Photosynthesis converts light energy into chemical energy. "
+                + "Osmosis moves water across a membrane.";
+        String source = lesson;
+        String oneVerdict = """
+                {"items":[{"index":2,"valid":true,
+                "lessonQuote":"Osmosis moves water across a membrane",
+                "sourceQuote":"Osmosis moves water across a membrane",
+                "optionTruth":{"A":false,"B":false,"C":true,"D":false}}]}
+                """;
+
+        String accepted = CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson, source, oneVerdict);
+
+        assertThat(accepted).contains("Q1.\nWhat moves during osmosis")
+                .doesNotContain("photosynthesis", "Q2.");
+        assertThat(CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson, source,
+                oneVerdict.replace("\"index\":2", "\"index\":3"))).isBlank();
+    }
+
+    @Test
     void sourceEvidenceMustActuallyExistBeforeQuizIsAccepted() {
         String quiz = """
                 Q1.

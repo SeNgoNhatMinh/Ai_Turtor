@@ -2,9 +2,27 @@ package com.ragapi.harness.util;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class QuizEvidenceSelectorTest {
+    @Test
+    void reservesEvidenceForEachQuestionInAMultiItemQuiz() {
+        String context = "Unrelated publication notes. ".repeat(45)
+                + "\n\nPhotosynthesis converts light energy into chemical energy."
+                + "\n\nRecursion solves a problem by calling the same procedure on a smaller input."
+                + "\n\nOsmosis moves water across a selectively permeable membrane.";
+
+        String selected = QuizEvidenceSelector.selectForItems(context, List.of(
+                "What happens during photosynthesis?",
+                "How does recursion reduce a problem?",
+                "What crosses the membrane during osmosis?"), 1_000);
+
+        assertThat(selected).contains("Photosynthesis converts", "Recursion solves", "Osmosis moves")
+                .doesNotContain("Unrelated publication notes. ".repeat(10));
+    }
+
     @Test
     void selectsRelevantEvidenceAfterUnrelatedOpening() {
         String context = "Copyright and publishing information. ".repeat(50)
