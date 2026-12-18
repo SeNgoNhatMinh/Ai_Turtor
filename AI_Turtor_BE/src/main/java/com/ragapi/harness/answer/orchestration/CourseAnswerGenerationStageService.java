@@ -304,11 +304,18 @@ public class CourseAnswerGenerationStageService {
                 checkedQuiz = workerPipeline.recoverQuizForFinalLesson(
                         prepared.question(), answerBody, prepared.context());
             }
+            // A new lesson needs at least two distinct, independently checked questions.
+            // Review and remediation turns still test only the student's specific mistake.
+            if (quizRequired && !workReview && !prepared.understandingRemediation()) {
+                checkedQuiz = workerPipeline.completeVerifiedLessonQuiz(
+                        prepared.question(), answerBody, prepared.context(), checkedQuiz);
+            }
             if (hasText(checkedQuiz)) {
                 finalContent.append("\n\n## Kiểm tra hiểu\n\n")
                         .append(CourseAnswerWorkerPipeline.normalizeWorkerQuizMarkdown(checkedQuiz));
             } else if (quizRequired) {
-                finalContent.append("\n\n*Phần trắc nghiệm của bài này chưa tạo được câu hỏi đã kiểm chứng. "
+                finalContent.append("\n\n*Phần trắc nghiệm của bài này chưa tạo được câu hỏi đã kiểm chứng "
+                        + "(cần tối thiểu 2 câu). "
                         + "Bài học chưa hoàn tất; vui lòng thử lại sau.*");
             }
             String deepStudyTitles = CourseAnswerWorkerPipeline.normalizeDeepStudyTitles(workerOutputs.deepStudy());

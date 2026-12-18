@@ -141,9 +141,11 @@ public class CourseAnswerPipelineService {
         if (("LESSON_TEACH".equalsIgnoreCase(prepared.request().teachingMode())
                 || "EXAM_PRACTICE".equalsIgnoreCase(prepared.request().teachingMode()))
                 && !prepared.request().textbookOnly()
-                && com.ragapi.harness.util.UnderstandingCheckExtractor.extractAll(cachedBody).isEmpty()
+                && com.ragapi.harness.util.UnderstandingCheckExtractor.extractAll(cachedBody).size()
+                    < (prepared.understandingRemediation()
+                        || CourseAnswerRequestPolicyService.isFinishedWorkReview(prepared.question()) ? 1 : 2)
                 && !StudentFacingMessages.isInsufficientMaterialAnswer(cachedBody)) {
-            log.info("Ignoring cached lesson without a parseable understanding check for courseId={}",
+            log.info("Ignoring cached lesson with too few understanding checks for courseId={}",
                     prepared.courseId());
             return Optional.empty();
         }

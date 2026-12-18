@@ -532,6 +532,10 @@ class CourseAnswerWorkerPipeline {
     }
 
     String verifyQuizItems(String quiz, String lesson, String context) {
+        return verifyQuizItems(quiz, lesson, context, "");
+    }
+
+    private String verifyQuizItems(String quiz, String lesson, String context, String existingQuiz) {
         if (!isUsableQuiz(quiz)) return "";
         List<String> blocks = quizBlocks(normalizeWorkerQuizMarkdown(quiz));
         String blindedQuiz = blindQuizForValidation(quiz);
@@ -551,11 +555,16 @@ class CourseAnswerWorkerPipeline {
                 QUIZ TO CHECK:
                 %s
 
+                EXISTING VERIFIED QUIZ (reject a new item testing the same fact):
+                %s
+
                 You are an independent assessment checker. The author's answer key and explanation
                 have been removed so you must judge EACH option without being anchored to them.
                 Inspect all code, conditions, exceptions and options as written. A valid item tests
                 knowledge explicitly explained in STUDENT LESSON,
                 is consistent with COURSE MATERIAL CONTEXT, and has exactly one correct option.
+                When checking multiple items, reject any item that tests the same fact as an
+                earlier item, even if its wording or choices differ.
                 Evaluate A, B, C and D separately as literal answers to the question. An alternate
                 valid syntax, equivalent method or implicit lookup is also true even when the
                 source shows only one form. A choice that prevents an error but handles it
@@ -574,7 +583,7 @@ class CourseAnswerWorkerPipeline {
                 optionTruth booleans. Do not cite a title or heading. Invalid items use
                 valid=false and empty quotes.
                 """.formatted(taught, source,
-                blindedQuiz);
+                blindedQuiz, blindQuizForValidation(existingQuiz));
         String result;
         try {
             result = generationService.generateWorkerUtilityAnswer(prompt);
@@ -593,6 +602,8 @@ class CourseAnswerWorkerPipeline {
                 You are an independent assessment checker trying to DISPROVE these quiz items.
                 The answer key is hidden. Treat the quiz author as unreliable.
                 For EACH item, test all four options under the exact stated conditions.
+                Reject an item that repeats the tested fact of an earlier item or of the
+                EXISTING VERIFIED QUIZ, even if the wording or answer order differs.
                 Look specifically for alternate valid notation, implicit defaults or lookup,
                 equivalent operations, type mismatches, and cases where more than one option works.
                 A distractor that is valid in the actual domain counts as true even if the source
@@ -615,8 +626,10 @@ class CourseAnswerWorkerPipeline {
 
                 QUIZ WITHOUT ANSWER KEY:
                 %s
+                EXISTING VERIFIED QUIZ (reject the same tested fact):
+                %s
                 """.formatted(taught, challengeSource,
-                blindQuizForValidation(accepted));
+                blindQuizForValidation(accepted), blindQuizForValidation(existingQuiz));
         String challenged;
         try {
             challenged = generationService.generateWorkerUtilityAnswer(challengePrompt);
@@ -648,6 +661,95 @@ class CourseAnswerWorkerPipeline {
             }
         }
         return "";
+    }
+
+    /** Fill a taught lesson to two verified, distinct items without publishing unchecked questions. */
+    String completeVerifiedLessonQuiz(String question, String lesson, String context, String verifiedQuiz) {
+        List<String> accepted = new ArrayList<>();
+        if (hasText(verifiedQuiz)) {
+            for (String block : quizBlocks(normalizeWorkerQuizMarkdown(verifiedQuiz))) {
+                if (accepted.size() == 3) break;
+                if (usableQuizItem(block) && !duplicatesQuizQuestion(block, accepted)) accepted.add(block);
+            }
+        }
+        for (int attempt = 1; accepted.size() < 2 && attempt <= 2; attempt++) {
+            String candidate;
+            try {
+                candidate = generationService.generateWorkerUtilityAnswer(
+                        quizTopUpPrompt(question, lesson, context, accepted, 2 - accepted.size()));
+            } catch (RuntimeException error) {
+                log.warn("Quiz top-up attempt {} failed: {}", attempt, error.getClass().getSimpleName());
+                continue;
+            }
+            String usable = usableQuizItems(candidate);
+            if (!hasText(usable)) continue;
+            List<String> novel = new ArrayList<>();
+            for (String block : quizBlocks(usable)) {
+                if (!duplicatesQuizQuestion(block, accepted) && !duplicatesQuizQuestion(block, novel)) {
+                    novel.add(block);
+                }
+            }
+            if (novel.isEmpty()) continue;
+            String checked = verifyQuizItems(usableQuizItems(String.join("\n\n", novel)), lesson, context,
+                    String.join("\n\n", accepted));
+            if (!hasText(checked)) continue;
+            for (String block : quizBlocks(normalizeWorkerQuizMarkdown(checked))) {
+                if (accepted.size() == 3) break;
+                if (usableQuizItem(block) && !duplicatesQuizQuestion(block, accepted)) accepted.add(block);
+            }
+        }
+        if (accepted.size() < 2) {
+            log.warn("Lesson has only {} independently verified distinct quiz item(s) after bounded top-up",
+                    accepted.size());
+            return "";
+        }
+        return usableQuizItems(String.join("\n\n", accepted));
+    }
+
+    private static String quizTopUpPrompt(String question, String lesson, String context,
+                                          List<String> accepted, int missing) {
+        String existing = accepted.isEmpty() ? "(none)" : String.join("\n\n", accepted);
+        return """
+                Write %d NEW multiple-choice question(s) in Vietnamese for this student's lesson.
+                Test facts that are explicitly EXPLAINED in STUDENT LESSON and also SUPPORTED by
+                COURSE MATERIAL CONTEXT. Use a different taught fact from EXISTING VERIFIED QUESTIONS.
+                Do not repeat, reword, or merely reorder an existing question. Do not use future-study
+                topics, supplementary facts absent from the source, or unstated assumptions.
+                Each question must have four distinct options, exactly one correct answer, and a short
+                explanation. If the lesson and source cannot support a distinct question, return NONE.
+                Return only the Q1/Q2 blocks in this format, without a heading or Markdown fence:
+                %s
+
+                STUDENT QUESTION:
+                %s
+
+                EXISTING VERIFIED QUESTIONS (avoid these tested facts):
+                %s
+
+                STUDENT LESSON:
+                %s
+
+                COURSE MATERIAL CONTEXT:
+                %s
+                """.formatted(missing, QUIZ_ITEM_FORMAT, cutForValidation(question, 500), existing,
+                limitLessonForQuiz(lesson),
+                QuizEvidenceSelector.select(context, taughtLesson(lesson), 3_000));
+    }
+
+    private static boolean duplicatesQuizQuestion(String candidate, List<String> accepted) {
+        String stem = quizQuestionStem(candidate);
+        return accepted.stream().map(CourseAnswerWorkerPipeline::quizQuestionStem)
+                .anyMatch(previous -> !stem.isBlank() && (stem.equals(previous)
+                        || (stem.length() >= 24 && previous.length() >= 24
+                        && (stem.contains(previous) || previous.contains(stem)))));
+    }
+
+    private static String quizQuestionStem(String block) {
+        Matcher option = Pattern.compile("(?m)^[A-D]\\.\\s+").matcher(block);
+        String question = (option.find() ? block.substring(0, option.start()) : block)
+                .replaceFirst("(?m)^Q\\d+\\.\\s*", "");
+        return question.toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^\\p{L}\\p{N}]+", " ").trim().replaceAll("\\s+", " ");
     }
 
     private static String cutForValidation(String text, int max) {

@@ -66,7 +66,7 @@ public enum SupportLevelPrompt {
     public String quizCountInstruction() {
         return switch (this) {
             case HIGH_SUPPORT -> "Write 2 to 3 multiple-choice questions (no fewer than 2, no more than 3).";
-            case CHALLENGE -> "Write 3 to 5 multiple-choice questions (no fewer than 3, no more than 5).";
+            case CHALLENGE -> "Write exactly 3 multiple-choice questions with harder application or comparison.";
             case STANDARD -> "Write exactly 3 multiple-choice questions.";
         };
     }

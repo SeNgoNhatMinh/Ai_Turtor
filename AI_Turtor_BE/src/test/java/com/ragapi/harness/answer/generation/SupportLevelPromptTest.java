@@ -36,7 +36,7 @@ class SupportLevelPromptTest {
     @Test
     void quizCountsDifferByLevel() {
         assertThat(SupportLevelPrompt.HIGH_SUPPORT.quizCountInstruction()).contains("2 to 3");
-        assertThat(SupportLevelPrompt.CHALLENGE.quizCountInstruction()).contains("3 to 5");
+        assertThat(SupportLevelPrompt.CHALLENGE.quizCountInstruction()).contains("exactly 3");
         assertThat(SupportLevelPrompt.STANDARD.quizCountInstruction()).contains("exactly 3");
     }
 }
