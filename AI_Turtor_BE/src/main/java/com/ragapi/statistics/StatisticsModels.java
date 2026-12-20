@@ -42,7 +42,9 @@ public final class StatisticsModels {
             long teacherAccountCount,
             long seniorAccountCount,
             Totals totals,
-            AiCompletion ai) {
+            AiCompletion ai,
+            /** Enrolled or active IDs that are not an active student account (locked, deleted, missing, staff). */
+            long unlinkedStudentCount) {
     }
 
     /**

@@ -17,6 +17,7 @@ import {
 } from '../../learning-statistics/statisticsFormat';
 import { ADMIN_STUDENT_PROFILES_KEY } from '../../student/profile/useStudentProfileDetails';
 import TempPasswordModal from '../users/components/TempPasswordModal';
+import AuditCell from './AuditCell';
 import CourseDrawer, { AiCompletion } from './CourseDrawer';
 import CourseFields from './CourseFields';
 import PersonDrawer from './PersonDrawer';
@@ -59,12 +60,7 @@ const columns = [
     dataIndex: 'createdAt',
     width: 170,
     sorter: byText((row) => row.createdAt),
-    render: (value, row) => (
-      <span className="admin-audit">
-        <strong>{row.createdByName || 'Không ghi nhận'}</strong>
-        <small>{formatDateTime(value)}</small>
-      </span>
-    ),
+    render: (value, row) => <AuditCell name={row.createdByName} time={value} />,
   },
   { title: 'Trạng thái', dataIndex: 'status', width: 140, render: (value) => <StatusLabel status={value || 'ACTIVE'} /> },
 ];
@@ -77,7 +73,7 @@ function exportCourses(rows) {
     { title: 'Trạng thái', value: (row) => row.status || 'ACTIVE' },
     { title: 'Số lớp', value: (row) => row.classCount },
     { title: 'SV đang học', value: (row) => row.studentCount },
-    { title: 'SV đã hỏi AI Tutor', value: (row) => row.askedStudentCount },
+    { title: 'SV đã hỏi gia sư AI', value: (row) => row.askedStudentCount },
     { title: 'Câu hỏi', value: (row) => row.questionCount },
     { title: 'Yêu cầu AI', value: (row) => row.aiRequestCount },
     { title: 'AI trả lời', value: (row) => row.aiAnsweredCount },
@@ -202,7 +198,7 @@ export default function AdminCourses() {
             key: 'students',
             label: 'Sinh viên đang học',
             value: overview ? formatCount(overview.totals?.studentCount) : '-',
-            description: overview ? `${formatCount(overview.totals?.askedStudentCount)} SV đã hỏi AI Tutor` : undefined,
+            description: overview ? `${formatCount(overview.totals?.askedStudentCount)} SV đã hỏi gia sư AI` : undefined,
             icon: Users,
           },
           {
@@ -222,6 +218,15 @@ export default function AdminCourses() {
         ]}
       />
 
+      {overview?.unlinkedStudentCount > 0 && (
+        <Alert
+          type="info"
+          showIcon
+          className="admin-overview__alert"
+          title={`${formatCount(overview.unlinkedStudentCount)} mã sinh viên có ghi danh hoặc hoạt động học nhưng không phải tài khoản sinh viên đang hoạt động, nên không được tính.`}
+          description="Có thể là tài khoản đã khóa hoặc đã xóa, MSSV được import khi chưa có tài khoản, hoặc giảng viên chat thử. Số sinh viên ở đây khớp với trang Tài khoản."
+        />
+      )}
       {data.query.error && (
         <Alert type="error" showIcon className="admin-overview__alert" title={getUserFacingError(data.query.error, 'Không tải được danh sách môn học.')} />
       )}

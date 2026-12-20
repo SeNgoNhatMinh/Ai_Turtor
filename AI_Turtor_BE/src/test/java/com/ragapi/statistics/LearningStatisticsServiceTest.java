@@ -77,7 +77,9 @@ class LearningStatisticsServiceTest {
             session("A", "HIGH_SUPPORT", day(1)), session("A", "STANDARD", day(2)),
             session("B", "HIGH_SUPPORT", day(3)), session("C", "CHALLENGE", day(4)));
     private final List<CourseEnrollment> enrollments = List.of(
-            enrollment("A", "SE01"), enrollment("B", "SE01"), enrollment("C", "SE02"), enrollment("D", "SE01"));
+            enrollment("A", "SE01"), enrollment("B", "SE01"), enrollment("C", "SE02"), enrollment("D", "SE01"),
+            // An enrollment whose student has no active account (e.g. imported code, deleted or locked account).
+            enrollment("ghost", "SE01"));
     private final List<QuestionEscalation> escalations = List.of(QuestionEscalation.builder()
             .userId("B").courseId("PRF192").classId("SE01").assignedMentorId("teacher-1")
             .status("COMPLETED").createdAt(day(3)).build());
@@ -276,6 +278,9 @@ class LearningStatisticsServiceTest {
         assertEquals(2, overview.teacherAccountCount());
         assertEquals(1, overview.seniorAccountCount());
         assertEquals(5, overview.totals().questionCount());
+        // Same people as the accounts page: the enrollment without an active account is reported, not counted.
+        assertEquals(4, overview.totals().studentCount());
+        assertEquals(1, overview.unlinkedStudentCount());
         assertEquals(60.0, overview.totals().correctRate());
         assertTrue(overview.totals().lastActivityAt().isEqual(day(6)));
     }

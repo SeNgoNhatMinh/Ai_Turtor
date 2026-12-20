@@ -34,6 +34,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -77,12 +78,21 @@ public class LearningStatisticsService {
     public Overview overview(LocalDate from, LocalDate to) {
         checkRange(from, to);
         ActivityIndex index = ActivityIndex.load(reader, null, from, to);
+        Set<String> students = activeStudentIds();
+        Set<String> unlinked = new HashSet<>();
         TotalsBuilder totals = new TotalsBuilder();
         reader.enrollments(null, null).forEach(enrollment -> {
-            if (!isBlank(enrollment.getStudentId())) totals.student(enrollment.getStudentId());
+            String studentId = enrollment.getStudentId();
+            if (isBlank(studentId)) return;
+            if (students.contains(studentId)) totals.student(studentId); else unlinked.add(studentId);
         });
-        index.students().forEach(studentId ->
-                index.coursesOf(studentId).values().forEach(counter -> totals.add(studentId, counter)));
+        index.students().forEach(studentId -> {
+            if (!students.contains(studentId)) {
+                unlinked.add(studentId);
+                return;
+            }
+            index.coursesOf(studentId).values().forEach(counter -> totals.add(studentId, counter));
+        });
         Map<String, Long> accounts = activeUsers(List.of(STUDENT_ROLE, "TEACHER", "MENTOR", SENIOR_ROLE)).stream()
                 .collect(Collectors.groupingBy(user -> role(user.getRole()), Collectors.counting()));
         return new Overview(new Range(from, to),
@@ -92,7 +102,8 @@ public class LearningStatisticsService {
                 accounts.getOrDefault("TEACHER", 0L) + accounts.getOrDefault("MENTOR", 0L),
                 accounts.getOrDefault(SENIOR_ROLE, 0L),
                 totals.build(),
-                AiRequestStats.sum(aiRequestStats.byCourse(null, start(from), end(to)).values()));
+                AiRequestStats.sum(aiRequestStats.byCourse(null, start(from), end(to)).values()),
+                unlinked.size());
     }
 
     // --------------------------------------------------------------- Courses
@@ -109,6 +120,7 @@ public class LearningStatisticsService {
                 .collect(Collectors.groupingBy(ClassSection::getCourseId, Collectors.counting()));
 
         Map<String, AiCompletion> ai = aiRequestStats.byCourse(null, start(from), end(to));
+        Set<String> students = activeStudentIds();
         List<CourseRow> rows = new ArrayList<>();
         for (Course course : courseRepository.findAll()) {
             String courseId = course.getCourseId();
@@ -116,7 +128,8 @@ public class LearningStatisticsService {
             Map<String, CourseEnrollment> enrolled =
                     enrolledInScope(enrollmentsByCourse.getOrDefault(courseId, List.of()), null);
             TotalsBuilder totals = new TotalsBuilder();
-            scopedStudents(index, courseId, enrolled, true)
+            scopedStudents(index, courseId, enrolled, true).stream()
+                    .filter(students::contains)
                     .forEach(studentId -> totals.add(studentId, index.get(studentId, courseId)));
             rows.add(new CourseRow(courseId, course.getCourseName(), classCount.getOrDefault(courseId, 0L), totals.build(),
                     ai.getOrDefault(courseId, AiCompletion.NONE)));
@@ -139,7 +152,9 @@ public class LearningStatisticsService {
                 .filter(enrollment -> !isBlank(enrollment.getStudentId()))
                 .toList();
         Map<String, CourseEnrollment> enrolled = enrolledInScope(allEnrollments, classes);
-        Set<String> students = scopedStudents(index, safeCourse, enrolled, classes == null);
+        Set<String> active = activeStudentIds();
+        Set<String> students = new LinkedHashSet<>(scopedStudents(index, safeCourse, enrolled, classes == null));
+        students.retainAll(active);
         Map<String, User> users = users(students);
 
         TotalsBuilder totals = new TotalsBuilder();
@@ -239,9 +254,10 @@ public class LearningStatisticsService {
         Map<String, List<ClassSection>> sectionsByTeacher = classSectionRepository.findAll().stream()
                 .filter(section -> !isBlank(section.getTeacherId()) && !isBlank(section.getCourseId()))
                 .collect(Collectors.groupingBy(ClassSection::getTeacherId));
+        Set<String> activeStudents = activeStudentIds();
         Map<String, List<String>> studentsByClass = new HashMap<>();
         for (CourseEnrollment enrollment : reader.enrollments(null, null)) {
-            if (!isBlank(enrollment.getStudentId())) {
+            if (activeStudents.contains(enrollment.getStudentId())) {
                 studentsByClass.computeIfAbsent(classKey(enrollment.getCourseId(), enrollment.getClassId()),
                         key -> new ArrayList<>()).add(enrollment.getStudentId());
             }
@@ -345,6 +361,14 @@ public class LearningStatisticsService {
         Map<String, User> result = new HashMap<>();
         userRepository.findAllById(ids).forEach(user -> result.put(user.getId(), user));
         return result;
+    }
+
+    /**
+     * Student counts everywhere use the same people as the accounts page: active, not deleted
+     * student accounts. Enrollments or activity of other IDs are left out (see Overview.unlinkedStudentCount).
+     */
+    private Set<String> activeStudentIds() {
+        return activeUsers(List.of(STUDENT_ROLE)).stream().map(User::getId).collect(Collectors.toSet());
     }
 
     private List<User> activeUsers(List<String> roles) {

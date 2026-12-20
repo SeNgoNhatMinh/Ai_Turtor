@@ -16,11 +16,10 @@ import { LevelTag } from '../../learning-statistics/StatisticsParts';
 import {
   STATISTICS_QUERY_ROOT, byNumber, byText, formatCount,
 } from '../../learning-statistics/statisticsFormat';
+import AuditCell from './AuditCell';
 import CourseFields from './CourseFields';
 import { GUIDE_STATUS, formatDateTime } from './courseFormat';
 import { COURSE_COUNT_KEYS } from './useAdminCourses';
-
-const UNKNOWN = 'Không ghi nhận';
 
 const studentColumns = [
   { title: 'MSSV', dataIndex: 'studentCode', width: 110, sorter: byText((row) => row.studentCode), render: (value) => value || '-' },
@@ -45,15 +44,7 @@ export function AiCompletion({ rate, answered, requests }) {
   );
 }
 
-function who(name, time) {
-  if (!name && !time) return UNKNOWN;
-  return (
-    <span className="admin-audit">
-      <strong>{name || UNKNOWN}</strong>
-      {time && <small>{formatDateTime(time)}</small>}
-    </span>
-  );
-}
+const who = (name, time) => <AuditCell name={name} time={time} />;
 
 function CourseSummary({ course, detail }) {
   const info = detail?.info;
@@ -73,7 +64,7 @@ function CourseSummary({ course, detail }) {
             key: 'questions',
             label: 'Câu hỏi đã hỏi',
             value: formatCount(totals?.questionCount ?? course.questionCount),
-            description: `${formatCount(totals?.askedStudentCount ?? course.askedStudentCount)} SV đã hỏi AI Tutor`,
+            description: `${formatCount(totals?.askedStudentCount ?? course.askedStudentCount)} SV đã hỏi gia sư AI`,
           },
           {
             key: 'ai',

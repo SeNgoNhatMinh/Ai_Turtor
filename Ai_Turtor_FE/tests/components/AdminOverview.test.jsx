@@ -76,6 +76,7 @@ beforeEach(() => {
   learningStatisticsApi.overview.mockResolvedValue({
     totals: { studentCount: 45, askedStudentCount: 30, questionCount: 120, sessionCount: 60 },
     ai: { requestCount: 100, answeredCount: 80, completionRate: 80 },
+    unlinkedStudentCount: 3,
   });
   learningStatisticsApi.students.mockResolvedValue([
     { studentId: 'sv1', courseCount: 2, questionCount: 9 },
@@ -259,6 +260,7 @@ describe('AdminCourses', () => {
     expect(within(row).getByText('Admin Một')).toBeInTheDocument();
     expect(screen.getByText('AI trả lời hoàn thành', { selector: '.metric-strip__label' })).toBeInTheDocument();
     expect(screen.queryByText('Tỉ lệ đúng')).not.toBeInTheDocument();
+    expect(await screen.findByText(/3 mã sinh viên có ghi danh hoặc hoạt động học/)).toBeInTheDocument();
   });
 
   it('shows who created, changed and approved a course', async () => {
