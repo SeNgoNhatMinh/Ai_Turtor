@@ -126,7 +126,7 @@ export const adminAcademicApi = {
   },
 
   async removeStudentFromClass(courseId, classId, studentId) {
-    const response = await request(`${API_BASE_URL}/courses/${encodePath(courseId)}/class-sections/${encodePath(classId)}/students/${encodePath(studentId)}`, {
+    const response = await request(`${API_BASE_URL}/admin/class-sections/${encodePath(courseId)}/${encodePath(classId)}/students/${encodePath(studentId)}`, {
       method: 'DELETE',
     });
     invalidateServerQueries(['enrollments']);

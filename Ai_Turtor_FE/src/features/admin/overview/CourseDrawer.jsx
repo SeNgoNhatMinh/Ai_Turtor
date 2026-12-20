@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Alert, Button, Descriptions, Drawer, Dropdown, Form, Progress, Space, Table, Tabs, Tag, message,
+  Alert, Button, Descriptions, Drawer, Dropdown, Form, Input, Progress, Select, Space, Table, Tabs, Tag, Tooltip, message,
 } from 'antd';
 import { MoreHorizontal, Save, Trash2 } from 'lucide-react';
 import { queryKeys } from '../../../app/queryKeys';
@@ -21,10 +21,20 @@ import CourseFields from './CourseFields';
 import { GUIDE_STATUS, formatDateTime } from './courseFormat';
 import { COURSE_COUNT_KEYS } from './useAdminCourses';
 
+const NO_CLASS = '__no_class__';
+const NO_CLASS_HINT = 'Sinh viên đã hỏi gia sư AI trong môn này nhưng không có trong lớp nào của môn.';
+const studentName = (row) => row.studentName || row.email || row.studentCode || row.studentId;
+
 const studentColumns = [
   { title: 'MSSV', dataIndex: 'studentCode', width: 110, sorter: byText((row) => row.studentCode), render: (value) => value || '-' },
-  { title: 'Họ tên', dataIndex: 'studentName', sorter: byText((row) => row.studentName), render: (value, row) => value || row.email || row.studentId },
-  { title: 'Lớp', dataIndex: 'classId', width: 90, render: (value) => value || '-' },
+  { title: 'Họ tên', dataIndex: 'studentName', sorter: byText((row) => row.studentName), render: (value, row) => studentName(row) },
+  {
+    title: 'Lớp',
+    dataIndex: 'classId',
+    width: 110,
+    sorter: byText((row) => row.classId),
+    render: (value) => value || <Tooltip title={NO_CLASS_HINT}><span className="admin-muted">Không có lớp</span></Tooltip>,
+  },
   { title: 'Câu hỏi', dataIndex: 'questionCount', align: 'right', width: 90, sorter: byNumber((row) => row.questionCount), render: formatCount },
   { title: 'Lượt học', dataIndex: 'sessionCount', align: 'right', width: 90, sorter: byNumber((row) => row.sessionCount), render: formatCount },
   { title: 'Mức hiện tại', dataIndex: 'supportLevel', width: 130, render: (value) => <LevelTag level={value} /> },
@@ -45,6 +55,121 @@ export function AiCompletion({ rate, answered, requests }) {
 }
 
 const who = (name, time) => <AuditCell name={name} time={time} />;
+
+/**
+ * The students of one course: count per class, filter by class, search, and remove a student
+ * from a class. Removing deletes only the class enrollment; the AI tutor history stays.
+ */
+function CourseStudents({ courseId, rows, loading, onOpenStudent, onChanged }) {
+  const [classId, setClassId] = useState();
+  const [search, setSearch] = useState('');
+
+  const classOptions = useMemo(() => {
+    const counts = new Map();
+    let noClass = 0;
+    rows.forEach((row) => {
+      if (row.classId) counts.set(row.classId, (counts.get(row.classId) || 0) + 1);
+      else noClass += 1;
+    });
+    const options = [...counts.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([id, count]) => ({ value: id, label: `${id} (${formatCount(count)} SV)` }));
+    if (noClass) options.push({ value: NO_CLASS, label: `Không có lớp (${formatCount(noClass)} SV)` });
+    return options;
+  }, [rows]);
+
+  const term = search.trim().toLowerCase();
+  const shown = rows.filter((row) => {
+    if (classId === NO_CLASS ? row.classId : classId && row.classId !== classId) return false;
+    if (!term) return true;
+    return [row.studentCode, row.studentName, row.email].some((value) => value?.toLowerCase().includes(term));
+  });
+
+  const askRemove = (row) => confirmDanger({
+    title: `Xóa ${studentName(row)} khỏi lớp ${row.classId}?`,
+    content: `Sinh viên sẽ không còn trong lớp ${row.classId} của môn ${courseId}. Lịch sử hỏi gia sư AI của sinh viên vẫn được giữ lại.`,
+    okText: 'Xóa khỏi lớp',
+    onOk: async () => {
+      try {
+        await adminAcademicApi.removeStudentFromClass(courseId, row.classId, row.studentId);
+        message.success('Đã xóa sinh viên khỏi lớp.');
+        await onChanged();
+      } catch (error) {
+        message.error(getUserFacingError(error, 'Không xóa được sinh viên khỏi lớp.'));
+      }
+    },
+  });
+
+  const columns = [
+    ...studentColumns,
+    {
+      title: '',
+      key: 'remove',
+      width: 56,
+      fixed: 'right',
+      render: (_, row) => (row.classId ? (
+        <Tooltip title="Xóa khỏi lớp">
+          <Button
+            type="text"
+            danger
+            size="small"
+            aria-label={`Xóa ${studentName(row)} khỏi lớp ${row.classId}`}
+            icon={<Trash2 size={14} />}
+            onClick={(event) => {
+              event.stopPropagation();
+              askRemove(row);
+            }}
+          />
+        </Tooltip>
+      ) : null),
+    },
+  ];
+
+  const filtered = Boolean(classId || term);
+  return (
+    <div className="admin-course-students">
+      <div className="admin-course-students__bar">
+        <strong>
+          {filtered
+            ? `${formatCount(shown.length)} / ${formatCount(rows.length)} sinh viên`
+            : `Tổng ${formatCount(rows.length)} sinh viên`}
+        </strong>
+        <Select
+          allowClear
+          placeholder="Tất cả lớp"
+          aria-label="Lọc theo lớp"
+          value={classId}
+          onChange={setClassId}
+          options={classOptions}
+          style={{ minWidth: 200 }}
+        />
+        <Input
+          allowClear
+          placeholder="Tìm MSSV, họ tên, email"
+          aria-label="Tìm sinh viên trong môn"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          style={{ width: 240 }}
+        />
+      </div>
+      <Table
+        rowKey={(row) => `${row.studentId}-${row.classId || ''}`}
+        size="small"
+        loading={loading}
+        columns={columns}
+        dataSource={shown}
+        pagination={{ pageSize: 20, hideOnSinglePage: true, showSizeChanger: false }}
+        scroll={{ x: 820 }}
+        onRow={(row) => ({ onClick: () => onOpenStudent?.(row.studentId), className: 'admin-overview__row' })}
+        locale={{
+          emptyText: loading
+            ? 'Đang tải...'
+            : filtered ? 'Không có sinh viên nào khớp bộ lọc.' : 'Chưa có sinh viên nào học môn này.',
+        }}
+      />
+    </div>
+  );
+}
 
 function CourseSummary({ course, detail }) {
   const info = detail?.info;
@@ -162,6 +287,7 @@ export default function CourseDrawer({ course, onClose, onOpenStudent }) {
   const reload = () => Promise.all([
     queryClient.invalidateQueries({ queryKey: queryKeys.adminCourses() }),
     queryClient.invalidateQueries({ queryKey: [STATISTICS_QUERY_ROOT] }),
+    queryClient.invalidateQueries({ queryKey: ['admin', 'academic', 'enrollments'] }),
   ]);
 
   const save = async (values) => {
@@ -248,16 +374,12 @@ export default function CourseDrawer({ course, onClose, onOpenStudent }) {
       key: 'students',
       label: `Sinh viên (${formatCount(studentCount)})`,
       children: (
-        <Table
-          rowKey={(row) => `${row.studentId}-${row.classId || ''}`}
-          size="small"
+        <CourseStudents
+          courseId={course.courseId}
+          rows={detail?.students || []}
           loading={detailQuery.isPending}
-          columns={studentColumns}
-          dataSource={detail?.students || []}
-          pagination={{ pageSize: 20, hideOnSinglePage: true, showSizeChanger: false }}
-          scroll={{ x: 760 }}
-          onRow={(row) => ({ onClick: () => onOpenStudent?.(row.studentId), className: 'admin-overview__row' })}
-          locale={{ emptyText: detailQuery.isPending ? 'Đang tải...' : 'Chưa có sinh viên nào học môn này.' }}
+          onOpenStudent={onOpenStudent}
+          onChanged={reload}
         />
       ),
     },
