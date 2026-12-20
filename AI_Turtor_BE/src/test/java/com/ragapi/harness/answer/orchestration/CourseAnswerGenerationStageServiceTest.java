@@ -709,7 +709,8 @@ class CourseAnswerGenerationStageServiceTest {
                 "CSD203",
                 request.question(),
                 List.of(),
-                "Trong danh sách liên kết đơn, mỗi nút có một tham chiếu next tới nút kế tiếp.",
+                "Trong danh sách liên kết đơn, mỗi nút có một tham chiếu next tới nút kế tiếp. "
+                        + "Nút cuối có next bằng null.",
                 Map.of(),
                 "COURSE_MATERIAL",
                 List.of("CSD material"),
@@ -722,6 +723,7 @@ class CourseAnswerGenerationStageServiceTest {
         String lesson = """
                 ## 1. Danh sách liên kết đơn
                 Trong danh sách liên kết đơn, mỗi nút chỉ có một tham chiếu next tới nút kế tiếp.
+                Nút cuối có next bằng null.
                 Nhờ vậy việc chèn hoặc xóa ở đầu danh sách chỉ tốn thời gian hằng số.
                 """;
         String quiz = """
@@ -734,6 +736,16 @@ class CourseAnswerGenerationStageServiceTest {
                 Đáp án đúng: B
                 Giải thích: next trỏ tới nút kế tiếp trong danh sách liên kết đơn.
                 """;
+        String secondQuiz = """
+                Q1.
+                Ở nút cuối của danh sách liên kết đơn, next có giá trị gì?
+                A. Nút đầu
+                B. null
+                C. Nút đứng trước
+                D. Toàn bộ danh sách
+                Đáp án đúng: B
+                Giải thích: Nút cuối có next bằng null.
+                """;
 
 
         when(generationService.generateWorker1GroundedAnswer(
@@ -744,6 +756,12 @@ class CourseAnswerGenerationStageServiceTest {
                 .thenAnswer(invocation -> {
                     String workerPrompt = invocation.getArgument(0);
                     if (workerPrompt.contains("independent assessment checker")) {
+                        if (workerPrompt.contains("Ở nút cuối của danh sách liên kết đơn")) {
+                            return "{\"items\":[{\"index\":1,\"valid\":true,"
+                                    + "\"lessonQuote\":\"Nút cuối có next bằng null\","
+                                    + "\"sourceQuote\":\"Nút cuối có next bằng null\","
+                                    + "\"optionTruth\":{\"A\":false,\"B\":true,\"C\":false,\"D\":false}}]}";
+                        }
                         return "{\"items\":[{\"index\":1,\"valid\":true,"
                                 + "\"lessonQuote\":\"tham chiếu next tới nút kế tiếp\","
                                 + "\"sourceQuote\":\"tham chiếu next tới nút kế tiếp\","
@@ -754,6 +772,7 @@ class CourseAnswerGenerationStageServiceTest {
                         return "Access denied";
                     }
                     if (workerPrompt.contains("Write ONE short multiple-choice question")) return quiz;
+                    if (workerPrompt.contains("NEW multiple-choice question(s)")) return secondQuiz;
                     return "- So sánh danh sách liên kết đơn và kép\n- Khi nào nên dùng mảng thay vì linked list";
                 });
         when(evidenceService.selectAnswerEvidenceChunks(eq(List.of()), eq(request.question()), anyString()))
@@ -766,6 +785,9 @@ class CourseAnswerGenerationStageServiceTest {
 
         assertEquals(true, result.getAnswer().contains("## Kiểm tra hiểu"));
         assertEquals(true, result.getAnswer().contains("Đáp án đúng: B"));
+        assertEquals(true, result.getAnswer().contains("Q2."));
+        assertEquals(2, com.ragapi.harness.util.UnderstandingCheckExtractor
+                .extractAll(result.getAnswer()).size());
         assertEquals(true, result.getAnswer().contains("## Học chuyên sâu"));
         verify(generationService, times(1)).generateWorkerUtilityAnswer(contains("Worker 2"));
         assertEquals(1, quizAttempts.get());

@@ -3,6 +3,8 @@ package com.ragapi.harness.scope;
 import com.ragapi.entity.Course;
 import com.ragapi.entity.CourseLlmContext;
 import com.ragapi.harness.curriculum.ChapterOutlineService;
+import com.ragapi.harness.entity.KnowledgeCandidate;
+import com.ragapi.harness.repository.KnowledgeCandidateRepository;
 import com.ragapi.repository.CourseLlmContextRepository;
 import com.ragapi.repository.CourseRepository;
 import org.junit.jupiter.api.Test;
@@ -27,6 +29,7 @@ class CourseLlmContextServiceTest {
     @Mock CourseLlmContextRepository repository;
     @Mock CourseRepository courseRepository;
     @Mock ChapterOutlineService chapterOutlineService;
+    @Mock KnowledgeCandidateRepository knowledgeCandidateRepository;
     @InjectMocks CourseLlmContextService service;
 
     private static Course course() {
@@ -36,6 +39,21 @@ class CourseLlmContextServiceTest {
 
     private static com.ragapi.dto.cotraining.ChapterOutlineView row(String title, int level) {
         return com.ragapi.dto.cotraining.ChapterOutlineView.builder().title(title).tocLevel(level).build();
+    }
+
+    @Test
+    void approvedTopicMapUsesIndexedQuestionOnlyAndKeepsAnswerOutOfScopePrompt() {
+        KnowledgeCandidate candidate = KnowledgeCandidate.builder()
+                .question("Giải thích mô hình actor trong một hệ phân tán?")
+                .answer("PRIVATE_ANSWER_BODY")
+                .status("INDEXED")
+                .build();
+        when(knowledgeCandidateRepository.findIndexedQuestionSummaries("CS101"))
+                .thenReturn(List.of(candidate));
+
+        String map = service.approvedKnowledgeMap("CS101", "mô hình actor hoạt động thế nào?");
+
+        assertThat(map).contains("mô hình actor").doesNotContain("PRIVATE_ANSWER_BODY");
     }
 
     @Test

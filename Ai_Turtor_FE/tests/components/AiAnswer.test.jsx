@@ -37,6 +37,15 @@ Giải thích: Vì một.
 `;
 
 describe('AiAnswer', () => {
+  it('shows the verified item and incomplete status when only one passes', () => {
+    const partial = markdown.replace(/\nQ2\.[\s\S]*/, '')
+      .replace('## Kiểm tra hiểu', '*Phần trắc nghiệm của bài này chưa đủ 2 câu hỏi đã kiểm chứng. Bài học chưa hoàn tất.*\n\n## Kiểm tra hiểu');
+    render(<AiAnswer markdown={partial} />);
+
+    expect(screen.getAllByLabelText('Kiểm tra hiểu')).toHaveLength(1);
+    expect(screen.getByText(/chưa đủ 2 câu hỏi đã kiểm chứng/)).toBeVisible();
+  });
+
   it('shows every markdown quiz item even when the API payload carries only the first', () => {
     render(
       <AiAnswer

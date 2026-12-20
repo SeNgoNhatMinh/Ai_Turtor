@@ -7,6 +7,81 @@ import static org.assertj.core.api.Assertions.assertThat;
 class WorkerQuizMarkdownNormalizerTest {
 
     @Test
+    void keepsValidItemsWhenOneWorkerItemIsMalformed() {
+        String workerOutput = """
+                Q1.
+                What does photosynthesis convert?
+                A. Light energy into chemical energy
+                B. Chemical energy into light energy
+                C. Water into rock
+                D. Heat into gravity
+                Đáp án đúng: A
+                Giải thích: It stores light energy as chemical energy.
+
+                Q2.
+                This item has no answer key.
+                A. First
+                B. Second
+                C. Third
+                D. Fourth
+
+                Q3.
+                What moves during osmosis?
+                A. Rocks
+                B. Light
+                C. Water
+                D. Gravity
+                Đáp án đúng: C
+                Giải thích: Water crosses the membrane.
+                """;
+
+        String usable = CourseAnswerWorkerPipeline.usableQuizItems(workerOutput);
+
+        assertThat(usable).contains("Q1.\nWhat does photosynthesis", "Q2.\nWhat moves during osmosis")
+                .doesNotContain("This item has no answer key", "Q3.");
+        assertThat(CourseAnswerWorkerPipeline.isUsableQuiz(usable)).isTrue();
+    }
+
+    @Test
+    void acceptsOnlyVerifiedItemsWhenCheckerOmitsOneItem() {
+        String quiz = """
+                Q1.
+                What does photosynthesis convert?
+                A. Light energy into chemical energy
+                B. Heat into gravity
+                C. Water into rock
+                D. Light into sound
+                Đáp án đúng: A
+                Giải thích: Light energy becomes chemical energy.
+
+                Q2.
+                What moves during osmosis?
+                A. Rocks
+                B. Gravity
+                C. Water
+                D. Light
+                Đáp án đúng: C
+                Giải thích: Water crosses the membrane.
+                """;
+        String lesson = "Photosynthesis converts light energy into chemical energy. "
+                + "Osmosis moves water across a membrane.";
+        String source = lesson;
+        String oneVerdict = """
+                {"items":[{"index":2,"valid":true,
+                "lessonQuote":"Osmosis moves water across a membrane",
+                "sourceQuote":"Osmosis moves water across a membrane",
+                "optionTruth":{"A":false,"B":false,"C":true,"D":false}}]}
+                """;
+
+        String accepted = CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson, source, oneVerdict);
+
+        assertThat(accepted).contains("Q1.\nWhat moves during osmosis")
+                .doesNotContain("photosynthesis", "Q2.");
+        assertThat(CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson, source,
+                oneVerdict.replace("\"index\":2", "\"index\":3"))).isBlank();
+    }
+
+    @Test
     void sourceEvidenceMustActuallyExistBeforeQuizIsAccepted() {
         String quiz = """
                 Q1.
@@ -30,6 +105,31 @@ class WorkerQuizMarkdownNormalizerTest {
         assertThat(CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson, source,
                 verdict.formatted("invokes the service method for every request")))
                 .contains("Đáp án đúng: A");
+    }
+
+    @Test
+    void evidenceQuoteMayOmitPunctuationButMustPreserveTheActualWords() {
+        String quiz = """
+                Q1.
+                Which mode opens a file for writing?
+                A. 'r'
+                B. 'w'
+                C. 'a'
+                D. 'rb'
+                Đáp án đúng: B
+                Giải thích: The w mode writes a file.
+                """;
+        String lesson = "The mode 'w' opens a file for writing.";
+        String source = "The mode 'w' opens a file for writing.";
+        String verdict = "{\"items\":[{\"index\":1,\"valid\":true,"
+                + "\"lessonQuote\":\"The mode w opens a file for writing\","
+                + "\"sourceQuote\":\"The mode w opens a file for writing\","
+                + "\"optionTruth\":{\"A\":false,\"B\":true,\"C\":false,\"D\":false}}]}";
+
+        assertThat(CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson, source, verdict))
+                .contains("Đáp án đúng: B");
+        assertThat(CourseAnswerWorkerPipeline.filterValidatedQuiz(quiz, lesson, "Only reading is covered.", verdict))
+                .isBlank();
     }
 
     @Test
@@ -197,7 +297,7 @@ class WorkerQuizMarkdownNormalizerTest {
 
         assertThat(prompt).contains("STUDENT LESSON:", "The lesson explains operation A")
                 .doesNotContain("Operation B is a future topic")
-                .contains("Exactly one choice must be true");
+                .contains("Exactly one choice must be true", "A fact present only in the source");
     }
 
     @Test

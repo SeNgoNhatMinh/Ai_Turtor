@@ -55,6 +55,7 @@ class CourseMaterialTextSearchServiceTest {
                 "Câu hỏi: PyTorch là gì? Câu trả lời: Forward Propagation đưa dữ liệu qua mạng neural."
         );
         candidate.setCategory("senior-approved-knowledge");
+        candidate.setIndexingStatus("INDEXED");
         when(materialRepository.findByCourseId("PFP191")).thenReturn(List.of(textbook, candidate));
 
         List<RetrievedCourseChunk> result = service.searchApprovedKnowledge(
@@ -66,6 +67,42 @@ class CourseMaterialTextSearchServiceTest {
 
         assertEquals(1, result.size());
         assertEquals("candidate-1", result.get(0).materialId());
+    }
+
+    @Test
+    void approvedKnowledgeFallbackNeverExposesUnindexedOrFailedMaterials() {
+        CourseMaterial indexed = material("indexed", "KNOWLEDGE_CANDIDATE",
+                "Câu hỏi: tệp tin là gì? Câu trả lời: Tệp tin lưu dữ liệu.");
+        indexed.setIndexingStatus("INDEXED");
+        CourseMaterial failed = material("failed", "KNOWLEDGE_CANDIDATE",
+                "Câu hỏi: tệp tin là gì? Câu trả lời: Bản chưa được duyệt.");
+        failed.setIndexingStatus("FAILED");
+        CourseMaterial unindexed = material("unindexed", "KNOWLEDGE_CANDIDATE",
+                "Câu hỏi: tệp tin là gì? Câu trả lời: Bản đã gỡ.");
+        unindexed.setIndexingStatus("UNINDEXED");
+        when(materialRepository.findByCourseId("PFP191"))
+                .thenReturn(List.of(failed, unindexed, indexed));
+
+        List<RetrievedCourseChunk> result = service.searchApprovedKnowledge(
+                "tệp tin", "PFP191", null, 8);
+
+        assertEquals(List.of("indexed"), result.stream().map(RetrievedCourseChunk::materialId).toList());
+    }
+
+    @Test
+    void approvedKnowledgeRetrievalKeepsQuestionAndAnswerTogether() {
+        String fullAnswer = "Câu hỏi: kiến trúc actor là gì?\nCâu trả lời: "
+                + "Phần giải thích nền tảng. ".repeat(150)
+                + "Mỗi actor xử lý thông điệp theo trạng thái của nó.";
+        CourseMaterial approved = material("approved", "KNOWLEDGE_CANDIDATE", fullAnswer);
+        approved.setIndexingStatus("INDEXED");
+        when(materialRepository.findByCourseId("PFP191")).thenReturn(List.of(approved));
+
+        List<RetrievedCourseChunk> result = service.searchApprovedKnowledge(
+                "actor", "PFP191", null, 8);
+
+        assertEquals(1, result.size());
+        assertEquals(fullAnswer, result.get(0).content());
     }
 
     private CourseMaterial material(String id, String sourceType, String content) {

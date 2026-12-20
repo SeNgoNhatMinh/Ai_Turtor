@@ -2,6 +2,7 @@ package com.ragapi.harness.repository;
 
 import com.ragapi.harness.entity.KnowledgeCandidate;
 import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.mongodb.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
@@ -16,6 +17,10 @@ public interface KnowledgeCandidateRepository extends MongoRepository<KnowledgeC
     List<KnowledgeCandidate> findByCourseId(String courseId);
 
     List<KnowledgeCandidate> findByCourseIdAndStatus(String courseId, String status);
+
+    /** Scope checks need only the reviewed question, never the teacher's answer body. */
+    @Query(value = "{ 'courseId': ?0, 'status': 'INDEXED' }", fields = "{ 'question': 1, 'indexedAt': 1 }")
+    List<KnowledgeCandidate> findIndexedQuestionSummaries(String courseId);
 
     List<KnowledgeCandidate> findByStatusInOrderByIndexedAtDesc(Collection<String> statuses);
 

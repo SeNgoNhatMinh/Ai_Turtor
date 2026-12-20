@@ -58,6 +58,108 @@ class CourseScopeGateServiceTest {
     }
 
     @Test
+    void reviewedKnowledgeQuestionIsVisibleAndNotBlockedByScopeGuess() {
+        when(contextService.promptContext("CS101")).thenReturn("# Course context\n## Topics\n- Basic algorithms");
+        when(contextService.approvedKnowledgeMap("CS101", "Explain actor model"))
+                .thenReturn("- Explain actor model in distributed systems?");
+        when(chatService.generateUtility(anyString())).thenReturn(
+                "{\"verdict\":\"OUT_OF_SCOPE\",\"reason\":\"Not in textbook\"}",
+                "{\"inCourse\":true,\"courseQuestion\":\"Explain actor model in distributed systems?\",\"studentMessage\":\"\"}");
+
+        var decision = gate.assess("CS101", "Explain actor model", "");
+
+        assertThat(decision.verdict()).isEqualTo(CourseScopeGateService.Verdict.IN_COURSE);
+        var prompts = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(chatService).generateUtility(prompts.capture());
+        assertThat(prompts.getAllValues()).allSatisfy(prompt ->
+                assertThat(prompt).contains("Explain actor model in distributed systems?"));
+    }
+
+    @Test
+    void indexedPyTorchQuestionIsExceptionToBroadMachineLearningExclusion() {
+        String question = "pytorch là gì";
+        when(contextService.promptContext("PFP191")).thenReturn("""
+                # PFP191
+                ## Ngoài phạm vi
+                - Machine Learning và Deep Learning.
+                - Django, Flask và FastAPI chuyên sâu.
+                """);
+        when(contextService.approvedKnowledgeMap("PFP191", question))
+                .thenReturn("- pytorch là gì ? nó được dùng để làm gì ?");
+        when(chatService.generateUtility(anyString())).thenReturn(
+                "{\"verdict\":\"OUT_OF_SCOPE\",\"reason\":\"Machine Learning excluded\"}");
+
+        var decision = gate.assess("PFP191", question, "");
+
+        assertThat(decision.verdict()).isEqualTo(CourseScopeGateService.Verdict.IN_COURSE);
+        assertThat(decision.interpretedQuestion()).isEqualTo(question);
+        verify(chatService).generateUtility(anyString());
+    }
+
+    @Test
+    void exactIndexedApprovedQuestionOverrulesTwoModelScopeRefusals() {
+        String question = "Explain actor model in distributed systems?";
+        when(contextService.promptContext("CS101")).thenReturn("# CS101\n## Topics\n- Basic algorithms");
+        when(contextService.approvedKnowledgeMap("CS101", question))
+                .thenReturn("- Explain actor model in distributed systems?");
+        when(chatService.generateUtility(anyString())).thenReturn(
+                "{\"verdict\":\"OUT_OF_SCOPE\",\"reason\":\"Not in textbook\"}",
+                "{\"inCourse\":false,\"courseQuestion\":\"\"}");
+
+        var decision = gate.assess("CS101", question, "");
+
+        assertThat(decision.verdict()).isEqualTo(CourseScopeGateService.Verdict.IN_COURSE);
+        assertThat(decision.interpretedQuestion()).isEqualTo(question);
+    }
+
+    @Test
+    void unrelatedQuestionDoesNotInheritApprovedScope() {
+        String question = "Explain marine ecology?";
+        when(contextService.promptContext("CS101")).thenReturn("# CS101");
+        when(contextService.approvedKnowledgeMap("CS101", question))
+                .thenReturn("- Explain actor model in distributed systems?");
+        when(chatService.generateUtility(anyString())).thenReturn(
+                "{\"verdict\":\"OUT_OF_SCOPE\"}",
+                "{\"inCourse\":false}");
+
+        assertThat(gate.assess("CS101", question, "").outOfScope()).isTrue();
+    }
+
+    @Test
+    void approvedTopicDoesNotOverrideExplicitAdminExclusion() {
+        when(contextService.promptContext("CS101")).thenReturn("""
+                # CS101
+                ## Out of scope
+                - The actor model is excluded from this course.
+                """);
+        when(contextService.approvedKnowledgeMap("CS101", "Explain actor model"))
+                .thenReturn("- Explain actor model in distributed systems?");
+        when(chatService.generateUtility(anyString())).thenReturn(
+                "{\"verdict\":\"IN_COURSE\",\"interpretedQuestion\":\"Explain actor model\"}",
+                "{\"status\":\"EXCLUDED\"}");
+
+        assertThat(gate.assess("CS101", "Explain actor model", "").outOfScope()).isTrue();
+    }
+
+    @Test
+    void newlyIndexedTopicChangesScopeCacheKey() {
+        String question = "Explain actor model";
+        when(contextService.promptContext("CS101")).thenReturn("# CS101");
+        when(contextService.approvedKnowledgeMap("CS101", question))
+                .thenReturn("", "- Explain actor model in distributed systems?");
+        when(chatService.generateUtility(anyString()))
+                .thenReturn("{\"verdict\":\"IN_COURSE\",\"interpretedQuestion\":\"Explain actor model\"}");
+
+        gate.assess("CS101", question, "");
+        gate.assess("CS101", question, "");
+
+        var keys = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(cache, org.mockito.Mockito.times(2)).get(
+                eq("course-scope-gate"), keys.capture(), eq(CourseScopeGateService.ScopeDecision.class));
+        assertThat(keys.getAllValues().get(0)).isNotEqualTo(keys.getAllValues().get(1));
+    }
+
+    @Test
     void verifiedSourceLessonDoesNotDependOnScopeModelGuess() {
         when(contextService.promptContext("PRJ301")).thenReturn("# PRJ301 — Java Web");
 

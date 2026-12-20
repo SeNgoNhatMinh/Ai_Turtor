@@ -231,7 +231,7 @@ function AiAnswer({
     const prompt = draftText
       ? buildFinishedWorkReviewPrompt({
         draftText, incorrectAnswers, originalQuestion, quizPresent: waitsForQuiz,
-        quizRequiredButMissing: /Phần trắc nghiệm[^\n]*chưa tạo được câu hỏi đã kiểm chứng/i.test(markdown),
+        quizRequiredButMissing: /Phần trắc nghiệm[^\n]*(?:chưa tạo được câu hỏi|chưa đủ 2 câu hỏi) đã kiểm chứng/i.test(markdown),
         blankCount: Math.max(Number(practice?.blankCount || 0), Array.isArray(draft?.values) ? draft.values.length : 0, 1),
         practiceSection: practice?.section || '',
         blankValues: Array.isArray(draft?.values) ? draft.values : [],

@@ -4,13 +4,18 @@ import com.ragapi.entity.Course;
 import com.ragapi.entity.CourseLlmContext;
 import com.ragapi.dto.cotraining.ChapterOutlineView;
 import com.ragapi.harness.curriculum.ChapterOutlineService;
+import com.ragapi.harness.entity.KnowledgeCandidate;
+import com.ragapi.harness.repository.KnowledgeCandidateRepository;
+import com.ragapi.harness.util.QuestionOverlapUtil;
 import com.ragapi.repository.CourseLlmContextRepository;
 import com.ragapi.repository.CourseRepository;
+import com.ragapi.util.RichTextPlainText;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,6 +35,7 @@ public class CourseLlmContextService {
     public static final int MAX_MARKDOWN_LENGTH = 12_000;
     private static final int DRAFT_SYLLABUS_CHARS = 1_500;
     private static final int MATERIAL_MAP_CHARS = 1_500;
+    private static final int APPROVED_TOPIC_CHARS = 700;
     private static final Pattern DEEP_SECTION = Pattern.compile("^\\s*\\d+\\.\\d+\\.\\d+");
     /** Where the book itself starts: "1 INTRODUCTION", "Chapter 1.", "Part 1:", "Chương 1", "Bài 1". */
     private static final Pattern NUMBERED_UNIT = Pattern.compile(
@@ -42,6 +48,7 @@ public class CourseLlmContextService {
     private final CourseLlmContextRepository repository;
     private final CourseRepository courseRepository;
     private final ChapterOutlineService chapterOutlineService;
+    private final KnowledgeCandidateRepository knowledgeCandidateRepository;
 
     /** What the admin page shows: the saved Markdown, or a draft to start from. */
     public record ContextView(String courseId, String courseName, String markdown, boolean saved,
@@ -139,6 +146,40 @@ public class CourseLlmContextService {
      */
     public String materialMap(String courseId) {
         return coveringMap(mainChapterTitles(courseId), MATERIAL_MAP_CHARS);
+    }
+
+    /** Reviewed, indexed question titles extend the course scope without exposing answer text. */
+    public String approvedKnowledgeMap(String courseId, String studentQuestion) {
+        if (courseId == null || courseId.isBlank()) return "";
+        try {
+            List<KnowledgeCandidate> indexed = knowledgeCandidateRepository
+                    .findIndexedQuestionSummaries(courseId.trim());
+            if (indexed == null || indexed.isEmpty()) return "";
+            List<String> questions = indexed.stream()
+                    .filter(candidate -> candidate != null && candidate.getQuestion() != null)
+                    .sorted(Comparator
+                            .comparingDouble((KnowledgeCandidate candidate) ->
+                                    QuestionOverlapUtil.queryKeywordCoverageRatio(
+                                            studentQuestion, candidate.getQuestion())).reversed()
+                            .thenComparing(KnowledgeCandidate::getIndexedAt,
+                                    Comparator.nullsLast(Comparator.reverseOrder())))
+                    .map(candidate -> RichTextPlainText.toPlain(candidate.getQuestion()))
+                    .filter(question -> question != null && !question.isBlank())
+                    .map(question -> question.replaceAll("[\\p{Cntrl}]+", " ")
+                            .replaceAll("\\s+", " ").trim())
+                    .distinct()
+                    .toList();
+            StringBuilder map = new StringBuilder();
+            for (String question : questions) {
+                String line = "- " + cut(question, 150) + "\n";
+                if (map.length() + line.length() > APPROVED_TOPIC_CHARS) break;
+                map.append(line);
+            }
+            return map.toString().strip();
+        } catch (RuntimeException error) {
+            log.warn("Approved knowledge scope topics unavailable for {}: {}", courseId, error.getMessage());
+            return "";
+        }
     }
 
     /**
