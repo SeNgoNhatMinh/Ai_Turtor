@@ -18,6 +18,8 @@ const get = (path, params, options = {}) => request(`${BASE}${path}${query(param
 /** Read-only learning statistics for the Admin statistics page (ADMIN only). */
 export const learningStatisticsApi = {
   overview: (range = {}, options) => get('/overview', range, options),
+  /** Use by day and week, AI answer quality, student ratings and support-level progress. */
+  insights: (range = {}, options) => get('/insights', range, options),
   async courses(range = {}, options) {
     return asArray(await get('/courses', range, options), 'courses');
   },

@@ -1,5 +1,5 @@
 import { Table } from 'antd';
-import { LevelTag, RateBar } from './StatisticsParts';
+import { LevelTag } from './StatisticsParts';
 import { byNumber, byText, formatCount, formatDateTime } from './statisticsFormat';
 
 const columns = [
@@ -16,11 +16,7 @@ const columns = [
   },
   { title: 'Lớp', dataIndex: 'classId', width: 90, render: (value) => value || '-' },
   { title: 'Câu hỏi', dataIndex: 'questionCount', align: 'right', width: 90, sorter: byNumber((row) => row.questionCount), render: formatCount },
-  { title: 'Đã trả lời', dataIndex: 'answeredCount', align: 'right', width: 100, sorter: byNumber((row) => row.answeredCount), render: formatCount },
-  { title: 'Đúng', dataIndex: 'correctCount', align: 'right', width: 80, render: formatCount },
-  { title: 'Sai', dataIndex: 'wrongCount', align: 'right', width: 80, render: formatCount },
-  { title: 'Tỉ lệ đúng', dataIndex: 'correctRate', width: 160, sorter: byNumber((row) => row.correctRate), render: (value) => <RateBar rate={value} /> },
-  { title: 'Lượt học', dataIndex: 'sessionCount', align: 'right', width: 90, render: formatCount },
+  { title: 'Lượt học', dataIndex: 'sessionCount', align: 'right', width: 90, sorter: byNumber((row) => row.sessionCount), render: formatCount },
   { title: 'Nhờ giảng viên', dataIndex: 'escalationCount', align: 'right', width: 120, render: formatCount },
   { title: 'Mức hiện tại', dataIndex: 'supportLevel', width: 130, render: (value) => <LevelTag level={value} /> },
   { title: 'Hoạt động gần nhất', dataIndex: 'lastActivityAt', width: 170, render: formatDateTime },
@@ -36,7 +32,7 @@ export default function StudentCoursesTable({ rows, loading }) {
       columns={columns}
       dataSource={rows || []}
       pagination={false}
-      scroll={{ x: 1200 }}
+      scroll={{ x: 900 }}
       locale={{ emptyText: 'Chưa có môn học nào.' }}
     />
   );

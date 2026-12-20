@@ -1,22 +1,22 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Alert, Button, Card, Drawer, Input, Space, Table, Tabs, Tag, Tooltip,
+  Alert, Button, Drawer, Input, Space, Table, Tabs, Tag, Tooltip,
 } from 'antd';
-import { BookOpen, Eye, GraduationCap, School, ShieldCheck, Users } from 'lucide-react';
-import MetricStrip from '../../components/common/MetricStrip';
+import { Eye, Users } from 'lucide-react';
 import PageHeader from '../../components/common/PageHeader';
 import { getUserFacingError } from '../../services/apiClient';
 import { learningStatisticsApi } from '../../services/learningStatisticsApi';
 import CourseStatisticsPanel from './CourseStatisticsPanel';
-import {
-  LevelSummary, LevelTag, LevelTags, RateBar, StatisticsToolbar, TotalsMetrics,
-} from './StatisticsParts';
+import { courseCsvColumns } from './courseInsights';
+import InsightsOverview from './InsightsOverview';
+import { LevelTag, LevelTags, StatisticsToolbar } from './StatisticsParts';
 import StudentCoursesTable from './StudentCoursesTable';
 import {
-  STATISTICS_QUERY_ROOT, byNumber, byText, downloadCsv, exportCourseRows, formatCount, formatDateTime,
+  STATISTICS_QUERY_ROOT, byNumber, byText, downloadCsv, formatCount, formatDateTime,
   levelLabel, totalsCsvColumns,
 } from './statisticsFormat';
+import { formatPercent, percent } from './statisticsMath';
 
 const TAB_LABELS = {
   overview: 'Tổng quan',
@@ -54,32 +54,6 @@ function SearchBox({ value, onChange, placeholder }) {
 const contains = (keyword, ...values) => !keyword
   || values.some((value) => String(value || '').toLowerCase().includes(keyword.toLowerCase()));
 
-// ---------------------------------------------------------------- Overview
-
-function OverviewTab({ query }) {
-  const overview = query.data;
-  if (!overview) return <ErrorAlert error={query.error} />;
-  return (
-    <>
-      <ErrorAlert error={query.error} />
-      <MetricStrip
-        ariaLabel="Quy mô hệ thống"
-        items={[
-          { key: 'courses', label: 'Môn học', value: formatCount(overview.courseCount), description: `${formatCount(overview.classCount)} lớp`, icon: BookOpen },
-          { key: 'students', label: 'Tài khoản sinh viên', value: formatCount(overview.studentAccountCount), description: 'Đang hoạt động', icon: GraduationCap },
-          { key: 'teachers', label: 'Giảng viên', value: formatCount(overview.teacherAccountCount), description: 'Đang hoạt động', icon: School },
-          { key: 'seniors', label: 'Senior Mentor', value: formatCount(overview.seniorAccountCount), description: 'Đang hoạt động', icon: ShieldCheck },
-        ]}
-      />
-      <Card title="Hoạt động học tập" style={{ marginTop: 16 }}>
-        <TotalsMetrics totals={overview.totals} studentLabel="SV có ghi danh hoặc hoạt động" />
-        <LevelSummary totals={overview.totals} />
-        <div>Hoạt động gần nhất: {formatDateTime(overview.totals?.lastActivityAt)}</div>
-      </Card>
-    </>
-  );
-}
-
 // ---------------------------------------------------------------- Students
 
 function StudentDetailDrawer({ studentId, range, onClose }) {
@@ -115,10 +89,6 @@ const studentCsv = [
   { title: 'Email', value: (row) => row.email },
   { title: 'Số môn', value: (row) => row.courseCount },
   { title: 'Câu hỏi', value: (row) => row.questionCount },
-  { title: 'Đã trả lời', value: (row) => row.answeredCount },
-  { title: 'Đúng', value: (row) => row.correctCount },
-  { title: 'Sai', value: (row) => row.wrongCount },
-  { title: 'Tỉ lệ đúng (%)', value: (row) => row.correctRate ?? '' },
   { title: 'Lượt học', value: (row) => row.sessionCount },
   { title: 'Nhờ giảng viên', value: (row) => row.escalationCount },
   { title: 'Mức gần nhất', value: (row) => levelLabel(row.supportLevel) },
@@ -134,16 +104,15 @@ function StudentsTab({ query, range, keyword, setKeyword }) {
     { title: 'Email', dataIndex: 'email', render: (value) => value || '-' },
     { title: 'Số môn', dataIndex: 'courseCount', align: 'right', width: 80, render: formatCount },
     { title: 'Câu hỏi', dataIndex: 'questionCount', align: 'right', width: 90, sorter: byNumber((row) => row.questionCount), render: formatCount },
-    { title: 'Đúng / sai', key: 'answers', align: 'right', width: 100, render: (_, row) => `${formatCount(row.correctCount)} / ${formatCount(row.wrongCount)}` },
-    { title: 'Tỉ lệ đúng', dataIndex: 'correctRate', width: 150, sorter: byNumber((row) => row.correctRate), render: (value) => <RateBar rate={value} /> },
     { title: 'Lượt học', dataIndex: 'sessionCount', align: 'right', width: 90, sorter: byNumber((row) => row.sessionCount), render: formatCount },
+    { title: 'Nhờ giảng viên', dataIndex: 'escalationCount', align: 'right', width: 120, sorter: byNumber((row) => row.escalationCount), render: formatCount },
     { title: 'Mức gần nhất', dataIndex: 'supportLevel', width: 130, render: (value) => <LevelTag level={value} /> },
     { title: 'Hoạt động gần nhất', dataIndex: 'lastActivityAt', width: 170, sorter: byText((row) => row.lastActivityAt), render: formatDateTime },
     {
       title: '', key: 'actions', width: 60, fixed: 'right',
       render: (_, row) => (
         <Tooltip title="Xem theo từng môn">
-          <Button size="small" icon={<Eye size={14} />} onClick={() => setStudentId(row.studentId)} />
+          <Button size="small" aria-label={`Xem ${row.studentName || row.studentCode || 'sinh viên'} theo từng môn`} icon={<Eye size={14} />} onClick={() => setStudentId(row.studentId)} />
         </Tooltip>
       ),
     },
@@ -159,7 +128,7 @@ function StudentsTab({ query, range, keyword, setKeyword }) {
         columns={columns}
         dataSource={rows}
         pagination={{ pageSize: 20, hideOnSinglePage: true, showSizeChanger: false }}
-        scroll={{ x: 1350 }}
+        scroll={{ x: 1200 }}
         onRow={(row) => ({ onDoubleClick: () => setStudentId(row.studentId) })}
       />
       <StudentDetailDrawer key={studentId} studentId={studentId} range={range} onClose={() => setStudentId('')} />
@@ -203,8 +172,9 @@ function TeachersTab({ query, keyword, setKeyword }) {
       sorter: byNumber((row) => row.totals?.questionCount), render: (_, row) => formatCount(row.totals?.questionCount),
     },
     {
-      title: 'Tỉ lệ đúng của SV', key: 'rate', width: 160,
-      sorter: byNumber((row) => row.totals?.correctRate), render: (_, row) => <RateBar rate={row.totals?.correctRate} />,
+      title: <Tooltip title="SV đã hỏi gia sư AI / SV trong các lớp">Tỉ lệ SV dùng AI</Tooltip>, key: 'adoption', align: 'right', width: 130,
+      sorter: byNumber((row) => percent(row.totals?.askedStudentCount, row.totals?.studentCount)),
+      render: (_, row) => formatPercent(percent(row.totals?.askedStudentCount, row.totals?.studentCount)),
     },
     { title: 'SV theo mức', key: 'levels', width: 250, render: (_, row) => <LevelTags levels={row.totals?.studentsByLevel} /> },
     {
@@ -286,26 +256,25 @@ export default function AdminLearningStatisticsPage() {
   const [keywords, setKeywords] = useState({ students: '', teachers: '', seniors: '' });
   const setKeyword = (key) => (value) => setKeywords((current) => ({ ...current, [key]: value }));
 
-  const overviewQuery = useStatistics('overview', learningStatisticsApi.overview, range, tab === 'overview');
-  const coursesQuery = useStatistics('courses', learningStatisticsApi.courses, range, tab === 'courses');
+  const insightsQuery = useStatistics('insights', learningStatisticsApi.insights, range, tab === 'overview' || tab === 'courses');
   const studentsQuery = useStatistics('students', learningStatisticsApi.students, range, tab === 'students');
   const teachersQuery = useStatistics('teachers', learningStatisticsApi.teachers, range, tab === 'teachers');
   const seniorsQuery = useStatistics('seniors', learningStatisticsApi.seniors, range, tab === 'seniors');
 
   const exports = {
-    courses: () => exportCourseRows(coursesQuery.data || []),
+    courses: () => downloadCsv('thong-ke-theo-mon.csv', courseCsvColumns, insightsQuery.data?.courses || []),
     students: () => downloadCsv('thong-ke-sinh-vien.csv', studentCsv, studentsQuery.data || []),
     teachers: () => downloadCsv('thong-ke-giang-vien.csv', teacherCsv, teachersQuery.data || []),
     seniors: () => downloadCsv('thong-ke-senior.csv', seniorCsv, seniorsQuery.data || []),
   };
-  const exportData = { courses: coursesQuery.data, students: studentsQuery.data, teachers: teachersQuery.data, seniors: seniorsQuery.data }[tab];
+  const exportData = { courses: insightsQuery.data?.courses, students: studentsQuery.data, teachers: teachersQuery.data, seniors: seniorsQuery.data }[tab];
 
   return (
     <div className="learning-statistics-page">
       <PageHeader
         eyebrow="Hệ thống"
         title="Thống kê học tập"
-        description="Toàn hệ thống: theo môn, theo sinh viên, theo giảng viên và Senior Mentor. Lọc theo ngày và xuất CSV."
+        description="Hệ thống được dùng thế nào, gia sư AI trả lời có tốt không và sinh viên có tiến bộ không. Lọc theo ngày, xem theo môn, sinh viên, giảng viên và xuất CSV."
         actions={(
           <StatisticsToolbar
             range={range}
@@ -320,16 +289,25 @@ export default function AdminLearningStatisticsPage() {
         activeKey={tab}
         onChange={setTab}
         items={[
-          { key: 'overview', label: TAB_LABELS.overview, children: <OverviewTab query={overviewQuery} /> },
+          {
+            key: 'overview',
+            label: TAB_LABELS.overview,
+            children: (
+              <>
+                <ErrorAlert error={insightsQuery.data ? insightsQuery.error : null} />
+                <InsightsOverview query={insightsQuery} range={range} />
+              </>
+            ),
+          },
           {
             key: 'courses',
             label: TAB_LABELS.courses,
             children: (
               <CourseStatisticsPanel
                 range={range}
-                rows={coursesQuery.data || []}
-                loading={coursesQuery.isFetching}
-                error={coursesQuery.error}
+                rows={insightsQuery.data?.courses || []}
+                loading={insightsQuery.isFetching}
+                error={insightsQuery.error}
               />
             ),
           },

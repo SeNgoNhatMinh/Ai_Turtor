@@ -21,7 +21,8 @@ import static org.mockito.Mockito.when;
 class LearningStatisticsControllerTest {
 
     private final LearningStatisticsService service = mock(LearningStatisticsService.class);
-    private final LearningStatisticsController controller = new LearningStatisticsController(service);
+    private final LearningInsightsService insightsService = mock(LearningInsightsService.class);
+    private final LearningStatisticsController controller = new LearningStatisticsController(service, insightsService);
 
     @Test
     void onlyAdminCanOpenStatistics() {
@@ -34,7 +35,10 @@ class LearningStatisticsControllerTest {
             assertEquals(HttpStatus.FORBIDDEN, controller.student("s1", null, null, user).getStatusCode(), role);
             assertEquals(HttpStatus.FORBIDDEN, controller.teachers(null, null, user).getStatusCode(), role);
             assertEquals(HttpStatus.FORBIDDEN, controller.seniors(null, null, user).getStatusCode(), role);
+            assertEquals(HttpStatus.FORBIDDEN, controller.insights(null, null, user).getStatusCode(), role);
         }
+        assertEquals(HttpStatus.UNAUTHORIZED, controller.insights(null, null, null).getStatusCode());
+        verifyNoInteractions(insightsService);
         assertEquals(HttpStatus.UNAUTHORIZED, controller.overview(null, null, null).getStatusCode());
         verifyNoInteractions(service);
 

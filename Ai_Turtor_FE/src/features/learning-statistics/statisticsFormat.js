@@ -49,21 +49,7 @@ export const totalsCsvColumns = (pick = (row) => row) => [
   { title: 'Số SV', value: (row) => pick(row).studentCount },
   { title: 'SV đã hỏi', value: (row) => pick(row).askedStudentCount },
   { title: 'Số câu hỏi', value: (row) => pick(row).questionCount },
-  { title: 'Câu đã trả lời', value: (row) => pick(row).answeredCount },
-  { title: 'Đúng', value: (row) => pick(row).correctCount },
-  { title: 'Sai', value: (row) => pick(row).wrongCount },
-  { title: 'Tỉ lệ đúng (%)', value: (row) => pick(row).correctRate ?? '' },
   { title: 'Lượt học', value: (row) => pick(row).sessionCount },
   { title: 'Nhờ giảng viên', value: (row) => pick(row).escalationCount },
   ...LEVELS.map((level) => ({ title: `Mức ${level.label}`, value: (row) => pick(row).studentsByLevel?.[level.key] ?? 0 })),
 ];
-
-/** CSV export of a course table (rows from /courses). */
-export function exportCourseRows(rows) {
-  downloadCsv('thong-ke-theo-mon.csv', [
-    { title: 'Mã môn', value: (row) => row.courseId },
-    { title: 'Tên môn', value: (row) => row.courseName },
-    { title: 'Số lớp', value: (row) => row.classCount },
-    ...totalsCsvColumns((row) => row.totals || {}),
-  ], rows);
-}

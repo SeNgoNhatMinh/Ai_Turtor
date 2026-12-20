@@ -26,10 +26,11 @@ import java.util.function.Supplier;
 @RestController
 @RequestMapping("/api/learning-statistics")
 @RequiredArgsConstructor
-@Tag(name = "Learning Statistics", description = "Admin: questions, understanding-check answers, correct rate, sessions and levels")
+@Tag(name = "Learning Statistics", description = "Admin: use of the AI tutor, answer quality, sessions and support levels")
 public class LearningStatisticsController {
 
     private final LearningStatisticsService service;
+    private final LearningInsightsService insightsService;
 
     @GetMapping("/overview")
     @Operation(summary = "Whole-system totals")
@@ -86,6 +87,15 @@ public class LearningStatisticsController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             Authentication authentication) {
         return adminOnly(authentication, () -> Map.of("teachers", service.teachers(from, to)));
+    }
+
+    @GetMapping("/insights")
+    @Operation(summary = "Use of the AI tutor by day, AI answer quality, student ratings and support-level progress")
+    public ResponseEntity<?> insights(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            Authentication authentication) {
+        return adminOnly(authentication, () -> insightsService.insights(from, to));
     }
 
     @GetMapping("/seniors")

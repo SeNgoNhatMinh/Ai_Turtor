@@ -92,6 +92,14 @@ public class StatisticsDataReader {
         return mongoTemplate.find(query, KnowledgeCandidate.class);
     }
 
+    /** Ratings that students gave to AI answers (no question or answer text). */
+    public List<AiAnswerReview> answerRatings() {
+        Query query = new Query();
+        query.fields().include("studentId", "courseId", "reviewType", "rating", "helpful", "accurate",
+                "reviewerRole", "createdAt");
+        return mongoTemplate.find(query, AiAnswerReview.class);
+    }
+
     public List<ExpertTask> expertTasks() {
         Query query = new Query(Criteria.where("createdBy").ne(null));
         query.fields().include("createdBy", "status", "createdAt");

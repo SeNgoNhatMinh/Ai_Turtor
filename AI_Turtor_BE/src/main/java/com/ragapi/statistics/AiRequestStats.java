@@ -55,6 +55,34 @@ public class AiRequestStats {
         return result;
     }
 
+    /**
+     * One AI tutor request: its course (null when the request had none), status, start time and
+     * processing time in seconds (first to last trace event). RUNNING requests are left out.
+     */
+    public record Request(String traceId, String courseId, String status, LocalDateTime startedAt, Double seconds) {
+        public boolean answered() {
+            return ANSWERED.contains(status);
+        }
+    }
+
+    /** Every finished AI tutor request that started in the range, with or without a course. */
+    public List<Request> requests(LocalDateTime start, LocalDateTime end) {
+        Map<String, String> courseOfTrace = courseOfTrace(null);
+        List<Request> result = new ArrayList<>();
+        for (Document trace : traceStatuses(start, end)) {
+            String status = trace.getString("status");
+            if (status == null || "RUNNING".equals(status)) continue;
+            Date startedAt = trace.getDate("startedAt");
+            Date endedAt = trace.getDate("endedAt");
+            Double seconds = startedAt == null || endedAt == null
+                    ? null : Math.max(0, endedAt.getTime() - startedAt.getTime()) / 1000.0;
+            result.add(new Request(trace.getString("_id"), courseOfTrace.get(trace.getString("_id")), status,
+                    startedAt == null ? null : LocalDateTime.ofInstant(startedAt.toInstant(), ZoneId.systemDefault()),
+                    seconds));
+        }
+        return result;
+    }
+
     static AiCompletion completion(long requests, long answered) {
         return new AiCompletion(requests, answered, ActivityIndex.rate(answered, requests));
     }
@@ -111,7 +139,8 @@ public class AiRequestStats {
         if (start != null) range.append("$gte", toDate(start));
         if (end != null) range.append("$lte", toDate(end));
         if (!range.isEmpty()) pipeline.add(new Document("$match", new Document("startedAt", range)));
-        pipeline.add(new Document("$project", new Document("status", status)));
+        pipeline.add(new Document("$project", new Document("status", status)
+                .append("startedAt", 1).append("endedAt", 1)));
         List<Document> result = new ArrayList<>();
         mongoTemplate.getCollection(EVENTS).aggregate(pipeline).allowDiskUse(true).forEach(result::add);
         return result;

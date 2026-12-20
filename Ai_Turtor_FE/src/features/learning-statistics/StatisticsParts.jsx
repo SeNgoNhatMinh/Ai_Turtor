@@ -1,18 +1,9 @@
-import { Button, Input, Progress, Space, Tag, Tooltip } from 'antd';
+import { Button, Input, Space, Tag } from 'antd';
 import {
-  BookOpen, CheckCircle2, Download, MessageSquare, RefreshCw, Target, Users, XCircle,
+  Bot, BookOpen, Download, MessageSquare, RefreshCw, UserCheck, Users,
 } from 'lucide-react';
 import MetricStrip from '../../components/common/MetricStrip';
 import { LEVELS, LEVEL_BY_KEY, formatCount, formatRate } from './statisticsFormat';
-
-/** Correct rate as a small bar: green from 70%, red under 40%. */
-export function RateBar({ rate }) {
-  if (rate === null || rate === undefined) {
-    return <Tooltip title="Chưa trả lời câu Kiểm tra hiểu nào"><span>-</span></Tooltip>;
-  }
-  const status = rate >= 70 ? 'success' : rate >= 40 ? 'normal' : 'exception';
-  return <Progress percent={rate} size="small" status={status} format={(value) => `${value}%`} />;
-}
 
 export function LevelTag({ level }) {
   if (!level) return <span>-</span>;
@@ -60,8 +51,8 @@ export function StatisticsToolbar({ range, onRangeChange, onRefresh, onExport, e
   );
 }
 
-/** Summary cards for a Totals object from the API. */
-export function TotalsMetrics({ totals, studentLabel = 'Sinh viên' }) {
+/** Summary cards for a Totals object (and the AI completion of the same scope) from the API. */
+export function TotalsMetrics({ totals, ai, studentLabel = 'Sinh viên' }) {
   if (!totals) return null;
   return (
     <MetricStrip
@@ -71,7 +62,7 @@ export function TotalsMetrics({ totals, studentLabel = 'Sinh viên' }) {
           key: 'students',
           label: studentLabel,
           value: formatCount(totals.studentCount),
-          description: `${formatCount(totals.askedStudentCount)} SV đã hỏi AI Tutor`,
+          description: `${formatCount(totals.askedStudentCount)} SV đã hỏi gia sư AI`,
           icon: Users,
         },
         {
@@ -82,18 +73,18 @@ export function TotalsMetrics({ totals, studentLabel = 'Sinh viên' }) {
           icon: MessageSquare,
         },
         {
-          key: 'answers',
-          label: 'Trả lời Kiểm tra hiểu',
-          value: formatCount(totals.answeredCount),
-          description: `${formatCount(totals.correctCount)} đúng, ${formatCount(totals.wrongCount)} sai`,
-          icon: totals.wrongCount > totals.correctCount ? XCircle : CheckCircle2,
+          key: 'ai',
+          label: 'AI trả lời được',
+          value: formatRate(ai?.completionRate),
+          description: ai ? `${formatCount(ai.answeredCount)} / ${formatCount(ai.requestCount)} yêu cầu` : 'Chưa có yêu cầu',
+          icon: Bot,
         },
         {
-          key: 'rate',
-          label: 'Tỉ lệ đúng',
-          value: formatRate(totals.correctRate),
-          description: `${formatCount(totals.answeredStudentCount)} SV đã trả lời`,
-          icon: Target,
+          key: 'escalations',
+          label: 'Nhờ giảng viên',
+          value: formatCount(totals.escalationCount),
+          description: 'Câu hỏi SV chuyển cho giảng viên',
+          icon: UserCheck,
         },
       ]}
     />
@@ -107,7 +98,6 @@ export function LevelSummary({ totals }) {
     <Space wrap style={{ margin: '12px 0 16px' }}>
       <span><BookOpen size={14} style={{ verticalAlign: -2 }} /> Số SV theo mức (buổi học gần nhất):</span>
       <LevelTags levels={totals.studentsByLevel} />
-      <Tag>Nhờ giảng viên: {formatCount(totals.escalationCount)}</Tag>
     </Space>
   );
 }
