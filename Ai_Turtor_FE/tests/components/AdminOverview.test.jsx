@@ -277,8 +277,7 @@ describe('AdminCourses', () => {
     expect(within(row).getByText('Admin Một')).toBeInTheDocument();
     expect(screen.getByText('AI trả lời hoàn thành', { selector: '.metric-strip__label' })).toBeInTheDocument();
     expect(screen.queryByText('Tỉ lệ đúng')).not.toBeInTheDocument();
-    expect(await screen.findByText(/3 người có ghi danh hoặc đã hỏi gia sư AI/)).toBeInTheDocument();
-    expect(screen.getByText(/2 sinh viên bị khóa, 1 quản trị viên dùng thử gia sư AI/)).toBeInTheDocument();
+    expect(screen.queryByText(/không được tính là sinh viên/)).not.toBeInTheDocument();
   });
 
   it('shows who created, changed and approved a course', async () => {

@@ -421,11 +421,12 @@ public class ClassSectionController {
 
         String safeStatus = trimToNull(status);
         String safeQuery = normalizeAccentInsensitive(optionalMaxLength(query, "query", SHORT_TEXT_MAX_LENGTH));
-        List<CourseEnrollment> result = enrollments.stream()
+        List<CourseEnrollment> inScope = enrollments.stream()
                 .filter(item -> safeClassId == null || safeClassId.equalsIgnoreCase(item.getClassId()))
                 .filter(item -> safeStatus == null || safeStatus.equalsIgnoreCase(isBlank(item.getStatus()) ? "ACTIVE" : item.getStatus().trim()))
-                .filter(item -> !classRosterService.removeOrphanAccountEnrollment(item))
-                .peek(classRosterService::hydrateFromUserAccount)
+                .toList();
+        // One bulk account lookup for every row instead of two or three queries per row.
+        List<CourseEnrollment> result = classRosterService.syncWithAccounts(inScope).stream()
                 .filter(item -> safeQuery.isBlank() || Stream.of(
                                 item.getStudentId(),
                                 item.getStudentCode(),

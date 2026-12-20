@@ -56,6 +56,28 @@ public class ClassRosterService {
         return roster;
     }
 
+    /**
+     * Same result as calling {@link #removeOrphanAccountEnrollment} then {@link #hydrateFromUserAccount}
+     * on each enrollment, but the accounts are loaded in three bulk queries first. The admin
+     * enrollment list used two to three account lookups per row (about a minute for 540 rows).
+     * Enrollments whose account ID no longer exists are deleted and left out; the others get
+     * the account's name, email, phone and code, saved only when something changed.
+     */
+    public List<CourseEnrollment> syncWithAccounts(List<CourseEnrollment> enrollments) {
+        UserLookup users = UserLookup.load(userRepository, enrollments);
+        List<CourseEnrollment> kept = new ArrayList<>();
+        for (CourseEnrollment enrollment : enrollments) {
+            Optional<User> account = users.resolve(enrollment);
+            if (account.isEmpty() && looksLikeAccountId(enrollment.getStudentId())) {
+                courseEnrollmentRepository.delete(enrollment);
+                continue;
+            }
+            applyAccountIdentity(enrollment, account, true);
+            kept.add(enrollment);
+        }
+        return kept;
+    }
+
     /** Accounts for a set of enrollments, matched in memory with the same precedence as {@link #resolveUser}. */
     private record UserLookup(Map<String, User> byId, Map<String, User> byEmail, Map<String, User> byStudentCode) {
 

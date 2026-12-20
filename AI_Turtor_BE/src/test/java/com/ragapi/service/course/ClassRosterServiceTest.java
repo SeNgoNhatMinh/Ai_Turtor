@@ -81,6 +81,36 @@ class ClassRosterServiceTest {
     }
 
     @Test
+    void enrollmentListSyncsWithAccountsInBulkAndDropsOrphans() {
+        String goneId = "11111111-2222-4333-8444-555555555555";
+        CourseEnrollment orphan = CourseEnrollment.builder()
+                .id("e-orphan").studentId(goneId).courseId("PRJ301").classId("SE1832").build();
+        CourseEnrollment renamed = CourseEnrollment.builder()
+                .id("e-renamed").studentId("user-3").studentName("Old Name").courseId("PRJ301").classId("SE1832").build();
+        CourseEnrollment unchanged = CourseEnrollment.builder()
+                .id("e-same").studentId("user-4").studentName("Same Name").studentEmail("same@fpt.edu.vn").studentCode("SE000004")
+                .courseId("PRO192").classId("SE1801").build();
+        when(userRepository.findAllById(any())).thenReturn(List.of(
+                User.builder().id("user-3").fullName("New Name").role("STUDENT").build(),
+                User.builder().id("user-4").fullName("Same Name").email("same@fpt.edu.vn").studentCode("SE000004").role("STUDENT").build()));
+        when(userRepository.findByEmailIn(any())).thenReturn(List.of());
+        when(userRepository.findByStudentCodeIn(any())).thenReturn(List.of());
+        when(enrollmentRepository.save(any(CourseEnrollment.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        List<CourseEnrollment> kept = service.syncWithAccounts(List.of(orphan, renamed, unchanged));
+
+        assertEquals(List.of("e-renamed", "e-same"), kept.stream().map(CourseEnrollment::getId).toList());
+        assertEquals("New Name", kept.get(0).getStudentName());
+        verify(enrollmentRepository).delete(orphan);
+        verify(enrollmentRepository).save(renamed);
+        verify(enrollmentRepository, never()).save(unchanged);
+        // One bulk lookup for the whole list, never one query per row.
+        verify(userRepository, never()).findById(any());
+        verify(userRepository, never()).findByEmail(any());
+        verify(userRepository, never()).findByStudentCode(any());
+    }
+
+    @Test
     void rosterMatchesAccountsByEmailAndStudentCodeInBulk() {
         CourseEnrollment byEmail = CourseEnrollment.builder()
                 .studentId("SE170001").studentEmail("d@fpt.edu.vn").courseId("PRJ301").classId("SE1832").build();
