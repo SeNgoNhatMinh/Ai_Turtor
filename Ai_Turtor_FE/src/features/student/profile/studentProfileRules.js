@@ -25,6 +25,13 @@ export function getFieldRules(field) {
   if (field.input === 'years') {
     rules.push(check((value) => /^\d{1,2}$/.test(String(value).trim()) && Number(value) <= 60, 'Nhập số nguyên từ 0 đến 60'));
   }
+  if (field.input === 'year') {
+    const thisYear = new Date().getFullYear();
+    rules.push(check(
+      (value) => /^\d{4}$/.test(String(value).trim()) && Number(value) >= 1950 && Number(value) <= thisYear,
+      `Nhập năm từ 1950 đến ${thisYear}`,
+    ));
+  }
   if (field.key === 'dateOfBirth') rules.push(check((value) => value < today(), 'Ngày sinh phải trước hôm nay'));
   return rules;
 }

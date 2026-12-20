@@ -35,12 +35,12 @@ public class StaffProfileService {
 
     /** What the owner may change. */
     static final List<String> SELF_FIELDS = List.of(
-            "dateOfBirth", "gender", "nationality", "specialization", "experienceYears",
-            "secondaryEmail", "officeRoom", "officeHours"
+            "dateOfBirth", "gender", "nationality", "specialization", "trainingInstitution", "graduationYear",
+            "experienceYears", "researchInterests", "teachingSubjects", "secondaryEmail", "officeRoom", "officeHours"
     );
 
     static final List<String> ADMIN_FIELDS = List.of(
-            "campus", "department", "jobTitle", "contractType", "joinDate", "employmentStatus", "degree"
+            "campus", "department", "jobTitle", "position", "contractType", "joinDate", "employmentStatus", "degree"
     );
 
     private final StaffProfileRepository staffProfileRepository;
@@ -60,7 +60,9 @@ public class StaffProfileService {
             String jobTitle,
             String degree,
             String employmentStatus,
-            LocalDateTime updatedAt) {
+            LocalDateTime updatedAt,
+            LocalDateTime accountCreatedAt,
+            LocalDateTime lastLoginAt) {
     }
 
     public Map<String, Object> getProfile(String userId) {
@@ -136,7 +138,7 @@ public class StaffProfileService {
         for (String field : fields) {
             String value = (String) source.getPropertyValue(field);
             if (value != null) {
-                // BeanWrapper turns experienceYears into an Integer.
+                // BeanWrapper turns graduationYear and experienceYears into an Integer.
                 target.setPropertyValue(field, ProfileFieldRules.normalize(field, value));
             }
         }
@@ -161,6 +163,7 @@ public class StaffProfileService {
         return new StaffProfileRow(user.getId(), user.getStudentCode(), user.getFullName(), user.getEmail(),
                 isSenior(user) ? "SENIOR_MENTOR" : "TEACHER", !Boolean.FALSE.equals(user.getIsActive()),
                 profile != null, stored.getCampus(), stored.getDepartment(), stored.getJobTitle(),
-                stored.getDegree(), stored.getEmploymentStatus(), stored.getUpdatedAt());
+                stored.getDegree(), stored.getEmploymentStatus(), stored.getUpdatedAt(),
+                user.getCreatedAt(), user.getLastLoginAt());
     }
 }

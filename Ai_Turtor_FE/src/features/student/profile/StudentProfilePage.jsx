@@ -22,7 +22,7 @@ import { getProfileCompletion } from './studentProfileRules';
 import { useStudentProfileDetails } from './useStudentProfileDetails';
 import './StudentProfilePage.css';
 
-const ProfileModal = lazy(() => import('../../../components/common/ProfileModal'));
+const ChangePasswordModal = lazy(() => import('../../../components/common/ChangePasswordModal'));
 const StudentProfileEditModal = lazy(() => import('./StudentProfileEditModal'));
 
 const EMPTY_ENROLLMENTS = [];
@@ -145,7 +145,7 @@ export default function StudentProfilePage({ currentUser, switchTab, enrollment 
           <StudentProfileEditModal isOpen onClose={() => setOpenModal('')} userId={userId} />
         )}
         {openModal === 'security' && (
-          <ProfileModal isOpen onClose={() => setOpenModal('')} userId={userId} securityOnly />
+          <ChangePasswordModal isOpen onClose={() => setOpenModal('')} userId={userId} />
         )}
       </Suspense>
     </main>

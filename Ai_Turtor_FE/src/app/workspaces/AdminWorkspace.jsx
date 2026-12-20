@@ -4,6 +4,8 @@ import FeatureErrorBoundary from '../../components/common/FeatureErrorBoundary';
 
 const adminPages = {
   'admin-dashboard': lazy(() => import('../../features/admin/dashboard/AdminDashboardPage')),
+  'admin-profile': lazy(() => import('../../features/admin/account/AdminAccountPage')),
+  'admin-accounts': lazy(() => import('../../features/admin/overview/AdminAccountsPage')),
   'admin-users': lazy(() => import('../../features/admin/users/AdminUsersPage')),
   'admin-academic': lazy(() => import('../../features/admin/academic/AdminAcademicPage')),
   'admin-ai-logs': lazy(() => import('../../features/admin/ai-logs/AdminAiLogsPage')),
@@ -27,6 +29,8 @@ function AdminPageFallback() {
 export default function AdminWorkspace({
   activeTab,
   currentUser,
+  updateCurrentUser,
+  switchTab,
   courseId,
   setCourseId,
   triggerToast,
@@ -72,6 +76,8 @@ export default function AdminWorkspace({
         <Page
           section={aiLogSection || userSection || academicSection}
           currentUser={currentUser}
+          updateCurrentUser={updateCurrentUser}
+          switchTab={switchTab}
           teacherId={currentUser?.userId || currentUser?.id || ''}
           courseId={courseId}
           setCourseId={setCourseId}

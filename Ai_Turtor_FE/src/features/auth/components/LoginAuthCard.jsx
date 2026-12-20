@@ -16,6 +16,7 @@ function LoginAuthCard({
   setPassword,
 }) {
   const [notice] = useState(takeAuthNotice);
+  const [showForgotHelp, setShowForgotHelp] = useState(false);
   return (
     <section className="login-auth-card" aria-label="Biểu mẫu đăng nhập">
       <div className="login-card-header">
@@ -87,6 +88,18 @@ function LoginAuthCard({
             </span>
           )}
         </label>
+
+        <div className="login-forgot">
+          <button
+            type="button"
+            className="login-forgot-link"
+            aria-expanded={showForgotHelp}
+            onClick={() => setShowForgotHelp((shown) => !shown)}
+          >
+            Quên mật khẩu?
+          </button>
+          {showForgotHelp && <p className="login-forgot-help" role="status">Vui lòng liên hệ admin.</p>}
+        </div>
 
         <button type="submit" className="login-submit btn btn-primary" disabled={isLoading}>
           {isLoading ? 'Đang xử lý...' : <>Đăng nhập <ArrowRight size={18} /></>}

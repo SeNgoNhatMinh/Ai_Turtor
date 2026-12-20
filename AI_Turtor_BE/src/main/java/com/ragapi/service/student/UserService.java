@@ -18,7 +18,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -207,6 +209,33 @@ public class UserService {
             mentor.setUpdatedAt(user.getUpdatedAt());
             mentorRepository.save(mentor);
         });
+    }
+
+    /** Letters and digits that cannot be confused when read aloud or copied by hand (no 0/O, 1/l/I). */
+    private static final String TEMP_PASSWORD_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+    private static final int TEMP_PASSWORD_LENGTH = 10;
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    /**
+     * Admin reset: sets a random temporary password and signs the user out everywhere.
+     * The plain password is returned once so the admin can hand it over; only its hash is stored.
+     */
+    public String resetPasswordByAdmin(String userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new NoSuchElementException("User not found: " + userId));
+        if (user.getDeletedAt() != null) {
+            throw new IllegalArgumentException("Tài khoản đã bị xóa nên không đặt lại mật khẩu được.");
+        }
+        StringBuilder temporary = new StringBuilder(TEMP_PASSWORD_LENGTH);
+        for (int i = 0; i < TEMP_PASSWORD_LENGTH; i++) {
+            temporary.append(TEMP_PASSWORD_CHARS.charAt(RANDOM.nextInt(TEMP_PASSWORD_CHARS.length())));
+        }
+        user.setPassword(hashPassword(temporary.toString()));
+        user.setUpdatedAt(LocalDateTime.now());
+        userRepository.save(user);
+        refreshTokenService.revokeAllForUser(user.getId());
+        log.info("Password reset by admin for user: {}", user.getId());
+        return temporary.toString();
     }
 
     private String hashPassword(String password) {

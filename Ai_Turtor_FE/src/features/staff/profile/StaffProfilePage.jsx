@@ -13,7 +13,7 @@ import { STAFF_PROFILE_SECTIONS } from './staffProfileFields';
 import StaffWorkSummary from './StaffWorkSummary';
 import { useStaffProfileDetails } from './useStaffProfileDetails';
 
-const ProfileModal = lazy(() => import('../../../components/common/ProfileModal'));
+const ChangePasswordModal = lazy(() => import('../../../components/common/ChangePasswordModal'));
 const StaffProfileEditModal = lazy(() => import('./StaffProfileEditModal'));
 
 const MISSING = '-';
@@ -73,6 +73,7 @@ export default function StaffProfilePage({ currentUser, switchTab, homeTab }) {
                   <span className="student-profile-chip"><Building2 size={13} aria-hidden="true" />{info.campus}</span>
                 )}
                 {info.department && <span className="student-profile-chip is-info">{info.department}</span>}
+                {info.position && <span className="student-profile-chip is-info">{info.position}</span>}
                 {info.degree && <span className="student-profile-chip">{info.degree}</span>}
                 <span className={`student-profile-chip ${isActive ? 'is-success' : 'is-danger'}`}>
                   {isActive ? 'Đang hoạt động' : 'Đã khóa'}
@@ -101,14 +102,16 @@ export default function StaffProfilePage({ currentUser, switchTab, homeTab }) {
 
         {STAFF_PROFILE_SECTIONS.map((section) => (
           <ProfileSection key={section.title} title={section.title} span={section.span}>
-            {section.fields.map((field) => (
+            {section.fields.map((field) => (field.input === 'long' ? (
+              <p key={field.key} className="student-profile-text">{info[field.key] || 'Chưa có nội dung.'}</p>
+            ) : (
               <InfoTile
                 key={field.key}
                 icon={field.icon}
                 label={field.label}
                 value={formatValue(info[field.key], field.input)}
               />
-            ))}
+            )))}
           </ProfileSection>
         ))}
 
@@ -120,7 +123,7 @@ export default function StaffProfilePage({ currentUser, switchTab, homeTab }) {
           <StaffProfileEditModal isOpen onClose={() => setOpenModal('')} userId={userId} />
         )}
         {openModal === 'security' && (
-          <ProfileModal isOpen onClose={() => setOpenModal('')} userId={userId} securityOnly />
+          <ChangePasswordModal isOpen onClose={() => setOpenModal('')} userId={userId} />
         )}
       </Suspense>
     </main>

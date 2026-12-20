@@ -12,6 +12,10 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class UpdateStudentProfileRequest {
+    // Saved on the account, admin only. Null keeps the value; blank is refused (both are required).
+    private String studentCode;
+    private String email;
+
     private String dateOfBirth;
     private String gender;
     private String ethnicity;

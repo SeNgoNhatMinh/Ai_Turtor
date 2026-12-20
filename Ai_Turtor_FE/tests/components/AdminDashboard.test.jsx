@@ -28,7 +28,7 @@ describe('AdminDashboard', () => {
     expect(screen.queryByText(/Nhật ký & trace/)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Tài khoản: mở danh sách/i }));
-    expect(onNavigate).toHaveBeenCalledWith('/admin/users/students');
+    expect(onNavigate).toHaveBeenCalledWith('/admin/accounts');
 
     expect(await screen.findByText('90%')).toBeInTheDocument();
   });

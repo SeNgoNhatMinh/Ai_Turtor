@@ -66,6 +66,10 @@ class StaffProfileServiceTest {
         request.setExperienceYears("12");
         request.setSpecialization("  Java  ");
         request.setOfficeRoom("");
+        request.setGraduationYear("2005");
+        request.setTrainingInstitution("AIT");
+        request.setResearchInterests("Data Science");
+        request.setTeachingSubjects("OOP");
 
         Map<String, Object> response = service.updateProfile("t1", request, false);
 
@@ -73,6 +77,10 @@ class StaffProfileServiceTest {
         assertEquals(12, response.get("experienceYears"));
         assertEquals("Java", response.get("specialization"));
         assertNull(response.get("officeRoom"));
+        assertEquals(2005, response.get("graduationYear"));
+        assertEquals("AIT", response.get("trainingInstitution"));
+        assertEquals("Data Science", response.get("researchInterests"));
+        assertEquals("OOP", response.get("teachingSubjects"));
         assertEquals("HCM", response.get("campus"));
 
         UpdateStaffProfileRequest clear = new UpdateStaffProfileRequest();
@@ -88,6 +96,7 @@ class StaffProfileServiceTest {
                 "campus", request -> request.setCampus("HCM"),
                 "department", request -> request.setDepartment("SE"),
                 "jobTitle", request -> request.setJobTitle("Lead"),
+                "position", request -> request.setPosition("Head"),
                 "contractType", request -> request.setContractType("Full"),
                 "joinDate", request -> request.setJoinDate("2020-01-01"),
                 "employmentStatus", request -> request.setEmploymentStatus("Active"),
@@ -114,6 +123,9 @@ class StaffProfileServiceTest {
                 request -> request.setExperienceYears("-1"),
                 request -> request.setExperienceYears("61"),
                 request -> request.setExperienceYears("2.5"),
+                request -> request.setGraduationYear("1949"),
+                request -> request.setGraduationYear("2999"),
+                request -> request.setGraduationYear("05"),
                 request -> request.setJoinDate("01/01/2020"));
         for (Consumer<UpdateStaffProfileRequest> change : bad) {
             UpdateStaffProfileRequest request = new UpdateStaffProfileRequest();

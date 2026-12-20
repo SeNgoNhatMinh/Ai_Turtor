@@ -1,11 +1,12 @@
-import { Edit, RefreshCw, Trash2 } from 'lucide-react';
+import { Edit, KeyRound, RefreshCw, Trash2 } from 'lucide-react';
 import { Card, Form, Grid, Input, Modal, Select, Switch, Table, Tag } from 'antd';
 import ActionButton from '../../../../components/common/ActionButton';
 import { CollectionToolbar } from '../../../../components/common/CollectionControls';
 import EntityActionMenu from '../../../../components/common/EntityActionMenu';
 import StatusLabel from '../../../../components/common/StatusLabel';
-import { confirmDanger } from '../../../../components/common/confirmDialog';
+import { confirmAction, confirmDanger } from '../../../../components/common/confirmDialog';
 import { ACCOUNT_ROLES } from '../../../../constants/roles';
+import TempPasswordModal from './TempPasswordModal';
 import './UserAccountsTab.css';
 
 const roleOptions = [
@@ -63,12 +64,21 @@ export default function UserAccountsTab({ users }) {
         <EntityActionMenu
           items={[
             { key: 'edit', icon: <Edit size={14} />, label: 'Chỉnh sửa' },
+            { key: 'reset-password', icon: <KeyRound size={14} />, label: 'Đặt lại mật khẩu' },
             { type: 'divider' },
             { key: 'delete', icon: <Trash2 size={14} />, label: 'Xóa tài khoản', danger: true },
           ]}
           ariaLabel={`Thao tác với ${record.fullName || record.email}`}
           onAction={(key) => {
             if (key === 'edit') openEditor(record);
+            if (key === 'reset-password') {
+              confirmAction({
+                title: 'Đặt lại mật khẩu?',
+                content: `Tài khoản ${record.email || record.fullName} sẽ có một mật khẩu tạm và bị đăng xuất khỏi mọi thiết bị.`,
+                okText: 'Đặt lại',
+                onOk: () => users.resetPassword(record),
+              });
+            }
             if (key === 'delete') {
               confirmDanger({
                 title: 'Xóa tài khoản này?',
@@ -136,6 +146,8 @@ export default function UserAccountsTab({ users }) {
           <ActionButton intent="primary" htmlType="submit" block>Lưu thay đổi</ActionButton>
         </Form>
       </Modal>
+
+      <TempPasswordModal reset={users.passwordReset} onClose={users.closePasswordReset} />
     </>
   );
 }

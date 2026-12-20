@@ -33,6 +33,7 @@ public class StaffProfile {
     private String campus;
     private String department;
     private String jobTitle;
+    private String position;
     private String contractType;
     private String joinDate;
     private String employmentStatus;
@@ -40,7 +41,11 @@ public class StaffProfile {
 
     // Expertise (the short introduction is User.bio)
     private String specialization;
+    private String trainingInstitution;
+    private Integer graduationYear;
     private Integer experienceYears;
+    private String researchInterests;
+    private String teachingSubjects;
 
     // Contact (email and phone stay on User)
     private String secondaryEmail;

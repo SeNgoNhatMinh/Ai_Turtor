@@ -18,6 +18,14 @@ describe('Login', () => {
     expect(triggerToast).toHaveBeenCalledWith('Mật khẩu phải có ít nhất 6 ký tự.', 'error');
   });
 
+  it('tells a user who forgot the password to contact the admin', () => {
+    render(<LoginPage onLoginSuccess={vi.fn()} triggerToast={vi.fn()} />);
+
+    expect(screen.queryByText('Vui lòng liên hệ admin.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Quên mật khẩu?' }));
+    expect(screen.getByText('Vui lòng liên hệ admin.')).toBeInTheDocument();
+  });
+
   it('shows only the login form', () => {
     render(<LoginPage onLoginSuccess={vi.fn()} triggerToast={vi.fn()} />);
 

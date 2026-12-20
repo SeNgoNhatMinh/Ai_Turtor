@@ -3,40 +3,31 @@ import { useQuery } from '@tanstack/react-query';
 import { Tooltip } from 'antd';
 import {
   Activity,
-  AlertTriangle,
   ArrowUpRight,
   BookOpenCheck,
   Database,
-  GraduationCap,
-  Library,
   RefreshCw,
   ShieldCheck,
   Users,
 } from 'lucide-react';
 import { adminAiLogsApi } from '../../../services/adminAiLogsApi';
 import { formatClock, formatDuration, traceStatus } from '../ai-traces/traceFormat';
+import AdminKpiList from './AdminKpiList';
 import './AdminDashboard.css';
 
 const PULSE_SIZE = 40;
 const ANSWERED = ['SUCCESS', 'PARTIAL', 'SKIPPED'];
 const PROBLEMS = ['FAILED', 'TIMED_OUT', 'INCOMPLETE'];
 
-const KPIS = [
-  { key: 'users', label: 'Tài khoản', hint: 'Sinh viên, giảng viên, quản trị', icon: Users, tone: 'orange', to: '/admin/users/students', value: (s) => s.users ?? s.totalUsers },
-  { key: 'mentors', label: 'Giảng viên', hint: 'Hồ sơ đang có trong hệ thống', icon: GraduationCap, tone: 'green', to: '/admin/users/teachers', value: (s) => s.mentors },
-  { key: 'courses', label: 'Môn học', hint: 'Môn đang được quản lý', icon: Library, tone: 'blue', to: '/admin/academic/courses', value: (s) => s.courses ?? s.totalCourses },
-  { key: 'escalations', label: 'Yêu cầu hỗ trợ', hint: 'Câu hỏi sinh viên chuyển lên', icon: AlertTriangle, tone: 'amber', to: '/admin/users/escalations', value: (s) => s.escalations },
-];
-
 const HUBS = [
   {
     key: 'people',
     title: 'Con người',
-    description: 'Tài khoản, vai trò và hồ sơ giảng viên.',
+    description: 'Tài khoản theo vai trò và yêu cầu hỗ trợ.',
     icon: Users,
     links: [
-      { label: 'Sinh viên', to: '/admin/users/students' },
-      { label: 'Giảng viên', to: '/admin/users/teachers' },
+      { label: 'Sinh viên', to: '/admin/accounts?tab=students' },
+      { label: 'Giảng viên', to: '/admin/accounts?tab=teachers' },
       { label: 'Yêu cầu hỗ trợ', to: '/admin/users/escalations' },
     ],
   },
@@ -194,29 +185,7 @@ function AiPulse({ onNavigate }) {
 function AdminDashboard({ adminStats = {}, statsReady = true, onNavigate }) {
   return (
     <div className="admin-home">
-      <ul className="admin-home__kpis">
-        {KPIS.map((kpi) => {
-          const Icon = kpi.icon;
-          return (
-            <li key={kpi.key}>
-              <button
-                type="button"
-                className={`admin-kpi admin-kpi--${kpi.tone}`}
-                onClick={() => onNavigate?.(kpi.to)}
-                aria-label={`${kpi.label}: mở danh sách`}
-              >
-                <span className="admin-kpi__icon"><Icon size={18} aria-hidden /></span>
-                <span className="admin-kpi__label">{kpi.label}</span>
-                <span className="admin-kpi__value admin-num">
-                  {statsReady ? formatCount(kpi.value(adminStats)) : '—'}
-                </span>
-                <span className="admin-kpi__hint">{kpi.hint}</span>
-                <ArrowUpRight size={16} className="admin-kpi__arrow" aria-hidden />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <AdminKpiList adminStats={adminStats} statsReady={statsReady} onNavigate={onNavigate} />
 
       <AiPulse onNavigate={onNavigate} />
 

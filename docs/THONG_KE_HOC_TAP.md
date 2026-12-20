@@ -1,7 +1,7 @@
 # Thống kê học tập và Hồ sơ sinh viên: đã làm những gì
 
 - Nhánh: `long/features` (không merge vào main).
-- Cập nhật: 15/12/2026. Thêm Hồ sơ Teacher / Senior, xem mục 9. Mục 1 đến 8 mô tả bản 13/12.
+- Cập nhật: 15/12/2026. Thêm Hồ sơ GV và Senior, xem mục 9. Mục 1 đến 8 mô tả bản 13/12.
 - Code nền: nhánh `fix/phase3-grounded-generation` (commit `2c1641aa`).
 
 ## 1. Tóm tắt
@@ -310,7 +310,7 @@ Một trang chung cho cả hai vai trò, cùng bố cục với trang sinh viên
 |---|---|---|
 | Giảng viên | Bấm vào tên trên header (`/teacher/profile`) | Xem hồ sơ, sửa thông tin cá nhân, đổi mật khẩu |
 | Senior | Bấm vào tên trên header (`/senior/profile`) | Như giảng viên |
-| ADMIN | Menu Hệ thống > Hồ sơ Teacher / Senior (`/admin/staff-profiles`) | Xem, tạo, sửa, xóa; tìm và lọc theo vai trò, theo đã có hoặc chưa có hồ sơ |
+| ADMIN | Menu Hệ thống > Hồ sơ GV và Senior (`/admin/staff-profiles`) | Xem, tạo, sửa, xóa; tìm và lọc theo vai trò, theo đã có hoặc chưa có hồ sơ |
 
 Menu "Hồ sơ giảng viên" có sẵn là trang import giảng viên, không đổi.
 
@@ -318,10 +318,11 @@ Menu "Hồ sơ giảng viên" có sẵn là trang import giảng viên, không �
 
 | Nhóm | Các ô | Chủ hồ sơ sửa được? |
 |---|---|---|
-| Định danh | Mã cán bộ, họ và tên, ngày sinh, giới tính, quốc tịch | Được, trừ mã và họ tên |
+| Định danh | Mã cán bộ, họ và tên, học vị, ngày sinh, giới tính, quốc tịch | Được, trừ mã, họ tên, học vị |
 | Công tác | Cơ sở, bộ môn, chức danh, loại hợp đồng, ngày vào trường, trạng thái | Không, chỉ ADMIN |
-| Chuyên môn | Học vị, chuyên ngành, số năm kinh nghiệm, giới thiệu ngắn | Được, trừ học vị |
+| Chuyên môn | Chuyên ngành, học vị, nơi đào tạo, năm tốt nghiệp, số năm kinh nghiệm, chức vụ, hướng nghiên cứu, môn giảng dạy | Được, trừ học vị và chức vụ |
 | Liên hệ | Email trường, email khác, số điện thoại, phòng làm việc, giờ tiếp sinh viên | Được, trừ email trường |
+| Giới thiệu ngắn | Một đoạn văn, tối đa 1000 ký tự trên web | Được |
 
 Cuối trang là phần chỉ xem:
 
@@ -334,7 +335,7 @@ Cách tính giống trang Thống kê học tập, tính trên toàn thời gian
 
 - Chỉ chủ hồ sơ hoặc ADMIN xem và sửa được. Danh sách và xóa chỉ dành cho ADMIN. Người khác bị chặn (403).
 - Chủ hồ sơ gửi thay đổi ô của ADMIN thì bị từ chối (403), không lưu gì.
-- Số năm kinh nghiệm là số nguyên từ 0 đến 60. Ngày, email, số điện thoại kiểm tra như hồ sơ sinh viên.
+- Số năm kinh nghiệm là số nguyên từ 0 đến 60. Năm tốt nghiệp từ 1950 đến năm nay. Ngày, email, số điện thoại kiểm tra như hồ sơ sinh viên.
 - Hồ sơ lưu ở collection mới `staff_profiles`. Không dùng `mentors`, vì `mentors` được dùng để chuyển câu hỏi cho giảng viên.
 - Xóa hồ sơ không xóa tài khoản. Hồ sơ đã xóa không khôi phục được.
 
@@ -352,7 +353,11 @@ Cách tính giống trang Thống kê học tập, tính trên toàn thời gian
 
 Mỗi lần backend khởi động, họ tên và số điện thoại của giảng viên bị ghi đè từ `mentors`, nên số vừa đổi quay về số cũ. Bây giờ khi lưu tài khoản giảng viên hoặc Senior, `UserService` cập nhật luôn bản ghi trong `mentors`.
 
-### 9.6 Code dùng chung với hồ sơ sinh viên
+### 9.6 Tài khoản ADMIN
+
+ADMIN bấm vào tên trên header để mở `/admin/profile`: xem tài khoản, sửa họ tên và số điện thoại, đổi mật khẩu, xem số liệu hệ thống và mở danh sách tương ứng. Hộp "Hồ sơ & bảo mật" cũ đã bỏ. Trang dùng API tài khoản có sẵn.
+
+### 9.7 Code dùng chung với hồ sơ sinh viên
 
 | File | Nội dung |
 |---|---|

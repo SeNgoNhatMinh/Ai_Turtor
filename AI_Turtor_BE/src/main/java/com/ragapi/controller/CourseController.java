@@ -6,6 +6,7 @@ import com.ragapi.entity.CourseEnrollment;
 import com.ragapi.repository.ClassSectionRepository;
 import com.ragapi.repository.CourseEnrollmentRepository;
 import com.ragapi.repository.CourseRepository;
+import com.ragapi.repository.UserRepository;
 import com.ragapi.harness.curriculum.CourseCurriculumOverviewService;
 import com.ragapi.service.course.CourseDeletionService;
 import com.ragapi.service.notification.RealtimeEventService;
@@ -14,6 +15,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -45,10 +47,11 @@ public class CourseController {
     private final CourseDeletionService courseDeletionService;
     private final CourseCurriculumOverviewService curriculumOverviewService;
     private final RealtimeEventService realtimeEvents;
+    private final UserRepository userRepository;
 
     @PostMapping({"/academic/courses", "/admin/courses"})
     @Operation(summary = "Create or update a course")
-    public ResponseEntity<?> saveCourse(@RequestBody Course request) {
+    public ResponseEntity<?> saveCourse(@RequestBody Course request, Authentication authentication) {
         if (request == null || isBlank(request.getCourseId())) {
             return ResponseEntity.badRequest().body(Map.of("error", "courseId is required"));
         }
@@ -73,6 +76,14 @@ public class CourseController {
         course.setCredits(request.getCredits());
         course.setStatus(defaultStatus(request.getStatus()));
         course.setUpdatedAt(LocalDateTime.now());
+        String actorId = authentication == null ? null : authentication.getName();
+        String actorName = actorName(actorId);
+        if (existing.isEmpty()) {
+            course.setCreatedBy(actorId);
+            course.setCreatedByName(actorName);
+        }
+        course.setUpdatedBy(actorId);
+        course.setUpdatedByName(actorName);
 
         Course saved = courseRepository.save(course);
         // Editing the syllabus in course details re-extracts the learning
@@ -107,13 +118,24 @@ public class CourseController {
     @Operation(summary = "Update a course")
     public ResponseEntity<?> updateCourse(
             @PathVariable String courseId,
-            @RequestBody Course request
+            @RequestBody Course request,
+            Authentication authentication
     ) {
         if (request == null) {
             return ResponseEntity.badRequest().body(Map.of("error", "Request body is required"));
         }
         request.setCourseId(courseId);
-        return saveCourse(request);
+        return saveCourse(request, authentication);
+    }
+
+    /** Full name of the signed-in user, falling back to the email, so the course shows who saved it. */
+    private String actorName(String userId) {
+        if (isBlank(userId) || userRepository == null) {
+            return null;
+        }
+        return userRepository.findById(userId)
+                .map(user -> isBlank(user.getFullName()) ? user.getEmail() : user.getFullName().trim())
+                .orElse(null);
     }
 
     @DeleteMapping({"/academic/courses/{courseId}", "/admin/courses/{courseId}"})

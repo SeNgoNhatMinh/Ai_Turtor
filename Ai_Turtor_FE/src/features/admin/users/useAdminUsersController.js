@@ -25,6 +25,8 @@ export function useAdminUsersController({ triggerToast, handleAdminImport, initi
   const [pageSize, setPageSize] = useState(20);
   const debouncedSearch = useDebouncedValue(userSearchQ, 300);
   const [editUser, setEditUser] = useState(null);
+  // { user, temporaryPassword } after an admin reset, shown once in a dialog.
+  const [passwordReset, setPasswordReset] = useState(null);
   const [updatingTeacherRoleId, setUpdatingTeacherRoleId] = useState('');
   const [adminImportLog, setAdminImportLog] = useState(null);
 
@@ -144,6 +146,16 @@ export function useAdminUsersController({ triggerToast, handleAdminImport, initi
       triggerToast('Đã xóa tài khoản.');
     } catch (error) {
       triggerToast(getUserFacingError(error, 'Không thể xóa tài khoản.'), 'error');
+    }
+  };
+
+  const resetPassword = async (user) => {
+    try {
+      const data = await adminUsersApi.resetAdminUserPassword(user.id);
+      if (!data?.temporaryPassword) throw new Error('Máy chủ không trả về mật khẩu tạm.');
+      setPasswordReset({ user, temporaryPassword: data.temporaryPassword });
+    } catch (error) {
+      triggerToast(getUserFacingError(error, 'Không thể đặt lại mật khẩu.'), 'error');
     }
   };
 
@@ -295,6 +307,9 @@ export function useAdminUsersController({ triggerToast, handleAdminImport, initi
       reload: loadUsers,
       update: updateUser,
       remove: deleteUser,
+      passwordReset,
+      resetPassword,
+      closePasswordReset: () => setPasswordReset(null),
     },
     mentors: {
       list: mentorsList,

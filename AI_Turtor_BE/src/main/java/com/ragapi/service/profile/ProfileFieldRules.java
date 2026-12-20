@@ -16,6 +16,8 @@ public final class ProfileFieldRules {
     private static final Pattern PHONE = Pattern.compile("^(0|\\+84)[0-9]{9,10}$");
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
     private static final Pattern YEARS = Pattern.compile("^[0-5]?[0-9]$|^60$");
+    private static final Pattern YEAR = Pattern.compile("^[0-9]{4}$");
+    private static final int FIRST_GRADUATION_YEAR = 1950;
     private static final int MAX_LENGTH = 300;
 
     private ProfileFieldRules() {
@@ -45,7 +47,19 @@ public final class ProfileFieldRules {
         if ("experienceYears".equals(field) && !YEARS.matcher(value).matches()) {
             throw new IllegalArgumentException(field + " must be a whole number from 0 to 60");
         }
+        if ("graduationYear".equals(field)) {
+            checkGraduationYear(value);
+        }
         return value;
+    }
+
+    private static void checkGraduationYear(String value) {
+        int thisYear = LocalDate.now().getYear();
+        if (!YEAR.matcher(value).matches()
+                || Integer.parseInt(value) < FIRST_GRADUATION_YEAR || Integer.parseInt(value) > thisYear) {
+            throw new IllegalArgumentException(
+                    "graduationYear must be a year from " + FIRST_GRADUATION_YEAR + " to " + thisYear);
+        }
     }
 
     private static void checkDate(String field, String value) {

@@ -90,6 +90,7 @@ function App() {
 
   const workspaceProps = {
     currentUser: auth.currentUser,
+    updateCurrentUser: auth.updateCurrentUser,
     switchTab: navigation.switchTab,
     courseId: navigation.courseId,
     setCourseId: navigation.setCourseId,
@@ -126,7 +127,6 @@ function App() {
           courseId={navigation.courseId}
           classId={navigation.classId}
           onLogout={handleLogout}
-          onProfileUpdated={auth.updateCurrentUser}
           toastMessage={toast.toastMessage}
           onCloseToast={() => toast.setToastMessage(null)}
         >

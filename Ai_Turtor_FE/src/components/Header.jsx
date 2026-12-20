@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useEffect, useRef, useState } from 'react';
+import { memo } from 'react';
 import {
   LogOut,
   Menu,
@@ -12,8 +12,6 @@ import { getInitials } from '../features/student/profile/studentProfileFormat';
 import { getNameInitials } from '../utils/displayNames';
 import FptBrand from './common/FptBrand';
 
-const ProfileModal = lazy(() => import('./common/ProfileModal'));
-
 function Header({
   activeRole,
   activePageLabel,
@@ -25,8 +23,6 @@ function Header({
   currentUser,
   studentCode = '',
   onLogout,
-  onProfileUpdated,
-  profileOpenSignal = 0,
   onOpenProfilePage,
 }) {
   const accountRole = normalizeAccountRole(currentUser?.originalRole || currentUser?.role || activeRole);
@@ -34,19 +30,6 @@ function Header({
   const roleLabel = getAccountRoleLabel(accountRole);
   // Students get a name card with their student code; the role is already shown on the left.
   const isStudentCard = accountRole === 'STUDENT' && Boolean(currentUser?.fullName);
-  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
-
-  // The mobile navigation drawer can request the same profile modal without
-  // introducing a second profile implementation.
-  const lastProfileOpenSignal = useRef(profileOpenSignal);
-
-  useEffect(() => {
-    if (profileOpenSignal !== lastProfileOpenSignal.current) {
-      lastProfileOpenSignal.current = profileOpenSignal;
-      setIsProfileModalOpen(true);
-    }
-  }, [profileOpenSignal]);
-
   const getProfileName = () => {
     if (isStudentCard) return currentUser.fullName;
     if (currentUser?.fullName) return `${roleLabel}: ${currentUser.fullName}`;
@@ -105,14 +88,9 @@ function Header({
         <button
           type="button"
           className={`user-profile-info ${isStudentCard ? 'user-profile-info--student' : ''}`}
-          onClick={() => {
-            if (!currentUser) return;
-            // Students, teachers and seniors have a profile page; admins keep the account modal.
-            if (onOpenProfilePage) onOpenProfilePage();
-            else setIsProfileModalOpen(true);
-          }}
+          onClick={() => onOpenProfilePage?.()}
           disabled={!currentUser}
-          aria-label={currentUser ? (onOpenProfilePage ? 'Mở trang thông tin cá nhân' : 'Mở hồ sơ và cài đặt bảo mật') : undefined}
+          aria-label={currentUser ? 'Mở trang thông tin cá nhân' : undefined}
         >
           <span id="current-user-name">
             {getProfileName()}
@@ -126,17 +104,6 @@ function Header({
           </button>
         )}
       </div>
-
-      {isProfileModalOpen && (
-        <Suspense fallback={null}>
-          <ProfileModal
-            isOpen
-            onClose={() => setIsProfileModalOpen(false)}
-            userId={currentUser?.id || currentUser?.userId}
-            onProfileUpdated={onProfileUpdated}
-          />
-        </Suspense>
-      )}
     </header>
   );
 }

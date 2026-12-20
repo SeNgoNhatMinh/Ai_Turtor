@@ -11,6 +11,7 @@ import com.ragapi.entity.User;
 import com.ragapi.service.admin.AdminDashboardService;
 import com.ragapi.service.llm.AdminAiLogService;
 import com.ragapi.service.notification.RealtimeEventService;
+import com.ragapi.service.student.UserService;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -31,6 +32,7 @@ public class AdminDashboardController {
     private final AdminDashboardService adminDashboardService;
     private final AdminAiLogService adminAiLogService;
     private final RealtimeEventService realtimeEvents;
+    private final UserService userService;
 
     @GetMapping("/ai-logs")
     public ResponseEntity<?> listAiLogs(@RequestParam(value = "studentId", required = false) String studentId,
@@ -115,6 +117,23 @@ public class AdminDashboardController {
         } catch (Exception e) {
             log.error("Error deleting user", e);
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    /** Sets a temporary password; the admin hands it over and the user changes it after signing in. */
+    @PutMapping("/users/{userId}/reset-password")
+    public ResponseEntity<?> resetUserPassword(@PathVariable String userId) {
+        try {
+            String temporaryPassword = userService.resetPasswordByAdmin(userId);
+            return ResponseEntity.ok(Map.of(
+                    "userId", userId,
+                    "temporaryPassword", temporaryPassword,
+                    "message", "Temporary password set; the user should change it after signing in"
+            ));
+        } catch (Exception e) {
+            log.error("Error resetting password for user {}", userId, e);
+            return ResponseEntity.status(ErrorStatus.of(e))
                     .body(Map.of("error", e.getMessage()));
         }
     }

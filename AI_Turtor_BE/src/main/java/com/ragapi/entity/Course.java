@@ -30,4 +30,10 @@ public class Course {
     private String status;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    /** User id and name of the admin who created the course; empty for courses made before 19/12/2026. */
+    private String createdBy;
+    private String createdByName;
+    /** User id and name of the admin who saved the course last. */
+    private String updatedBy;
+    private String updatedByName;
 }

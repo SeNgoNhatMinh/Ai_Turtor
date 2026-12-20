@@ -62,6 +62,7 @@ class LearningStatisticsServiceTest {
     private ClassSectionRepository classSectionRepository;
     private UserRepository userRepository;
     private LearningStatisticsService service;
+    private AiRequestStats aiRequestStats;
 
     private final List<AiConversation> conversations = List.of(
             conversation("conv-a", "A", "PRF192"), conversation("conv-b", "B", "PRF192"),
@@ -87,7 +88,12 @@ class LearningStatisticsServiceTest {
         CourseRepository courseRepository = mock(CourseRepository.class);
         classSectionRepository = mock(ClassSectionRepository.class);
         userRepository = mock(UserRepository.class);
-        service = new LearningStatisticsService(reader, courseRepository, classSectionRepository, userRepository);
+        aiRequestStats = mock(AiRequestStats.class);
+        // PRF192: 4 AI requests, 3 answered. DBI202 had no AI request.
+        when(aiRequestStats.byCourse(any(), any(), any()))
+                .thenReturn(Map.of("PRF192", AiRequestStats.completion(4, 3)));
+        service = new LearningStatisticsService(reader, courseRepository, classSectionRepository, userRepository, aiRequestStats,
+                mock(CourseInfoReader.class));
 
         Course prf = Course.builder().courseId("PRF192").courseName("Programming Fundamentals").build();
         Course dbi = Course.builder().courseId("DBI202").courseName("Database").build();
@@ -182,6 +188,19 @@ class LearningStatisticsServiceTest {
         assertEquals(1, rows.get(0).totals().questionCount());   // A asked once in DBI202
         assertNull(rows.get(0).totals().correctRate());
         assertEquals(2, rows.get(1).classCount());
+    }
+
+    @Test
+    void courseRowsCarryTheShareOfAiRequestsThatWereAnswered() {
+        List<CourseRow> rows = service.courses(null, null);
+
+        assertEquals(0, rows.get(0).ai().requestCount());          // DBI202
+        assertNull(rows.get(0).ai().completionRate());
+        assertEquals(4, rows.get(1).ai().requestCount());          // PRF192
+        assertEquals(3, rows.get(1).ai().answeredCount());
+        assertEquals(75.0, rows.get(1).ai().completionRate());
+        assertEquals(75.0, service.courseDetail("PRF192", null, null, null).course().ai().completionRate());
+        assertEquals(75.0, service.overview(null, null).ai().completionRate());
     }
 
     @Test

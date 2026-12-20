@@ -18,6 +18,7 @@ export default function StudentProfileEditModal({ isOpen, onClose, userId, isAdm
       codeLabel="MSSV"
       code={detailsState.details?.studentCode}
       detailsState={detailsState}
+      editIdentity
     />
   );
 }

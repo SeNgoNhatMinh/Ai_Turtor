@@ -165,7 +165,7 @@ export default function AdminStaffProfilesPage() {
     <div className="portal-section admin-route-page">
       <PageHeader
         eyebrow="Hệ thống"
-        title="Hồ sơ Teacher / Senior"
+        title="Hồ sơ GV và Senior"
         description={`${storedCount} / ${staff.length} tài khoản đã có hồ sơ.`}
         actions={(
           <Button icon={<RefreshCw size={14} />} loading={listQuery.isFetching} onClick={() => listQuery.refetch()}>

@@ -44,6 +44,11 @@ export const adminUsersApi = {
     });
   },
 
+  /** Sets a temporary password; the response carries it once in `temporaryPassword`. */
+  async resetAdminUserPassword(userId) {
+    return request(`${API_BASE_URL}/admin/users/${encodePath(userId)}/reset-password`, { method: 'PUT' });
+  },
+
   async deleteAdminUser(userId) {
     return request(`${API_BASE_URL}/admin/users/${encodePath(userId)}`, { method: 'DELETE' });
   },

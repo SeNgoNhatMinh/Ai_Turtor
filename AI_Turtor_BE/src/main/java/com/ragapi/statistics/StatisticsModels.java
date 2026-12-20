@@ -41,10 +41,19 @@ public final class StatisticsModels {
             long studentAccountCount,
             long teacherAccountCount,
             long seniorAccountCount,
-            Totals totals) {
+            Totals totals,
+            AiCompletion ai) {
     }
 
-    public record CourseRow(String courseId, String courseName, long classCount, Totals totals) {
+    /**
+     * AI tutor requests of a course (or of every course) and how many the AI answered.
+     * completionRate = answered / requests in percent (one decimal), null when there was no request.
+     */
+    public record AiCompletion(long requestCount, long answeredCount, Double completionRate) {
+        public static final AiCompletion NONE = new AiCompletion(0, 0, null);
+    }
+
+    public record CourseRow(String courseId, String courseName, long classCount, Totals totals, AiCompletion ai) {
     }
 
     public record CourseDetail(
@@ -52,7 +61,32 @@ public final class StatisticsModels {
             CourseRow course,
             String classId,
             List<String> classIds,
-            List<StudentRow> students) {
+            List<StudentRow> students,
+            CourseInfo info) {
+    }
+
+    /**
+     * Who created and last saved a course, whether it has a syllabus and who approved it.
+     * guideStatus is the latest learning guide made from the syllabus (PENDING_REVIEW, APPROVED,
+     * REJECTED, FAILED); names are null when the record does not say who it was.
+     */
+    public record CourseInfo(
+            String status,
+            Integer credits,
+            LocalDateTime createdAt,
+            String createdBy,
+            String createdByName,
+            LocalDateTime updatedAt,
+            String updatedByName,
+            boolean hasSyllabus,
+            String guideStatus,
+            LocalDateTime guideCreatedAt,
+            String guideReviewedByName,
+            LocalDateTime guideReviewedAt,
+            long materialCount,
+            long approvedMaterialCount,
+            String lastApprovedByName,
+            LocalDateTime lastApprovedAt) {
     }
 
     /** One student, either inside one course (classId set) or over all courses (courseCount set). */

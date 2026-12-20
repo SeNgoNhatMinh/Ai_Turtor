@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -66,6 +67,18 @@ class AdminStudentProfileServiceTest {
         assertFalse(rows.get(1).hasProfile());
         assertNull(rows.get(1).major());
         assertFalse(rows.get(1).active());
+    }
+
+    @Test
+    void listLeavesOutDeletedAccounts() {
+        when(mongoTemplate.find(any(Query.class), eq(User.class))).thenReturn(List.of());
+        when(mongoTemplate.find(any(Query.class), eq(StudentProfile.class))).thenReturn(List.of());
+
+        service.list();
+
+        // An account deleted by an admin keeps its row (deletedAt set); the list must ask only for live ones.
+        verify(mongoTemplate).find(argThat((Query query) -> query.getQueryObject().containsKey("deletedAt")
+                && query.getQueryObject().get("deletedAt") == null), eq(User.class));
     }
 
     @Test

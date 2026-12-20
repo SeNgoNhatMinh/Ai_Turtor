@@ -19,13 +19,18 @@ public class UpdateStaffProfileRequest {
     private String campus;
     private String department;
     private String jobTitle;
+    private String position;
     private String contractType;
     private String joinDate;
     private String employmentStatus;
     private String degree;
 
     private String specialization;
+    private String trainingInstitution;
+    private String graduationYear;
     private String experienceYears;
+    private String researchInterests;
+    private String teachingSubjects;
 
     private String secondaryEmail;
     private String officeRoom;

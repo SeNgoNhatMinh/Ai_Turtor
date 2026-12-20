@@ -45,12 +45,15 @@ public class AdminStudentProfileService {
             String cohort,
             String currentTerm,
             String academicStatus,
-            LocalDateTime updatedAt) {
+            LocalDateTime updatedAt,
+            LocalDateTime accountCreatedAt,
+            LocalDateTime lastLoginAt) {
     }
 
     public List<StudentProfileRow> list() {
-        Query students = new Query(Criteria.where("role").regex("^\\s*student\\s*$", "i"));
-        students.fields().include("studentCode", "fullName", "email", "isActive");
+        // A deleted account is kept as a tombstone (deletedAt set) for the learning history; it is not listed.
+        Query students = new Query(Criteria.where("role").regex("^\\s*student\\s*$", "i").and("deletedAt").is(null));
+        students.fields().include("studentCode", "fullName", "email", "isActive", "createdAt", "lastLoginAt");
         students.with(Sort.by("studentCode", "email"));
 
         Query profiles = new Query();
@@ -81,10 +84,12 @@ public class AdminStudentProfileService {
         boolean active = !Boolean.FALSE.equals(student.getIsActive());
         if (profile == null) {
             return new StudentProfileRow(student.getId(), student.getStudentCode(), student.getFullName(),
-                    student.getEmail(), active, false, null, null, null, null, null, null);
+                    student.getEmail(), active, false, null, null, null, null, null, null,
+                    student.getCreatedAt(), student.getLastLoginAt());
         }
         return new StudentProfileRow(student.getId(), student.getStudentCode(), student.getFullName(),
                 student.getEmail(), active, true, profile.getCampus(), profile.getMajor(), profile.getCohort(),
-                profile.getCurrentTerm(), profile.getAcademicStatus(), profile.getUpdatedAt());
+                profile.getCurrentTerm(), profile.getAcademicStatus(), profile.getUpdatedAt(),
+                student.getCreatedAt(), student.getLastLoginAt());
     }
 }

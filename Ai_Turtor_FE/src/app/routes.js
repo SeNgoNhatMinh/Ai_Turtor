@@ -59,6 +59,13 @@ export const appRoutes = [
   { role: 'admin', tab: 'admin-feedback', path: '/admin/feedback', navigationPath: true },
   {
     role: 'admin',
+    tab: 'admin-profile',
+    path: '/admin/profile',
+    allowedAccountRoles: ['ADMIN'],
+    navigationPath: true,
+  },
+  {
+    role: 'admin',
     tab: 'admin-student-profiles',
     path: '/admin/student-profiles',
     allowedAccountRoles: ['ADMIN'],
@@ -75,6 +82,13 @@ export const appRoutes = [
     role: 'admin',
     tab: 'admin-learning-statistics',
     path: '/admin/learning-statistics',
+    allowedAccountRoles: ['ADMIN'],
+    navigationPath: true,
+  },
+  {
+    role: 'admin',
+    tab: 'admin-accounts',
+    path: '/admin/accounts',
     allowedAccountRoles: ['ADMIN'],
     navigationPath: true,
   },
@@ -139,7 +153,12 @@ const legacyRouteStates = {
 };
 
 const adminSectionRedirects = {
-  '/admin/users': '/admin/users/students',
+  '/admin/users': '/admin/accounts',
+  // The old per-role account pages are now tabs of the one accounts page.
+  '/admin/users/students': '/admin/accounts?tab=students',
+  '/admin/users/teachers': '/admin/accounts?tab=teachers',
+  '/admin/users/senior-mentors': '/admin/accounts?tab=seniors',
+  '/admin/users/admins': '/admin/accounts?tab=admins',
   '/admin/academic': '/admin/academic/courses',
   '/admin/academic/semesters': '/admin/academic/courses',
 };

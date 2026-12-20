@@ -18,6 +18,7 @@ import {
   MessageSquareHeart,
   Activity,
   ScanSearch,
+  IdCard,
 } from 'lucide-react';
 import { ACCOUNT_ROLES, getWorkspaceRole, normalizeAccountRole } from '../constants/roles';
 
@@ -134,34 +135,13 @@ const navigationItems = [
     icon: BarChart3,
   },
   {
-    key: 'admin-users',
+    key: 'admin-accounts',
     workspace: 'admin',
+    allowedAccountRoles: [ACCOUNT_ROLES.ADMIN],
     group: 'Hệ thống',
     label: 'Tài khoản',
-    description: 'Xem tài khoản theo từng vai trò.',
+    description: 'Tài khoản theo vai trò; bấm một dòng để xem và sửa.',
     icon: Users,
-    children: [
-      {
-        key: 'admin-users-students',
-        label: 'Sinh viên',
-        description: 'Tài khoản sinh viên, kể cả tài khoản đã khóa.',
-      },
-      {
-        key: 'admin-users-teachers',
-        label: 'Giảng viên',
-        description: 'Tài khoản giảng viên, kể cả tài khoản đã khóa.',
-      },
-      {
-        key: 'admin-users-senior-mentors',
-        label: 'Senior Mentor',
-        description: 'Tài khoản senior mentor, kể cả tài khoản đã khóa.',
-      },
-      {
-        key: 'admin-users-admins',
-        label: 'Quản trị viên',
-        description: 'Tài khoản quản trị, kể cả tài khoản đã khóa.',
-      },
-    ],
   },
   {
     key: 'admin-student-profiles',
@@ -177,9 +157,9 @@ const navigationItems = [
     workspace: 'admin',
     allowedAccountRoles: [ACCOUNT_ROLES.ADMIN],
     group: 'Hệ thống',
-    label: 'Hồ sơ Teacher / Senior',
+    label: 'Hồ sơ GV và Senior',
     description: 'Xem, tạo, sửa và xóa hồ sơ cá nhân của giảng viên và Senior Mentor.',
-    icon: GraduationCap,
+    icon: IdCard,
   },
   {
     key: 'admin-users-mentors',
@@ -367,7 +347,9 @@ export function groupAdminNavigation(items) {
 
 export function resolveNavigationSelection(activeTab) {
   if (activeTab === 'admin-ai-logs') return 'admin-ai-logs-providers';
-  if (activeTab === 'admin-users') return 'admin-users-students';
+  if (activeTab === 'admin-users' || /^admin-users-(students|teachers|senior-mentors|admins)$/.test(activeTab || '')) {
+    return 'admin-accounts';
+  }
   if (activeTab === 'admin-academic') return 'admin-academic-courses';
   return activeTab || '';
 }

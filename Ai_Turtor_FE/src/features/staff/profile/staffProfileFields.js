@@ -9,12 +9,16 @@ import {
   Clock,
   DoorOpen,
   FileText,
+  FlaskConical,
   Flag,
   GraduationCap,
   IdCard,
   Landmark,
   Mail,
   MailPlus,
+  Network,
+  Presentation,
+  School,
   Mars,
   Smartphone,
   UserRound,
@@ -28,7 +32,7 @@ const toOptions = (values) => values.map((value) => ({ value, label: value }));
 //   'staff'   → the owner or an admin, via the staff profile API
 //   'admin'   → admin only; the owner can read it
 //   missing   → read-only
-// input: 'date' | 'email' | 'phone' | 'years' | 'long'; plain text when missing.
+// input: 'date' | 'email' | 'phone' | 'year' | 'years' | 'long'; plain text when missing.
 export const STAFF_PROFILE_SECTIONS = [
   {
     title: 'Định danh',
@@ -36,6 +40,8 @@ export const STAFF_PROFILE_SECTIONS = [
     fields: [
       { key: 'staffCode', label: 'Mã cán bộ', icon: IdCard },
       { key: 'fullName', label: 'Họ và tên', icon: UserRound },
+      // Edited once, in the expertise section.
+      { key: 'degree', label: 'Học vị', icon: GraduationCap },
       { key: 'dateOfBirth', label: 'Ngày sinh', icon: CalendarDays, edit: 'staff', input: 'date' },
       { key: 'gender', label: 'Giới tính', icon: Mars, edit: 'staff', options: GENDER_OPTIONS },
       { key: 'nationality', label: 'Quốc tịch', icon: Flag, edit: 'staff' },
@@ -63,13 +69,17 @@ export const STAFF_PROFILE_SECTIONS = [
     title: 'Chuyên môn',
     span: 'full',
     fields: [
+      { key: 'specialization', label: 'Chuyên ngành', icon: BookOpen, edit: 'staff' },
       {
         key: 'degree', label: 'Học vị', icon: GraduationCap, edit: 'admin',
         options: toOptions(['Cử nhân', 'Kỹ sư', 'Thạc sĩ', 'Tiến sĩ']),
       },
-      { key: 'specialization', label: 'Chuyên ngành', icon: BookOpen, edit: 'staff' },
+      { key: 'trainingInstitution', label: 'Nơi đào tạo', icon: School, edit: 'staff' },
+      { key: 'graduationYear', label: 'Năm tốt nghiệp', icon: CalendarCheck, edit: 'staff', input: 'year' },
       { key: 'experienceYears', label: 'Số năm kinh nghiệm', icon: ChartColumn, edit: 'staff', input: 'years' },
-      { key: 'bio', label: 'Giới thiệu ngắn', icon: FileText, edit: 'account', input: 'long' },
+      { key: 'position', label: 'Chức vụ', icon: Network, edit: 'admin' },
+      { key: 'researchInterests', label: 'Hướng nghiên cứu', icon: FlaskConical, edit: 'staff' },
+      { key: 'teachingSubjects', label: 'Môn giảng dạy', icon: Presentation, edit: 'staff' },
     ],
   },
   {
@@ -81,6 +91,13 @@ export const STAFF_PROFILE_SECTIONS = [
       { key: 'phone', label: 'Số điện thoại', icon: Smartphone, edit: 'account', input: 'phone' },
       { key: 'officeRoom', label: 'Phòng làm việc', icon: DoorOpen, edit: 'staff' },
       { key: 'officeHours', label: 'Giờ tiếp sinh viên', icon: Clock, edit: 'staff' },
+    ],
+  },
+  {
+    title: 'Giới thiệu ngắn',
+    span: 'full',
+    fields: [
+      { key: 'bio', label: 'Nội dung giới thiệu', icon: FileText, edit: 'account', input: 'long' },
     ],
   },
 ];

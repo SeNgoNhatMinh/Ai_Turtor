@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -127,16 +128,28 @@ public class CourseLearningGuideController {
     @Operation(summary = "Approve the pending learning guide so students see it")
     public ResponseEntity<?> approve(
             @PathVariable String courseId,
-            @RequestParam(value = "reviewedBy", required = false) String reviewedBy) {
-        return review(courseId, reviewedBy, true);
+            @RequestParam(value = "reviewedBy", required = false) String reviewedBy,
+            Authentication authentication) {
+        return review(courseId, reviewer(reviewedBy, authentication), true);
     }
 
     @PostMapping("/admin/courses/{courseId}/learning-guide/reject")
     @Operation(summary = "Reject the pending learning guide; students keep the previous approved guide or parser fallback")
     public ResponseEntity<?> reject(
             @PathVariable String courseId,
-            @RequestParam(value = "reviewedBy", required = false) String reviewedBy) {
-        return review(courseId, reviewedBy, false);
+            @RequestParam(value = "reviewedBy", required = false) String reviewedBy,
+            Authentication authentication) {
+        return review(courseId, reviewer(reviewedBy, authentication), false);
+    }
+
+    /**
+     * Who reviewed: the signed-in user id, so the course page shows the real reviewer; the request
+     * parameter is used only when there is no signed-in user (it cannot override the real one).
+     */
+    private static String reviewer(String reviewedBy, Authentication authentication) {
+        String signedIn = authentication == null ? null : authentication.getName();
+        if (signedIn != null && !signedIn.isBlank()) return signedIn;
+        return reviewedBy == null || reviewedBy.isBlank() ? null : reviewedBy.trim();
     }
 
     private ResponseEntity<?> review(String courseId, String reviewedBy, boolean approve) {

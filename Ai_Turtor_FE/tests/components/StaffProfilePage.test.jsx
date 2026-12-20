@@ -59,7 +59,7 @@ describe('StaffProfilePage', () => {
     expect(screen.getByText('Câu hỏi đang chờ').parentElement).toHaveTextContent('0');
     expect(screen.getByText('GV000001', { selector: '.student-profile-chip' })).toBeInTheDocument();
     // 0 years counts as filled: specialization, years and phone.
-    expect(await screen.findByText('Đã điền 3/10 ô')).toBeInTheDocument();
+    expect(await screen.findByText('Đã điền 3/14 ô')).toBeInTheDocument();
   });
 
   it('shows the review work of a senior instead of classes', async () => {
@@ -79,19 +79,30 @@ describe('StaffProfilePage', () => {
     await openForm();
     const labels = [...document.querySelectorAll('.student-profile-form label')].map((label) => label.textContent);
     expect(labels).toEqual([
-      'Ngày sinh', 'Giới tính', 'Quốc tịch', 'Chuyên ngành', 'Số năm kinh nghiệm', 'Giới thiệu ngắn',
-      'Email khác', 'Số điện thoại', 'Phòng làm việc', 'Giờ tiếp sinh viên',
+      'Ngày sinh', 'Giới tính', 'Quốc tịch', 'Chuyên ngành', 'Nơi đào tạo', 'Năm tốt nghiệp',
+      'Số năm kinh nghiệm', 'Hướng nghiên cứu', 'Môn giảng dạy', 'Email khác', 'Số điện thoại', 'Phòng làm việc',
+      'Giờ tiếp sinh viên', 'Nội dung giới thiệu',
     ]);
+    type('Nơi đào tạo', 'AIT');
+    type('Năm tốt nghiệp', '2005');
     type('Phòng làm việc', 'P.201');
     type('Số điện thoại', '0909 888.777');
     save();
 
     await waitFor(() => expect(profileApi.update).toHaveBeenCalled());
     const details = staffProfileApi.update.mock.calls[0][1];
-    expect(details.officeRoom).toBe('P.201');
-    ['campus', 'department', 'jobTitle', 'contractType', 'joinDate', 'employmentStatus', 'degree']
+    expect(details).toMatchObject({ officeRoom: 'P.201', trainingInstitution: 'AIT', graduationYear: '2005' });
+    ['campus', 'department', 'jobTitle', 'position', 'contractType', 'joinDate', 'employmentStatus', 'degree']
       .forEach((key) => expect(details).not.toHaveProperty(key));
     expect(profileApi.update).toHaveBeenCalledWith('t1', { phone: '0909888777', bio: '' });
+  });
+
+  it('refuses a graduation year in the future', async () => {
+    await openForm();
+    type('Năm tốt nghiệp', '2999');
+    save();
+    expect(await screen.findByText(/Nhập năm từ 1950/)).toBeInTheDocument();
+    expect(staffProfileApi.update).not.toHaveBeenCalled();
   });
 
   it('refuses a wrong number of years', async () => {

@@ -1,14 +1,17 @@
 package com.ragapi.service.student;
 
 import com.ragapi.dto.UpdateStudentProfileRequest;
+import com.ragapi.entity.CourseEnrollment;
 import com.ragapi.entity.StudentProfile;
 import com.ragapi.entity.User;
+import com.ragapi.repository.CourseEnrollmentRepository;
 import com.ragapi.repository.StudentProfileRepository;
 import com.ragapi.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -26,16 +29,19 @@ class StudentProfileServiceTest {
 
     private StudentProfileRepository profileRepository;
     private UserRepository userRepository;
+    private CourseEnrollmentRepository enrollmentRepository;
     private StudentProfileService service;
 
     @BeforeEach
     void setUp() {
         profileRepository = mock(StudentProfileRepository.class);
         userRepository = mock(UserRepository.class);
-        service = new StudentProfileService(profileRepository, userRepository);
+        enrollmentRepository = mock(CourseEnrollmentRepository.class);
+        service = new StudentProfileService(profileRepository, userRepository, enrollmentRepository);
         when(userRepository.findById("student-1")).thenReturn(Optional.of(User.builder()
                 .id("student-1")
                 .studentCode("SE160001")
+                .email("minh@fpt.edu.vn")
                 .role("STUDENT")
                 .build()));
         when(profileRepository.save(any(StudentProfile.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -139,5 +145,64 @@ class StudentProfileServiceTest {
         Map<String, Object> saved = service.updateProfile("student-1", good, true);
 
         assertEquals("+842838221234", saved.get("homePhone"));
+    }
+
+    private static UpdateStudentProfileRequest identity(String code, String email) {
+        UpdateStudentProfileRequest request = new UpdateStudentProfileRequest();
+        request.setStudentCode(code);
+        request.setEmail(email);
+        return request;
+    }
+
+    @Test
+    void adminChangesStudentCodeAndEmailOnTheAccountAndTheEnrollments() {
+        when(profileRepository.findById("student-1")).thenReturn(Optional.empty());
+        when(userRepository.findByStudentCode("SE160099")).thenReturn(Optional.empty());
+        when(userRepository.findByEmailIgnoreCase("minh.nv@fpt.edu.vn")).thenReturn(Optional.empty());
+        CourseEnrollment enrollment = CourseEnrollment.builder().studentId("student-1").studentEmail("minh@fpt.edu.vn").build();
+        when(enrollmentRepository.findByStudentId("student-1")).thenReturn(List.of(enrollment));
+
+        Map<String, Object> saved = service.updateProfile("student-1", identity(" se160099 ", " Minh.NV@fpt.edu.vn "), true);
+
+        assertEquals("SE160099", saved.get("studentCode"));
+        assertEquals("minh.nv@fpt.edu.vn", saved.get("email"));
+        verify(userRepository).save(any(User.class));
+        assertEquals("minh.nv@fpt.edu.vn", enrollment.getStudentEmail());
+        verify(enrollmentRepository).saveAll(List.of(enrollment));
+    }
+
+    @Test
+    void unchangedIdentityDoesNotTouchTheAccount() {
+        when(profileRepository.findById("student-1")).thenReturn(Optional.empty());
+
+        service.updateProfile("student-1", identity("SE160001", "MINH@fpt.edu.vn"), true);
+
+        verify(userRepository, never()).save(any(User.class));
+        verify(enrollmentRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void refusesBadOrTakenStudentCodeAndEmailWithoutSavingAnything() {
+        when(profileRepository.findById("student-1")).thenReturn(Optional.empty());
+        User other = User.builder().id("student-2").build();
+        when(userRepository.findByStudentCode("SE160002")).thenReturn(Optional.of(other));
+        when(userRepository.findByEmailIgnoreCase("lan@fpt.edu.vn")).thenReturn(Optional.of(other));
+
+        for (UpdateStudentProfileRequest bad : List.of(
+                identity("160001", null), identity("SE16001", null), identity("", null), identity("SE160002", null),
+                identity(null, "not-an-email"), identity(null, " "), identity(null, "Lan@fpt.edu.vn"))) {
+            assertThrows(IllegalArgumentException.class, () -> service.updateProfile("student-1", bad, true));
+        }
+        verify(userRepository, never()).save(any(User.class));
+        verify(profileRepository, never()).save(any(StudentProfile.class));
+    }
+
+    @Test
+    void studentCannotChangeStudentCodeOrEmail() {
+        assertThrows(AccessDeniedException.class,
+                () -> service.updateProfile("student-1", identity("SE160099", null), false));
+        assertThrows(AccessDeniedException.class,
+                () -> service.updateProfile("student-1", identity(null, "x@fpt.edu.vn"), false));
+        verify(userRepository, never()).save(any(User.class));
     }
 }

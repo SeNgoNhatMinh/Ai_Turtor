@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import ProfileModal from '../../src/components/common/ProfileModal';
+import ChangePasswordModal from '../../src/components/common/ChangePasswordModal';
 import { getAuthToken, setAuthToken } from '../../src/features/auth/services/tokenStorage';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
@@ -30,7 +30,7 @@ function submit() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <ProfileModal isOpen onClose={() => {}} userId="u1" securityOnly />
+      <ChangePasswordModal isOpen onClose={() => {}} userId="u1" />
     </QueryClientProvider>,
   );
   const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });

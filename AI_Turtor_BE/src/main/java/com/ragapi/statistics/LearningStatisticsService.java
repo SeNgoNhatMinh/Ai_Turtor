@@ -13,6 +13,7 @@ import com.ragapi.repository.CourseRepository;
 import com.ragapi.repository.UserRepository;
 import com.ragapi.statistics.ActivityIndex.Counter;
 import com.ragapi.statistics.ActivityIndex.TotalsBuilder;
+import com.ragapi.statistics.StatisticsModels.AiCompletion;
 import com.ragapi.statistics.StatisticsModels.CourseDetail;
 import com.ragapi.statistics.StatisticsModels.CourseProgress;
 import com.ragapi.statistics.StatisticsModels.CourseRow;
@@ -67,6 +68,8 @@ public class LearningStatisticsService {
     private final CourseRepository courseRepository;
     private final ClassSectionRepository classSectionRepository;
     private final UserRepository userRepository;
+    private final AiRequestStats aiRequestStats;
+    private final CourseInfoReader courseInfoReader;
 
     // -------------------------------------------------------------- Overview
 
@@ -88,7 +91,8 @@ public class LearningStatisticsService {
                 accounts.getOrDefault(STUDENT_ROLE, 0L),
                 accounts.getOrDefault("TEACHER", 0L) + accounts.getOrDefault("MENTOR", 0L),
                 accounts.getOrDefault(SENIOR_ROLE, 0L),
-                totals.build());
+                totals.build(),
+                AiRequestStats.sum(aiRequestStats.byCourse(null, start(from), end(to)).values()));
     }
 
     // --------------------------------------------------------------- Courses
@@ -104,6 +108,7 @@ public class LearningStatisticsService {
                 .filter(section -> !isBlank(section.getCourseId()))
                 .collect(Collectors.groupingBy(ClassSection::getCourseId, Collectors.counting()));
 
+        Map<String, AiCompletion> ai = aiRequestStats.byCourse(null, start(from), end(to));
         List<CourseRow> rows = new ArrayList<>();
         for (Course course : courseRepository.findAll()) {
             String courseId = course.getCourseId();
@@ -113,7 +118,8 @@ public class LearningStatisticsService {
             TotalsBuilder totals = new TotalsBuilder();
             scopedStudents(index, courseId, enrolled, true)
                     .forEach(studentId -> totals.add(studentId, index.get(studentId, courseId)));
-            rows.add(new CourseRow(courseId, course.getCourseName(), classCount.getOrDefault(courseId, 0L), totals.build()));
+            rows.add(new CourseRow(courseId, course.getCourseName(), classCount.getOrDefault(courseId, 0L), totals.build(),
+                    ai.getOrDefault(courseId, AiCompletion.NONE)));
         }
         rows.sort(Comparator.comparing(CourseRow::courseId));
         return rows;
@@ -150,8 +156,10 @@ public class LearningStatisticsService {
                 .collect(Collectors.toCollection(TreeSet::new)).stream().toList();
         long classCount = classes != null ? 1 : classSectionRepository.findByCourseId(safeCourse).size();
         return new CourseDetail(new Range(from, to),
-                new CourseRow(safeCourse, course.getCourseName(), classCount, totals.build()),
-                safeClass, classIds, rows);
+                new CourseRow(safeCourse, course.getCourseName(), classCount, totals.build(),
+                        aiRequestStats.byCourse(List.of(safeCourse), start(from), end(to))
+                                .getOrDefault(safeCourse, AiCompletion.NONE)),
+                safeClass, classIds, rows, courseInfoReader.read(course));
     }
 
     // -------------------------------------------------------------- Students
@@ -389,6 +397,14 @@ public class LearningStatisticsService {
     private static Comparator<StudentRow> byActivityThenCode() {
         return Comparator.comparingLong(StudentRow::questionCount).reversed()
                 .thenComparing(StudentRow::studentCode, Comparator.nullsLast(Comparator.naturalOrder()));
+    }
+
+    private static LocalDateTime start(LocalDate from) {
+        return from == null ? null : from.atStartOfDay();
+    }
+
+    private static LocalDateTime end(LocalDate to) {
+        return to == null ? null : to.atTime(LocalTime.MAX);
     }
 
     private static void checkRange(LocalDate from, LocalDate to) {

@@ -21,14 +21,18 @@ function FieldInput({ field, ...controlProps }) {
   }
   if (field.input === 'phone') return <Input allowClear inputMode="tel" maxLength={20} {...controlProps} />;
   if (field.input === 'years') return <Input allowClear inputMode="numeric" maxLength={2} {...controlProps} />;
-  if (field.input === 'long') return <Input.TextArea allowClear rows={3} showCount maxLength={300} {...controlProps} />;
+  if (field.input === 'year') return <Input allowClear inputMode="numeric" maxLength={4} {...controlProps} />;
+  if (field.input === 'long') return <Input.TextArea allowClear rows={5} showCount maxLength={1000} {...controlProps} />;
   return <Input allowClear maxLength={300} {...controlProps} />;
 }
+
+const STUDENT_CODE = /^\s*SE\d{6}\s*$/i;
 
 /**
  * Edit form of a profile. The owner edits the 'account' fields and the fields marked with ownerEdit;
  * an admin edits every field.
  * detailsState: { details, error, save } of the profile being edited.
+ * editIdentity: the admin may also change the code (MSSV) and the login email; they are sent with the details.
  */
 export default function ProfileEditModal({
   isOpen,
@@ -42,8 +46,10 @@ export default function ProfileEditModal({
   codeLabel,
   code,
   detailsState,
+  editIdentity = false,
 }) {
   const [form] = Form.useForm();
+  const identity = isAdmin && editIdentity;
   const { profile, error: profileError } = useProfile(userId);
   const { details, error: detailsError, save } = detailsState;
   const loadError = profileError || detailsError;
@@ -67,7 +73,8 @@ export default function ProfileEditModal({
   const handleSubmit = async (values) => {
     if (!isReady) return;
     const accountPayload = isAdmin ? { fullName: values.fullName } : {};
-    const detailsPayload = {};
+    // An empty MSSV is left out (kept as it is): only an account that has no code yet may leave it empty.
+    const detailsPayload = identity ? { studentCode: values.studentCode?.trim() || undefined, email: values.email } : {};
     sections.forEach((section) => section.fields.forEach((field) => {
       const payload = field.edit === 'account' ? accountPayload : detailsPayload;
       const value = values[field.key] ?? '';
@@ -90,9 +97,44 @@ export default function ProfileEditModal({
               <Form.Item name="fullName" label="Họ và tên" rules={[{ required: true, whitespace: true, message: 'Nhập họ và tên' }]}>
                 <Input maxLength={120} />
               </Form.Item>
-              <Form.Item label="Email">
-                <Input disabled value={profile?.email} />
-              </Form.Item>
+              {identity ? (
+                <>
+                  <Form.Item
+                    name="studentCode"
+                    label={codeLabel}
+                    normalize={(value) => (value || '').toUpperCase()}
+                    rules={[{
+                      // An old code is kept as it is; only a new one must have the SE + 6 digits form.
+                      validator: (_, raw) => {
+                        const value = (raw || '').trim();
+                        if (!value) {
+                          return details?.studentCode ? Promise.reject(new Error(`Nhập ${codeLabel}`)) : Promise.resolve();
+                        }
+                        return STUDENT_CODE.test(value) || value === details?.studentCode
+                          ? Promise.resolve()
+                          : Promise.reject(new Error(`${codeLabel} có dạng SE và 6 chữ số, ví dụ SE160001`));
+                      },
+                    }]}
+                  >
+                    <Input maxLength={8} />
+                  </Form.Item>
+                  <Form.Item
+                    name="email"
+                    label="Email đăng nhập"
+                    extra="Sinh viên sẽ đăng nhập bằng email mới."
+                    rules={[
+                      { required: true, whitespace: true, message: 'Nhập email' },
+                      { type: 'email', message: 'Email không hợp lệ' },
+                    ]}
+                  >
+                    <Input maxLength={120} inputMode="email" />
+                  </Form.Item>
+                </>
+              ) : (
+                <Form.Item label="Email">
+                  <Input disabled value={profile?.email} />
+                </Form.Item>
+              )}
             </div>
           </>
         ) : (

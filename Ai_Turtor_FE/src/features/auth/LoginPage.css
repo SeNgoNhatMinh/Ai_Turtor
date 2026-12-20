@@ -384,3 +384,32 @@
     .login-form { gap: 12px; }
 }
 
+
+.login-forgot {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    margin-top: -4px;
+}
+
+.login-forgot-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #F37021;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.login-forgot-link:hover,
+.login-forgot-link:focus-visible {
+    text-decoration: underline;
+}
+
+.login-forgot-help {
+    margin: 0;
+    color: #374151;
+    font-size: 0.85rem;
+}

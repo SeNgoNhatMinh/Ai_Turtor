@@ -9,8 +9,12 @@ import { useStudentProfileDetails } from '../../features/student/profile/useStud
 import useResponsiveViewport from '../../hooks/useResponsiveViewport';
 import './AuthedLayout.css';
 
-// Admins have no profile page; they keep the account modal.
-const PROFILE_TABS = { student: 'student-profile', teacher: 'teacher-profile', senior: 'senior-profile' };
+const PROFILE_TABS = {
+  student: 'student-profile',
+  teacher: 'teacher-profile',
+  senior: 'senior-profile',
+  admin: 'admin-profile',
+};
 
 export default function AuthedLayout({
   activeRole,
@@ -22,7 +26,6 @@ export default function AuthedLayout({
   courseId,
   classId,
   onLogout,
-  onProfileUpdated,
   toastMessage,
   onCloseToast,
   children,
@@ -35,7 +38,6 @@ export default function AuthedLayout({
   const isFocusedStudentChat = activeRole === 'student' && activeTab === 'student-chat';
   const { isMobile, width: viewportWidth } = useResponsiveViewport();
   const [isMobileNavigationOpen, setIsMobileNavigationOpen] = useState(false);
-  const [profileOpenSignal, setProfileOpenSignal] = useState(0);
   const navigationItems = useMemo(
     () => getNavigationForRole(currentUser?.originalRole || currentUser?.role || activeRole),
     [activeRole, currentUser?.originalRole, currentUser?.role],
@@ -51,9 +53,8 @@ export default function AuthedLayout({
   const openProfilePage = useCallback(() => switchTab?.(profileTab), [profileTab, switchTab]);
   const openProfileFromNavigation = useCallback(() => {
     setIsMobileNavigationOpen(false);
-    if (profileTab) openProfilePage();
-    else setProfileOpenSignal((signal) => signal + 1);
-  }, [openProfilePage, profileTab]);
+    openProfilePage();
+  }, [openProfilePage]);
 
   useEffect(() => {
     // A confirm portal must never survive a page/tab change and cover the app.
@@ -79,9 +80,7 @@ export default function AuthedLayout({
         currentUser={currentUser}
         studentCode={studentCode}
         onLogout={onLogout}
-        onProfileUpdated={onProfileUpdated}
-        profileOpenSignal={profileOpenSignal}
-        onOpenProfilePage={profileTab ? openProfilePage : undefined}
+        onOpenProfilePage={openProfilePage}
       />
       <div className="main-layout">
         {!isMobile && (
