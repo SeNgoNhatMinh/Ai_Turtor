@@ -39,11 +39,15 @@ public class AdminDashboardService {
     @Value("${admin.account.email:admin@system.local}")
     private String systemAdminEmail;
 
+    /**
+     * Dashboard cards. Counts match the pages they open: deleted accounts are left out, and
+     * support requests are the ones the admin list shows (not archived, of active students).
+     */
     public Map<String, Object> getDashboardStats() {
         return Map.of(
-                "users", userRepository.count(),
+                "users", mongoTemplate.count(new Query(Criteria.where("deletedAt").is(null)), User.class),
                 "mentors", mentorRepository.count(),
-                "escalations", questionEscalationRepository.count()
+                "escalations", filterMentorEscalations(null, null, null, null, null).size()
         );
     }
 

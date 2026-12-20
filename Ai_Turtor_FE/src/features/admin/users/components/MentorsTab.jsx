@@ -175,7 +175,7 @@ export default function MentorsTab({ mentors }) {
   const metrics = [
     { key: 'active', label: 'Đang nhận yêu cầu', value: `${formatCount(activeCount)} / ${formatCount(list.length)}`, icon: UserCheck },
     { key: 'idle', label: 'Giảng viên có lớp còn sinh viên chưa hỏi AI', value: statsValue(withIdle), icon: UserX },
-    { key: 'open', label: 'Yêu cầu hỗ trợ đang mở', value: statsValue(openRequests), icon: BellRing },
+    { key: 'open', label: 'Yêu cầu đã giao, chưa xong', value: statsValue(openRequests), icon: BellRing },
   ];
 
   const statColumn = (title, pick, options = {}) => ({
@@ -229,7 +229,7 @@ export default function MentorsTab({ mentors }) {
         render: (value) => <span className={value ? 'mentors-idle' : ''}>{formatCount(value)}</span>,
       },
     ),
-    statColumn('Yêu cầu đang mở', (stats) => stats?.open, { width: 125 }),
+    statColumn('Đã giao, chưa xong', (stats) => stats?.open, { width: 135 }),
     {
       title: <Tooltip title="Hệ thống chỉ giao yêu cầu hỗ trợ cho giảng viên đang bật."><span className="mentors-hint">Nhận yêu cầu</span></Tooltip>,
       dataIndex: 'isActive',

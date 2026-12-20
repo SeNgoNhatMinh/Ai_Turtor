@@ -26,7 +26,7 @@ vi.mock('../../src/services/adminAcademicApi', () => ({
 }));
 vi.mock('../../src/services/learningStatisticsApi', () => ({
   learningStatisticsApi: {
-    overview: vi.fn(), courses: vi.fn(), students: vi.fn(), teachers: vi.fn(), student: vi.fn(), course: vi.fn(),
+    overview: vi.fn(), courses: vi.fn(), students: vi.fn(), teachers: vi.fn(), seniors: vi.fn(), student: vi.fn(), course: vi.fn(),
   },
 }));
 vi.mock('../../src/services/adminUsersApi', () => ({
@@ -77,11 +77,13 @@ beforeEach(() => {
     totals: { studentCount: 45, askedStudentCount: 30, questionCount: 120, sessionCount: 60 },
     ai: { requestCount: 100, answeredCount: 80, completionRate: 80 },
     unlinkedStudentCount: 3,
+    unlinkedByReason: { LOCKED_STUDENT: 2, ADMIN: 1 },
   });
   learningStatisticsApi.students.mockResolvedValue([
     { studentId: 'sv1', courseCount: 2, questionCount: 9 },
     { studentId: 'sv2', courseCount: 0, questionCount: 0 },
   ]);
+  learningStatisticsApi.seniors.mockResolvedValue([{ seniorId: 's1', answerReviewsDecided: 0, knowledgeApproved: 0 }]);
   learningStatisticsApi.teachers.mockResolvedValue([{ teacherId: 't1', classCount: 3, classes: ['SE1801'] }]);
   learningStatisticsApi.student.mockResolvedValue({ courses: [{ courseId: 'PRJ301', courseName: 'Java Web' }] });
   learningStatisticsApi.course.mockResolvedValue({
@@ -177,6 +179,21 @@ describe('AdminOverview', () => {
     expect(screen.queryByText('Lê Bình')).not.toBeInTheDocument();
   });
 
+  it('shows which teachers teach a class and which seniors did expert work', async () => {
+    renderPage();
+    await screen.findByText('Nguyễn An');
+    fireEvent.click(screen.getByRole('tab', { name: /Giảng viên/ }));
+    await screen.findByText('Trần Cường');
+    const card = (label) => screen.getByText(label, { selector: '.metric-strip__label' }).closest('article');
+    expect(within(card('Đang dạy lớp')).getByText('1')).toBeInTheDocument();
+    expect(within(card('Chưa dạy lớp nào')).getByText('0')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Senior Mentor/ }));
+    await screen.findByText('Võ Dung');
+    expect(within(card('Đang hỗ trợ chuyên môn')).getByText('0')).toBeInTheDocument();
+    expect(within(card('Chưa có việc chuyên môn')).getByText('1')).toBeInTheDocument();
+    expect(screen.queryByText('Đang học', { selector: '.metric-strip__label' })).not.toBeInTheDocument();
+  });
+
   it('adds profile columns on request', async () => {
     renderPage();
     await screen.findByText('Nguyễn An');
@@ -260,7 +277,8 @@ describe('AdminCourses', () => {
     expect(within(row).getByText('Admin Một')).toBeInTheDocument();
     expect(screen.getByText('AI trả lời hoàn thành', { selector: '.metric-strip__label' })).toBeInTheDocument();
     expect(screen.queryByText('Tỉ lệ đúng')).not.toBeInTheDocument();
-    expect(await screen.findByText(/3 mã sinh viên có ghi danh hoặc hoạt động học/)).toBeInTheDocument();
+    expect(await screen.findByText(/3 người có ghi danh hoặc đã hỏi gia sư AI/)).toBeInTheDocument();
+    expect(screen.getByText(/2 sinh viên bị khóa, 1 quản trị viên dùng thử gia sư AI/)).toBeInTheDocument();
   });
 
   it('shows who created, changed and approved a course', async () => {

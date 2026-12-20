@@ -31,6 +31,18 @@ const PERSON_STATUS = [
   { value: 'active', label: 'Đang hoạt động' },
   { value: 'locked', label: 'Đã khóa' },
 ];
+/** What "working" means per staff tab: teachers teach a class, seniors did review or expert work. */
+const STAFF_ACTIVITY = {
+  teachers: {
+    field: 'classCount', on: 'Đang dạy lớp', off: 'Chưa dạy lớp nào',
+    hint: 'Giảng viên phụ trách ít nhất một lớp học phần.',
+  },
+  seniors: {
+    field: 'seniorWork', on: 'Đang hỗ trợ chuyên môn', off: 'Chưa có việc chuyên môn',
+    hint: 'Senior Mentor đã duyệt câu trả lời AI, duyệt tri thức hoặc tạo nhiệm vụ chuyên môn.',
+  },
+};
+
 // Course filter values: students in at least one class or course, and students in none yet.
 const IN_CLASS = '__in_class__';
 const NO_CLASS = '__no_class__';
@@ -94,9 +106,12 @@ const staffColumns = (withClasses) => [
   { title: 'Mã', dataIndex: 'staffCode', width: 100, sorter: byText((row) => row.staffCode), render: dash },
   { title: 'Họ tên', dataIndex: 'fullName', width: 230, sorter: byText((row) => row.fullName), render: nameCell },
   { title: 'Bộ môn', dataIndex: 'department', width: 170, responsive: ['xl'], render: dash },
-  ...(withClasses
-    ? [{ title: 'Số lớp', dataIndex: 'classCount', width: 80, align: 'right', sorter: byNumber((row) => row.classCount), render: count }]
-    : []),
+  withClasses
+    ? { title: 'Số lớp', dataIndex: 'classCount', width: 80, align: 'right', sorter: byNumber((row) => row.classCount), render: count }
+    : {
+      title: 'Việc chuyên môn', dataIndex: 'seniorWork', width: 130, align: 'right',
+      sorter: byNumber((row) => row.seniorWork), render: count,
+    },
   ...auditColumns,
   accountColumn,
   profileColumn,
@@ -181,6 +196,7 @@ export default function AdminOverview({ tab: controlledTab, onTabChange, selfId 
   const [created, setCreated] = useState(null);
   const [courseFilter, setCourseFilter] = useState('');
   const [extraKeys, setExtraKeys] = useState([]);
+  const [activity, setActivity] = useState('all');
   const [personId, setPersonId] = useState('');
   const [personTab, setPersonTab] = useState('');
   const [courseId, setCourseId] = useState('');
@@ -235,9 +251,13 @@ export default function AdminOverview({ tab: controlledTab, onTabChange, selfId 
     ? current.source.rows.filter((row) => inCourse.has(row.userId)).map((row) => ({ ...row, questionCount: inCourse.get(row.userId) }))
     : current.source.rows.filter((row) => (noClassOnly ? row.courseCount === 0 : !inClassOnly || row.courseCount > 0));
   const tableLoading = current.source.query.isPending || (filterByCourse && courseStudents.isPending);
+  const staffActivity = STAFF_ACTIVITY[tab];
+  const isWorking = (row) => Number(row[staffActivity.field]) > 0;
+  const isIdle = (row) => row[staffActivity.field] !== undefined && !isWorking(row);
   const rows = baseRows.filter((row) => matchesPerson(row, {
     keyword: text, status, profile: current.noProfile ? 'all' : profile, created,
-  }, current.keys));
+  }, current.keys)
+    && (!staffActivity || activity === 'all' || (activity === 'on' ? isWorking(row) : isIdle(row))));
   const shownCount = (source) => (source.query.isPending ? '…' : formatCount(source.rows.length));
   // The cards describe the open tab only; the tab badges already give each role's total.
   const tabCount = (test) => (tableLoading ? '…' : formatCount(baseRows.filter(test).length));
@@ -255,6 +275,10 @@ export default function AdminOverview({ tab: controlledTab, onTabChange, selfId 
       { key: 'inClass', label: 'Đang học', value: tabCount((row) => row.courseCount > 0), icon: BookOpen },
       { key: 'noClass', label: 'Chưa vào lớp nào', value: tabCount((row) => row.courseCount === 0), icon: School },
     ] : []),
+    ...(staffActivity ? [
+      { key: 'working', label: staffActivity.on, value: tabCount(isWorking), icon: BookOpen },
+      { key: 'idle', label: staffActivity.off, value: tabCount(isIdle), icon: School },
+    ] : []),
   ];
 
   const changeTab = (key) => {
@@ -266,6 +290,7 @@ export default function AdminOverview({ tab: controlledTab, onTabChange, selfId 
     setCreated(null);
     setCourseFilter('');
     setExtraKeys([]);
+    setActivity('all');
   };
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['admin'] });
@@ -351,6 +376,19 @@ export default function AdminOverview({ tab: controlledTab, onTabChange, selfId 
             />
           )}
           <Segmented value={status} onChange={setStatus} options={PERSON_STATUS} />
+          {staffActivity && (
+            <Select
+              aria-label="Lọc theo hoạt động"
+              value={activity}
+              onChange={setActivity}
+              options={[
+                { value: 'all', label: 'Hoạt động: tất cả' },
+                { value: 'on', label: staffActivity.on },
+                { value: 'off', label: staffActivity.off },
+              ]}
+              className="admin-overview__profile-filter"
+            />
+          )}
           {!current.noProfile && (
             <Select
               value={profile}
@@ -412,7 +450,9 @@ export default function AdminOverview({ tab: controlledTab, onTabChange, selfId 
         {filterByCourse && `Cột "Câu hỏi ${courseFilter}" là số lần sinh viên hỏi gia sư AI trong môn này. Bấm vào một dòng để xem từng môn.`}
         {inClassOnly && 'Sinh viên đã được ghi danh vào ít nhất một lớp hoặc đã hỏi gia sư AI ở ít nhất một môn.'}
         {noClassOnly && 'Sinh viên chưa được ghi danh vào lớp nào và chưa hỏi gia sư AI ở môn nào. Ghi danh ở Học vụ > Ghi danh hoặc Import sinh viên.'}
-        {!filterByCourse && !noClassOnly && !inClassOnly && 'Bấm vào một dòng để xem chi tiết và quản lý tài khoản. Cột "Câu hỏi" là tổng số lần hỏi gia sư AI.'}
+        {tab === 'students' && !filterByCourse && !noClassOnly && !inClassOnly && 'Bấm vào một dòng để xem chi tiết và quản lý tài khoản. Cột "Câu hỏi" là tổng số lần hỏi gia sư AI.'}
+        {staffActivity && `"${staffActivity.on}": ${staffActivity.hint} Bấm vào một dòng để xem chi tiết và quản lý tài khoản.`}
+        {tab === 'admins' && 'Bấm vào một dòng để xem chi tiết và quản lý tài khoản.'}
       </p>
 
       <PersonDrawer

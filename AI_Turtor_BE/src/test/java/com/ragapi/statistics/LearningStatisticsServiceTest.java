@@ -281,6 +281,7 @@ class LearningStatisticsServiceTest {
         // Same people as the accounts page: the enrollment without an active account is reported, not counted.
         assertEquals(4, overview.totals().studentCount());
         assertEquals(1, overview.unlinkedStudentCount());
+        assertEquals(Map.of("NO_ACCOUNT", 1L), overview.unlinkedByReason());
         assertEquals(60.0, overview.totals().correctRate());
         assertTrue(overview.totals().lastActivityAt().isEqual(day(6)));
     }

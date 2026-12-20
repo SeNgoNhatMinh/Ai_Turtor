@@ -65,6 +65,23 @@ const columns = [
   { title: 'Trạng thái', dataIndex: 'status', width: 140, render: (value) => <StatusLabel status={value || 'ACTIVE'} /> },
 ];
 
+/** Why people were left out of the student counts, as returned by the statistics overview. */
+const UNLINKED_LABELS = {
+  LOCKED_STUDENT: 'sinh viên bị khóa',
+  TEACHER: 'giảng viên dùng thử gia sư AI',
+  SENIOR_MENTOR: 'Senior Mentor dùng thử gia sư AI',
+  ADMIN: 'quản trị viên dùng thử gia sư AI',
+  DELETED: 'tài khoản đã xóa',
+  NO_ACCOUNT: 'mã không còn tài khoản nào',
+};
+
+function unlinkedText(reasons = {}) {
+  const parts = Object.entries(reasons || {})
+    .filter(([, value]) => value > 0)
+    .map(([key, value]) => `${formatCount(value)} ${UNLINKED_LABELS[key] || key}`);
+  return parts.length ? parts.join(', ') : 'không rõ';
+}
+
 function exportCourses(rows) {
   downloadCsv('mon-hoc.csv', [
     { title: 'Mã môn', value: (row) => row.courseId },
@@ -212,7 +229,7 @@ export default function AdminCourses() {
             key: 'ai',
             label: 'AI trả lời hoàn thành',
             value: ai?.completionRate === null || ai?.completionRate === undefined ? '-' : `${ai.completionRate}%`,
-            description: ai ? `${formatCount(ai.answeredCount)} / ${formatCount(ai.requestCount)} yêu cầu` : undefined,
+            description: ai ? `${formatCount(ai.answeredCount)} / ${formatCount(ai.requestCount)} yêu cầu có gắn môn` : undefined,
             icon: Sparkles,
           },
         ]}
@@ -223,8 +240,8 @@ export default function AdminCourses() {
           type="info"
           showIcon
           className="admin-overview__alert"
-          title={`${formatCount(overview.unlinkedStudentCount)} mã sinh viên có ghi danh hoặc hoạt động học nhưng không phải tài khoản sinh viên đang hoạt động, nên không được tính.`}
-          description="Có thể là tài khoản đã khóa hoặc đã xóa, MSSV được import khi chưa có tài khoản, hoặc giảng viên chat thử. Số sinh viên ở đây khớp với trang Tài khoản."
+          title={`${formatCount(overview.unlinkedStudentCount)} người có ghi danh hoặc đã hỏi gia sư AI nhưng không được tính là sinh viên đang học.`}
+          description={`Gồm: ${unlinkedText(overview.unlinkedByReason)}. Số sinh viên ở đây khớp với trang Tài khoản.`}
         />
       )}
       {data.query.error && (

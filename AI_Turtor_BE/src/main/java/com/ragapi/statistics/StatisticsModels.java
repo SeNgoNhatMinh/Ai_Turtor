@@ -44,7 +44,12 @@ public final class StatisticsModels {
             Totals totals,
             AiCompletion ai,
             /** Enrolled or active IDs that are not an active student account (locked, deleted, missing, staff). */
-            long unlinkedStudentCount) {
+            long unlinkedStudentCount,
+            /**
+             * The same IDs by reason: LOCKED_STUDENT, TEACHER, SENIOR_MENTOR, ADMIN, DELETED, NO_ACCOUNT.
+             * Staff appear here when they tried the AI tutor in a course; they are not students.
+             */
+            Map<String, Long> unlinkedByReason) {
     }
 
     /**

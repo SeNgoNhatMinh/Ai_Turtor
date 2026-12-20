@@ -2,10 +2,10 @@ import { AlertTriangle, ArrowUpRight, GraduationCap, Library, Users } from 'luci
 import './AdminDashboard.css';
 
 const KPIS = [
-  { key: 'users', label: 'Tài khoản', hint: 'Sinh viên, giảng viên, quản trị', icon: Users, tone: 'orange', to: '/admin/accounts', value: (s) => s.users ?? s.totalUsers },
-  { key: 'mentors', label: 'Giảng viên', hint: 'Hồ sơ đang có trong hệ thống', icon: GraduationCap, tone: 'green', to: '/admin/accounts?tab=teachers', value: (s) => s.mentors },
+  { key: 'users', label: 'Tài khoản', hint: 'Sinh viên, giảng viên, Senior Mentor, quản trị', icon: Users, tone: 'orange', to: '/admin/accounts', value: (s) => s.users ?? s.totalUsers },
+  { key: 'mentors', label: 'Giảng viên nhận hỗ trợ', hint: 'Được giao câu hỏi sinh viên gửi lên', icon: GraduationCap, tone: 'green', to: '/admin/users/mentors', value: (s) => s.mentors },
   { key: 'courses', label: 'Môn học', hint: 'Môn đang được quản lý', icon: Library, tone: 'blue', to: '/admin/academic/courses', value: (s) => s.courses ?? s.totalCourses },
-  { key: 'escalations', label: 'Yêu cầu hỗ trợ', hint: 'Câu hỏi sinh viên chuyển lên', icon: AlertTriangle, tone: 'amber', to: '/admin/users/escalations', value: (s) => s.escalations },
+  { key: 'escalations', label: 'Yêu cầu hỗ trợ', hint: 'Câu hỏi sinh viên gửi giảng viên', icon: AlertTriangle, tone: 'amber', to: '/admin/users/escalations', value: (s) => s.escalations },
 ];
 
 function formatCount(value) {

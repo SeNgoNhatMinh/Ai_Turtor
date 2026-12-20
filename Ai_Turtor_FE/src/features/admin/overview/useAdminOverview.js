@@ -57,14 +57,29 @@ export function useAdminOverviewData() {
     staleTime: 60_000,
   });
 
+  const seniorStats = useQuery({
+    queryKey: [STATISTICS_QUERY_ROOT, 'seniors', ALL_TIME.from, ALL_TIME.to],
+    queryFn: ({ signal }) => learningStatisticsApi.seniors(ALL_TIME, { signal }),
+    staleTime: 60_000,
+  });
+
   return useMemo(() => {
     const studentStatsById = byId(studentStats.data, 'studentId');
     const teacherStatsById = byId(teacherStats.data, 'teacherId');
-    const staffRows = (staff.data || []).map((row) => ({
-      ...row,
-      classCount: teacherStatsById.get(row.userId)?.classCount,
-      classes: teacherStatsById.get(row.userId)?.classes || [],
-    }));
+    const seniorStatsById = byId(seniorStats.data, 'seniorId');
+    const staffRows = (staff.data || []).map((row) => {
+      const senior = seniorStatsById.get(row.userId);
+      return {
+        ...row,
+        classCount: teacherStatsById.get(row.userId)?.classCount,
+        classes: teacherStatsById.get(row.userId)?.classes || [],
+        // Reviews decided, knowledge approved or rejected, expert tasks created.
+        seniorWork: senior
+          ? ['answerReviewsDecided', 'knowledgeApproved', 'knowledgeRejected', 'expertTasksCreated']
+            .reduce((sum, key) => sum + Number(senior[key] || 0), 0)
+          : undefined,
+      };
+    });
     return {
       students: {
         rows: (students.data || []).map((row) => ({
@@ -90,9 +105,9 @@ export function useAdminOverviewData() {
         })),
         query: admins,
       },
-      statsError: studentStats.error || teacherStats.error,
+      statsError: studentStats.error || teacherStats.error || seniorStats.error,
     };
-  }, [students, staff, admins, studentStats, teacherStats]);
+  }, [students, staff, admins, studentStats, teacherStats, seniorStats]);
 }
 
 /** Account and profile actions shared by every person drawer and table. */

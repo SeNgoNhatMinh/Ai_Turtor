@@ -42,6 +42,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
@@ -103,7 +104,8 @@ public class LearningStatisticsService {
                 accounts.getOrDefault(SENIOR_ROLE, 0L),
                 totals.build(),
                 AiRequestStats.sum(aiRequestStats.byCourse(null, start(from), end(to)).values()),
-                unlinked.size());
+                unlinked.size(),
+                unlinkedReasons(unlinked));
     }
 
     // --------------------------------------------------------------- Courses
@@ -361,6 +363,25 @@ public class LearningStatisticsService {
         Map<String, User> result = new HashMap<>();
         userRepository.findAllById(ids).forEach(user -> result.put(user.getId(), user));
         return result;
+    }
+
+    /** Why each left-out ID is not counted as a student (see Overview.unlinkedByReason). */
+    private Map<String, Long> unlinkedReasons(Set<String> ids) {
+        Map<String, User> accounts = users(ids);
+        Map<String, Long> reasons = new TreeMap<>();
+        for (String id : ids) {
+            User user = accounts.get(id);
+            String role = user == null ? "" : role(user.getRole());
+            String reason;
+            if (user == null) reason = "NO_ACCOUNT";
+            else if (user.getDeletedAt() != null) reason = "DELETED";
+            else if (STUDENT_ROLE.equals(role)) reason = "LOCKED_STUDENT";
+            else if (TEACHER_ROLES.contains(role)) reason = "TEACHER";
+            else if (SENIOR_ROLE.equals(role)) reason = SENIOR_ROLE;
+            else reason = "ADMIN";
+            reasons.merge(reason, 1L, Long::sum);
+        }
+        return reasons;
     }
 
     /**
