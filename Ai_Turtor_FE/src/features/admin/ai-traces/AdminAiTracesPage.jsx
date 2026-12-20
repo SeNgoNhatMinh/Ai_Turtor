@@ -99,9 +99,13 @@ const COLUMNS = [
   },
 ];
 
+const STATUS_VALUES = new Set(STATUS_FILTERS.map((option) => option.value).filter(Boolean));
+
 export default function AdminAiTracesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [status, setStatus] = useState('');
+  // The status filter lives in the URL, so the dashboard can link straight to "Lỗi" or "Timeout".
+  const urlStatus = String(searchParams.get('status') || '').toUpperCase();
+  const status = STATUS_VALUES.has(urlStatus) ? urlStatus : '';
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [live, setLive] = useState(true);
@@ -124,6 +128,13 @@ export default function AdminAiTracesPage() {
     const next = new URLSearchParams(searchParams);
     if (traceId) next.set('trace', traceId); else next.delete('trace');
     setSearchParams(next, { replace: !traceId });
+  };
+
+  const changeStatus = (value) => {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set('status', value); else next.delete('status');
+    setSearchParams(next, { replace: true });
+    setPage(1);
   };
 
   const search = (value) => {
@@ -159,7 +170,7 @@ export default function AdminAiTracesPage() {
         <div className="admin-ai-traces-toolbar">
           <Segmented
             value={status}
-            onChange={(value) => { setStatus(value); setPage(1); }}
+            onChange={changeStatus}
             options={filterOptions}
             className="admin-ai-traces-filters"
           />

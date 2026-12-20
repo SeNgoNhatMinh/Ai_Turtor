@@ -248,9 +248,9 @@ export function useAdminUsersController({ triggerToast, handleAdminImport, initi
       queryClient.setQueryData(queryKeys.adminEscalations(), (current) => (
         Array.isArray(current) ? current.filter((item) => item.id !== escalationId) : current
       ));
-      triggerToast('Đã xóa yêu cầu hỗ trợ.');
+      triggerToast('Đã lưu trữ yêu cầu hỗ trợ.');
     } catch (error) {
-      triggerToast(getUserFacingError(error, 'Không thể xóa yêu cầu hỗ trợ.'), 'error');
+      triggerToast(getUserFacingError(error, 'Không lưu trữ được yêu cầu hỗ trợ.'), 'error');
     }
   };
 

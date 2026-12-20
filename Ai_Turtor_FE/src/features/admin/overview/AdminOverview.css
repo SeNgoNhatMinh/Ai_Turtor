@@ -48,6 +48,11 @@
   min-width: 150px;
 }
 
+.admin-overview__columns {
+  min-width: 160px;
+  max-width: 280px;
+}
+
 .admin-overview__course-filter {
   width: 240px;
   max-width: 100%;

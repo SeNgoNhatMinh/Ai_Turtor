@@ -18,7 +18,6 @@ import {
   MessageSquareHeart,
   Activity,
   ScanSearch,
-  IdCard,
 } from 'lucide-react';
 import { ACCOUNT_ROLES, getWorkspaceRole, normalizeAccountRole } from '../constants/roles';
 
@@ -144,38 +143,20 @@ const navigationItems = [
     icon: Users,
   },
   {
-    key: 'admin-student-profiles',
+    key: 'admin-users-escalations',
     workspace: 'admin',
-    allowedAccountRoles: [ACCOUNT_ROLES.ADMIN],
     group: 'Hệ thống',
-    label: 'Hồ sơ sinh viên',
-    description: 'Xem, tạo, sửa và xóa hồ sơ sinh viên.',
-    icon: GraduationCap,
-  },
-  {
-    key: 'admin-staff-profiles',
-    workspace: 'admin',
-    allowedAccountRoles: [ACCOUNT_ROLES.ADMIN],
-    group: 'Hệ thống',
-    label: 'Hồ sơ GV và Senior',
-    description: 'Xem, tạo, sửa và xóa hồ sơ cá nhân của giảng viên và Senior Mentor.',
-    icon: IdCard,
+    label: 'Yêu cầu hỗ trợ',
+    description: 'Câu hỏi sinh viên chuyển lên giảng viên; bấm một dòng để xem chi tiết.',
+    icon: AlertTriangle,
   },
   {
     key: 'admin-users-mentors',
     workspace: 'admin',
     group: 'Hệ thống',
-    label: 'Hồ sơ giảng viên',
-    description: 'Hồ sơ giảng viên và import dữ liệu giảng viên.',
+    label: 'Giảng viên nhận hỗ trợ',
+    description: 'Giảng viên được ghép khi sinh viên cần hỗ trợ: chuyên môn, bật hoặc tắt nhận yêu cầu, import từ Excel.',
     icon: GraduationCap,
-  },
-  {
-    key: 'admin-users-escalations',
-    workspace: 'admin',
-    group: 'Hệ thống',
-    label: 'Yêu cầu hỗ trợ',
-    description: 'Các yêu cầu hỗ trợ đang chờ xử lý.',
-    icon: AlertTriangle,
   },
   {
     key: 'admin-academic-courses',

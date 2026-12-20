@@ -32,4 +32,27 @@ describe('AdminDashboard', () => {
 
     expect(await screen.findByText('90%')).toBeInTheDocument();
   });
+
+  it('opens the trace list filtered by each problem status', async () => {
+    adminAiLogsApi.getTraceRequests.mockResolvedValue({
+      items: [],
+      statusCounts: { SUCCESS: 20, FAILED: 3, TIMED_OUT: 2, INCOMPLETE: 0 },
+    });
+    const onNavigate = vi.fn();
+    renderDashboard({ onNavigate });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem 3 yêu cầu lỗi' }));
+    expect(onNavigate).toHaveBeenCalledWith('/admin/ai-traces?status=FAILED');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xem 2 yêu cầu timeout' }));
+    expect(onNavigate).toHaveBeenCalledWith('/admin/ai-traces?status=TIMED_OUT');
+
+    expect(screen.queryByRole('button', { name: /không hoàn tất/ })).not.toBeInTheDocument();
+  });
+
+  it('says so when no request needs a look', async () => {
+    adminAiLogsApi.getTraceRequests.mockResolvedValue({ items: [], statusCounts: { SUCCESS: 5 } });
+    renderDashboard();
+    expect(await screen.findByText('Không có yêu cầu lỗi')).toBeInTheDocument();
+  });
 });

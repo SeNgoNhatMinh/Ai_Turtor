@@ -36,7 +36,7 @@ vi.mock('../../src/services/adminUsersApi', () => ({
 const students = [
   {
     userId: 'sv1', studentCode: 'SE1001', fullName: 'Nguyễn An', email: 'an@x.vn', active: true, hasProfile: true, major: 'SE',
-    accountCreatedAt: '2026-09-01T08:30:00', lastLoginAt: '2026-12-18T21:05:00',
+    currentTerm: 'Fall 2026', accountCreatedAt: '2026-09-01T08:30:00', lastLoginAt: '2026-12-18T21:05:00',
   },
   { userId: 'sv2', studentCode: 'SE1002', fullName: 'Lê Bình', email: 'binh@x.vn', active: false, hasProfile: false },
 ];
@@ -148,6 +148,15 @@ describe('AdminOverview', () => {
     fireEvent.click(screen.getByText('Đã khóa', { selector: '.ant-segmented-item-label' }));
     expect(screen.queryByText('Nguyễn An')).not.toBeInTheDocument();
     expect(screen.getByText('Lê Bình')).toBeInTheDocument();
+  });
+
+  it('adds profile columns on request', async () => {
+    renderPage();
+    await screen.findByText('Nguyễn An');
+    expect(screen.queryByText('Fall 2026')).not.toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Thêm cột' }));
+    fireEvent.click(await screen.findByTitle('Kỳ hiện tại'));
+    expect(await screen.findByText('Fall 2026')).toBeInTheDocument();
   });
 
   it('shows the numbers of the open tab only and clears the filters on a tab change', async () => {

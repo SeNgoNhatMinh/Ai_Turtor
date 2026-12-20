@@ -8,7 +8,10 @@ export default function AdminUsersPage({ section, triggerToast }) {
 
   return (
     <div className="portal-section admin-route-page">
-      <PageHeader {...uiCopy.admin.users} eyebrow="Quản trị hệ thống" />
+      <PageHeader
+        {...(uiCopy.admin[section] || uiCopy.admin.users)}
+        eyebrow="Quản trị hệ thống"
+      />
       <AdminUsers
         section={section}
         triggerToast={triggerToast}

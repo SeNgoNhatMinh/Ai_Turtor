@@ -41,6 +41,9 @@ test('uses stable role home routes and rejects unknown routes', () => {
   assert.equal(getAdminSectionRedirect('/admin/users/students'), '/admin/accounts?tab=students');
   assert.equal(getAdminSectionRedirect('/admin/users/senior-mentors'), '/admin/accounts?tab=seniors');
   assert.equal(getAdminSectionRedirect('/admin/users/escalations'), '');
+  assert.equal(getAdminSectionRedirect('/admin/student-profiles'), '/admin/accounts?tab=students');
+  assert.equal(getAdminSectionRedirect('/admin/staff-profiles'), '/admin/accounts?tab=teachers');
+  assert.equal(getRouteState('/admin/student-profiles')?.tab, 'admin-student-profiles');
   assert.equal(getAdminSectionRedirect('/admin/academic/'), '/admin/academic/courses');
   assert.equal(getAdminSectionRedirect('/admin/academic/semesters'), '/admin/academic/courses');
   assert.equal(getRouteState('/admin/users/teachers')?.tab, 'admin-users-teachers');

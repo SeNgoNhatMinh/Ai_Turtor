@@ -103,6 +103,14 @@ export const uiCopy = {
       title: "Tài khoản & giảng viên",
       subtitle: "Quản lý tài khoản, vai trò, hồ sơ giảng viên và dữ liệu import.",
     },
+    mentors: {
+      title: "Giảng viên nhận hỗ trợ",
+      description: "Hệ thống chỉ ghép yêu cầu hỗ trợ cho giảng viên đang bật \"Hoạt động\". Tài khoản và hồ sơ cá nhân nằm ở trang Tài khoản.",
+    },
+    escalations: {
+      title: "Yêu cầu hỗ trợ",
+      description: "Câu hỏi AI chưa trả lời được, sinh viên đã chuyển lên giảng viên. Bấm một dòng để xem chi tiết.",
+    },
     academic: {
       title: "Môn học & lớp học",
       subtitle: "Quản lý môn học, lớp học phần, ghi danh và học liệu dùng chung.",

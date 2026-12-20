@@ -103,6 +103,27 @@ const adminColumns = [
   accountColumn,
 ];
 
+/** Profile columns an admin can add to the table; hidden by default so the table stays narrow. */
+const EXTRA_COLUMNS = {
+  students: [
+    { key: 'currentTerm', title: 'Kỳ hiện tại', width: 110 },
+    { key: 'academicStatus', title: 'Trạng thái học', width: 140 },
+  ],
+  staff: [
+    { key: 'jobTitle', title: 'Chức danh', width: 140 },
+    { key: 'degree', title: 'Học vị', width: 100 },
+    { key: 'employmentStatus', title: 'Trạng thái làm việc', width: 150 },
+  ],
+};
+
+/** Puts the chosen extra columns right after the profile columns (index `at`). */
+function withExtras(columns, extras, chosen, at) {
+  const added = extras
+    .filter((item) => chosen.includes(item.key))
+    .map((item) => ({ title: item.title, dataIndex: item.key, width: item.width, render: dash }));
+  return [...columns.slice(0, at), ...added, ...columns.slice(at)];
+}
+
 function matchesPerson(row, { keyword, status, profile, created }, keys) {
   if (status === 'active' && !row.active) return false;
   if (status === 'locked' && row.active) return false;
@@ -119,6 +140,11 @@ function exportPeople(label, rows, courseId) {
     { title: 'Email', value: (row) => row.email },
     { title: 'Vai trò', value: (row) => getAccountRoleLabel(row.role || 'STUDENT') },
     { title: 'Ngành / Bộ môn', value: (row) => row.major || row.department || '' },
+    { title: 'Kỳ hiện tại', value: (row) => row.currentTerm || '' },
+    { title: 'Trạng thái học', value: (row) => row.academicStatus || '' },
+    { title: 'Chức danh', value: (row) => row.jobTitle || '' },
+    { title: 'Học vị', value: (row) => row.degree || '' },
+    { title: 'Trạng thái làm việc', value: (row) => row.employmentStatus || '' },
     { title: 'Số môn học', value: (row) => row.courseCount ?? '' },
     { title: 'Số lớp', value: (row) => row.classCount ?? '' },
     { title: courseId ? `Câu hỏi ${courseId}` : 'Câu hỏi', value: (row) => row.questionCount ?? '' },
@@ -149,6 +175,7 @@ export default function AdminOverview({ tab: controlledTab, onTabChange, selfId 
   const [profile, setProfile] = useState('all');
   const [created, setCreated] = useState(null);
   const [courseFilter, setCourseFilter] = useState('');
+  const [extraKeys, setExtraKeys] = useState([]);
   const [personId, setPersonId] = useState('');
   const [personTab, setPersonTab] = useState('');
   const [courseId, setCourseId] = useState('');
@@ -163,21 +190,24 @@ export default function AdminOverview({ tab: controlledTab, onTabChange, selfId 
     students: {
       label: 'Sinh viên',
       source: data.students,
-      columns: studentColumns(courseFilter),
+      columns: withExtras(studentColumns(courseFilter), EXTRA_COLUMNS.students, extraKeys, 4),
+      extras: EXTRA_COLUMNS.students,
       placeholder: 'Tìm MSSV, họ tên, email, ngành',
       keys: ['studentCode', 'major', 'cohort'],
     },
     teachers: {
       label: 'Giảng viên',
       source: data.teachers,
-      columns: staffColumns(true),
+      columns: withExtras(staffColumns(true), EXTRA_COLUMNS.staff, extraKeys, 3),
+      extras: EXTRA_COLUMNS.staff,
       placeholder: 'Tìm mã, họ tên, email, bộ môn',
       keys: ['staffCode', 'department'],
     },
     seniors: {
       label: 'Senior Mentor',
       source: data.seniors,
-      columns: staffColumns(false),
+      columns: withExtras(staffColumns(false), EXTRA_COLUMNS.staff, extraKeys, 3),
+      extras: EXTRA_COLUMNS.staff,
       placeholder: 'Tìm mã, họ tên, email, bộ môn',
       keys: ['staffCode', 'department'],
     },
@@ -224,6 +254,7 @@ export default function AdminOverview({ tab: controlledTab, onTabChange, selfId 
     setProfile('all');
     setCreated(null);
     setCourseFilter('');
+    setExtraKeys([]);
   };
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['admin'] });
@@ -323,6 +354,19 @@ export default function AdminOverview({ tab: controlledTab, onTabChange, selfId 
           />
         </Space>
         <Space wrap>
+          {current.extras && (
+            <Select
+              mode="multiple"
+              aria-label="Thêm cột"
+              placeholder="Thêm cột"
+              value={extraKeys}
+              onChange={setExtraKeys}
+              options={current.extras.map((item) => ({ value: item.key, label: item.title }))}
+              maxTagCount="responsive"
+              allowClear
+              className="admin-overview__columns"
+            />
+          )}
           <span className="admin-overview__shown">{formatCount(rows.length)} / {formatCount(baseRows.length)}</span>
           <Button icon={<RefreshCw size={14} />} onClick={refresh}>Làm mới</Button>
           <Button icon={<Download size={14} />} onClick={() => exportPeople(tab, rows, filterByCourse ? courseFilter : '')} disabled={!rows.length}>Xuất CSV</Button>

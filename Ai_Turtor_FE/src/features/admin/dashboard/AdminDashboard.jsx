@@ -5,6 +5,7 @@ import {
   Activity,
   ArrowUpRight,
   BookOpenCheck,
+  ChevronRight,
   Database,
   RefreshCw,
   ShieldCheck,
@@ -140,7 +141,31 @@ function AiPulse({ onNavigate }) {
             <div className={`admin-pulse__stat ${problems ? 'admin-pulse__stat--alert' : ''}`}>
               <dt>Cần xem lại</dt>
               <dd className="admin-num">{ready ? formatCount(problems) : '—'}</dd>
-              <span className="admin-pulse__sub">lỗi, timeout hoặc dừng giữa chừng</span>
+              {ready && problems > 0 ? (
+                <ul className="admin-pulse__problems">
+                  {PROBLEMS.filter((key) => Number(counts[key] || 0) > 0).map((key) => {
+                    const meta = traceStatus(key);
+                    const count = formatCount(counts[key]);
+                    return (
+                      <li key={key}>
+                        <button
+                          type="button"
+                          className="admin-pulse__problem"
+                          onClick={() => onNavigate?.(`/admin/ai-traces?status=${key}`)}
+                          aria-label={`Xem ${count} yêu cầu ${meta.label.toLowerCase()}`}
+                        >
+                          <i className={`admin-pulse__dot admin-pulse__dot--${meta.color}`} aria-hidden />
+                          <span>{meta.label}</span>
+                          <b className="admin-num">{count}</b>
+                          <ChevronRight size={14} aria-hidden />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <span className="admin-pulse__sub">{ready ? 'Không có yêu cầu lỗi' : 'lỗi, timeout hoặc dừng giữa chừng'}</span>
+              )}
             </div>
           </dl>
 

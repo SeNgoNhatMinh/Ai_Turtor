@@ -66,20 +66,6 @@ export const appRoutes = [
   },
   {
     role: 'admin',
-    tab: 'admin-student-profiles',
-    path: '/admin/student-profiles',
-    allowedAccountRoles: ['ADMIN'],
-    navigationPath: true,
-  },
-  {
-    role: 'admin',
-    tab: 'admin-staff-profiles',
-    path: '/admin/staff-profiles',
-    allowedAccountRoles: ['ADMIN'],
-    navigationPath: true,
-  },
-  {
-    role: 'admin',
     tab: 'admin-learning-statistics',
     path: '/admin/learning-statistics',
     allowedAccountRoles: ['ADMIN'],
@@ -93,6 +79,9 @@ export const appRoutes = [
     navigationPath: true,
   },
   { role: 'admin', tab: 'admin-users', path: '/admin/users' },
+  // Old profile page links; getAdminSectionRedirect sends them to the accounts page.
+  { role: 'admin', tab: 'admin-student-profiles', path: '/admin/student-profiles' },
+  { role: 'admin', tab: 'admin-staff-profiles', path: '/admin/staff-profiles' },
   { role: 'admin', tab: 'admin-users-students', path: '/admin/users/students', navigationPath: true },
   { role: 'admin', tab: 'admin-users-teachers', path: '/admin/users/teachers', navigationPath: true },
   { role: 'admin', tab: 'admin-users-senior-mentors', path: '/admin/users/senior-mentors', navigationPath: true },
@@ -159,6 +148,9 @@ const adminSectionRedirects = {
   '/admin/users/teachers': '/admin/accounts?tab=teachers',
   '/admin/users/senior-mentors': '/admin/accounts?tab=seniors',
   '/admin/users/admins': '/admin/accounts?tab=admins',
+  // The profile pages were folded into the accounts page (Hồ sơ tab of each person).
+  '/admin/student-profiles': '/admin/accounts?tab=students',
+  '/admin/staff-profiles': '/admin/accounts?tab=teachers',
   '/admin/academic': '/admin/academic/courses',
   '/admin/academic/semesters': '/admin/academic/courses',
 };
