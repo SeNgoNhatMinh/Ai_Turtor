@@ -17,13 +17,13 @@ const STAGES = [
   { value: 'all', label: 'Tất cả' },
   { value: 'waiting', label: 'Đang chờ' },
   { value: 'chat', label: 'Đang trao đổi' },
-  { value: 'done', label: 'Đã xong' },
+  { value: 'done', label: 'Đã xử lý' },
   { value: 'cancelled', label: 'Đã hủy' },
 ];
 
 const ROUTE_LABELS = {
-  CLASS_TEACHER: 'Giảng viên của lớp',
-  MENTOR_MATCHING: 'Ghép giảng viên hoặc Senior',
+  CLASS_TEACHER: 'Chuyển cho giảng viên của lớp',
+  MENTOR_MATCHING: 'Tìm giảng viên hoặc Senior Mentor phù hợp',
 };
 
 const upper = (value) => String(value || '').trim().toUpperCase();
@@ -101,15 +101,15 @@ function EscalationDrawer({ record, users, onClose, onArchive }) {
             <Descriptions.Item label="Gửi lúc">{formatDateTime(askedAt(record))}</Descriptions.Item>
             <Descriptions.Item label="Trạng thái"><StatusLabel status={record.status || 'PENDING'} /></Descriptions.Item>
             <Descriptions.Item label="Hướng xử lý">{ROUTE_LABELS[upper(record.escalationRoute)] || '—'}</Descriptions.Item>
-            <Descriptions.Item label="Giảng viên nhận">
+            <Descriptions.Item label="Giảng viên được giao">
               {record.assignedMentorName || record.assignedMentorEmail ? (
                 <>
                   <strong>{record.assignedMentorName || record.assignedMentorEmail}</strong>
                   {record.mentorAssignedAt && (
-                    <div className="admin-escalation-muted">Nhận lúc {formatDateTime(record.mentorAssignedAt)}</div>
+                    <div className="admin-escalation-muted">Giao lúc {formatDateTime(record.mentorAssignedAt)}</div>
                   )}
                 </>
-              ) : 'Chưa có'}
+              ) : 'Chưa giao'}
             </Descriptions.Item>
             {record.userSatisfactionRating != null && (
               <Descriptions.Item label="Sinh viên đánh giá">
@@ -129,7 +129,7 @@ function EscalationDrawer({ record, users, onClose, onArchive }) {
           </section>
           {record.aiResponse && (
             <section>
-              <h3>Câu trả lời AI trước khi chuyển</h3>
+              <h3>Câu trả lời của AI trước khi gửi giảng viên</h3>
               <p className="admin-escalation-text admin-escalation-text--ai">{record.aiResponse}</p>
             </section>
           )}
@@ -195,11 +195,11 @@ export default function AdminEscalationsTab({ escalations, users }) {
       ),
     },
     {
-      title: 'Giảng viên nhận',
+      title: 'Giảng viên được giao',
       key: 'mentor',
       width: 190,
       render: (_, record) => record.assignedMentorName || record.assignedMentorEmail
-        || <span className="admin-escalation-muted">Chưa có</span>,
+        || <span className="admin-escalation-muted">Chưa giao</span>,
     },
     {
       title: 'Trạng thái',

@@ -179,7 +179,7 @@ export function useAdminUsersController({ triggerToast, handleAdminImport, initi
       queryClient.setQueryData(queryKeys.adminMentors(), (current) => (
         Array.isArray(current) ? current.filter((mentor) => mentor.id !== mentorId) : current
       ));
-      triggerToast('Đã xóa hồ sơ giảng viên.');
+      triggerToast('Đã xóa giảng viên khỏi danh sách nhận hỗ trợ.');
     } catch (error) {
       triggerToast(getUserFacingError(error, 'Không thể xóa hồ sơ giảng viên.'), 'error');
     }

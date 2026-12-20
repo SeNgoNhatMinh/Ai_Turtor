@@ -77,7 +77,10 @@ beforeEach(() => {
     totals: { studentCount: 45, askedStudentCount: 30, questionCount: 120, sessionCount: 60 },
     ai: { requestCount: 100, answeredCount: 80, completionRate: 80 },
   });
-  learningStatisticsApi.students.mockResolvedValue([{ studentId: 'sv1', courseCount: 2, questionCount: 9 }]);
+  learningStatisticsApi.students.mockResolvedValue([
+    { studentId: 'sv1', courseCount: 2, questionCount: 9 },
+    { studentId: 'sv2', courseCount: 0, questionCount: 0 },
+  ]);
   learningStatisticsApi.teachers.mockResolvedValue([{ teacherId: 't1', classCount: 3, classes: ['SE1801'] }]);
   learningStatisticsApi.student.mockResolvedValue({ courses: [{ courseId: 'PRJ301', courseName: 'Java Web' }] });
   learningStatisticsApi.course.mockResolvedValue({
@@ -148,6 +151,29 @@ describe('AdminOverview', () => {
     fireEvent.click(screen.getByText('Đã khóa', { selector: '.ant-segmented-item-label' }));
     expect(screen.queryByText('Nguyễn An')).not.toBeInTheDocument();
     expect(screen.getByText('Lê Bình')).toBeInTheDocument();
+  });
+
+  it('counts and lists the students who are not in any class yet', async () => {
+    renderPage();
+    await screen.findByText('Lê Bình');
+    const card = (label) => screen.getByText(label, { selector: '.metric-strip__label' }).closest('article');
+    expect(within(card('Chưa vào lớp nào')).getByText('1')).toBeInTheDocument();
+    expect(within(card('Đang học')).getByText('1')).toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Lọc theo môn' }));
+    fireEvent.click(await screen.findByTitle('Chưa vào lớp nào'));
+    expect(await screen.findByText(/chưa được ghi danh vào lớp nào/)).toBeInTheDocument();
+    expect(screen.queryByText('Nguyễn An')).not.toBeInTheDocument();
+    expect(screen.getByText('Lê Bình')).toBeInTheDocument();
+  });
+
+  it('lists the students who are in a class', async () => {
+    renderPage();
+    await screen.findByText('Lê Bình');
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Lọc theo môn' }));
+    fireEvent.click(await screen.findByTitle('Đang học (đã vào lớp)'));
+    expect(await screen.findByText(/đã được ghi danh vào ít nhất một lớp/)).toBeInTheDocument();
+    expect(screen.getByText('Nguyễn An')).toBeInTheDocument();
+    expect(screen.queryByText('Lê Bình')).not.toBeInTheDocument();
   });
 
   it('adds profile columns on request', async () => {

@@ -1,0 +1,50 @@
+.mentors-alert,
+.mentors-filter {
+  margin-bottom: 12px;
+}
+
+.mentors-row {
+  cursor: pointer;
+}
+
+.mentors-hint {
+  border-bottom: 1px dotted currentColor;
+  cursor: help;
+}
+
+.mentors-idle {
+  color: var(--color-error);
+  font-weight: 700;
+}
+
+.mentors-drawer {
+  display: grid;
+  gap: 18px;
+}
+
+.mentors-drawer h3 {
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+}
+
+.mentors-muted {
+  margin: 0 0 10px;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
+.mentors-class {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.mentors-class span {
+  color: var(--color-text-secondary);
+}
+
+.mentors-import {
+  margin-bottom: 16px;
+}

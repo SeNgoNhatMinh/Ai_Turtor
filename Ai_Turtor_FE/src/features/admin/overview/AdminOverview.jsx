@@ -4,7 +4,7 @@ import {
   Alert, Badge, Button, DatePicker, Input, Segmented, Select, Space, Table, Tabs, Tag,
 } from 'antd';
 import {
-  Download, IdCard, Lock, RefreshCw, Upload, UserCheck,
+  BookOpen, Download, IdCard, Lock, RefreshCw, School, Upload, UserCheck,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import MetricStrip from '../../../components/common/MetricStrip';
@@ -31,6 +31,11 @@ const PERSON_STATUS = [
   { value: 'active', label: 'Đang hoạt động' },
   { value: 'locked', label: 'Đã khóa' },
 ];
+// Course filter values: students in at least one class or course, and students in none yet.
+const IN_CLASS = '__in_class__';
+const NO_CLASS = '__no_class__';
+const CLASS_FILTERS = new Set([IN_CLASS, NO_CLASS]);
+
 const PROFILE_FILTER = [
   { value: 'all', label: 'Hồ sơ: tất cả' },
   { value: 'has', label: 'Đã có hồ sơ' },
@@ -179,7 +184,7 @@ export default function AdminOverview({ tab: controlledTab, onTabChange, selfId 
   const [personId, setPersonId] = useState('');
   const [personTab, setPersonTab] = useState('');
   const [courseId, setCourseId] = useState('');
-  const courseStudents = useCourseStudents(courseFilter);
+  const courseStudents = useCourseStudents(CLASS_FILTERS.has(courseFilter) ? '' : courseFilter);
 
   const people = [...data.students.rows, ...data.teachers.rows, ...data.seniors.rows, ...data.admins.rows];
   const person = people.find((row) => row.userId === personId) || null;
@@ -190,7 +195,7 @@ export default function AdminOverview({ tab: controlledTab, onTabChange, selfId 
     students: {
       label: 'Sinh viên',
       source: data.students,
-      columns: withExtras(studentColumns(courseFilter), EXTRA_COLUMNS.students, extraKeys, 4),
+      columns: withExtras(studentColumns(CLASS_FILTERS.has(courseFilter) ? '' : courseFilter), EXTRA_COLUMNS.students, extraKeys, 4),
       extras: EXTRA_COLUMNS.students,
       placeholder: 'Tìm MSSV, họ tên, email, ngành',
       keys: ['studentCode', 'major', 'cohort'],
@@ -222,11 +227,13 @@ export default function AdminOverview({ tab: controlledTab, onTabChange, selfId 
   };
   const current = sections[tab] || sections.students;
   // A chosen course keeps only its students and puts their question count in that course.
-  const filterByCourse = tab === 'students' && Boolean(courseFilter);
+  const filterByCourse = tab === 'students' && Boolean(courseFilter) && !CLASS_FILTERS.has(courseFilter);
+  const noClassOnly = tab === 'students' && courseFilter === NO_CLASS;
+  const inClassOnly = tab === 'students' && courseFilter === IN_CLASS;
   const inCourse = new Map((courseStudents.data?.students || []).map((row) => [row.studentId, row.questionCount]));
   const baseRows = filterByCourse
     ? current.source.rows.filter((row) => inCourse.has(row.userId)).map((row) => ({ ...row, questionCount: inCourse.get(row.userId) }))
-    : current.source.rows;
+    : current.source.rows.filter((row) => (noClassOnly ? row.courseCount === 0 : !inClassOnly || row.courseCount > 0));
   const tableLoading = current.source.query.isPending || (filterByCourse && courseStudents.isPending);
   const rows = baseRows.filter((row) => matchesPerson(row, {
     keyword: text, status, profile: current.noProfile ? 'all' : profile, created,
@@ -244,6 +251,10 @@ export default function AdminOverview({ tab: controlledTab, onTabChange, selfId 
     ...(current.noProfile ? [] : [
       { key: 'noProfile', label: 'Chưa có hồ sơ', value: tabCount((row) => !row.hasProfile), icon: IdCard },
     ]),
+    ...(tab === 'students' && !filterByCourse ? [
+      { key: 'inClass', label: 'Đang học', value: tabCount((row) => row.courseCount > 0), icon: BookOpen },
+      { key: 'noClass', label: 'Chưa vào lớp nào', value: tabCount((row) => row.courseCount === 0), icon: School },
+    ] : []),
   ];
 
   const changeTab = (key) => {
@@ -282,7 +293,7 @@ export default function AdminOverview({ tab: controlledTab, onTabChange, selfId 
         }))}
       />
 
-      <MetricStrip ariaLabel={`Tài khoản ${current.label.toLowerCase()}`} items={tabMetrics} />
+      <MetricStrip ariaLabel={`Tài khoản ${current.label.toLowerCase()}`} items={tabMetrics} maxColumns={5} />
 
       {current.source.query.error && (
         <Alert
@@ -327,10 +338,14 @@ export default function AdminOverview({ tab: controlledTab, onTabChange, selfId 
               placeholder="Lọc theo môn"
               optionFilterProp="label"
               loading={courses.query.isPending}
-              options={courses.rows.map((row) => ({
-                value: row.courseId,
-                label: row.courseName ? `${row.courseId} - ${row.courseName}` : row.courseId,
-              }))}
+              options={[
+                { value: IN_CLASS, label: 'Đang học (đã vào lớp)' },
+                { value: NO_CLASS, label: 'Chưa vào lớp nào' },
+                ...courses.rows.map((row) => ({
+                  value: row.courseId,
+                  label: row.courseName ? `${row.courseId} - ${row.courseName}` : row.courseId,
+                })),
+              ]}
               className="admin-overview__course-filter"
               aria-label="Lọc theo môn"
             />
@@ -394,9 +409,10 @@ export default function AdminOverview({ tab: controlledTab, onTabChange, selfId 
         locale={{ emptyText: tableLoading ? 'Đang tải...' : 'Không có dữ liệu phù hợp.' }}
       />
       <p className="admin-overview__hint">
-        {filterByCourse
-          ? `Cột "Câu hỏi ${courseFilter}" là số lần sinh viên hỏi AI Tutor trong môn này. Bấm vào một dòng để xem từng môn.`
-          : 'Bấm vào một dòng để xem chi tiết và quản lý tài khoản. Cột "Câu hỏi" là tổng số lần hỏi AI Tutor.'}
+        {filterByCourse && `Cột "Câu hỏi ${courseFilter}" là số lần sinh viên hỏi gia sư AI trong môn này. Bấm vào một dòng để xem từng môn.`}
+        {inClassOnly && 'Sinh viên đã được ghi danh vào ít nhất một lớp hoặc đã hỏi gia sư AI ở ít nhất một môn.'}
+        {noClassOnly && 'Sinh viên chưa được ghi danh vào lớp nào và chưa hỏi gia sư AI ở môn nào. Ghi danh ở Học vụ > Ghi danh hoặc Import sinh viên.'}
+        {!filterByCourse && !noClassOnly && !inClassOnly && 'Bấm vào một dòng để xem chi tiết và quản lý tài khoản. Cột "Câu hỏi" là tổng số lần hỏi gia sư AI.'}
       </p>
 
       <PersonDrawer

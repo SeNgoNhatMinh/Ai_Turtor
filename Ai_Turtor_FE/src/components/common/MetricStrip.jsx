@@ -1,13 +1,13 @@
 import './WorkflowUI.css';
 
-export default function MetricStrip({ items = [], ariaLabel = 'Chỉ số tổng quan' }) {
+export default function MetricStrip({ items = [], ariaLabel = 'Chỉ số tổng quan', maxColumns = 4 }) {
   if (!items.length) return null;
 
   return (
     <section
       className="metric-strip"
       aria-label={ariaLabel}
-      style={{ '--metric-columns': Math.min(items.length, 4) }}
+      style={{ '--metric-columns': Math.min(items.length, maxColumns) }}
     >
       {items.map(({ key, label, value, description, icon: Icon }) => (
         <article className="metric-strip__item" key={key || label}>

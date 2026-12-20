@@ -147,7 +147,7 @@ const navigationItems = [
     workspace: 'admin',
     group: 'Hệ thống',
     label: 'Yêu cầu hỗ trợ',
-    description: 'Câu hỏi sinh viên chuyển lên giảng viên; bấm một dòng để xem chi tiết.',
+    description: 'Câu hỏi sinh viên gửi giảng viên; bấm một dòng để xem chi tiết.',
     icon: AlertTriangle,
   },
   {
@@ -155,7 +155,7 @@ const navigationItems = [
     workspace: 'admin',
     group: 'Hệ thống',
     label: 'Giảng viên nhận hỗ trợ',
-    description: 'Giảng viên được ghép khi sinh viên cần hỗ trợ: chuyên môn, bật hoặc tắt nhận yêu cầu, import từ Excel.',
+    description: 'Giảng viên được giao yêu cầu hỗ trợ: bật hoặc tắt nhận yêu cầu, xem sinh viên chưa hỏi AI theo lớp, import từ Excel.',
     icon: GraduationCap,
   },
   {
