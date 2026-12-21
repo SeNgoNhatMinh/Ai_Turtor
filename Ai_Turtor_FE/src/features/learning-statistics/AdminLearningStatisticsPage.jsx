@@ -9,9 +9,12 @@ import { semestersApi } from '../../services/adminManagementApi';
 import { getUserFacingError } from '../../services/apiClient';
 import { SEMESTERS_KEY } from '../admin/management/managementQueries';
 import { learningStatisticsApi } from '../../services/learningStatisticsApi';
+import AttentionPanel from './AttentionPanel';
 import CourseStatisticsPanel from './CourseStatisticsPanel';
 import { courseCsvColumns } from './courseInsights';
 import InsightsOverview from './InsightsOverview';
+import { attentionCsv, quizCourseCsv } from './practiceStatistics';
+import QuizPracticePanel from './QuizPracticePanel';
 import { LevelTag, LevelTags, StatisticsToolbar } from './StatisticsParts';
 import StudentCoursesTable from './StudentCoursesTable';
 import {
@@ -22,7 +25,9 @@ import { formatPercent, percent } from './statisticsMath';
 
 const TAB_LABELS = {
   overview: 'Tổng quan',
+  attention: 'Cần chú ý',
   courses: 'Theo môn',
+  quizzes: 'Quiz luyện tập',
   students: 'Sinh viên',
   teachers: 'Giảng viên',
   seniors: 'Senior Mentor',
@@ -256,10 +261,14 @@ export default function AdminLearningStatisticsPage() {
   const [range, setRange] = useState({ from: '', to: '' });
   const [tab, setTab] = useState('overview');
   const [keywords, setKeywords] = useState({ students: '', teachers: '', seniors: '' });
+  const [attentionStudentId, setAttentionStudentId] = useState('');
   const setKeyword = (key) => (value) => setKeywords((current) => ({ ...current, [key]: value }));
 
   const insightsQuery = useStatistics('insights', learningStatisticsApi.insights, range, tab === 'overview' || tab === 'courses');
   const studentsQuery = useStatistics('students', learningStatisticsApi.students, range, tab === 'students');
+  // Loaded with the overview too, so the tab shows how many students need a look.
+  const attentionQuery = useStatistics('attention', learningStatisticsApi.attention, range, tab === 'overview' || tab === 'attention');
+  const quizzesQuery = useStatistics('quizzes', learningStatisticsApi.quizzes, range, tab === 'quizzes');
   const teachersQuery = useStatistics('teachers', learningStatisticsApi.teachers, range, tab === 'teachers');
   const seniorsQuery = useStatistics('seniors', learningStatisticsApi.seniors, range, tab === 'seniors');
   // Terms only fill the date range; without them the page still works with plain dates.
@@ -271,19 +280,29 @@ export default function AdminLearningStatisticsPage() {
   });
 
   const exports = {
+    attention: () => downloadCsv('sinh-vien-can-chu-y.csv', attentionCsv, attentionQuery.data?.students || []),
     courses: () => downloadCsv('thong-ke-theo-mon.csv', courseCsvColumns, insightsQuery.data?.courses || []),
+    quizzes: () => downloadCsv('quiz-luyen-tap-theo-mon.csv', quizCourseCsv, quizzesQuery.data?.courses || []),
     students: () => downloadCsv('thong-ke-sinh-vien.csv', studentCsv, studentsQuery.data || []),
     teachers: () => downloadCsv('thong-ke-giang-vien.csv', teacherCsv, teachersQuery.data || []),
     seniors: () => downloadCsv('thong-ke-senior.csv', seniorCsv, seniorsQuery.data || []),
   };
-  const exportData = { courses: insightsQuery.data?.courses, students: studentsQuery.data, teachers: teachersQuery.data, seniors: seniorsQuery.data }[tab];
+  const exportData = {
+    attention: attentionQuery.data?.students,
+    courses: insightsQuery.data?.courses,
+    quizzes: quizzesQuery.data?.courses,
+    students: studentsQuery.data,
+    teachers: teachersQuery.data,
+    seniors: seniorsQuery.data,
+  }[tab];
+  const attentionCount = attentionQuery.data?.students?.length;
 
   return (
     <div className="learning-statistics-page">
       <PageHeader
         eyebrow="Hệ thống"
         title="Thống kê học tập"
-        description="Hệ thống được dùng thế nào, gia sư AI trả lời có tốt không và sinh viên có tiến bộ không. Lọc theo ngày, xem theo môn, sinh viên, giảng viên và xuất CSV."
+        description="Hệ thống được dùng thế nào, gia sư AI trả lời có tốt không, sinh viên có tiến bộ không và ai cần được để ý. Lọc theo ngày, xem theo môn, quiz, sinh viên, giảng viên và xuất CSV."
         actions={(
           <StatisticsToolbar
             range={range}
@@ -310,6 +329,11 @@ export default function AdminLearningStatisticsPage() {
             ),
           },
           {
+            key: 'attention',
+            label: attentionCount === undefined ? TAB_LABELS.attention : `${TAB_LABELS.attention} (${formatCount(attentionCount)})`,
+            children: <AttentionPanel query={attentionQuery} onOpenStudent={setAttentionStudentId} />,
+          },
+          {
             key: 'courses',
             label: TAB_LABELS.courses,
             children: (
@@ -320,6 +344,11 @@ export default function AdminLearningStatisticsPage() {
                 error={insightsQuery.error}
               />
             ),
+          },
+          {
+            key: 'quizzes',
+            label: TAB_LABELS.quizzes,
+            children: <QuizPracticePanel query={quizzesQuery} />,
           },
           {
             key: 'students',
@@ -337,6 +366,12 @@ export default function AdminLearningStatisticsPage() {
             children: <SeniorsTab query={seniorsQuery} keyword={keywords.seniors} setKeyword={setKeyword('seniors')} />,
           },
         ]}
+      />
+      <StudentDetailDrawer
+        key={attentionStudentId}
+        studentId={attentionStudentId}
+        range={range}
+        onClose={() => setAttentionStudentId('')}
       />
     </div>
   );

@@ -30,7 +30,7 @@ function SmallSample({ n }) {
 }
 
 /** A headline number: label, value, the evidence under it (n, interval) and an optional note. */
-function Stat({ label, value, detail, n, hint }) {
+export function Stat({ label, value, detail, n, hint }) {
   return (
     <div className="insight-stat">
       <div className="insight-stat__label">
@@ -47,7 +47,7 @@ function Stat({ label, value, detail, n, hint }) {
   );
 }
 
-function Figure({ number, title, note, children, wide }) {
+export function Figure({ number, title, note, children, wide }) {
   return (
     <figure className={`insight-figure${wide ? ' insight-figure--wide' : ''}`}>
       <figcaption>
@@ -59,7 +59,7 @@ function Figure({ number, title, note, children, wide }) {
   );
 }
 
-function Section({ index, title, question, children }) {
+export function Section({ index, title, question, children }) {
   return (
     <section className="insight-section" aria-labelledby={`insight-section-${index}`}>
       <header>

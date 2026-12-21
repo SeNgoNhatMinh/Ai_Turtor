@@ -31,6 +31,7 @@ public class LearningStatisticsController {
 
     private final LearningStatisticsService service;
     private final LearningInsightsService insightsService;
+    private final PracticeStatisticsService practiceService;
 
     @GetMapping("/overview")
     @Operation(summary = "Whole-system totals")
@@ -105,6 +106,24 @@ public class LearningStatisticsController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             Authentication authentication) {
         return adminOnly(authentication, () -> Map.of("seniors", service.seniors(from, to)));
+    }
+
+    @GetMapping("/quizzes")
+    @Operation(summary = "Self-practice quizzes: attempts, scores, unfinished quizzes, by week and by course")
+    public ResponseEntity<?> quizzes(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            Authentication authentication) {
+        return adminOnly(authentication, () -> practiceService.quizzes(from, to));
+    }
+
+    @GetMapping("/attention")
+    @Operation(summary = "Students who need a look: high support, support level got worse, low quiz scores, inactive")
+    public ResponseEntity<?> attention(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            Authentication authentication) {
+        return adminOnly(authentication, () -> practiceService.attention(from, to));
     }
 
     private ResponseEntity<?> adminOnly(Authentication authentication, Supplier<Object> action) {

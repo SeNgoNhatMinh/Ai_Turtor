@@ -21,7 +21,7 @@ function ChartTooltip({ active, payload, label, grain, valueLabel, format }) {
  */
 export function TrendChart({
   points, dataKey, kind = 'bar', grain, valueLabel, ariaLabel, yDomain, format = (value) => formatNumber(value),
-  height = 220,
+  height = 220, dots = false,
 }) {
   const colors = useChartColors();
   const axisTick = { fill: colors.muted, fontSize: 12 };
@@ -67,7 +67,8 @@ export function TrendChart({
               dataKey={dataKey}
               stroke={colors.series}
               strokeWidth={2}
-              dot={false}
+              // Dots for sparse series, so a week between two empty weeks still shows.
+              dot={dots ? { r: 4, fill: colors.series, stroke: colors.surface, strokeWidth: 2 } : false}
               activeDot={{ r: 4, stroke: colors.surface, strokeWidth: 2 }}
               connectNulls={false}
               isAnimationActive={false}

@@ -7,7 +7,7 @@ import { learningStatisticsApi } from '../../src/services/learningStatisticsApi'
 vi.mock('../../src/services/learningStatisticsApi', () => ({
   learningStatisticsApi: {
     overview: vi.fn(), insights: vi.fn(), courses: vi.fn(), course: vi.fn(), students: vi.fn(), student: vi.fn(),
-    teachers: vi.fn(), seniors: vi.fn(),
+    teachers: vi.fn(), seniors: vi.fn(), quizzes: vi.fn(), attention: vi.fn(),
   },
 }));
 
@@ -69,6 +69,54 @@ const insights = {
   ],
 };
 
+const quizzes = {
+  range: { from: null, to: null },
+  attemptCount: 5,
+  unfinishedCount: 1,
+  studentCount: 3,
+  scopeStudentCount: 4,
+  scores: distribution(5, 53, 10, 50, 40, 60),
+  scoreBands: { LOW: 2, MEDIUM: 2, HIGH: 1 },
+  weekly: [
+    { date: '2026-11-30', attemptCount: 3, averagePercent: 50 },
+    { date: '2026-12-14', attemptCount: 2, averagePercent: 57.5 },
+  ],
+  courses: [
+    {
+      courseId: 'PRF192', courseName: 'Programming Fundamentals', studentCount: 2, attemptCount: 3, unfinishedCount: 1, averagePercent: 51.3, lowCount: 2,
+    },
+  ],
+};
+
+const attention = {
+  range: { from: null, to: null },
+  inactiveDays: 14,
+  lowQuizPercent: 50,
+  minQuizCount: 2,
+  counts: { HIGH_SUPPORT: 0, DECLINED: 1, LOW_QUIZ: 1, INACTIVE: 1 },
+  students: [
+    {
+      studentId: 'a',
+      studentCode: 'SE10',
+      studentName: 'Trần Bình',
+      email: 'binh@fpt.edu.vn',
+      lastActivityAt: '2026-12-10T08:00:00',
+      reasons: [
+        { type: 'DECLINED', courseId: 'PRF192', fromLevel: 'STANDARD', toLevel: 'HIGH_SUPPORT' },
+        { type: 'LOW_QUIZ', courseId: 'PRF192', quizAverage: 35, quizCount: 2 },
+      ],
+    },
+    {
+      studentId: 'c',
+      studentCode: 'SE11',
+      studentName: 'Lê Chi',
+      email: 'chi@fpt.edu.vn',
+      lastActivityAt: '2026-11-01T08:00:00',
+      reasons: [{ type: 'INACTIVE', inactiveDays: 44 }],
+    },
+  ],
+};
+
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><AdminLearningStatisticsPage /></QueryClientProvider>);
@@ -77,6 +125,9 @@ function renderPage() {
 describe('AdminLearningStatisticsPage', () => {
   beforeEach(() => {
     learningStatisticsApi.insights.mockResolvedValue(insights);
+    learningStatisticsApi.attention.mockResolvedValue(attention);
+    learningStatisticsApi.quizzes.mockResolvedValue(quizzes);
+    learningStatisticsApi.student.mockResolvedValue({ student: { studentId: 'a', studentCode: 'SE10', studentName: 'Trần Bình' }, courses: [] });
     learningStatisticsApi.students.mockResolvedValue([
       { studentId: 'u1', studentCode: 'SE1', studentName: 'An', courseCount: 1, questionCount: 3, sessionCount: 1, escalationCount: 2 },
     ]);
@@ -133,5 +184,50 @@ describe('AdminLearningStatisticsPage', () => {
     expect(await screen.findByText('An')).toBeInTheDocument();
     expect(screen.getAllByText('Nhờ giảng viên').length).toBeGreaterThan(0);
     expect(screen.queryByText(/Tỉ lệ đúng/)).toBeNull();
+  });
+
+  it('lists students needing attention with every reason, filters them and opens one', async () => {
+    renderPage();
+    // The attention list loads with the overview, so the tab already shows the count.
+    fireEvent.click(await screen.findByRole('tab', { name: 'Cần chú ý (2)' }));
+
+    const binh = (await screen.findByText('Trần Bình')).closest('tr');
+    expect(binh).toHaveTextContent('Học kém đi · PRF192: Tiêu chuẩn → Hỗ trợ cao');
+    expect(binh).toHaveTextContent('Điểm quiz thấp · PRF192: quiz TB 35% (2 bài)');
+    expect(screen.getByText('Lê Chi').closest('tr')).toHaveTextContent('Lâu không học · 44 ngày');
+
+    fireEvent.click(screen.getByText('Điểm quiz thấp (1)'));
+    expect(screen.queryByText('Lê Chi')).toBeNull();
+    expect(screen.getByText(/dưới 50%, tính trên từ 2 bài/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Tất cả (2)'));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Tìm sinh viên cần chú ý' }), { target: { value: 'chi' } });
+    expect(screen.queryByText('Trần Bình')).toBeNull();
+    expect(screen.getByText('Lê Chi')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Tìm sinh viên cần chú ý' }), { target: { value: 'binh' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Xem Trần Bình theo từng môn' }));
+    expect(await screen.findByText('SE10 Trần Bình')).toBeInTheDocument();
+    expect(learningStatisticsApi.student).toHaveBeenCalledWith('a', expect.anything(), expect.anything());
+    expect(learningStatisticsApi.attention).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows quiz practice with rates, score bands and courses', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Quiz luyện tập' }));
+
+    expect(await screen.findByRole('heading', { name: '1. Quiz luyện tập' })).toBeInTheDocument();
+    expect(screen.getByText('1 bài tạo rồi bỏ dở')).toBeInTheDocument();
+    // 3 of 4 students practised; 2 of 5 quizzes under 50%.
+    expect(screen.getByText('75%')).toBeInTheDocument();
+    expect(screen.getAllByText('40%').length).toBeGreaterThan(0);
+    expect(screen.getByText('53%')).toBeInTheDocument();
+    const bands = screen.getByRole('list', { name: 'Số bài quiz theo mức điểm' });
+    expect(within(bands).getByText('Dưới 50%')).toBeInTheDocument();
+
+    const course = screen.getByText('PRF192').closest('tr');
+    expect(course).toHaveTextContent('51,3%');
+    expect(course).toHaveTextContent('2 (66,7%)');
+    expect(learningStatisticsApi.quizzes).toHaveBeenCalledTimes(1);
   });
 });

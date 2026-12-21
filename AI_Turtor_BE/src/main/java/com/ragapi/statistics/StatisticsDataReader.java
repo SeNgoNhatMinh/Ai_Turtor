@@ -7,6 +7,7 @@ import com.ragapi.harness.entity.AiAnswerReview;
 import com.ragapi.harness.entity.ExpertTask;
 import com.ragapi.harness.entity.KnowledgeCandidate;
 import com.ragapi.harness.entity.QuestionEscalation;
+import com.ragapi.harness.entity.QuizSession;
 import com.ragapi.harness.entity.TutorSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -98,6 +99,14 @@ public class StatisticsDataReader {
         query.fields().include("studentId", "courseId", "reviewType", "rating", "helpful", "accurate",
                 "reviewerRole", "createdAt");
         return mongoTemplate.find(query, AiAnswerReview.class);
+    }
+
+    /** Quiz attempts: who, which course, status, score and times (no questions or answers). */
+    public List<QuizSession> quizzes() {
+        Query query = new Query();
+        query.fields().include("studentId", "courseId", "classId", "quizType", "status", "score", "maxScore",
+                "percentage", "createdAt", "submittedAt", "updatedAt");
+        return mongoTemplate.find(query, QuizSession.class);
     }
 
     public List<ExpertTask> expertTasks() {

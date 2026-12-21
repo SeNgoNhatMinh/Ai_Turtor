@@ -34,4 +34,8 @@ export const learningStatisticsApi = {
   async seniors(range = {}, options) {
     return asArray(await get('/seniors', range, options), 'seniors');
   },
+  /** Self-practice quizzes: attempts, scores, unfinished quizzes, by week and by course. */
+  quizzes: (range = {}, options) => get('/quizzes', range, options),
+  /** Students who need a look, each with every reason, and the thresholds used. */
+  attention: (range = {}, options) => get('/attention', range, options),
 };

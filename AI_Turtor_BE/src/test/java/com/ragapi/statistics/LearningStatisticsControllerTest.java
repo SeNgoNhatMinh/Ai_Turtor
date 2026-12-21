@@ -22,7 +22,9 @@ class LearningStatisticsControllerTest {
 
     private final LearningStatisticsService service = mock(LearningStatisticsService.class);
     private final LearningInsightsService insightsService = mock(LearningInsightsService.class);
-    private final LearningStatisticsController controller = new LearningStatisticsController(service, insightsService);
+    private final PracticeStatisticsService practiceService = mock(PracticeStatisticsService.class);
+    private final LearningStatisticsController controller =
+            new LearningStatisticsController(service, insightsService, practiceService);
 
     @Test
     void onlyAdminCanOpenStatistics() {
@@ -36,7 +38,12 @@ class LearningStatisticsControllerTest {
             assertEquals(HttpStatus.FORBIDDEN, controller.teachers(null, null, user).getStatusCode(), role);
             assertEquals(HttpStatus.FORBIDDEN, controller.seniors(null, null, user).getStatusCode(), role);
             assertEquals(HttpStatus.FORBIDDEN, controller.insights(null, null, user).getStatusCode(), role);
+            assertEquals(HttpStatus.FORBIDDEN, controller.quizzes(null, null, user).getStatusCode(), role);
+            assertEquals(HttpStatus.FORBIDDEN, controller.attention(null, null, user).getStatusCode(), role);
         }
+        assertEquals(HttpStatus.UNAUTHORIZED, controller.quizzes(null, null, null).getStatusCode());
+        assertEquals(HttpStatus.UNAUTHORIZED, controller.attention(null, null, null).getStatusCode());
+        verifyNoInteractions(practiceService);
         assertEquals(HttpStatus.UNAUTHORIZED, controller.insights(null, null, null).getStatusCode());
         verifyNoInteractions(insightsService);
         assertEquals(HttpStatus.UNAUTHORIZED, controller.overview(null, null, null).getStatusCode());
@@ -48,6 +55,10 @@ class LearningStatisticsControllerTest {
         assertEquals(HttpStatus.OK, controller.students(null, null, admin).getStatusCode());
         assertEquals(HttpStatus.OK, controller.teachers(null, null, admin).getStatusCode());
         assertEquals(HttpStatus.OK, controller.seniors(null, null, admin).getStatusCode());
+        assertEquals(HttpStatus.OK, controller.quizzes(null, null, admin).getStatusCode());
+        assertEquals(HttpStatus.OK, controller.attention(null, null, admin).getStatusCode());
+        verify(practiceService).quizzes(null, null);
+        verify(practiceService).attention(null, null);
         verify(service).overview(null, null);
         verify(service, never()).studentDetail(any(), any(), any());
     }
