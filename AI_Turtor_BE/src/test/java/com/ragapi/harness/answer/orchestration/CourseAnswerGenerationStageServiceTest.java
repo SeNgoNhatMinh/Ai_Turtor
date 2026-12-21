@@ -726,6 +726,67 @@ class CourseAnswerGenerationStageServiceTest {
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
 
+    @Test
+    void lessonKeepsAllThreeWorkerTwoQuestionsWithoutSecondaryLlmVerdicts() {
+        CourseAnswerGenerationService generation = mock(CourseAnswerGenerationService.class);
+        CourseAnswerEvidenceService evidence = mock(CourseAnswerEvidenceService.class);
+        CourseAnswerGenerationStageService service = new CourseAnswerGenerationStageService(
+                generation, new CourseAnswerPromptSections(), evidence,
+                mock(CanonicalTutorAnswerCacheService.class), mock(CourseAnswerResultService.class),
+                mock(AiWorkerTraceService.class), inlineWorkerOrchestrator());
+        CourseAnswerRequest request = CourseAnswerRequest.builder()
+                .question("Teach web containers").courseId("WEB101").classId("WEB101-01")
+                .teachingMode("LESSON_TEACH").build();
+        CourseAnswerPreparation prepared = new CourseAnswerPreparation(
+                request, System.nanoTime(), request.question(), "WEB101", request.question(),
+                List.of(), "Tomcat runs servlets. Jetty is a web container. A WAR is deployed in webapps.",
+                Map.of(), "COURSE_MATERIAL", List.of("Main Material"),
+                0.9, true, false, false, null);
+        String lesson = "Tomcat runs servlets. Jetty is a web container. "
+                + "A WAR is deployed in webapps.";
+        String workerTwo = """
+                Q1.
+                Which runtime runs servlets?
+                A. Tomcat
+                B. SQL
+                C. Python
+                D. Redis
+                Đáp án đúng: A
+                Giải thích: Tomcat runs servlets.
+
+                Q2.
+                Which tool is a web container?
+                A. Redis
+                B. Jetty
+                C. SQL
+                D. Python
+                Đáp án đúng: B
+                Giải thích: Jetty is a web container.
+
+                Q3.
+                Where is a WAR deployed?
+                A. conf
+                B. bin
+                C. webapps
+                D. logs
+                Đáp án đúng: C
+                Giải thích: A WAR is deployed in webapps.
+                """;
+        when(generation.generateWorker1GroundedAnswer(
+                anyString(), eq(request.question()), eq("LESSON_TEACH"), anyString(), eq(null), anyBoolean()))
+                .thenReturn(lesson);
+        when(generation.generateWorkerUtilityAnswer(anyString())).thenAnswer(invocation -> {
+            String prompt = invocation.getArgument(0);
+            return prompt.contains("Worker 2") ? workerTwo : "";
+        });
+
+        CourseRagAnswer result = service.generate(prepared);
+
+        assertEquals(3, com.ragapi.harness.util.UnderstandingCheckExtractor
+                .extractAll(result.getAnswer()).size());
+        verify(generation, never()).generateWorkerUtilityAnswer(contains("independent assessment checker"));
+    }
+
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings = {"LESSON_TEACH", "EXAM_PRACTICE"})
     void workerTwoRetriesUntilTheReplyIsARealQuiz(String teachingMode) {

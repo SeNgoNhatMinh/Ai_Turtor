@@ -288,11 +288,10 @@ public class CourseAnswerGenerationStageService {
                         level, writtenPractice);
             }
             StringBuilder finalContent = new StringBuilder(answerBody.trim());
-            // A lesson that passed validation keeps Worker 2's quiz. A phrase such as
-            // "không được" or a method name outside one excerpt must not drop it.
-            // A review adds another quiz only when the graded work still has an error.
+            // Worker 2 already writes the lesson quiz. Keep every well-formed item instead
+            // of sending it through two more LLM verdicts that can omit valid items.
             String checkedQuiz = hasText(workerOutputs.quiz())
-                    ? workerPipeline.verifyQuizItems(workerOutputs.quiz(), answerBody, prepared.context()) : "";
+                    ? CourseAnswerWorkerPipeline.usableQuizItems(workerOutputs.quiz()) : "";
             boolean quizRequired = !request.textbookOnly()
                     && !StudentFacingMessages.isInsufficientMaterialAnswer(answerBody)
                     && (workReview
@@ -300,11 +299,11 @@ public class CourseAnswerGenerationStageService {
                     : ("LESSON_TEACH".equalsIgnoreCase(request.teachingMode())
                     || "EXAM_PRACTICE".equalsIgnoreCase(request.teachingMode())));
             if (quizRequired && !hasText(checkedQuiz)) {
-                log.warn("Lesson quiz missing or rejected; recovering against the final lesson and source");
+                log.warn("Worker 2 quiz missing or malformed; recovering against the final lesson and source");
                 checkedQuiz = workerPipeline.recoverQuizForFinalLesson(
                         prepared.question(), answerBody, prepared.context());
             }
-            // Try to offer three distinct questions, but publish only those independently checked.
+            // Try to offer three distinct questions; the Worker 2 items stay intact.
             // Review and remediation turns still test only the student's specific mistake.
             if (quizRequired && !workReview && !prepared.understandingRemediation()) {
                 checkedQuiz = workerPipeline.completeVerifiedLessonQuiz(
@@ -317,7 +316,7 @@ public class CourseAnswerGenerationStageService {
                 // Without even one verified item the student cannot enter the assessment
                 // and remediation cycle. Let the whole lesson be retried instead of
                 // publishing an exercise-only turn as if it were ready to study.
-                log.warn("Lesson withheld because no source-verified quiz item survived recovery");
+                log.warn("Lesson withheld because no usable quiz item survived recovery");
                 return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY, prepared.sourceLabels());
             }
             if (hasText(checkedQuiz)) {
