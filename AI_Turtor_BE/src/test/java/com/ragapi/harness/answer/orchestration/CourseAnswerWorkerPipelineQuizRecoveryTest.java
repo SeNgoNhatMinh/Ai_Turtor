@@ -226,7 +226,7 @@ class CourseAnswerWorkerPipelineQuizRecoveryTest {
     }
 
     @Test
-    void preservesPrimaryVerifiedItemsOmittedByPartialChallenge() {
+    void rechecksItemsOmittedByPartialChallengeInsteadOfDroppingThem() {
         String facts = "Tomcat runs servlets. Jetty is a web container. A WAR is deployed in webapps.";
         String threeQuestions = """
                 Q1.
@@ -279,7 +279,7 @@ class CourseAnswerWorkerPipelineQuizRecoveryTest {
         assertThat(CourseAnswerWorkerPipeline.quizItemCount(result)).isEqualTo(3);
         assertThat(result).contains("Which runtime runs servlets?", "Which tool is a web container?",
                 "Where is a WAR deployed?");
-        assertThat(checks.get()).isEqualTo(2);
+        assertThat(checks.get()).isEqualTo(4);
     }
 
     private static String verdict(int index, String quote, String correct) {
