@@ -67,6 +67,10 @@
   cursor: pointer;
 }
 
+.admin-overview__row--selected > td {
+  background: var(--color-primary-soft, #fff4ec) !important;
+}
+
 .admin-overview__row:focus-visible {
   outline: 2px solid #f37021;
   outline-offset: -2px;
@@ -83,6 +87,25 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.admin-overview__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary, #c2410c);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.admin-overview__link strong {
+  color: inherit;
+}
+
+.admin-overview__link:hover,
+.admin-overview__link:focus-visible {
+  text-decoration: underline;
 }
 
 .admin-overview__tab-bar {

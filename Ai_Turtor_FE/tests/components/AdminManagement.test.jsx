@@ -11,7 +11,7 @@ import TeachingLoadPage from '../../src/features/admin/management/TeachingLoadPa
 import AnnouncementBar from '../../src/features/announcements/AnnouncementBar';
 import TeacherClassesTab from '../../src/features/admin/overview/TeacherClassesTab';
 import {
-  announcementsApi, assignClassTeacher, auditLogsApi, semestersApi, studentAccountImportApi, teachingLoadApi,
+  announcementsApi, assignClassTeacher, auditLogsApi, classStudents, semestersApi, studentAccountImportApi, teachingLoadApi,
 } from '../../src/services/adminManagementApi';
 
 vi.mock('../../src/services/adminManagementApi', () => ({
@@ -27,6 +27,7 @@ vi.mock('../../src/services/adminManagementApi', () => ({
   studentAccountImportApi: { template: vi.fn(), preview: vi.fn(), create: vi.fn() },
   saveBlob: vi.fn(),
   assignClassTeacher: vi.fn(),
+  classStudents: vi.fn(),
 }));
 vi.mock('../../src/services/adminAcademicApi', () => ({
   adminAcademicApi: { getCourses: vi.fn().mockResolvedValue([]), getClassSections: vi.fn().mockResolvedValue([]) },
@@ -208,6 +209,36 @@ describe('TeacherClassesTab', () => {
     await waitFor(() => expect(assignClassTeacher).toHaveBeenCalledWith(
       'PRJ301', 'SE1801', { teacherId: 't2', name: 'Phạm Hòa', email: 'hoa@x.vn' },
     ));
+  });
+
+  it('opens the classes of the course and the students of the clicked class', async () => {
+    teachingLoadApi.get.mockResolvedValue({
+      ...teachingLoad,
+      teachers: [teachingLoad.teachers[0], {
+        ...teachingLoad.teachers[1],
+        classes: [{
+          courseId: 'PRJ301', classId: 'SE1803', semesterId: 'FA26', studentCount: 2, teacherId: 't2',
+        }],
+      }],
+    });
+    classStudents.mockImplementation((courseId, classId) => Promise.resolve(classId === 'SE1801'
+      ? [
+        { id: 'e1', studentId: 's1', studentCode: 'SE100001', studentName: 'Lê An', studentEmail: 'an@x.vn', status: 'ACTIVE' },
+        { id: 'e2', studentId: 's2', studentCode: 'SE100002', studentName: 'Võ Bình', studentEmail: 'binh@x.vn', status: 'ACTIVE' },
+      ]
+      : [{ id: 'e3', studentId: 's3', studentCode: 'SE100003', studentName: 'Đỗ Chi', status: 'ACTIVE' }]));
+    renderWith(<TeacherClassesTab person={cuong} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem sinh viên lớp SE1801 môn PRJ301' }));
+    const drawer = (await screen.findByText('Lớp của môn PRJ301 (2 lớp, 32 sinh viên)')).closest('.ant-drawer');
+    expect(within(drawer).getByText('Phạm Hòa')).toBeInTheDocument();
+    expect(await within(drawer).findByText('Lê An')).toBeInTheDocument();
+    expect(within(drawer).getByText('Sinh viên lớp SE1801 (2)')).toBeInTheDocument();
+    fireEvent.change(within(drawer).getByRole('searchbox', { name: 'Tìm sinh viên lớp SE1801' }), { target: { value: 'binh' } });
+    expect(within(drawer).queryByText('Lê An')).not.toBeInTheDocument();
+    expect(within(drawer).getByText('Sinh viên lớp SE1801 (1 / 2)')).toBeInTheDocument();
+    fireEvent.click(within(drawer).getByRole('row', { name: /Xem sinh viên lớp SE1803/ }));
+    expect(await within(drawer).findByText('Đỗ Chi')).toBeInTheDocument();
+    expect(classStudents).toHaveBeenLastCalledWith('PRJ301', 'SE1803', expect.anything());
   });
 
   it('flags a class matched only by email and writes the real teacher id on request', async () => {

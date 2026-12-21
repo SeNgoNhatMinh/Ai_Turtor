@@ -10,6 +10,7 @@ import { assignClassTeacher, teachingLoadApi } from '../../../services/adminMana
 import { STATISTICS_QUERY_ROOT, formatCount } from '../../learning-statistics/statisticsFormat';
 import { TEACHING_PROBLEMS } from '../management/managementFormat';
 import { TEACHING_LOAD_KEY } from '../management/managementQueries';
+import CourseClassesDrawer from './CourseClassesDrawer';
 
 const CLOSED = ['COMPLETED', 'INACTIVE'];
 const classKey = (row) => `${row.courseId}/${row.classId}`;
@@ -151,6 +152,7 @@ function FixLinkButton({ row, person, onDone }) {
 export default function TeacherClassesTab({ person }) {
   const queryClient = useQueryClient();
   const [change, setChange] = useState(null);
+  const [opened, setOpened] = useState(null);
   const load = useQuery({
     queryKey: [...TEACHING_LOAD_KEY, '', true],
     queryFn: ({ signal }) => teachingLoadApi.get({ includeClosed: true }, { signal }),
@@ -168,6 +170,12 @@ export default function TeacherClassesTab({ person }) {
     ...others,
   ].filter((row) => !CLOSED.includes(String(row.status || '').toUpperCase()))
     .sort((a, b) => classKey(a).localeCompare(classKey(b)));
+  // Every class of every teacher, for the course drawer.
+  const allClasses = [
+    ...(data?.teachers || []).flatMap((teacher) => teacher.classes.map((row) => ({ ...row, teacherName: teacher.name || teacher.email }))),
+    ...(data?.classesWithoutTeacher || []),
+  ].sort((a, b) => classKey(a).localeCompare(classKey(b)));
+  const open = (row) => setOpened({ course: { courseId: row.courseId, courseName: row.courseName }, classId: row.classId });
   const receivers = (data?.teachers || [])
     .filter((teacher) => teacher.role === 'TEACHER' && teacher.teacherId !== person.userId);
 
@@ -213,13 +221,32 @@ export default function TeacherClassesTab({ person }) {
             title: 'Môn học',
             key: 'course',
             render: (_, row) => (
-              <div className="admin-overview__name">
+              <button
+                type="button"
+                className="admin-overview__link admin-overview__name"
+                aria-label={`Xem các lớp của môn ${row.courseId}`}
+                onClick={() => open(row)}
+              >
                 <strong>{row.courseId}</strong>
                 {row.courseName && <small>{row.courseName}</small>}
-              </div>
+              </button>
             ),
           },
-          { title: 'Lớp', dataIndex: 'classId', width: 130 },
+          {
+            title: 'Lớp',
+            dataIndex: 'classId',
+            width: 130,
+            render: (value, row) => (
+              <button
+                type="button"
+                className="admin-overview__link"
+                aria-label={`Xem sinh viên lớp ${value} môn ${row.courseId}`}
+                onClick={() => open(row)}
+              >
+                {value}
+              </button>
+            ),
+          },
           { title: 'Học kỳ', dataIndex: 'semesterId', width: 110, render: (value) => value || '-' },
           {
             title: 'Trạng thái',
@@ -259,9 +286,17 @@ export default function TeacherClassesTab({ person }) {
         ]}
       />
       <p className="admin-overview__hint">
-        Mỗi lớp luôn cần một giảng viên. Muốn bỏ một lớp khỏi giảng viên này thì chuyển lớp cho giảng viên khác.
+        Bấm vào môn hoặc lớp để xem các lớp của môn và sinh viên của lớp. Mỗi lớp luôn cần một giảng viên. Muốn bỏ một lớp khỏi giảng viên này thì chuyển lớp cho giảng viên khác.
         Tạo hoặc xóa lớp ở Học vụ, mục Lớp học phần.
       </p>
+      {opened && (
+        <CourseClassesDrawer
+          course={opened.course}
+          classes={allClasses.filter((row) => row.courseId === opened.course.courseId)}
+          initialClassId={opened.classId}
+          onClose={() => setOpened(null)}
+        />
+      )}
       {change && (
         <ChangeModal
           mode={change.mode}

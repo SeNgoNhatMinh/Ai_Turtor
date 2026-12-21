@@ -63,6 +63,12 @@ export const teachingLoadApi = {
   get: (filter = {}, options = {}) => request(withQuery('/admin/teaching-load', filter), { signal: options.signal }),
 };
 
+/** The enrollments of one class, with each student's name, code and email taken from their account. */
+export async function classStudents(courseId, classId, options = {}) {
+  const path = `${API_BASE_URL}/academic/courses/${encodePath(courseId)}/class-sections/${encodePath(classId)}/students`;
+  return (await request(path, { signal: options.signal }))?.students || [];
+}
+
 export const studentAccountImportApi = {
   template: () => blobRequest(`${API_BASE_URL}/admin/student-accounts/import/template.xlsx`),
   preview: (file) => uploadRequest(`${API_BASE_URL}/admin/student-accounts/import/preview`, fileForm(file), 'Không kiểm tra được tệp.'),
