@@ -54,7 +54,7 @@ describe('MentorsTab', () => {
   it('filters teachers whose classes still have students without questions or stopped taking requests', async () => {
     renderTab();
     await screen.findByText('Cô Lan');
-    fireEvent.click(await screen.findByText('Lớp còn sinh viên chưa hỏi AI'));
+    fireEvent.click(await screen.findByText('Lớp còn sinh viên chưa dùng gia sư AI'));
     expect(screen.queryByText('Thầy Nam')).not.toBeInTheDocument();
     fireEvent.click(screen.getByText('Đã tắt nhận yêu cầu'));
     expect(screen.queryByText('Cô Lan')).not.toBeInTheDocument();
@@ -65,7 +65,7 @@ describe('MentorsTab', () => {
     renderTab();
     fireEvent.click(await screen.findByText('Cô Lan'));
     const drawer = await screen.findByRole('dialog');
-    expect(await within(drawer).findByText('2 / 3 sinh viên chưa hỏi AI')).toBeInTheDocument();
+    expect(await within(drawer).findByText('2 / 3 sinh viên chưa dùng gia sư AI')).toBeInTheDocument();
     fireEvent.click(within(drawer).getByText('PRJ301 · SE1801'));
     expect(await within(drawer).findByText('Bình')).toBeInTheDocument();
     expect(within(drawer).queryByText('An')).not.toBeInTheDocument();

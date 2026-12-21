@@ -19,7 +19,7 @@ const { Dragger } = Upload;
 
 // Same key as the accounts page, so both share one request.
 const TEACHER_STATS_KEY = [STATISTICS_QUERY_ROOT, 'teachers', '', ''];
-const NO_QUESTION_HINT = 'Sinh viên trong các lớp giảng viên phụ trách nhưng chưa hỏi gia sư AI lần nào trong môn của lớp đó.';
+const NO_QUESTION_HINT = 'Số sinh viên trong các lớp của giảng viên này chưa hỏi gia sư AI câu nào ở môn của lớp đó.';
 
 const nameOf = (mentor) => mentor.mentorName || mentor.name || 'Giảng viên';
 const emailKey = (value) => String(value || '').trim().toLowerCase();
@@ -52,7 +52,7 @@ function ClassPanel({ query }) {
   if (query.isPending) return <Typography.Text type="secondary">Đang tải...</Typography.Text>;
   if (query.isError) return <Alert type="error" showIcon title="Không tải được danh sách sinh viên của lớp." />;
   const idle = (query.data?.students || []).filter((row) => !Number(row.questionCount));
-  if (!idle.length) return <Typography.Text type="secondary">Mọi sinh viên của lớp đã hỏi gia sư AI ít nhất một lần.</Typography.Text>;
+  if (!idle.length) return <Typography.Text type="secondary">Mọi sinh viên của lớp đã dùng gia sư AI ít nhất một lần.</Typography.Text>;
   return (
     <Table
       size="small"
@@ -108,7 +108,7 @@ function MentorDrawer({ mentor, stats, role, onClose }) {
           />
 
           <section>
-            <h3>Sinh viên chưa hỏi AI, theo từng lớp</h3>
+            <h3>Sinh viên chưa dùng gia sư AI, theo từng lớp</h3>
             <p className="mentors-muted">{NO_QUESTION_HINT}</p>
             {classes.length ? (
               <Collapse
@@ -123,7 +123,7 @@ function MentorDrawer({ mentor, stats, role, onClose }) {
                         <strong>{key.replace('/', ' · ')}</strong>
                         <span>
                           {query.data
-                            ? `${formatCount(idle)} / ${formatCount(students.length)} sinh viên chưa hỏi AI`
+                            ? `${formatCount(idle)} / ${formatCount(students.length)} sinh viên chưa dùng gia sư AI`
                             : 'Đang tải...'}
                         </span>
                       </span>
@@ -174,7 +174,7 @@ export default function MentorsTab({ mentors }) {
   const statsValue = (value) => (statsQuery.isPending ? '…' : formatCount(value));
   const metrics = [
     { key: 'active', label: 'Đang nhận yêu cầu', value: `${formatCount(activeCount)} / ${formatCount(list.length)}`, icon: UserCheck },
-    { key: 'idle', label: 'Giảng viên có lớp còn sinh viên chưa hỏi AI', value: statsValue(withIdle), icon: UserX },
+    { key: 'idle', label: 'Giảng viên có lớp còn sinh viên chưa dùng gia sư AI', value: statsValue(withIdle), icon: UserX },
     { key: 'open', label: 'Yêu cầu đã giao, chưa xong', value: statsValue(openRequests), icon: BellRing },
   ];
 
@@ -222,7 +222,7 @@ export default function MentorsTab({ mentors }) {
     statColumn('Lớp phụ trách', (stats) => stats?.classCount, { width: 110 }),
     statColumn('Sinh viên trong lớp', (stats) => stats?.students, { width: 120 }),
     statColumn(
-      <Tooltip title={NO_QUESTION_HINT}><span className="mentors-hint">Chưa hỏi AI</span></Tooltip>,
+      <Tooltip title={NO_QUESTION_HINT}><span className="mentors-hint">Chưa dùng gia sư AI</span></Tooltip>,
       (stats) => stats?.noQuestion,
       {
         width: 110,
@@ -324,7 +324,7 @@ export default function MentorsTab({ mentors }) {
         aria-label="Lọc giảng viên"
         options={[
           { value: 'all', label: 'Tất cả' },
-          { value: 'idle', label: 'Lớp còn sinh viên chưa hỏi AI' },
+          { value: 'idle', label: 'Lớp còn sinh viên chưa dùng gia sư AI' },
           { value: 'off', label: 'Đã tắt nhận yêu cầu' },
         ]}
       />

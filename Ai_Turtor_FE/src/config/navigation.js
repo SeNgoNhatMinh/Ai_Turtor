@@ -177,7 +177,7 @@ const navigationItems = [
     workspace: 'admin',
     group: 'Hệ thống',
     label: 'Giảng viên nhận hỗ trợ',
-    description: 'Giảng viên được giao yêu cầu hỗ trợ: bật hoặc tắt nhận yêu cầu, xem sinh viên chưa hỏi AI theo lớp, import từ Excel.',
+    description: 'Giảng viên được giao yêu cầu hỗ trợ: bật hoặc tắt nhận yêu cầu, xem sinh viên chưa dùng gia sư AI theo lớp, import từ Excel.',
     icon: GraduationCap,
   },
   {

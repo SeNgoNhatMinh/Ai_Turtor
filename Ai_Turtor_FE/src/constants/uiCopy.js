@@ -105,7 +105,7 @@ export const uiCopy = {
     },
     mentors: {
       title: "Giảng viên nhận hỗ trợ",
-      description: "Hệ thống chỉ giao yêu cầu hỗ trợ cho giảng viên đang bật \"Nhận yêu cầu\". Bấm một giảng viên để xem sinh viên chưa hỏi AI trong từng lớp. Tài khoản và hồ sơ cá nhân nằm ở trang Tài khoản.",
+      description: "Hệ thống chỉ giao yêu cầu hỗ trợ cho giảng viên đang bật \"Nhận yêu cầu\". Bấm một giảng viên để xem sinh viên chưa dùng gia sư AI trong từng lớp. Tài khoản và hồ sơ cá nhân nằm ở trang Tài khoản.",
     },
     escalations: {
       title: "Yêu cầu hỗ trợ",
