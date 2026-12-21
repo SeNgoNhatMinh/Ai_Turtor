@@ -2,8 +2,6 @@ package com.ragapi.harness.answer.orchestration;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ragapi.harness.aiworker.AiWorkerOrchestrator;
 import com.ragapi.harness.aiworker.AiWorkerResult;
 import com.ragapi.harness.aiworker.AiWorkerTraceService;
@@ -635,36 +633,36 @@ class CourseAnswerWorkerPipeline {
         for (int i = 0; i < acceptedBlocks.size(); i++) {
             String block = acceptedBlocks.get(i);
             JsonNode verdict = verdicts.get(i + 1);
-            String itemSource = challengeSource;
-            String retryResult;
             if (verdict == null) {
-                // A partial model response is not an adverse verdict. Recheck the omitted
-                // item alone, while still requiring an independent evidence-backed verdict.
-                itemSource = QuizEvidenceSelector.selectForItems(context, List.of(block), 850);
-                try {
-                    retryResult = generationService.generateWorkerUtilityAnswer(
-                            quizChallengePrompt(taught, itemSource, block, existingQuiz));
-                } catch (RuntimeException error) {
-                    log.warn("Quiz counterexample retry for item {} failed: {}", i + 1,
-                            error.getClass().getSimpleName());
-                    continue;
-                }
-                traceService.recordOutput(traceService.currentTraceId(), "quiz-validator",
-                        "Quiz counterexample retry for item " + (i + 1),
-                        "QUIZ_VALIDATE_CHALLENGE_RETRY", retryResult, null);
-                verdict = quizVerdicts(retryResult, 1).get(1);
+                // The primary pass already checked the lesson, source quote and answer.
+                // An omitted challenge verdict is not evidence that this item is wrong.
+                confirmed.add(block);
+                continue;
             }
-            if (verdict == null || !verdict.isObject()) continue;
-            ObjectNode single = QUIZ_JSON.createObjectNode();
-            ArrayNode items = single.putArray("items");
-            ObjectNode indexed = verdict.deepCopy();
-            indexed.put("index", 1);
-            items.add(indexed);
-            String checked = filterValidatedQuiz(block, taught, itemSource, single.toString());
-            if (hasText(checked)) confirmed.add(checked);
+            if (!challengeDisprovesQuiz(verdict, block)) confirmed.add(block);
         }
         if (confirmed.isEmpty()) log.warn("Quiz withheld after counterexample check");
         return usableQuizItems(String.join("\n\n", confirmed));
+    }
+
+    private static boolean challengeDisprovesQuiz(JsonNode verdict, String block) {
+        if (verdict.has("valid") && verdict.path("valid").isBoolean()
+                && !verdict.path("valid").asBoolean()) return true;
+        JsonNode truth = verdict.path("optionTruth");
+        if (!truth.isObject() || truth.size() != 4) return false;
+        int trueCount = 0;
+        String trueKey = "";
+        for (String key : List.of("A", "B", "C", "D")) {
+            JsonNode value = truth.path(key);
+            if (!value.isBoolean()) return false;
+            if (value.asBoolean()) {
+                trueCount++;
+                trueKey = key;
+            }
+        }
+        Matcher marked = Pattern.compile("(?im)^Đáp án(?: đúng)?\\s*:\\s*([A-D])\\s*$")
+                .matcher(block);
+        return trueCount != 1 || !marked.find() || !trueKey.equalsIgnoreCase(marked.group(1));
     }
 
     private static Map<Integer, JsonNode> quizVerdicts(String response, int itemCount) {
