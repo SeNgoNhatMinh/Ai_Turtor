@@ -17,6 +17,7 @@ import StudentProfileEditModal from '../../student/profile/StudentProfileEditMod
 import { formatDate } from '../../student/profile/studentProfileFormat';
 import { formatDateTime } from './courseFormat';
 import { StaffProfileSections, StudentProfileSections } from './ProfileSections';
+import TeacherClassesTab from './TeacherClassesTab';
 
 const courseColumns = [
   {
@@ -58,15 +59,6 @@ function StudentCourses({ query, onOpenCourse }) {
       />
       {onOpenCourse && <p className="admin-overview__hint">Bấm vào một môn để xem thông tin môn học.</p>}
     </>
-  );
-}
-
-function TeacherClasses({ person }) {
-  if (!person.classes?.length) return <p>Chưa phụ trách lớp học phần nào.</p>;
-  return (
-    <Space wrap>
-      {person.classes.map((name) => <Tag key={name}>{name}</Tag>)}
-    </Space>
   );
 }
 
@@ -176,7 +168,7 @@ export default function PersonDrawer({
         children: <StudentCourses query={coursesQuery} onOpenCourse={onOpenCourse} />,
       }
       : person.role === 'TEACHER'
-        ? { key: 'classes', label: 'Lớp phụ trách', children: <TeacherClasses person={person} /> }
+        ? { key: 'classes', label: 'Lớp phụ trách', children: <TeacherClassesTab person={person} /> }
         : null,
   ].filter(Boolean);
 

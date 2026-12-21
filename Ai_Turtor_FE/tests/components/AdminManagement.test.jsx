@@ -9,6 +9,7 @@ import SemestersPage from '../../src/features/admin/management/SemestersPage';
 import StudentAccountImportPage from '../../src/features/admin/management/StudentAccountImportPage';
 import TeachingLoadPage from '../../src/features/admin/management/TeachingLoadPage';
 import AnnouncementBar from '../../src/features/announcements/AnnouncementBar';
+import TeacherClassesTab from '../../src/features/admin/overview/TeacherClassesTab';
 import {
   announcementsApi, assignClassTeacher, auditLogsApi, semestersApi, studentAccountImportApi, teachingLoadApi,
 } from '../../src/services/adminManagementApi';
@@ -43,7 +44,9 @@ const teachingLoad = {
   teachers: [
     {
       teacherId: 't1', name: 'Trần Cường', email: 'cuong@x.vn', code: 'GV1', role: 'TEACHER', classCount: 1, studentCount: 30,
-      classes: [{ courseId: 'PRJ301', classId: 'SE1801', semesterId: 'FA26', studentCount: 30 }],
+      classes: [{
+        courseId: 'PRJ301', classId: 'SE1801', semesterId: 'FA26', studentCount: 30, teacherId: 't1',
+      }],
     },
     {
       teacherId: 't2', name: 'Phạm Hòa', email: 'hoa@x.vn', code: 'GV2', role: 'TEACHER', classCount: 0, studentCount: 0, classes: [],
@@ -170,6 +173,66 @@ describe('TeachingLoadPage', () => {
     await waitFor(() => expect(teachingLoadApi.get).toHaveBeenLastCalledWith(
       { semester: 'FA26', includeClosed: false }, expect.anything(),
     ));
+  });
+});
+
+describe('TeacherClassesTab', () => {
+  const cuong = { userId: 't1', fullName: 'Trần Cường', email: 'cuong@x.vn', active: true };
+  const hoa = { userId: 't2', fullName: 'Phạm Hòa', email: 'hoa@x.vn', active: true };
+
+  it('lists the classes of a teacher and moves one to another teacher', async () => {
+    renderWith(<TeacherClassesTab person={cuong} />);
+    expect(await screen.findByText('SE1801')).toBeInTheDocument();
+    expect(screen.getByText('1 lớp, 30 sinh viên')).toBeInTheDocument();
+    expect(screen.queryByText('Mã giảng viên cũ')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Chuyển lớp PRJ301 · SE1801 cho giảng viên khác' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByText(/Trần Cường \(/)).not.toBeInTheDocument();
+    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Chọn giảng viên nhận lớp' }));
+    fireEvent.click(await screen.findByText('Phạm Hòa (0 lớp)'));
+    expect(within(dialog).getByText('30 sinh viên của lớp sẽ chuyển sang Phạm Hòa phụ trách.')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: /Chuyển lớp/ }));
+    await waitFor(() => expect(assignClassTeacher).toHaveBeenCalledWith('PRJ301', 'SE1801', expect.objectContaining({ teacherId: 't2' })));
+  });
+
+  it('gives a teacher a class that has another teacher only after warning about it', async () => {
+    renderWith(<TeacherClassesTab person={hoa} />);
+    expect(await screen.findByText('Chưa phụ trách lớp học phần nào.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Giao thêm lớp/ }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Chọn lớp học phần' }));
+    expect(await screen.findByText('MAE101 · SE1802, Giảng viên đã bị khóa')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('PRJ301 · SE1801, FA26, đang do Trần Cường dạy'));
+    expect(within(dialog).getByText(/đang do Trần Cường dạy\. Sau khi giao/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: /Giao lớp/ }));
+    await waitFor(() => expect(assignClassTeacher).toHaveBeenCalledWith(
+      'PRJ301', 'SE1801', { teacherId: 't2', name: 'Phạm Hòa', email: 'hoa@x.vn' },
+    ));
+  });
+
+  it('flags a class matched only by email and writes the real teacher id on request', async () => {
+    teachingLoadApi.get.mockResolvedValue({
+      ...teachingLoad,
+      teachers: [{ ...teachingLoad.teachers[0], classes: [{ ...teachingLoad.teachers[0].classes[0], teacherId: 'TEACHER_A' }] }],
+    });
+    renderWith(<TeacherClassesTab person={cuong} />);
+    expect(await screen.findByText('Mã giảng viên cũ')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa mã giảng viên của lớp PRJ301 · SE1801' }));
+    await waitFor(() => expect(assignClassTeacher).toHaveBeenCalledWith(
+      'PRJ301', 'SE1801', { teacherId: 't1', name: 'Trần Cường', email: 'cuong@x.vn' },
+    ));
+  });
+
+  it('shows the classes of a locked teacher so they can be moved, and gives a locked teacher no new class', async () => {
+    teachingLoadApi.get.mockResolvedValue({
+      ...teachingLoad,
+      classesWithoutTeacher: [{ ...teachingLoad.classesWithoutTeacher[0], teacherId: 't9' }],
+    });
+    renderWith(<TeacherClassesTab person={{ userId: 't9', fullName: 'Cũ', active: false }} />);
+    expect(await screen.findByText('SE1802')).toBeInTheDocument();
+    expect(screen.getByText('Giảng viên đã bị khóa')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Giao thêm lớp/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Chuyển lớp MAE101 · SE1802 cho giảng viên khác' })).toBeEnabled();
   });
 });
 

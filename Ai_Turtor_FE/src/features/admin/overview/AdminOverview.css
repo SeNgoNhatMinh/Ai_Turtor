@@ -85,6 +85,14 @@
   white-space: nowrap;
 }
 
+.admin-overview__tab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .admin-overview__hint {
   margin: 0;
   color: var(--color-text-muted, #64748b);
