@@ -4,6 +4,8 @@ import { Bell } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useNotifications } from './useNotifications';
 import { resolveNotificationPath } from './notificationModel';
+import BellAnnouncements from '../announcements/BellAnnouncements';
+import { MyAnnouncementsDrawer } from '../announcements/AnnouncementsDrawer';
 import './NotificationBell.css';
 
 function formatNotificationTime(value) {
@@ -41,6 +43,7 @@ export default function NotificationBell({ userId, accountRole = '', isDarkMode 
   const [open, setOpen] = useState(false);
   const [arrival, setArrival] = useState(null);
   const [layerStyle, setLayerStyle] = useState(null);
+  const [showAnnouncements, setShowAnnouncements] = useState(false);
   const { notifications, unreadCount, markRead, markAllRead } = useNotifications(userId, {
     onArrived: setArrival,
   });
@@ -148,9 +151,17 @@ export default function NotificationBell({ userId, accountRole = '', isDarkMode 
                   <button type="button" onClick={markAllRead}>Đánh dấu đã đọc</button>
                 )}
               </header>
-              {notifications.length === 0 ? (
-                <p className="notification-panel__empty">Chưa có thông báo.</p>
-              ) : (
+              {/* Announcements from the admin come first; the personal notifications follow. */}
+              <BellAnnouncements
+                userId={userId}
+                formatTime={formatNotificationTime}
+                onOpen={() => { setOpen(false); setShowAnnouncements(true); }}
+              >
+                {(announcementCount) => (notifications.length === 0 ? (
+                  <p className="notification-panel__empty">
+                    {announcementCount ? 'Chưa có thông báo riêng.' : 'Chưa có thông báo.'}
+                  </p>
+                ) : (
                 <ul>
                   {notifications.map((item) => (
                     <li key={item.id}>
@@ -166,11 +177,15 @@ export default function NotificationBell({ userId, accountRole = '', isDarkMode 
                     </li>
                   ))}
                 </ul>
-              )}
+                ))}
+              </BellAnnouncements>
             </div>
           )}
         </div>,
         document.body,
+      )}
+      {showAnnouncements && (
+        <MyAnnouncementsDrawer userId={userId} onClose={() => setShowAnnouncements(false)} />
       )}
     </div>
   );

@@ -1,9 +1,11 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useSearchParams } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RealtimeEventsContext } from '../../src/features/realtime/realtimeContext';
 import NotificationBell from '../../src/features/notifications/NotificationBell';
 import { notificationsApi } from '../../src/services/notificationsApi';
+import { announcementsApi } from '../../src/services/adminManagementApi';
 
 vi.mock('../../src/services/notificationsApi', () => ({
   notificationsApi: {
@@ -13,26 +15,33 @@ vi.mock('../../src/services/notificationsApi', () => ({
   },
 }));
 
+vi.mock('../../src/services/adminManagementApi', () => ({
+  announcementsApi: { mine: vi.fn() },
+}));
+
 function OpenedTicket() {
   const [params] = useSearchParams();
   return <div>Đã mở {params.get('ticket')}</div>;
 }
 
 function renderBell() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <RealtimeEventsContext.Provider value={{
-      connectionState: 'CONNECTED',
-      connectionVersion: 1,
-      subscribe: () => () => {},
-    }}
-    >
-      <MemoryRouter initialEntries={['/student/dashboard']}>
-        <Routes>
-          <Route path="/student/dashboard" element={<NotificationBell userId="student-1" accountRole="STUDENT" />} />
-          <Route path="/student/mentor-review" element={<OpenedTicket />} />
-        </Routes>
-      </MemoryRouter>
-    </RealtimeEventsContext.Provider>,
+    <QueryClientProvider client={client}>
+      <RealtimeEventsContext.Provider value={{
+        connectionState: 'CONNECTED',
+        connectionVersion: 1,
+        subscribe: () => () => {},
+      }}
+      >
+        <MemoryRouter initialEntries={['/student/dashboard']}>
+          <Routes>
+            <Route path="/student/dashboard" element={<NotificationBell userId="student-1" accountRole="STUDENT" />} />
+            <Route path="/student/mentor-review" element={<OpenedTicket />} />
+          </Routes>
+        </MemoryRouter>
+      </RealtimeEventsContext.Provider>
+    </QueryClientProvider>,
   );
 }
 
@@ -51,6 +60,7 @@ describe('NotificationBell', () => {
       unreadCount: 1,
     });
     notificationsApi.markRead.mockResolvedValue({});
+    announcementsApi.mine.mockResolvedValue([]);
   });
 
   it('shows the unread count, the short reply, and opens that support request', async () => {
@@ -66,5 +76,33 @@ describe('NotificationBell', () => {
       expect(notificationsApi.markRead).toHaveBeenCalledWith('notice-1');
       expect(screen.getByText('Đã mở escalation-1')).toBeInTheDocument();
     });
+    expect(screen.queryByText('Thông báo chung')).not.toBeInTheDocument();
+  });
+
+  it('lists the admin announcements above the personal ones and opens the full text', async () => {
+    notificationsApi.list.mockResolvedValue({ notifications: [], unreadCount: 0 });
+    announcementsApi.mine.mockResolvedValue([{
+      id: 'a1', title: 'Bảo trì hệ thống', content: 'Hệ thống tạm dừng từ 22h đến 23h thứ Bảy.', publishAt: '2026-12-22T06:00:00',
+    }]);
+    renderBell();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Thông báo' }));
+    expect(await screen.findByText('Thông báo chung')).toBeInTheDocument();
+    expect(screen.getByText('Chưa có thông báo riêng.')).toBeInTheDocument();
+    expect(screen.queryByText('Chưa có thông báo.')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Bảo trì hệ thống/ }));
+    const drawer = (await screen.findAllByText('Bảo trì hệ thống')).at(-1).closest('.ant-drawer');
+    expect(drawer).not.toBeNull();
+    expect(screen.queryByText('Thông báo chung')).not.toBeInTheDocument();
+  });
+
+  it('still says there is nothing when there are no announcements and no notifications', async () => {
+    notificationsApi.list.mockResolvedValue({ notifications: [], unreadCount: 0 });
+    renderBell();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Thông báo' }));
+    expect(await screen.findByText('Chưa có thông báo.')).toBeInTheDocument();
+    expect(screen.queryByText('Thông báo chung')).not.toBeInTheDocument();
   });
 });

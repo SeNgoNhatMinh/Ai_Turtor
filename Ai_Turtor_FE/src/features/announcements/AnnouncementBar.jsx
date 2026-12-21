@@ -1,10 +1,8 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Alert, Button, Drawer } from 'antd';
+import { Alert, Button } from 'antd';
 import { X } from 'lucide-react';
-import { announcementsApi } from '../../services/adminManagementApi';
-import { formatDateTime } from '../admin/overview/courseFormat';
-import { MY_ANNOUNCEMENTS_KEY } from '../admin/management/managementQueries';
+import { AnnouncementsDrawer } from './AnnouncementsDrawer';
+import { useMyAnnouncements } from './useMyAnnouncements';
 import '../admin/management/AdminManagement.css';
 
 const PREVIEW_LENGTH = 280;
@@ -26,14 +24,7 @@ function readDismissed(userId) {
 export default function AnnouncementBar({ userId }) {
   const [dismissed, setDismissed] = useState(() => readDismissed(userId));
   const [open, setOpen] = useState(false);
-  const query = useQuery({
-    queryKey: [...MY_ANNOUNCEMENTS_KEY, userId || ''],
-    queryFn: ({ signal }) => announcementsApi.mine({ signal }),
-    enabled: Boolean(userId),
-    staleTime: 60_000,
-    refetchInterval: 5 * 60_000,
-    retry: false,
-  });
+  const query = useMyAnnouncements(userId);
   const all = query.data || [];
   const shown = all.find((item) => !dismissed.includes(item.id));
   if (!all.length) return null;
@@ -75,15 +66,7 @@ export default function AnnouncementBar({ userId }) {
           <Button size="small" type="link" onClick={() => setOpen(true)}>Thông báo ({all.length})</Button>
         </div>
       )}
-      <Drawer open={open} onClose={() => setOpen(false)} title="Thông báo" size={480}>
-        {all.map((item) => (
-          <article key={item.id} className="announcement-list__item">
-            <strong>{item.title}</strong>
-            <div className="admin-mgmt__muted">{formatDateTime(item.publishAt)}</div>
-            <p className="admin-mgmt__content">{item.content}</p>
-          </article>
-        ))}
-      </Drawer>
+      <AnnouncementsDrawer open={open} items={all} onClose={() => setOpen(false)} />
     </>
   );
 }

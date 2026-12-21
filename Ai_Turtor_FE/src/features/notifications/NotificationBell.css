@@ -176,6 +176,20 @@
   color: #667085;
 }
 
+.notification-panel__section {
+  margin: 0;
+  padding: 10px 16px 4px;
+  color: #667085;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.notification-layer--dark .notification-panel__section {
+  color: #b9c0ca;
+}
+
 .notification-layer--dark .notification-toast,
 .notification-layer--dark .notification-panel {
   background: #171717;
