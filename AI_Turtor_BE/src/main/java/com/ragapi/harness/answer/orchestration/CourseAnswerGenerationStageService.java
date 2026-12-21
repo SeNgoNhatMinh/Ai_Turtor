@@ -304,7 +304,7 @@ public class CourseAnswerGenerationStageService {
                 checkedQuiz = workerPipeline.recoverQuizForFinalLesson(
                         prepared.question(), answerBody, prepared.context());
             }
-            // A new lesson needs three distinct, independently checked questions.
+            // Try to offer three distinct questions, but publish only those independently checked.
             // Review and remediation turns still test only the student's specific mistake.
             if (quizRequired && !workReview && !prepared.understandingRemediation()) {
                 checkedQuiz = workerPipeline.completeVerifiedLessonQuiz(
@@ -312,17 +312,19 @@ public class CourseAnswerGenerationStageService {
             }
             boolean newLessonQuiz = quizRequired && !workReview && !prepared.understandingRemediation();
             boolean enoughQuizItems = !newLessonQuiz
-                    || CourseAnswerWorkerPipeline.quizItemCount(checkedQuiz) >= 3;
+                    || CourseAnswerWorkerPipeline.quizItemCount(checkedQuiz) >= 1;
+            if (newLessonQuiz && !hasText(checkedQuiz)) {
+                // Without even one verified item the student cannot enter the assessment
+                // and remediation cycle. Let the whole lesson be retried instead of
+                // publishing an exercise-only turn as if it were ready to study.
+                log.warn("Lesson withheld because no source-verified quiz item survived recovery");
+                return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY, prepared.sourceLabels());
+            }
             if (hasText(checkedQuiz)) {
-                if (!enoughQuizItems) {
-                    finalContent.append("\n\n*Phần trắc nghiệm của bài này chưa đủ 3 câu hỏi đã kiểm chứng. "
-                            + "Bài học chưa hoàn tất; vui lòng thử lại sau.*");
-                }
                 finalContent.append("\n\n## Kiểm tra hiểu\n\n")
                         .append(CourseAnswerWorkerPipeline.normalizeWorkerQuizMarkdown(checkedQuiz));
             } else if (quizRequired) {
-                finalContent.append("\n\n*Phần trắc nghiệm của bài này chưa tạo được câu hỏi đã kiểm chứng "
-                        + "(cần tối thiểu 3 câu). "
+                finalContent.append("\n\n*Phần trắc nghiệm của bài này chưa tạo được câu hỏi đã kiểm chứng. "
                         + "Bài học chưa hoàn tất; vui lòng thử lại sau.*");
             }
             String deepStudyTitles = CourseAnswerWorkerPipeline.normalizeDeepStudyTitles(workerOutputs.deepStudy());
