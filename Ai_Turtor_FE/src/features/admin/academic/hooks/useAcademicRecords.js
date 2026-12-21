@@ -92,6 +92,7 @@ export function useAcademicRecords({
         teacherId: values.teacherId,
         teacherName: values.teacherName,
         teacherEmail: values.teacherEmail,
+        semesterId: values.semesterId || null,
         status: 'ACTIVE',
       });
       triggerToast('Đã tạo lớp học phần mới.');

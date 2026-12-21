@@ -25,7 +25,9 @@ export const byText = (pick) => (left, right) => String(pick(left) || '').locale
  */
 export function downloadCsv(fileName, columns, rows) {
   const escape = (value) => {
-    const text = value === null || value === undefined ? '' : String(value);
+    let text = value === null || value === undefined ? '' : String(value);
+    // Names and other typed text must not run as a spreadsheet formula (=, +, -, @); numbers stay as they are.
+    if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text) && !/^-?\d+([.,]\d+)?%?$/.test(text)) text = `'${text}`;
     return /[",\n;]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   const csvLines = [

@@ -18,6 +18,11 @@ const adminPages = {
   'admin-feedback': lazy(() => import('../../features/feedback/AdminFeedbackPage')),
   'admin-learning-statistics': lazy(() => import('../../features/learning-statistics/AdminLearningStatisticsPage')),
   'admin-indexed-notes': lazy(() => import('../../features/admin/indexed-teaching-notes/AdminIndexedTeachingNotesPage')),
+  'admin-accounts-import': lazy(() => import('../../features/admin/management/StudentAccountImportPage')),
+  'admin-announcements': lazy(() => import('../../features/admin/management/AnnouncementsPage')),
+  'admin-audit-logs': lazy(() => import('../../features/admin/management/AuditLogPage')),
+  'admin-academic-semesters': lazy(() => import('../../features/admin/management/SemestersPage')),
+  'admin-academic-teaching-load': lazy(() => import('../../features/admin/management/TeachingLoadPage')),
 };
 
 function AdminPageFallback() {
@@ -33,7 +38,8 @@ export default function AdminWorkspace({
   setCourseId,
   triggerToast,
 }) {
-  const pageKey = activeTab.startsWith('admin-users')
+  // A page of its own wins over the prefix groups below (admin-academic-semesters is not the academic page).
+  const pageKey = adminPages[activeTab] ? activeTab : activeTab.startsWith('admin-users')
     ? 'admin-users'
     : activeTab.startsWith('admin-academic')
       ? 'admin-academic'

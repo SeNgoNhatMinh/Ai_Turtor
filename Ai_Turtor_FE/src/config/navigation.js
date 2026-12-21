@@ -18,6 +18,10 @@ import {
   MessageSquareHeart,
   Activity,
   ScanSearch,
+  CalendarRange,
+  UserCheck,
+  Megaphone,
+  History,
 } from 'lucide-react';
 import { ACCOUNT_ROLES, getWorkspaceRole, normalizeAccountRole } from '../constants/roles';
 
@@ -143,6 +147,24 @@ const navigationItems = [
     icon: Users,
   },
   {
+    key: 'admin-announcements',
+    workspace: 'admin',
+    allowedAccountRoles: [ACCOUNT_ROLES.ADMIN],
+    group: 'Hệ thống',
+    label: 'Thông báo',
+    description: 'Gửi thông báo cho tất cả, một vai trò, một môn hoặc một lớp.',
+    icon: Megaphone,
+  },
+  {
+    key: 'admin-audit-logs',
+    workspace: 'admin',
+    allowedAccountRoles: [ACCOUNT_ROLES.ADMIN],
+    group: 'Hệ thống',
+    label: 'Nhật ký thao tác',
+    description: 'Ai đã tạo, sửa, xóa gì và lúc nào.',
+    icon: History,
+  },
+  {
     key: 'admin-users-escalations',
     workspace: 'admin',
     group: 'Hệ thống',
@@ -159,6 +181,15 @@ const navigationItems = [
     icon: GraduationCap,
   },
   {
+    key: 'admin-academic-semesters',
+    workspace: 'admin',
+    allowedAccountRoles: [ACCOUNT_ROLES.ADMIN],
+    group: 'Học vụ',
+    label: 'Học kỳ',
+    description: 'Các học kỳ và lớp học phần trong từng kỳ.',
+    icon: CalendarRange,
+  },
+  {
     key: 'admin-academic-courses',
     workspace: 'admin',
     group: 'Học vụ',
@@ -173,6 +204,15 @@ const navigationItems = [
     label: 'Lớp học phần',
     description: 'Quản lý lớp học phần và giảng viên phụ trách.',
     icon: LayoutGrid,
+  },
+  {
+    key: 'admin-academic-teaching-load',
+    workspace: 'admin',
+    allowedAccountRoles: [ACCOUNT_ROLES.ADMIN],
+    group: 'Học vụ',
+    label: 'Phân công giảng viên',
+    description: 'Số lớp, số sinh viên của từng giảng viên và lớp chưa có giảng viên.',
+    icon: UserCheck,
   },
   {
     key: 'admin-academic-enrollments',
@@ -332,6 +372,7 @@ export function resolveNavigationSelection(activeTab) {
     return 'admin-accounts';
   }
   if (activeTab === 'admin-academic') return 'admin-academic-courses';
+  if (activeTab === 'admin-accounts-import') return 'admin-accounts';
   return activeTab || '';
 }
 

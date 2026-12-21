@@ -78,6 +78,41 @@ export const appRoutes = [
     allowedAccountRoles: ['ADMIN'],
     navigationPath: true,
   },
+  {
+    role: 'admin',
+    tab: 'admin-accounts-import',
+    path: '/admin/accounts/import',
+    allowedAccountRoles: ['ADMIN'],
+    navigationPath: true,
+  },
+  {
+    role: 'admin',
+    tab: 'admin-announcements',
+    path: '/admin/announcements',
+    allowedAccountRoles: ['ADMIN'],
+    navigationPath: true,
+  },
+  {
+    role: 'admin',
+    tab: 'admin-audit-logs',
+    path: '/admin/audit-logs',
+    allowedAccountRoles: ['ADMIN'],
+    navigationPath: true,
+  },
+  {
+    role: 'admin',
+    tab: 'admin-academic-semesters',
+    path: '/admin/academic/semesters',
+    allowedAccountRoles: ['ADMIN'],
+    navigationPath: true,
+  },
+  {
+    role: 'admin',
+    tab: 'admin-academic-teaching-load',
+    path: '/admin/academic/teaching-load',
+    allowedAccountRoles: ['ADMIN'],
+    navigationPath: true,
+  },
   { role: 'admin', tab: 'admin-users', path: '/admin/users' },
   // Old profile page links; getAdminSectionRedirect sends them to the accounts page.
   { role: 'admin', tab: 'admin-student-profiles', path: '/admin/student-profiles' },
@@ -152,7 +187,6 @@ const adminSectionRedirects = {
   '/admin/student-profiles': '/admin/accounts?tab=students',
   '/admin/staff-profiles': '/admin/accounts?tab=teachers',
   '/admin/academic': '/admin/academic/courses',
-  '/admin/academic/semesters': '/admin/academic/courses',
 };
 
 export function getAdminSectionRedirect(pathname) {

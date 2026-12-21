@@ -45,7 +45,13 @@ test('uses stable role home routes and rejects unknown routes', () => {
   assert.equal(getAdminSectionRedirect('/admin/staff-profiles'), '/admin/accounts?tab=teachers');
   assert.equal(getRouteState('/admin/student-profiles')?.tab, 'admin-student-profiles');
   assert.equal(getAdminSectionRedirect('/admin/academic/'), '/admin/academic/courses');
-  assert.equal(getAdminSectionRedirect('/admin/academic/semesters'), '/admin/academic/courses');
+  // Terms are back (21/12/2026): the page is no longer redirected.
+  assert.equal(getAdminSectionRedirect('/admin/academic/semesters'), '');
+  assert.equal(getRouteState('/admin/academic/semesters')?.tab, 'admin-academic-semesters');
+  assert.equal(getRouteState('/admin/academic/teaching-load')?.tab, 'admin-academic-teaching-load');
+  assert.equal(getRouteState('/admin/accounts/import')?.tab, 'admin-accounts-import');
+  assert.equal(getRouteState('/admin/announcements')?.tab, 'admin-announcements');
+  assert.equal(getRouteState('/admin/audit-logs')?.tab, 'admin-audit-logs');
   assert.equal(getRouteState('/admin/users/teachers')?.tab, 'admin-users-teachers');
   assert.equal(getRouteState('/admin/academic/enrollments')?.tab, 'admin-academic-enrollments');
   assert.equal(getRouteState('/teacher/voice'), null);

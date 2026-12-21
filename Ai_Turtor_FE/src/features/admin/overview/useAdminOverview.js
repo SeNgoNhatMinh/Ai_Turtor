@@ -162,9 +162,9 @@ export function usePersonActions() {
       'Đã xóa hồ sơ.',
       'Không thể xóa hồ sơ.',
     ),
-    removeAccount: (person) => run(
+    removeAccount: (person, reason = '') => run(
       'account',
-      () => adminUsersApi.deleteAdminUser(person.userId),
+      () => adminUsersApi.deleteAdminUser(person.userId, reason),
       'Đã xóa tài khoản.',
       'Không thể xóa tài khoản.',
     ),

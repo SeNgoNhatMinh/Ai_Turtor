@@ -11,6 +11,10 @@ vi.mock('../../src/services/learningStatisticsApi', () => ({
   },
 }));
 
+vi.mock('../../src/services/adminManagementApi', () => ({
+  semestersApi: { list: vi.fn().mockResolvedValue([]) },
+}));
+
 const distribution = (n, mean, sd, median, q1, q3) => ({
   n, mean, sd, median, q1, q3, min: q1, max: q3, p90: q3,
 });

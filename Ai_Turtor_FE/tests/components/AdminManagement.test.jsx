@@ -1,0 +1,309 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { closeActiveConfirm } from '../../src/components/common/confirmDialog';
+import AnnouncementsPage from '../../src/features/admin/management/AnnouncementsPage';
+import AuditLogPage from '../../src/features/admin/management/AuditLogPage';
+import SemestersPage from '../../src/features/admin/management/SemestersPage';
+import StudentAccountImportPage from '../../src/features/admin/management/StudentAccountImportPage';
+import TeachingLoadPage from '../../src/features/admin/management/TeachingLoadPage';
+import AnnouncementBar from '../../src/features/announcements/AnnouncementBar';
+import {
+  announcementsApi, assignClassTeacher, auditLogsApi, semestersApi, studentAccountImportApi, teachingLoadApi,
+} from '../../src/services/adminManagementApi';
+
+vi.mock('../../src/services/adminManagementApi', () => ({
+  semestersApi: {
+    list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), classes: vi.fn(), assignClasses: vi.fn(),
+  },
+  announcementsApi: {
+    list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), mine: vi.fn(),
+  },
+  auditLogsApi: { search: vi.fn(), actors: vi.fn() },
+  deletedAccountsApi: { list: vi.fn() },
+  teachingLoadApi: { get: vi.fn() },
+  studentAccountImportApi: { template: vi.fn(), preview: vi.fn(), create: vi.fn() },
+  saveBlob: vi.fn(),
+  assignClassTeacher: vi.fn(),
+}));
+vi.mock('../../src/services/adminAcademicApi', () => ({
+  adminAcademicApi: { getCourses: vi.fn().mockResolvedValue([]), getClassSections: vi.fn().mockResolvedValue([]) },
+}));
+
+const semesters = [
+  {
+    id: '1', code: 'FA26', name: 'Fall 2026', startDate: '2026-09-01', endDate: '2026-12-20', status: 'ONGOING', classCount: 1,
+  },
+  {
+    id: '2', code: 'SP27', name: 'Spring 2027', startDate: '2027-01-05', endDate: '2027-04-30', status: 'UPCOMING', classCount: 0,
+  },
+];
+const teachingLoad = {
+  teachers: [
+    {
+      teacherId: 't1', name: 'Trần Cường', email: 'cuong@x.vn', code: 'GV1', role: 'TEACHER', classCount: 1, studentCount: 30,
+      classes: [{ courseId: 'PRJ301', classId: 'SE1801', semesterId: 'FA26', studentCount: 30 }],
+    },
+    {
+      teacherId: 't2', name: 'Phạm Hòa', email: 'hoa@x.vn', code: 'GV2', role: 'TEACHER', classCount: 0, studentCount: 0, classes: [],
+    },
+  ],
+  classesWithoutTeacher: [
+    {
+      courseId: 'MAE101', classId: 'SE1802', semesterId: null, studentCount: 12, problem: 'TEACHER_LOCKED', teacherName: 'Cũ',
+    },
+  ],
+  summary: {
+    teacherCount: 2, teachersWithoutClass: 1, classCount: 2, classesWithoutTeacher: 1, studentSeats: 42, classesPerTeacher: 1,
+  },
+};
+
+function renderWith(page) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}><MemoryRouter>{page}</MemoryRouter></QueryClientProvider>);
+}
+const confirmHost = () => document.querySelector('.app-confirm-host');
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.localStorage.clear();
+  semestersApi.list.mockResolvedValue(semesters);
+  semestersApi.update.mockResolvedValue({});
+  semestersApi.remove.mockResolvedValue({});
+  semestersApi.assignClasses.mockResolvedValue([]);
+  teachingLoadApi.get.mockResolvedValue(teachingLoad);
+  assignClassTeacher.mockResolvedValue({});
+});
+
+afterEach(() => closeActiveConfirm());
+
+describe('SemestersPage', () => {
+  it('lists the terms with their status and blocks deleting a term that has classes', async () => {
+    renderWith(<SemestersPage />);
+    const row = (await screen.findByText('Fall 2026')).closest('tr');
+    expect(within(row).getByText('Fall 2026')).toBeInTheDocument();
+    expect(within(row).getByText('01/09/2026 - 20/12/2026')).toBeInTheDocument();
+    expect(within(row).getByText('Đang diễn ra')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Xóa học kỳ FA26' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Xóa học kỳ SP27' })).toBeEnabled();
+  });
+
+  it('deletes an empty term after confirmation', async () => {
+    renderWith(<SemestersPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Xóa học kỳ SP27' }));
+    await waitFor(() => expect(confirmHost()).not.toBeNull());
+    fireEvent.click(within(confirmHost()).getByRole('button', { name: 'Xóa học kỳ' }));
+    await waitFor(() => expect(semestersApi.remove).toHaveBeenCalledWith('SP27'));
+  });
+
+  it('edits a term without changing its code', async () => {
+    renderWith(<SemestersPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa học kỳ SP27' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText('Mã học kỳ')).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText('Tên học kỳ'), { target: { value: '  Spring 2027 (mới)  ' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(semestersApi.update).toHaveBeenCalledWith('SP27', {
+      code: 'SP27', name: 'Spring 2027 (mới)', startDate: '2027-01-05', endDate: '2027-04-30',
+    }));
+  });
+
+  it('lets an old lower-case term without dates get its dates', async () => {
+    semestersApi.list.mockResolvedValue([{
+      id: '9', code: 'Fall26', name: 'Fall26', startDate: null, endDate: null, status: 'NO_DATES', classCount: 0,
+    }]);
+    renderWith(<SemestersPage />);
+    const row = (await screen.findByText('Fall26', { selector: 'strong' })).closest('tr');
+    expect(within(row).getByText('Chưa có ngày')).toBeInTheDocument();
+    expect(within(row).getByText('Chưa có ngày, bấm Sửa để thêm')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa học kỳ Fall26' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    expect(await within(dialog).findByText('Chọn ngày bắt đầu và ngày kết thúc.')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Từ 2 đến 30 ký tự: chữ in hoa, số, dấu - hoặc _.')).not.toBeInTheDocument();
+    expect(semestersApi.update).not.toHaveBeenCalled();
+  });
+
+  it('asks for a code, a name and dates before adding a term', async () => {
+    renderWith(<SemestersPage />);
+    fireEvent.click(await screen.findByRole('button', { name: /Thêm học kỳ/ }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Mã học kỳ'), { target: { value: 'f' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Thêm học kỳ' }));
+    expect(await within(dialog).findByText('Từ 2 đến 30 ký tự: chữ in hoa, số, dấu - hoặc _.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Nhập tên học kỳ.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Chọn ngày bắt đầu và ngày kết thúc.')).toBeInTheDocument();
+    expect(semestersApi.create).not.toHaveBeenCalled();
+  });
+
+  it('opens the classes of a term and takes a class out of it', async () => {
+    renderWith(<SemestersPage />);
+    fireEvent.click(await screen.findByText('Fall 2026'));
+    const drawer = await screen.findByRole('dialog');
+    expect(await within(drawer).findByText('Trần Cường')).toBeInTheDocument();
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Bỏ lớp SE1801 môn PRJ301 khỏi học kỳ' }));
+    await waitFor(() => expect(semestersApi.assignClasses).toHaveBeenCalledWith('FA26', [], [{ courseId: 'PRJ301', classId: 'SE1801' }]));
+  });
+});
+
+describe('TeachingLoadPage', () => {
+  it('shows the load per teacher and gives a class without a usable teacher a new one', async () => {
+    renderWith(<TeachingLoadPage />);
+    const card = (await screen.findByText('Lớp cần giảng viên (1)')).closest('.ant-card');
+    expect(within(card).getByText('Giảng viên đã bị khóa')).toBeInTheDocument();
+    expect(screen.getByText('Chưa có lớp')).toBeInTheDocument();
+    fireEvent.mouseDown(within(card).getByRole('combobox', { name: 'Chọn giảng viên cho lớp SE1802 môn MAE101' }));
+    fireEvent.click(await screen.findByText('Phạm Hòa (0 lớp)'));
+    fireEvent.click(within(card).getByRole('button', { name: 'Gán' }));
+    await waitFor(() => expect(assignClassTeacher).toHaveBeenCalledWith('MAE101', 'SE1802', expect.objectContaining({ teacherId: 't2' })));
+  });
+
+  it('filters by term and lists only idle teachers on request', async () => {
+    renderWith(<TeachingLoadPage />);
+    await screen.findByText('Trần Cường');
+    fireEvent.click(screen.getByRole('switch', { name: 'Chỉ giảng viên chưa có lớp' }));
+    expect(screen.queryByText('Trần Cường')).not.toBeInTheDocument();
+    expect(screen.getByText('Phạm Hòa')).toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Lọc theo học kỳ' }));
+    fireEvent.click(await screen.findByText('FA26 - Fall 2026'));
+    await waitFor(() => expect(teachingLoadApi.get).toHaveBeenLastCalledWith(
+      { semester: 'FA26', includeClosed: false }, expect.anything(),
+    ));
+  });
+});
+
+describe('StudentAccountImportPage', () => {
+  const preview = {
+    totalRows: 2,
+    validCount: 1,
+    errorCount: 1,
+    rows: [
+      { rowNumber: 2, fullName: 'Nguyễn An', email: 'an@x.vn', studentCode: '', status: 'VALID', errors: [] },
+      { rowNumber: 3, fullName: 'Lê Bình', email: 'an@x.vn', studentCode: 'SE1', status: 'ERROR', errors: ['Email trùng với dòng 2.'] },
+    ],
+  };
+  const pick = (name) => {
+    const input = document.querySelector('input[type="file"]');
+    fireEvent.change(input, { target: { files: [new File(['x'], name, { type: 'application/octet-stream' })] } });
+  };
+
+  it('refuses a file that is not .xlsx', async () => {
+    renderWith(<StudentAccountImportPage />);
+    pick('ds.csv');
+    expect(await screen.findByText('Chỉ nhận tệp .xlsx.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Kiểm tra tệp/ })).toBeDisabled();
+  });
+
+  it('checks the file, shows the row errors and creates only the valid rows after confirmation', async () => {
+    studentAccountImportApi.preview.mockResolvedValue(preview);
+    studentAccountImportApi.create.mockResolvedValue({
+      createdCount: 1,
+      skippedCount: 1,
+      created: [{ userId: 'u1', rowNumber: 2, studentCode: 'SE200001', fullName: 'Nguyễn An', email: 'an@x.vn', temporaryPassword: 'Kx7pQm2wZr' }],
+      skipped: [preview.rows[1]],
+    });
+    renderWith(<StudentAccountImportPage />);
+    pick('ds.xlsx');
+    fireEvent.click(await screen.findByRole('button', { name: /Kiểm tra tệp/ }));
+    expect(await screen.findByText('Email trùng với dòng 2.')).toBeInTheDocument();
+    expect(studentAccountImportApi.preview.mock.calls[0][0].name).toBe('ds.xlsx');
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Chỉ xem dòng lỗi' }));
+    expect(screen.queryByText('Nguyễn An')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Tạo 1 tài khoản/ }));
+    await waitFor(() => expect(confirmHost()).not.toBeNull());
+    fireEvent.click(within(confirmHost()).getByRole('button', { name: 'Tạo tài khoản' }));
+    expect(await screen.findByText('Đã tạo 1 tài khoản, bỏ qua 1 dòng lỗi.')).toBeInTheDocument();
+    expect(screen.queryByText('Kx7pQm2wZr')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('switch', { name: 'Hiện mật khẩu tạm' }));
+    expect(screen.getByText('Kx7pQm2wZr')).toBeInTheDocument();
+  });
+});
+
+describe('AnnouncementsPage', () => {
+  it('lists announcements with who receives them and creates one for everyone', async () => {
+    announcementsApi.list.mockResolvedValue([
+      {
+        id: 'n1', title: 'Bảo trì', content: 'Tối thứ Bảy', audience: 'ROLE', roles: ['STUDENT', 'TEACHER'], status: 'ACTIVE',
+        recipientCount: 12, publishAt: '2026-12-20T08:00:00', expireAt: null,
+      },
+    ]);
+    announcementsApi.create.mockResolvedValue({});
+    renderWith(<AnnouncementsPage />);
+    const row = (await screen.findByText('Bảo trì')).closest('tr');
+    expect(within(row).getByText('Sinh viên, Giảng viên · 12 tài khoản')).toBeInTheDocument();
+    expect(within(row).getByText('Không hết hạn')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Tạo thông báo/ }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Tiêu đề'), { target: { value: ' Nghỉ Tết ' } });
+    fireEvent.change(within(dialog).getByLabelText('Nội dung'), { target: { value: 'Nghỉ từ 10/02.' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Đăng thông báo' }));
+    await waitFor(() => expect(announcementsApi.create).toHaveBeenCalledWith({
+      title: 'Nghỉ Tết', content: 'Nghỉ từ 10/02.', audience: 'ALL', roles: null, courseId: null, classId: null, publishAt: null, expireAt: null,
+    }));
+  });
+});
+
+describe('AnnouncementBar', () => {
+  const items = [
+    { id: 'a2', title: 'Mới nhất', content: 'Nội dung mới', publishAt: '2026-12-20T08:00:00' },
+    { id: 'a1', title: 'Cũ hơn', content: 'Nội dung cũ', publishAt: '2026-12-18T08:00:00' },
+  ];
+
+  it('shows the newest announcement and remembers the ones the user closed', async () => {
+    announcementsApi.mine.mockResolvedValue(items);
+    const { unmount } = renderWith(<AnnouncementBar userId="u1" />);
+    expect(await screen.findByText('Mới nhất')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ẩn thông báo này' }));
+    expect(await screen.findByText('Cũ hơn')).toBeInTheDocument();
+    expect(JSON.parse(window.localStorage.getItem('ai-tutor:announcements:dismissed:u1'))).toEqual(['a2']);
+    unmount();
+
+    renderWith(<AnnouncementBar userId="u1" />);
+    expect(await screen.findByText('Cũ hơn')).toBeInTheDocument();
+    expect(screen.queryByText('Mới nhất')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem tất cả (2)' }));
+    const drawer = await screen.findByRole('dialog');
+    expect(within(drawer).getByText('Mới nhất')).toBeInTheDocument();
+    expect(within(drawer).getByText('Nội dung cũ')).toBeInTheDocument();
+  });
+
+  it('shows nothing when there is no announcement', async () => {
+    announcementsApi.mine.mockResolvedValue([]);
+    const { container } = renderWith(<AnnouncementBar userId="u1" />);
+    await waitFor(() => expect(announcementsApi.mine).toHaveBeenCalled());
+    expect(container.querySelector('.announcement-bar')).toBeNull();
+  });
+});
+
+describe('AuditLogPage', () => {
+  it('lists the admin actions and searches them on the server', async () => {
+    auditLogsApi.actors.mockResolvedValue([{ actorId: 'a1', actorName: 'System Admin', count: 3 }]);
+    auditLogsApi.search.mockResolvedValue({
+      total: 1,
+      page: 0,
+      size: 50,
+      items: [{
+        id: 'l1', at: '2026-12-21T09:15:00', actorId: 'a1', actorName: 'System Admin', actorEmail: 'admin@x.vn',
+        action: 'DELETE', targetType: 'ACCOUNT', label: 'Xóa tài khoản', targetId: 'sv2', targetName: 'Lê Bình',
+        method: 'DELETE', path: '/api/admin/users/sv2', statusCode: 200, success: true,
+      }],
+    });
+    renderWith(<AuditLogPage />);
+    const row = (await screen.findByText('Xóa tài khoản')).closest('tr');
+    expect(within(row).getByText('System Admin')).toBeInTheDocument();
+    expect(within(row).getByText('Lê Bình · sv2')).toBeInTheDocument();
+    expect(within(row).getByText('Thành công')).toBeInTheDocument();
+    expect(auditLogsApi.search).toHaveBeenCalledWith(expect.objectContaining({ page: 0, size: 50, q: '' }), expect.anything());
+
+    const search = screen.getByLabelText('Tìm trong nhật ký');
+    fireEvent.change(search, { target: { value: ' Lê Bình ' } });
+    fireEvent.keyDown(search, { key: 'Enter', code: 'Enter', keyCode: 13 });
+    await waitFor(() => expect(auditLogsApi.search).toHaveBeenLastCalledWith(
+      expect.objectContaining({ q: 'Lê Bình', page: 0 }), expect.anything(),
+    ));
+  });
+});

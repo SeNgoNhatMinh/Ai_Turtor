@@ -6,6 +6,7 @@ import { closeActiveConfirm } from '../../src/components/common/confirmDialog';
 import AdminCourses from '../../src/features/admin/overview/AdminCourses';
 import AdminOverview from '../../src/features/admin/overview/AdminOverview';
 import { adminAcademicApi } from '../../src/services/adminAcademicApi';
+import { deletedAccountsApi } from '../../src/services/adminManagementApi';
 import { adminUsersApi } from '../../src/services/adminUsersApi';
 import { learningStatisticsApi } from '../../src/services/learningStatisticsApi';
 import { profileApi } from '../../src/services/profileApi';
@@ -31,6 +32,9 @@ vi.mock('../../src/services/learningStatisticsApi', () => ({
 }));
 vi.mock('../../src/services/adminUsersApi', () => ({
   adminUsersApi: { getAdminUsers: vi.fn(), updateAdminUser: vi.fn(), resetAdminUserPassword: vi.fn(), deleteAdminUser: vi.fn() },
+}));
+vi.mock('../../src/services/adminManagementApi', () => ({
+  deletedAccountsApi: { list: vi.fn() },
 }));
 
 const students = [
@@ -100,6 +104,14 @@ beforeEach(() => {
   ]);
   adminUsersApi.updateAdminUser.mockResolvedValue({});
   adminUsersApi.resetAdminUserPassword.mockResolvedValue({ temporaryPassword: 'Abc234xyzQ' });
+  adminUsersApi.deleteAdminUser.mockResolvedValue({});
+  deletedAccountsApi.list.mockResolvedValue([
+    {
+      userId: 'old1', code: 'SE1999', role: 'STUDENT', createdAt: '2026-01-02T08:00:00', deletedAt: '2026-12-10T09:30:00',
+      deletedBy: 'a1', deletedByName: 'System Admin', reason: 'Thôi học',
+    },
+    { userId: 'old2', code: null, role: 'TEACHER', deletedAt: '2026-12-11T09:30:00', deletedBy: 'SYSTEM_ADMIN', reason: null },
+  ]);
 });
 
 afterEach(() => closeActiveConfirm());
@@ -129,7 +141,32 @@ describe('AdminOverview', () => {
     renderPage();
     expect(await screen.findByText('Nguyễn An')).toBeInTheDocument();
     const tabs = screen.getAllByRole('tab');
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Sinh viên2', 'Giảng viên1', 'Senior Mentor1', 'Quản trị viên1']);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Sinh viên2', 'Giảng viên1', 'Senior Mentor1', 'Quản trị viên1', 'Đã xóa']);
+  });
+
+  it('lists deleted accounts with who deleted them and why, and filters them', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Đã xóa' }));
+    const row = (await screen.findByText('SE1999')).closest('tr');
+    expect(within(row).getByText('System Admin')).toBeInTheDocument();
+    expect(within(row).getByText('Thôi học')).toBeInTheDocument();
+    const other = screen.getByText('Hệ thống').closest('tr');
+    expect(within(other).getByText('Giảng viên')).toBeInTheDocument();
+    expect(within(other).getByText('Không ghi lý do')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Tìm tài khoản đã xóa'), { target: { value: 'thoi hoc' } });
+    expect(screen.queryByText('Hệ thống')).not.toBeInTheDocument();
+    expect(screen.getByText('SE1999')).toBeInTheDocument();
+  });
+
+  it('deletes an account with the reason the admin typed', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByText('Lê Bình'));
+    const drawer = await screen.findByRole('dialog');
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Thao tác khác' }));
+    fireEvent.click(await screen.findByText('Xóa tài khoản'));
+    fireEvent.change(await screen.findByLabelText('Lý do xóa'), { target: { value: '  Nghỉ học  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa tài khoản' }));
+    await waitFor(() => expect(adminUsersApi.deleteAdminUser).toHaveBeenCalledWith('sv2', 'Nghỉ học'));
   });
 
   it('shows when a student account was created and last signed in', async () => {

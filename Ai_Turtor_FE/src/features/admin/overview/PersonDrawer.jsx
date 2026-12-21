@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Button, Descriptions, Drawer, Dropdown, Space, Table, Tabs, Tag } from 'antd';
+import {
+  Alert, Button, Descriptions, Drawer, Dropdown, Input, Modal, Space, Table, Tabs, Tag,
+} from 'antd';
 import { KeyRound, Lock, MoreHorizontal, Pencil, Trash2, Unlock } from 'lucide-react';
 import { confirmAction, confirmDanger } from '../../../components/common/confirmDialog';
 import { getAccountRoleLabel } from '../../../constants/roles';
@@ -79,6 +81,8 @@ export default function PersonDrawer({
   person, actions, onClose, onOpenCourse, initialTab, isSelf = false,
 }) {
   const [editing, setEditing] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [reason, setReason] = useState('');
   const isStudent = Boolean(person) && (!person.role || person.role === 'STUDENT');
   const coursesQuery = useQuery({
     queryKey: [STATISTICS_QUERY_ROOT, 'student', person?.userId, '', ''],
@@ -111,15 +115,17 @@ export default function PersonDrawer({
     okText: 'Xóa hồ sơ',
     onOk: () => actions.removeProfile(person, isStudent),
   });
-  const askRemoveAccount = () => confirmDanger({
-    title: 'Xóa tài khoản?',
-    content: `${name} sẽ không đăng nhập được nữa. Lịch sử học và dạy vẫn được giữ lại.`,
-    okText: 'Xóa tài khoản',
-    onOk: async () => {
-      await actions.removeAccount(person);
+  const askRemoveAccount = () => {
+    setReason('');
+    setRemoving(true);
+  };
+  const removeAccount = async () => {
+    const done = await actions.removeAccount(person, reason.trim());
+    if (done) {
+      setRemoving(false);
       onClose();
-    },
-  });
+    }
+  };
 
   const moreItems = [
     !isAdmin && { key: 'profile', label: 'Xóa hồ sơ', icon: <Trash2 size={14} />, disabled: !person.hasProfile },
@@ -217,6 +223,30 @@ export default function PersonDrawer({
       >
         <Tabs items={tabs} defaultActiveKey={tabs.some((tab) => tab.key === initialTab) ? initialTab : undefined} />
       </Drawer>
+      <Modal
+        open={removing}
+        title="Xóa tài khoản?"
+        okText="Xóa tài khoản"
+        okButtonProps={{ danger: true, loading: actions.busy === 'account' }}
+        cancelText="Hủy"
+        onOk={removeAccount}
+        onCancel={() => setRemoving(false)}
+        destroyOnHidden
+      >
+        <p>
+          {name} sẽ không đăng nhập được nữa. Họ tên, email và mật khẩu bị xóa hẳn, không khôi phục được;
+          lịch sử học và dạy vẫn được giữ. Muốn tạm ngừng, hãy dùng Khóa.
+        </p>
+        <Input.TextArea
+          aria-label="Lý do xóa"
+          placeholder="Lý do xóa (không bắt buộc), ví dụ: thôi học, nghỉ việc"
+          maxLength={300}
+          showCount
+          autoSize={{ minRows: 2, maxRows: 4 }}
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+        />
+      </Modal>
       {editing && isStudent && (
         <StudentProfileEditModal isOpen isAdmin userId={person.userId} onClose={() => setEditing(false)} />
       )}

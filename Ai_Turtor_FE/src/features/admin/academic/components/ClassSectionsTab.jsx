@@ -5,6 +5,7 @@ import { DataTable } from '../../../../components/common/DataTable';
 import { findPersonById, getPersonDisplayName, getPersonEmail, getPersonId } from '../../../../utils/displayNames';
 import StatusLabel from '../../../../components/common/StatusLabel';
 import { getCourseSelectOptions } from '../adminAcademicUtils';
+import SemesterSelect from '../../management/SemesterSelect';
 
 const getMentorId = (mentor) => getPersonId(mentor) || mentor.email;
 const getMentorName = (mentor) => getPersonDisplayName(mentor, 'Giảng viên');
@@ -93,6 +94,9 @@ function ClassSectionsTab({
             </Form.Item>
             <Form.Item name="teacherName" hidden><Input /></Form.Item>
             <Form.Item name="teacherEmail" hidden><Input /></Form.Item>
+            <Form.Item name="semesterId" label="Học kỳ" extra="Không bắt buộc. Quản lý học kỳ ở mục Học vụ > Học kỳ.">
+              <SemesterSelect />
+            </Form.Item>
             <Button type="primary" htmlType="submit" block icon={<Plus size={14} />}>Tạo lớp học phần</Button>
           </Form>
         </Card>
@@ -110,12 +114,17 @@ function ClassSectionsTab({
             data={classSections || []}
             loading={academicLoading}
             searchable
-            searchKeys={['classId', 'classCode', 'teacherName', 'teacherEmail', 'status']}
+            searchKeys={['classId', 'classCode', 'teacherName', 'teacherEmail', 'status', 'semesterId']}
             searchPlaceholder="Tìm lớp hoặc giảng viên phụ trách"
             maxBodyHeight={560}
             emptyText={selectedCourseId ? 'Môn học này chưa có lớp.' : 'Chọn môn học để xem danh sách lớp.'}
             columns={[
               { accessorKey: 'classId', header: 'Mã lớp' },
+              {
+                accessorKey: 'semesterId',
+                header: 'Học kỳ',
+                cell: ({ row }) => row.original.semesterId || '-',
+              },
               {
                 accessorKey: 'teacherId',
                 header: 'Giảng viên phụ trách',

@@ -49,8 +49,10 @@ export const adminUsersApi = {
     return request(`${API_BASE_URL}/admin/users/${encodePath(userId)}/reset-password`, { method: 'PUT' });
   },
 
-  async deleteAdminUser(userId) {
-    return request(`${API_BASE_URL}/admin/users/${encodePath(userId)}`, { method: 'DELETE' });
+  /** `reason` (optional, at most 300 characters) shows in the deleted accounts list. */
+  async deleteAdminUser(userId, reason = '') {
+    const query = reason ? `?reason=${encodeURIComponent(reason)}` : '';
+    return request(`${API_BASE_URL}/admin/users/${encodePath(userId)}${query}`, { method: 'DELETE' });
   },
 
   async getMentors(category = '', options = {}) {

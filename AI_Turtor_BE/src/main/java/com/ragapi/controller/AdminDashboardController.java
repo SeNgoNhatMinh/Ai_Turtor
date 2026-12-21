@@ -95,9 +95,11 @@ public class AdminDashboardController {
     }
 
     @DeleteMapping("/users/{userId}")
-    public ResponseEntity<?> deleteUser(@PathVariable String userId, Authentication authentication) {
+    public ResponseEntity<?> deleteUser(@PathVariable String userId,
+                                        @RequestParam(value = "reason", required = false) String reason,
+                                        Authentication authentication) {
         try {
-            adminDashboardService.deleteUser(userId, authentication == null ? null : authentication.getName());
+            adminDashboardService.deleteUser(userId, authentication == null ? null : authentication.getName(), reason);
             realtimeEvents.publishToRoles(
                     List.of("ADMIN"),
                     // Keep the existing realtime event contract so open admin

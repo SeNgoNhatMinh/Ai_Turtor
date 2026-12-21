@@ -63,6 +63,32 @@ class AdminDashboardServiceDeletionSafetyTest {
     }
 
     @Test
+    void theAdminsReasonIsKeptAndABlankReasonKeepsTheDefault() {
+        User user = User.builder().id("student-2").email("s2@example.com").role("STUDENT").isActive(true).build();
+        when(userRepository.findById("student-2")).thenReturn(Optional.of(user));
+        when(mentorRepository.findById("student-2")).thenReturn(Optional.empty());
+        when(mentorRepository.findByEmail("s2@example.com")).thenReturn(Optional.empty());
+
+        service.deleteUser("student-2", "admin-1", "  Thôi học  ");
+        assertThat(user.getDeletionReason()).isEqualTo("Thôi học");
+
+        User other = User.builder().id("student-3").email("s3@example.com").role("STUDENT").isActive(true).build();
+        when(userRepository.findById("student-3")).thenReturn(Optional.of(other));
+        when(mentorRepository.findById("student-3")).thenReturn(Optional.empty());
+        when(mentorRepository.findByEmail("s3@example.com")).thenReturn(Optional.empty());
+        service.deleteUser("student-3", "admin-1", "   ");
+        assertThat(other.getDeletionReason()).isEqualTo("ADMIN_ACCOUNT_DELETION");
+    }
+
+    @Test
+    void aTooLongReasonIsRefusedBeforeAnythingChanges() {
+        assertThatThrownBy(() -> service.deleteUser("student-4", "admin-1", "x".repeat(301)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Lý do xóa tối đa 300 ký tự.");
+        verify(userRepository, never()).findById("student-4");
+    }
+
+    @Test
     void deletingAnOpenEscalationCancelsAndArchivesWithoutPhysicalDelete() {
         QuestionEscalation escalation = QuestionEscalation.builder()
                 .id("ticket-1")

@@ -1,5 +1,8 @@
 package com.ragapi.config;
 
+import com.ragapi.administration.audit.AdminAuditWriter;
+import com.ragapi.administration.common.AdministrationConfig;
+import com.ragapi.administration.semester.SemesterRepository;
 import com.ragapi.controller.ClassSectionController;
 import com.ragapi.repository.ClassSectionRepository;
 import com.ragapi.repository.CourseEnrollmentRepository;
@@ -35,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * those endpoints used to be open to any signed-in user (a student could remove anyone).
  */
 @WebMvcTest(controllers = ClassSectionController.class)
-@Import({SecurityConfig.class, JwtAuthenticationFilter.class})
+@Import({SecurityConfig.class, JwtAuthenticationFilter.class, AdministrationConfig.class})
 @TestPropertySource(properties = "security.swagger.password=test-only")
 class ClassRosterSecurityTest {
 
@@ -54,6 +57,8 @@ class ClassRosterSecurityTest {
     @MockBean private StudentEnrollmentImportService studentEnrollmentImportService;
     @MockBean private ClassRosterService classRosterService;
     @MockBean private RealtimeEventService realtimeEvents;
+    @MockBean private SemesterRepository semesterRepository;
+    @MockBean private AdminAuditWriter auditWriter;
 
     @BeforeEach
     void tokens() {

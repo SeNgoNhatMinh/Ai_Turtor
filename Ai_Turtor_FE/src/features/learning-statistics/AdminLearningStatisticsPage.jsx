@@ -5,7 +5,9 @@ import {
 } from 'antd';
 import { Eye, Users } from 'lucide-react';
 import PageHeader from '../../components/common/PageHeader';
+import { semestersApi } from '../../services/adminManagementApi';
 import { getUserFacingError } from '../../services/apiClient';
+import { SEMESTERS_KEY } from '../admin/management/managementQueries';
 import { learningStatisticsApi } from '../../services/learningStatisticsApi';
 import CourseStatisticsPanel from './CourseStatisticsPanel';
 import { courseCsvColumns } from './courseInsights';
@@ -260,6 +262,13 @@ export default function AdminLearningStatisticsPage() {
   const studentsQuery = useStatistics('students', learningStatisticsApi.students, range, tab === 'students');
   const teachersQuery = useStatistics('teachers', learningStatisticsApi.teachers, range, tab === 'teachers');
   const seniorsQuery = useStatistics('seniors', learningStatisticsApi.seniors, range, tab === 'seniors');
+  // Terms only fill the date range; without them the page still works with plain dates.
+  const semestersQuery = useQuery({
+    queryKey: SEMESTERS_KEY,
+    queryFn: ({ signal }) => semestersApi.list({ signal }),
+    staleTime: 60_000,
+    retry: false,
+  });
 
   const exports = {
     courses: () => downloadCsv('thong-ke-theo-mon.csv', courseCsvColumns, insightsQuery.data?.courses || []),
@@ -279,6 +288,7 @@ export default function AdminLearningStatisticsPage() {
           <StatisticsToolbar
             range={range}
             onRangeChange={setRange}
+            semesters={semestersQuery.data?.filter((term) => term.startDate && term.endDate)}
             onRefresh={() => queryClient.invalidateQueries({ queryKey: [STATISTICS_QUERY_ROOT] })}
             onExport={exports[tab]}
             exportDisabled={!exportData?.length}

@@ -15,6 +15,7 @@ import com.ragapi.entity.ClassSection;
 import com.ragapi.entity.CourseEnrollment;
 import com.ragapi.repository.ClassSectionRepository;
 import com.ragapi.repository.CourseEnrollmentRepository;
+import com.ragapi.administration.semester.SemesterRepository;
 import com.ragapi.service.course.ClassRosterService;
 import com.ragapi.service.notification.RealtimeEventService;
 import com.ragapi.service.course.StudentEnrollmentImportService;
@@ -63,6 +64,7 @@ public class ClassSectionController {
     private final StudentEnrollmentImportService studentEnrollmentImportService;
     private final ClassRosterService classRosterService;
     private final RealtimeEventService realtimeEvents;
+    private final SemesterRepository semesterRepository;
 
     @PostMapping({"/academic/class-sections", "/admin/class-sections"})
     @Operation(summary = "Create or update a class section for one teacher")
@@ -72,9 +74,14 @@ public class ClassSectionController {
             return ResponseEntity.badRequest().body(Map.of("error", validationError));
         }
 
-        boolean exists = classSectionRepository
-                .findByCourseIdAndClassId(request.getCourseId().trim(), request.getClassId().trim())
-                .isPresent();
+        var existing = classSectionRepository
+                .findByCourseIdAndClassId(request.getCourseId().trim(), request.getClassId().trim());
+        boolean exists = existing.isPresent();
+        String semesterError = validateSemester(request.getSemesterId(),
+                existing.map(ClassSection::getSemesterId).orElse(null));
+        if (semesterError != null) {
+            return ResponseEntity.badRequest().body(Map.of("error", semesterError));
+        }
         ClassSection saved = classSectionRepository.save(upsertClassSection(request));
         publishClassSectionEvent(exists ? "CLASS_SECTION_UPDATED" : "CLASS_SECTION_CREATED", saved.getCourseId(),
                 saved.getClassId(), saved.getStatus());
@@ -464,6 +471,7 @@ public class ClassSectionController {
         section.setTeacherId(request.getTeacherId().trim());
         section.setTeacherName(trimToNull(request.getTeacherName()));
         section.setTeacherEmail(trimToNull(request.getTeacherEmail()));
+        section.setSemesterId(trimToNull(request.getSemesterId()));
         section.setStatus(defaultStatus(request.getStatus()));
         section.setStartedAt(request.getStartedAt());
         section.setEndedAt(request.getEndedAt());
@@ -579,6 +587,15 @@ public class ClassSectionController {
         } catch (IllegalArgumentException e) {
             return e.getMessage();
         }
+    }
+
+    /** A new or changed term must exist; an old value kept as it is (data from before 19/11) is accepted. */
+    private String validateSemester(String requested, String stored) {
+        String semesterId = trimToNull(requested);
+        if (semesterId == null || semesterId.equals(stored) || semesterRepository.existsByCode(semesterId)) {
+            return null;
+        }
+        return "Học kỳ " + semesterId + " không tồn tại.";
     }
 
     private String validateEnrollment(CourseEnrollment request) {

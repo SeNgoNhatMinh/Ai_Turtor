@@ -1,4 +1,6 @@
-import { Button, Input, Space, Tag } from 'antd';
+import {
+  Button, Input, Select, Space, Tag,
+} from 'antd';
 import {
   Bot, BookOpen, Download, MessageSquare, RefreshCw, UserCheck, Users,
 } from 'lucide-react';
@@ -22,10 +24,30 @@ export function LevelTags({ levels = {} }) {
   );
 }
 
-/** Date range, refresh and CSV export, shown in every page header. */
-export function StatisticsToolbar({ range, onRangeChange, onRefresh, onExport, exportDisabled }) {
+/**
+ * Date range, refresh and CSV export, shown in every page header. With `semesters`
+ * (rows with code, name, startDate, endDate) a term picker fills the range with the term dates.
+ */
+export function StatisticsToolbar({
+  range, onRangeChange, onRefresh, onExport, exportDisabled, semesters,
+}) {
+  const termOfRange = semesters?.find((term) => term.startDate === range.from && term.endDate === range.to);
   return (
     <Space wrap>
+      {semesters?.length > 0 && (
+        <Select
+          aria-label="Theo học kỳ"
+          placeholder="Theo học kỳ"
+          allowClear
+          style={{ minWidth: 170 }}
+          value={termOfRange?.code}
+          onChange={(code) => {
+            const term = semesters.find((row) => row.code === code);
+            onRangeChange(term ? { from: term.startDate, to: term.endDate } : { from: '', to: '' });
+          }}
+          options={semesters.map((term) => ({ value: term.code, label: `${term.code} - ${term.name}` }))}
+        />
+      )}
       <Input
         type="date"
         aria-label="Từ ngày"

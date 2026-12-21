@@ -110,6 +110,15 @@ public class AdminDashboardService {
      * used by enrollments, submissions, grades and teaching history.
      */
     public void deleteUser(String userId, String deletedBy) {
+        deleteUser(userId, deletedBy, null);
+    }
+
+    /** Reason typed by the admin (at most 300 characters), shown in the deleted accounts list. */
+    public void deleteUser(String userId, String deletedBy, String reason) {
+        String trimmedReason = reason == null || reason.isBlank() ? null : reason.strip();
+        if (trimmedReason != null && trimmedReason.length() > 300) {
+            throw new IllegalArgumentException("Lý do xóa tối đa 300 ký tự.");
+        }
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
         if (isProtectedSystemAdmin(user)) {
@@ -151,7 +160,7 @@ public class AdminDashboardService {
         user.setLastLoginAt(null);
         user.setDeletedAt(now);
         user.setDeletedBy(deletedBy == null || deletedBy.isBlank() ? "SYSTEM_ADMIN" : deletedBy);
-        user.setDeletionReason("ADMIN_ACCOUNT_DELETION");
+        user.setDeletionReason(trimmedReason == null ? "ADMIN_ACCOUNT_DELETION" : trimmedReason);
         user.setUpdatedAt(now);
         userRepository.save(user);
     }

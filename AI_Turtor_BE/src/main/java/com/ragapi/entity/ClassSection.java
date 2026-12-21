@@ -22,6 +22,10 @@ public class ClassSection {
     @Id
     private String id;
 
+    /** Code of the term (semesters.semesterCode); empty when the class is in no term. */
+    @JsonAlias("semesterCode")
+    private String semesterId;
+
     @JsonAlias("courseCode")
     private String courseId;
     @JsonAlias("courseTitle")

@@ -47,6 +47,7 @@ export function useAcademicEntityController({
         teacherId: nextRecord.teacherId,
         teacherName: nextRecord.teacherName || nextRecord.mentorName,
         teacherEmail: nextRecord.teacherEmail || nextRecord.mentorEmail,
+        semesterId: nextRecord.semesterId || null,
         status: nextRecord.status || 'ACTIVE',
       });
     }
@@ -104,6 +105,7 @@ export function useAcademicEntityController({
           teacherId: values.teacherId,
           teacherName: values.teacherName,
           teacherEmail: values.teacherEmail,
+          semesterId: values.semesterId || null,
           status: values.status,
         });
         triggerToast('Đã cập nhật lớp học phần.');

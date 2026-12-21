@@ -13,6 +13,7 @@ import { getUserFacingError } from '../../../services/apiClient';
 import {
   byNumber, byText, downloadCsv, formatCount,
 } from '../../learning-statistics/statisticsFormat';
+import DeletedAccountsTab from '../management/DeletedAccountsTab';
 import TempPasswordModal from '../users/components/TempPasswordModal';
 import CourseDrawer from './CourseDrawer';
 import PersonDrawer from './PersonDrawer';
@@ -297,12 +298,12 @@ export default function AdminOverview({ tab: controlledTab, onTabChange, selfId 
     queryClient.invalidateQueries({ queryKey: ['learning-statistics'] });
   };
 
-  return (
-    <div className="admin-overview">
-      <Tabs
-        activeKey={tab}
-        onChange={changeTab}
-        items={Object.entries(sections).map(([key, section]) => ({
+  const tabsBar = (
+    <Tabs
+      activeKey={tab}
+      onChange={changeTab}
+      items={[
+        ...Object.entries(sections).map(([key, section]) => ({
           key,
           label: (
             <span className="admin-overview__tab">
@@ -315,8 +316,24 @@ export default function AdminOverview({ tab: controlledTab, onTabChange, selfId 
               />
             </span>
           ),
-        }))}
-      />
+        })),
+        { key: 'deleted', label: <span className="admin-overview__tab">Đã xóa</span> },
+      ]}
+    />
+  );
+
+  if (tab === 'deleted') {
+    return (
+      <div className="admin-overview">
+        {tabsBar}
+        <DeletedAccountsTab />
+      </div>
+    );
+  }
+
+  return (
+    <div className="admin-overview">
+      {tabsBar}
 
       <MetricStrip ariaLabel={`Tài khoản ${current.label.toLowerCase()}`} items={tabMetrics} maxColumns={5} />
 

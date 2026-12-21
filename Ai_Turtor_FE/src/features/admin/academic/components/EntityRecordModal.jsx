@@ -1,6 +1,7 @@
 import { Form, Input, InputNumber, Modal, Select } from 'antd';
 import { getPersonDisplayName, getPersonEmail, getPersonId } from '../../../../utils/displayNames';
 import { isCourseSharedMaterial } from '../adminAcademicUtils';
+import SemesterSelect from '../../management/SemesterSelect';
 
 const { Option } = Select;
 
@@ -117,6 +118,9 @@ function EntityRecordModal({
             </Form.Item>
             <Form.Item name="teacherName" hidden><Input /></Form.Item>
             <Form.Item name="teacherEmail" hidden><Input /></Form.Item>
+            <Form.Item name="semesterId" label="Học kỳ">
+              <SemesterSelect disabled={isViewMode} />
+            </Form.Item>
             <Form.Item name="status" label="Trạng thái">
               <Select>
                 <Option value="ACTIVE">Đang hoạt động</Option>

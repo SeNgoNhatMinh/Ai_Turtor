@@ -4,6 +4,7 @@ import MobileNavigationDrawer from '../../components/MobileNavigationDrawer';
 import Sidebar from '../../components/Sidebar';
 import Toast from '../../components/Toast';
 import { closeActiveConfirm } from '../../components/common/confirmDialog';
+import AnnouncementBar from '../../features/announcements/AnnouncementBar';
 import { findNavigationItem, getNavigationForRole } from '../../config/navigation';
 import { useStudentProfileDetails } from '../../features/student/profile/useStudentProfileDetails';
 import useResponsiveViewport from '../../hooks/useResponsiveViewport';
@@ -95,6 +96,8 @@ export default function AuthedLayout({
           />
         )}
         <main id="main-content" className="content-wrapper" tabIndex="-1">
+          {/* The focused student chat uses the whole screen, so notices stay on the other pages. */}
+          {!isFocusedStudentChat && <AnnouncementBar userId={currentUser?.id || currentUser?.userId} />}
           {children}
         </main>
       </div>
