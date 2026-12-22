@@ -348,6 +348,30 @@ public class AiConversationService {
         return understanding().buildRecentTutorContext(conversationId, userId, 6, 500, false);
     }
 
+    /** The exact lesson that assigned the exercise, beyond the 500-character chat-history window. */
+    public String latestLessonForPracticeReview(String conversationId, String userId, String courseId) {
+        String safeConversationId = trimToNull(conversationId);
+        String safeUserId = trimToNull(userId);
+        if (safeConversationId == null || safeUserId == null || courseId == null) return "";
+        AiConversation conversation = requireConversation(safeConversationId, safeUserId);
+        if (!courseId.equalsIgnoreCase(conversation.getCourseId())) return "";
+        List<AiMessage> messages = messageRepository.findByConversationIdOrderByCreatedAtAsc(safeConversationId);
+        for (int index = messages.size() - 1; index >= 0; index--) {
+            AiMessage message = messages.get(index);
+            String content = message.getContent();
+            if (!"ASSISTANT".equalsIgnoreCase(message.getRole()) || content == null
+                    || !content.contains("Bài tập có hướng dẫn")) continue;
+            int quizStart = content.indexOf("## Kiểm tra hiểu");
+            String lesson = quizStart >= 0 ? content.substring(0, quizStart) : content;
+            if (lesson.length() <= 6_000) return lesson;
+            int practiceStart = lesson.lastIndexOf("Bài tập có hướng dẫn");
+            String practice = practiceStart >= 0 ? lesson.substring(practiceStart) : "";
+            return lesson.substring(0, 4_000) + "\n...\n" +
+                    practice.substring(0, Math.min(practice.length(), 2_000));
+        }
+        return "";
+    }
+
     /** Read the last numbered roadmap from the student's own conversation, beyond compact prompt history. */
     public String latestRoadmapLessonTitle(String conversationId, String userId, String courseId, int number) {
         String safeConversationId = trimToNull(conversationId);

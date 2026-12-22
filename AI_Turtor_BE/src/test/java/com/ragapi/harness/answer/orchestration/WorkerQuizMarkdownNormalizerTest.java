@@ -353,6 +353,24 @@ class WorkerQuizMarkdownNormalizerTest {
     }
 
     @Test
+    void legacyReviewMustGradeBothNamedBlanksBeforeMarkingLessonComplete() {
+        String question = """
+                Học sinh đã nộp cả bài tập có hướng dẫn và quiz. Hãy sửa bài.
+                Bài tập có hướng dẫn đã điền:
+                Mình điền bài tập có hướng dẫn như sau:
+                ```
+                1. IBM System/370: Kiến trúc được giới thiệu năm 1970.
+                2. RISC (Reduced Instruction Set Computer): Một xu hướng kiến trúc.
+                ```
+                Các câu trắc nghiệm đều đúng.
+                """;
+        assertThat(CourseAnswerWorkerPipeline.reviewNeedsFollowUp(question,
+                "## 1. Chỗ điền\n- Chỗ 1: Đúng.")).isTrue();
+        assertThat(CourseAnswerWorkerPipeline.reviewNeedsFollowUp(question,
+                "## 1. Chỗ điền\n- Chỗ 1: Đúng.\n- Chỗ 2: Đúng.")).isFalse();
+    }
+
+    @Test
     void semanticReviewDropsUnsupportedQuizItemAndRenumbersTheRest() {
         String quiz = """
                 Q1.

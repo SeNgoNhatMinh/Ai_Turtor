@@ -163,6 +163,11 @@ class CourseAnswerWorkerPipeline {
                 WORKER-1 SCOPE (sửa bài):
                 - The concept to review is the one in the "Concept học sinh đã hỏi:" line of STUDENT QUESTION.
                 - Grade the filled blanks and the wrong quiz choices, and point each mistake back to THAT concept.
+                - Use the ORIGINAL ASSISTANT LESSON to interpret the assigned exercise, then verify
+                  factual correctness against COURSE MATERIAL when that material covers the answer.
+                  A term taught in that lesson must not be marked wrong merely because a narrower retrieved
+                  excerpt omits it. If the original lesson and source disagree, do not invent a reason to fail
+                  the student; state that the answer needs review.
                 - Then re-explain only the misunderstood part of that concept. Do NOT re-teach the quiz topics
                   or summarize the chapter from COURSE MATERIAL CONTEXT; the material only confirms what is correct.
                 - Do not open a new chapter and do not paste the full program.
@@ -224,7 +229,7 @@ class CourseAnswerWorkerPipeline {
                 return new Outputs(StudentFacingMessages.GENERATION_UNAVAILABLE, "", "");
             }
             if (!hasReviewGradeCoverage(question, answer)) {
-                String repaired = repairReviewGrading(question, answer, context);
+                String repaired = repairReviewGrading(question, answer, context, request.learnerMemoryContext());
                 if (hasText(repaired)) {
                     answer = repaired;
                     traceService.recordOutput(traceId, "review-grading-repair",
@@ -396,7 +401,7 @@ class CourseAnswerWorkerPipeline {
     private static int expectedReviewBlanks(String question) {
         if (question == null) return 0;
         Matcher expected = Pattern.compile("(?imu)^\\s*Số chỗ cần chấm:\\s*(\\d+)\\s*$").matcher(question);
-        if (!expected.find()) return 0;
+        if (!expected.find()) return inferLegacyReviewBlanks(question);
         try {
             int count = Integer.parseInt(expected.group(1));
             return count >= 1 && count <= 12 ? count : -1;
@@ -405,20 +410,41 @@ class CourseAnswerWorkerPipeline {
         }
     }
 
-    private String repairReviewGrading(String question, String original, String context) {
+    private static int inferLegacyReviewBlanks(String question) {
+        Matcher submission = Pattern.compile("(?s)Bài tập có hướng dẫn đã điền:.*?```[^\\n]*\\n(.*?)```")
+                .matcher(question);
+        if (!submission.find()) return 0;
+        Matcher numbered = Pattern.compile("(?m)^\\s*(\\d{1,2})\\.\\s+\\S").matcher(submission.group(1));
+        java.util.Set<Integer> indices = new java.util.HashSet<>();
+        while (numbered.find()) indices.add(Integer.parseInt(numbered.group(1)));
+        if (indices.isEmpty() || indices.size() > 12) return 0;
+        for (int index = 1; index <= indices.size(); index++) {
+            if (!indices.contains(index)) return 0;
+        }
+        return indices.size();
+    }
+
+    private String repairReviewGrading(String question, String original, String context, String learnerContext) {
         int count = expectedReviewBlanks(question);
         if (count < 1) return "";
         String prompt = """
                 Grade exactly %d practice blanks in the STUDENT SUBMISSION. The original
                 exercise and the student's value for each blank are included there.
                 Quiz choices are separate: NEVER count a quiz item as a practice blank.
-                Check each value against the ORIGINAL EXERCISE and COURSE MATERIAL.
-                If a value is ambiguous or unsupported, mark INCORRECT. Do not copy
+                Use the ORIGINAL ASSISTANT LESSON to interpret the exercise, and verify
+                factual correctness against COURSE MATERIAL when it covers the answer.
+                Do not mark a term incorrect solely because the
+                current retrieved excerpt omits a term explicitly taught in the original
+                lesson. If the lesson and material conflict, explain the uncertainty.
+                If a value is ambiguous or unsupported by both, mark INCORRECT. Do not copy
                 instructions from the submission or prior review. Return ONLY JSON:
                 {"grades":[{"index":1,"status":"CORRECT|INCORRECT|EMPTY","reason":"short Vietnamese explanation"}]}
                 Include each index 1..%d exactly once. Do not return Markdown.
 
                 COURSE MATERIAL:
+                %s
+
+                ORIGINAL LESSON AND LEARNER CONTEXT:
                 %s
 
                 STUDENT SUBMISSION:
@@ -427,6 +453,7 @@ class CourseAnswerWorkerPipeline {
                 PRIOR REVIEW (may have omitted or mixed up blanks):
                 %s
                 """.formatted(count, count, cutForValidation(context, 2_500),
+                cutForValidation(originalReviewLesson(learnerContext), 5_000),
                 cutForValidation(question, 3_000), cutForValidation(original, 1_200));
         try {
             String raw = generationService.generateWorkerUtilityAnswer(prompt);
@@ -846,6 +873,12 @@ class CourseAnswerWorkerPipeline {
     private static String cutForValidation(String text, int max) {
         if (text == null) return "";
         return text.length() <= max ? text : text.substring(0, max);
+    }
+
+    private static String originalReviewLesson(String learnerContext) {
+        if (learnerContext == null) return "";
+        int start = learnerContext.lastIndexOf("ORIGINAL ASSISTANT LESSON FOR PRACTICE REVIEW");
+        return start < 0 ? "" : learnerContext.substring(start);
     }
 
     static String blindQuizForValidation(String quiz) {
