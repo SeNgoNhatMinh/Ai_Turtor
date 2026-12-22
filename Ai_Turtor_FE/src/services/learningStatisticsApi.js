@@ -35,6 +35,8 @@ export const learningStatisticsApi = {
   async teachers(range = {}, options) {
     return asArray(await get('/teachers', range, options), 'teachers');
   },
+  /** How long students wait for a teacher's first reply, by teacher, and the questions still waiting. */
+  replyTimes: (range = {}, options) => get('/reply-times', range, options),
   async seniors(range = {}, options) {
     return asArray(await get('/seniors', range, options), 'seniors');
   },

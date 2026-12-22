@@ -2,6 +2,7 @@ package com.ragapi.statistics;
 
 import com.ragapi.entity.AiConversation;
 import com.ragapi.entity.AiMessage;
+import com.ragapi.entity.ChatMessage;
 import com.ragapi.entity.CourseEnrollment;
 import com.ragapi.harness.entity.AiAnswerReview;
 import com.ragapi.harness.entity.ExpertTask;
@@ -16,8 +17,11 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Read-only access for the statistics pages. It reads only the fields the
@@ -62,8 +66,25 @@ public class StatisticsDataReader {
 
     public List<QuestionEscalation> escalations(Collection<String> courseIds, String studentId) {
         Query query = scope(courseIds, "userId", studentId);
-        query.fields().include("userId", "courseId", "classId", "status", "assignedMentorId", "assignedMentorName", "createdAt");
+        query.fields().include("userId", "userName", "courseId", "classId", "status", "assignedMentorId", "assignedMentorName",
+                "chatRoomId", "mentorAssignedAt", "createdAt");
         return mongoTemplate.find(query, QuestionEscalation.class);
+    }
+
+    /** Time of the first message a teacher (sender role MENTOR) wrote in each chat room; no message text. */
+    public Map<String, LocalDateTime> firstStaffReplies(Collection<String> chatRoomIds) {
+        Map<String, LocalDateTime> first = new HashMap<>();
+        List<String> ids = new ArrayList<>(chatRoomIds);
+        for (int start = 0; start < ids.size(); start += IN_CHUNK) {
+            Query query = new Query(Criteria.where("chatRoomId").in(ids.subList(start, Math.min(ids.size(), start + IN_CHUNK)))
+                    .and("senderRole").is("MENTOR"));
+            query.fields().include("chatRoomId", "sentAt");
+            for (ChatMessage message : mongoTemplate.find(query, ChatMessage.class)) {
+                if (message.getChatRoomId() == null || message.getSentAt() == null) continue;
+                first.merge(message.getChatRoomId(), message.getSentAt(), (a, b) -> a.isBefore(b) ? a : b);
+            }
+        }
+        return first;
     }
 
     /** Status of every question assigned to one teacher. */

@@ -10,6 +10,7 @@ vi.mock('../../src/services/learningStatisticsApi', () => ({
   learningStatisticsApi: {
     overview: vi.fn(), insights: vi.fn(), courses: vi.fn(), course: vi.fn(), students: vi.fn(), student: vi.fn(),
     teachers: vi.fn(), seniors: vi.fn(), quizzes: vi.fn(), attention: vi.fn(), courseClasses: vi.fn(), studentTimeline: vi.fn(),
+    replyTimes: vi.fn(),
   },
 }));
 
@@ -353,5 +354,53 @@ describe('AdminLearningStatisticsPage', () => {
     expect(course).toHaveTextContent('51,3%');
     expect(course).toHaveTextContent('2 (66,7%)');
     expect(learningStatisticsApi.quizzes).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows how long students wait for a teacher and the questions still waiting', async () => {
+    learningStatisticsApi.teachers.mockResolvedValue([
+      { teacherId: 't1', name: 'Thầy Một', email: 't1@x.vn', classCount: 1, classes: ['PRF192/SE01'], totals: totals(10, 4, 20, {}),
+        escalationAssigned: 5, escalationResolved: 3, escalationOpen: 1 },
+    ]);
+    learningStatisticsApi.replyTimes.mockResolvedValue({
+      range: { from: null, to: null },
+      summary: { assigned: 7, replied: 4, waiting: 2, closedWithoutReply: 1, replyMinutes: { ...distribution(4, 11.5, 12, 7, 3.5, 15), max: 30, p90: 24 } },
+      teachers: [
+        { teacherId: 't2', name: 'Cô Hai', assigned: 2, replied: 1, waiting: 1, closedWithoutReply: 0,
+          replyMinutes: { ...distribution(1, 2, null, 2, 2, 2), max: 2 }, oldestWaitingMinutes: 60 },
+        { teacherId: 't1', name: 'Thầy Một', assigned: 5, replied: 3, waiting: 1, closedWithoutReply: 1,
+          replyMinutes: { ...distribution(3, 14.7, 13.6, 10, 7, 20), max: 30 }, oldestWaitingMinutes: 1440 },
+      ],
+      waiting: [
+        { escalationId: 'e3', studentName: 'Trần Bình', courseId: 'PRF192', courseName: 'Programming Fundamentals',
+          teacherId: 't1', teacherName: 'Thầy Một', assignedAt: '2026-12-19T12:00:00', waitedMinutes: 1440 },
+        { escalationId: 'e6', studentName: 'Lê Chi', courseId: 'PRF192', courseName: null,
+          teacherId: 't2', teacherName: 'Cô Hai', assignedAt: '2026-12-20T11:00:00', waitedMinutes: 60 },
+      ],
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Giảng viên' }));
+
+    expect(await screen.findByRole('heading', { name: '1. Thời gian chờ giảng viên trả lời' })).toBeInTheDocument();
+    expect(screen.getByText('7 phút')).toBeInTheDocument();
+    expect(screen.getByText(/Q1 - Q3: 3,5 phút - 15 phút · n = 4/)).toBeInTheDocument();
+    expect(screen.getByText('90% số câu được trả lời trong 24 phút')).toBeInTheDocument();
+    expect(screen.getByText('1 câu đóng khi chưa có trả lời')).toBeInTheDocument();
+
+    const replyTable = screen.getByRole('heading', { name: '1. Thời gian chờ giảng viên trả lời' }).closest('section');
+    const mot = within(replyTable).getByText('Thầy Một').closest('tr');
+    expect(mot).toHaveTextContent('10 phút (7 phút - 20 phút)');
+    expect(mot).toHaveTextContent('1 (lâu nhất 1 ngày)');
+
+    const waiting = screen.getByRole('heading', { name: '2. Câu hỏi đang chờ giảng viên' }).closest('section');
+    const rows = within(waiting).getAllByRole('row').slice(1);
+    expect(rows[0]).toHaveTextContent('Trần Bình');
+    expect(rows[0]).toHaveTextContent('1 ngày');
+    expect(rows[1]).toHaveTextContent('1 giờ');
+
+    // The search box of the tab also filters the waiting list.
+    fireEvent.change(screen.getByPlaceholderText('Tìm tên, email, lớp'), { target: { value: 'hai' } });
+    expect(within(waiting).queryByText('Trần Bình')).toBeNull();
+    expect(within(waiting).getByText('Lê Chi')).toBeInTheDocument();
+    expect(learningStatisticsApi.replyTimes).toHaveBeenCalledTimes(1);
   });
 });

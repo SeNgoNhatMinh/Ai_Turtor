@@ -34,6 +34,7 @@ public class LearningStatisticsController {
     private final PracticeStatisticsService practiceService;
     private final ClassComparisonService classComparisonService;
     private final StudentTimelineService timelineService;
+    private final ReplyTimeService replyTimeService;
 
     @GetMapping("/overview")
     @Operation(summary = "Whole-system totals")
@@ -146,6 +147,15 @@ public class LearningStatisticsController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             Authentication authentication) {
         return adminOnly(authentication, () -> practiceService.attention(from, to));
+    }
+
+    @GetMapping("/reply-times")
+    @Operation(summary = "How long students wait for a teacher's first reply after picking the teacher, by teacher, and the questions still waiting")
+    public ResponseEntity<?> replyTimes(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            Authentication authentication) {
+        return adminOnly(authentication, () -> replyTimeService.replyTimes(from, to));
     }
 
     private ResponseEntity<?> adminOnly(Authentication authentication, Supplier<Object> action) {

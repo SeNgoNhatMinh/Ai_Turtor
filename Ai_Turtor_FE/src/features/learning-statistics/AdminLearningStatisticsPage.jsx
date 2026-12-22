@@ -16,6 +16,7 @@ import InsightsOverview from './InsightsOverview';
 import { attentionCsv, quizCourseCsv } from './practiceStatistics';
 import { previousRange } from './periodCompare';
 import QuizPracticePanel from './QuizPracticePanel';
+import ReplyTimePanel from './ReplyTimePanel';
 import { LevelTag, LevelTags, StatisticsToolbar } from './StatisticsParts';
 import StudentCoursesTable from './StudentCoursesTable';
 import StudentTimeline from './StudentTimeline';
@@ -159,7 +160,7 @@ const teacherCsv = [
   { title: 'Đang mở', value: (row) => row.escalationOpen },
 ];
 
-function TeachersTab({ query, keyword, setKeyword }) {
+function TeachersTab({ query, replyQuery, keyword, setKeyword }) {
   const rows = (query.data || []).filter((row) => contains(keyword, row.name, row.email, ...(row.classes || [])));
   const columns = [
     {
@@ -206,6 +207,7 @@ function TeachersTab({ query, keyword, setKeyword }) {
         pagination={{ pageSize: 20, hideOnSinglePage: true }}
         scroll={{ x: 1300 }}
       />
+      <ReplyTimePanel query={replyQuery} keyword={keyword} />
     </>
   );
 }
@@ -277,6 +279,7 @@ export default function AdminLearningStatisticsPage() {
   const attentionQuery = useStatistics('attention', learningStatisticsApi.attention, range, tab === 'overview' || tab === 'attention');
   const quizzesQuery = useStatistics('quizzes', learningStatisticsApi.quizzes, range, tab === 'quizzes');
   const teachersQuery = useStatistics('teachers', learningStatisticsApi.teachers, range, tab === 'teachers');
+  const replyTimesQuery = useStatistics('reply-times', learningStatisticsApi.replyTimes, range, tab === 'teachers');
   const seniorsQuery = useStatistics('seniors', learningStatisticsApi.seniors, range, tab === 'seniors');
   // Terms only fill the date range; without them the page still works with plain dates.
   const semestersQuery = useQuery({
@@ -365,7 +368,7 @@ export default function AdminLearningStatisticsPage() {
           {
             key: 'teachers',
             label: TAB_LABELS.teachers,
-            children: <TeachersTab query={teachersQuery} keyword={keywords.teachers} setKeyword={setKeyword('teachers')} />,
+            children: <TeachersTab query={teachersQuery} replyQuery={replyTimesQuery} keyword={keywords.teachers} setKeyword={setKeyword('teachers')} />,
           },
           {
             key: 'seniors',

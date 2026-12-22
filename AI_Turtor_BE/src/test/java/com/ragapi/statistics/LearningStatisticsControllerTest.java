@@ -25,8 +25,9 @@ class LearningStatisticsControllerTest {
     private final PracticeStatisticsService practiceService = mock(PracticeStatisticsService.class);
     private final ClassComparisonService classComparisonService = mock(ClassComparisonService.class);
     private final StudentTimelineService timelineService = mock(StudentTimelineService.class);
-    private final LearningStatisticsController controller =
-            new LearningStatisticsController(service, insightsService, practiceService, classComparisonService, timelineService);
+    private final ReplyTimeService replyTimeService = mock(ReplyTimeService.class);
+    private final LearningStatisticsController controller = new LearningStatisticsController(
+            service, insightsService, practiceService, classComparisonService, timelineService, replyTimeService);
 
     @Test
     void onlyAdminCanOpenStatistics() {
@@ -49,6 +50,9 @@ class LearningStatisticsControllerTest {
         assertEquals(HttpStatus.UNAUTHORIZED, controller.studentTimeline("s1", null, null, null).getStatusCode());
         assertEquals(HttpStatus.FORBIDDEN, controller.studentTimeline("s1", null, null, auth("s1", "STUDENT")).getStatusCode());
         verifyNoInteractions(timelineService);
+        assertEquals(HttpStatus.UNAUTHORIZED, controller.replyTimes(null, null, null).getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN, controller.replyTimes(null, null, auth("t1", "TEACHER")).getStatusCode());
+        verifyNoInteractions(replyTimeService);
         assertEquals(HttpStatus.UNAUTHORIZED, controller.quizzes(null, null, null).getStatusCode());
         assertEquals(HttpStatus.UNAUTHORIZED, controller.attention(null, null, null).getStatusCode());
         verifyNoInteractions(practiceService);
@@ -71,6 +75,8 @@ class LearningStatisticsControllerTest {
         verify(classComparisonService).classes("PRF192", null, null);
         assertEquals(HttpStatus.OK, controller.studentTimeline("s1", null, null, admin).getStatusCode());
         verify(timelineService).timeline("s1", null, null);
+        assertEquals(HttpStatus.OK, controller.replyTimes(null, null, admin).getStatusCode());
+        verify(replyTimeService).replyTimes(null, null);
         verify(service).overview(null, null);
         verify(service, never()).studentDetail(any(), any(), any());
     }
