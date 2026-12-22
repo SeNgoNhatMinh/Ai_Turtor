@@ -6,6 +6,7 @@ import {
 import { Download, Eye } from 'lucide-react';
 import { getUserFacingError } from '../../services/apiClient';
 import { learningStatisticsApi } from '../../services/learningStatisticsApi';
+import ClassComparisonTable from './ClassComparisonTable';
 import { LevelSummary, LevelTag, TotalsMetrics } from './StatisticsParts';
 import {
   STATISTICS_QUERY_ROOT, byNumber, byText, downloadCsv, formatCount, formatDateTime, levelLabel,
@@ -88,6 +89,7 @@ function CourseDetailDrawer({ courseId, range, onClose }) {
         <>
           <TotalsMetrics totals={course.totals} ai={course.ai} />
           <LevelSummary totals={course.totals} />
+          {!classId && <ClassComparisonTable courseId={courseId} range={range} onSelectClass={setClassId} />}
           <Space wrap style={{ marginBottom: 12 }}>
             <Select
               style={{ minWidth: 150 }}

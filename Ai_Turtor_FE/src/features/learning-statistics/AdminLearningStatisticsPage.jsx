@@ -14,6 +14,7 @@ import CourseStatisticsPanel from './CourseStatisticsPanel';
 import { courseCsvColumns } from './courseInsights';
 import InsightsOverview from './InsightsOverview';
 import { attentionCsv, quizCourseCsv } from './practiceStatistics';
+import { previousRange } from './periodCompare';
 import QuizPracticePanel from './QuizPracticePanel';
 import { LevelTag, LevelTags, StatisticsToolbar } from './StatisticsParts';
 import StudentCoursesTable from './StudentCoursesTable';
@@ -265,6 +266,10 @@ export default function AdminLearningStatisticsPage() {
   const setKeyword = (key) => (value) => setKeywords((current) => ({ ...current, [key]: value }));
 
   const insightsQuery = useStatistics('insights', learningStatisticsApi.insights, range, tab === 'overview' || tab === 'courses');
+  // The same number of days just before the range, for "so với kỳ trước" on the overview.
+  const previous = previousRange(range);
+  const previousQuery = useStatistics('insights', learningStatisticsApi.insights,
+    previous || { from: '', to: '' }, tab === 'overview' && Boolean(previous));
   const studentsQuery = useStatistics('students', learningStatisticsApi.students, range, tab === 'students');
   // Loaded with the overview too, so the tab shows how many students need a look.
   const attentionQuery = useStatistics('attention', learningStatisticsApi.attention, range, tab === 'overview' || tab === 'attention');
@@ -324,7 +329,7 @@ export default function AdminLearningStatisticsPage() {
             children: (
               <>
                 <ErrorAlert error={insightsQuery.data ? insightsQuery.error : null} />
-                <InsightsOverview query={insightsQuery} range={range} />
+                <InsightsOverview query={insightsQuery} range={range} previous={{ range: previous, query: previousQuery }} />
               </>
             ),
           },

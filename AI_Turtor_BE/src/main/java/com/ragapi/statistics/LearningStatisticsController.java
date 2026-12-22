@@ -32,6 +32,7 @@ public class LearningStatisticsController {
     private final LearningStatisticsService service;
     private final LearningInsightsService insightsService;
     private final PracticeStatisticsService practiceService;
+    private final ClassComparisonService classComparisonService;
 
     @GetMapping("/overview")
     @Operation(summary = "Whole-system totals")
@@ -60,6 +61,16 @@ public class LearningStatisticsController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             Authentication authentication) {
         return adminOnly(authentication, () -> service.courseDetail(courseId, classId, from, to));
+    }
+
+    @GetMapping("/courses/{courseId}/classes")
+    @Operation(summary = "The classes of one course side by side: students, use of the AI tutor, support levels, progress, quizzes")
+    public ResponseEntity<?> courseClasses(
+            @PathVariable String courseId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            Authentication authentication) {
+        return adminOnly(authentication, () -> classComparisonService.classes(courseId, from, to));
     }
 
     @GetMapping("/students")

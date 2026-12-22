@@ -80,6 +80,19 @@
   color: var(--ant-color-text-secondary, #666);
 }
 
+.insight-change {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ant-color-text-secondary, #666);
+}
+
+.insight-change svg {
+  flex: none;
+}
+
 .insight-small-n {
   display: inline-flex;
   align-items: center;

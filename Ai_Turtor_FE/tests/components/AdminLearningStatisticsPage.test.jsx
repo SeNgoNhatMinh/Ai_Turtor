@@ -1,5 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent, render, screen, waitFor, within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminLearningStatisticsPage from '../../src/features/learning-statistics/AdminLearningStatisticsPage';
 import { learningStatisticsApi } from '../../src/services/learningStatisticsApi';
@@ -7,7 +9,7 @@ import { learningStatisticsApi } from '../../src/services/learningStatisticsApi'
 vi.mock('../../src/services/learningStatisticsApi', () => ({
   learningStatisticsApi: {
     overview: vi.fn(), insights: vi.fn(), courses: vi.fn(), course: vi.fn(), students: vi.fn(), student: vi.fn(),
-    teachers: vi.fn(), seniors: vi.fn(), quizzes: vi.fn(), attention: vi.fn(),
+    teachers: vi.fn(), seniors: vi.fn(), quizzes: vi.fn(), attention: vi.fn(), courseClasses: vi.fn(),
   },
 }));
 
@@ -117,6 +119,32 @@ const attention = {
   ],
 };
 
+const totals = (studentCount, askedStudentCount, questionCount, levels) => ({
+  studentCount, askedStudentCount, questionCount, answeredStudentCount: 0, answeredCount: 0, correctCount: 0, wrongCount: 0,
+  correctRate: null, sessionCount: 0, escalationCount: 1,
+  studentsByLevel: {
+    HIGH_SUPPORT: 0, STANDARD: 0, CHALLENGE: 0, UNKNOWN: 0, ...levels,
+  },
+  lastActivityAt: null,
+});
+
+const courseClasses = {
+  courseId: 'PRF192',
+  courseName: 'Programming Fundamentals',
+  classes: [
+    {
+      classId: 'SE01', semesterId: 'FA26', status: 'ACTIVE', teacherId: 't1', teacherName: 'Thầy Một',
+      totals: totals(10, 4, 18, { HIGH_SUPPORT: 1, STANDARD: 3 }), progressPairs: 4, improved: 1, declined: 2,
+      quizStudentCount: 2, quizAttemptCount: 3, quizAverage: 55.5, quizLowCount: 1,
+    },
+    {
+      classId: null, semesterId: null, status: null, teacherId: null, teacherName: null,
+      totals: totals(1, 1, 2, {}), progressPairs: 0, improved: 0, declined: 0,
+      quizStudentCount: 0, quizAttemptCount: 0, quizAverage: null, quizLowCount: 0,
+    },
+  ],
+};
+
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><AdminLearningStatisticsPage /></QueryClientProvider>);
@@ -127,6 +155,13 @@ describe('AdminLearningStatisticsPage', () => {
     learningStatisticsApi.insights.mockResolvedValue(insights);
     learningStatisticsApi.attention.mockResolvedValue(attention);
     learningStatisticsApi.quizzes.mockResolvedValue(quizzes);
+    learningStatisticsApi.courseClasses.mockResolvedValue(courseClasses);
+    learningStatisticsApi.course.mockImplementation((courseId, params) => Promise.resolve({
+      course: { courseId, courseName: 'Programming Fundamentals', totals: totals(11, 5, 20, {}), ai: null },
+      classId: params.classId || null,
+      classIds: ['SE01'],
+      students: [],
+    }));
     learningStatisticsApi.student.mockResolvedValue({ student: { studentId: 'a', studentCode: 'SE10', studentName: 'Trần Bình' }, courses: [] });
     learningStatisticsApi.students.mockResolvedValue([
       { studentId: 'u1', studentCode: 'SE1', studentName: 'An', courseCount: 1, questionCount: 3, sessionCount: 1, escalationCount: 2 },
@@ -176,6 +211,51 @@ describe('AdminLearningStatisticsPage', () => {
     fireEvent.click(screen.getByText('Tất cả môn'));
     expect(await screen.findByText('MAE101')).toBeInTheDocument();
     expect(learningStatisticsApi.insights).toHaveBeenCalledTimes(1);
+  });
+
+  it('compares each overview number with the period just before the chosen dates', async () => {
+    const previous = {
+      ...insights,
+      population: { ...insights.population, activeStudentCount: 8, questionCount: 150 },
+      progress: { ...insights.progress, pairCount: 4, improved: 1, same: 2, declined: 1 },
+    };
+    learningStatisticsApi.insights.mockImplementation((range) => Promise.resolve(range.from === '2026-11-01' ? previous : insights));
+    renderPage();
+    expect(await screen.findByText('Chọn ngày bắt đầu hoặc học kỳ để so với kỳ trước')).toBeInTheDocument();
+    expect(screen.queryByText(/điểm % · tốt hơn/)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2026-12-01' } });
+    fireEvent.change(screen.getByLabelText('Đến ngày'), { target: { value: '2026-12-30' } });
+
+    // 30 days: the previous period is 01/11 - 30/11.
+    expect(await screen.findByText('+5 điểm % · tốt hơn so với kỳ trước')).toBeInTheDocument();
+    expect(screen.getByText('-30 (-20%) · kém hơn so với kỳ trước')).toBeInTheDocument();
+    expect(screen.getByText('+25 điểm % · tốt hơn so với kỳ trước')).toBeInTheDocument();
+    expect(screen.getAllByText('Không đổi so với kỳ trước').length).toBeGreaterThan(0);
+    expect(learningStatisticsApi.insights).toHaveBeenCalledWith({ from: '2026-11-01', to: '2026-11-30' }, expect.anything());
+  });
+
+  it('puts the classes of a course side by side and opens the students of one class', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Theo môn' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem sinh viên môn PRF192' }));
+
+    const compare = await screen.findByRole('region', { name: 'So sánh các lớp' });
+    const se01 = (await within(compare).findByText('SE01')).closest('tr');
+    expect(se01).toHaveTextContent('Kỳ FA26');
+    expect(se01).toHaveTextContent('Thầy Một');
+    expect(se01).toHaveTextContent('4/10 (40%)');
+    expect(se01).toHaveTextContent('18 (4,5)');
+    expect(se01).toHaveTextContent('1/4 (25%)');
+    expect(se01).toHaveTextContent('2/4 (50%)');
+    expect(se01).toHaveTextContent('55,5% (3)');
+    expect(within(compare).getByText('Chưa xếp lớp').closest('tr')).toHaveTextContent('1/1 (100%)');
+
+    fireEvent.click(within(compare).getByRole('button', { name: 'Xem sinh viên lớp SE01' }));
+    await waitFor(() => expect(learningStatisticsApi.course).toHaveBeenLastCalledWith('PRF192', expect.objectContaining({ classId: 'SE01' }), expect.anything()));
+    // With one class chosen the comparison steps aside.
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'So sánh các lớp' })).toBeNull());
+    expect(learningStatisticsApi.courseClasses).toHaveBeenCalledTimes(1);
   });
 
   it('shows students without correct or wrong answer columns', async () => {

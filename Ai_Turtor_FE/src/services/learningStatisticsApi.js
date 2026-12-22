@@ -24,6 +24,8 @@ export const learningStatisticsApi = {
     return asArray(await get('/courses', range, options), 'courses');
   },
   course: (courseId, params = {}, options) => get(`/courses/${encodePath(courseId)}`, params, options),
+  /** The classes of one course side by side. */
+  courseClasses: (courseId, range = {}, options) => get(`/courses/${encodePath(courseId)}/classes`, range, options),
   async students(range = {}, options) {
     return asArray(await get('/students', range, options), 'students');
   },

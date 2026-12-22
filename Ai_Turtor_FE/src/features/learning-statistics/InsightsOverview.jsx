@@ -1,7 +1,11 @@
+import { createContext, useContext } from 'react';
 import { Alert, Collapse, Skeleton, Tooltip } from 'antd';
-import { AlertTriangle, Info } from 'lucide-react';
+import {
+  AlertTriangle, ArrowDown, ArrowUp, Info, Minus,
+} from 'lucide-react';
 import { STATUS_COLORS, useChartColors } from './chartColors';
 import { LabelledBars, TrendChart } from './InsightCharts';
+import { formatMetric, metricChange, overviewMetrics } from './periodCompare';
 import { LEVELS, formatDateTime } from './statisticsFormat';
 import {
   SMALL_SAMPLE, formatInterval, formatNumber, formatPercent, longDate, meanSd, medianIqr, minMax, percent,
@@ -29,8 +33,31 @@ function SmallSample({ n }) {
   );
 }
 
-/** A headline number: label, value, the evidence under it (n, interval) and an optional note. */
-export function Stat({ label, value, detail, n, hint }) {
+/** Overview numbers of this period and of the period before, for "so với kỳ trước" (null: no comparison). */
+const CompareContext = createContext(null);
+const CHANGE_ICONS = { up: ArrowUp, down: ArrowDown, same: Minus };
+const CHANGE_TONES = { good: STATUS_COLORS.good, bad: STATUS_COLORS.critical, neutral: STATUS_COLORS.neutral };
+const CHANGE_WORDS = { good: 'tốt hơn', bad: 'kém hơn', neutral: '' };
+
+/** Change against the previous period, with an arrow; the colour only repeats what the words say. */
+function StatChange({ metric }) {
+  const compare = useContext(CompareContext);
+  if (!compare || !metric) return null;
+  const change = metricChange(metric, compare.current[metric], compare.previous[metric]);
+  const Icon = CHANGE_ICONS[change.direction];
+  const word = change.direction && change.direction !== 'same' ? CHANGE_WORDS[change.tone] : '';
+  return (
+    <Tooltip title={`Kỳ trước (${compare.period}): ${formatMetric(metric, compare.previous[metric])}`}>
+      <div className="insight-change" data-tone={change.tone}>
+        {Icon && <Icon size={13} color={CHANGE_TONES[change.tone]} aria-hidden="true" />}
+        <span>{change.text}{word ? ` · ${word}` : ''}{change.direction ? ' so với kỳ trước' : ''}</span>
+      </div>
+    </Tooltip>
+  );
+}
+
+/** A headline number: label, value, the evidence under it (n, interval), an optional note and its change. */
+export function Stat({ label, value, detail, n, hint, metric }) {
   return (
     <div className="insight-stat">
       <div className="insight-stat__label">
@@ -43,6 +70,7 @@ export function Stat({ label, value, detail, n, hint }) {
       </div>
       <div className="insight-stat__value">{value}</div>
       <div className="insight-stat__detail">{detail} <SmallSample n={n} /></div>
+      <StatChange metric={metric} />
     </div>
   );
 }
@@ -86,12 +114,14 @@ function UsageSection({ insights, series }) {
       <div className="insight-stats">
         <Stat
           label="Sinh viên trong phạm vi"
+          metric="students"
           value={formatNumber(population.studentCount)}
           detail={`${formatNumber(population.enrolledCount)} SV có ghi danh môn học`}
           hint="Tài khoản sinh viên đang hoạt động có ghi danh, hoặc có hoạt động học trong kỳ thống kê."
         />
         <Stat
           label="Tỉ lệ SV đã dùng gia sư AI"
+          metric="adoption"
           value={rateValue(adoption)}
           detail={rateDetail(adoption)}
           n={adoption.n}
@@ -99,6 +129,7 @@ function UsageSection({ insights, series }) {
         />
         <Stat
           label="Tỉ lệ quay lại học"
+          metric="returning"
           value={rateValue(returning)}
           detail={rateDetail(returning)}
           n={returning.n}
@@ -106,6 +137,7 @@ function UsageSection({ insights, series }) {
         />
         <Stat
           label="Câu hỏi của sinh viên"
+          metric="questions"
           value={formatNumber(population.questionCount)}
           detail={`Trung vị ${medianIqr(engagement.questionsPerStudent)} câu/SV`}
           hint="Tổng câu hỏi SV gửi cho gia sư AI. Trung vị [Q1-Q3] tính trên SV đã dùng gia sư AI."
@@ -149,6 +181,7 @@ function QualitySection({ insights, series }) {
       <div className="insight-stats">
         <Stat
           label="Tỉ lệ yêu cầu được trả lời"
+          metric="answered"
           value={rateValue(answered)}
           detail={rateDetail(answered)}
           n={answered.n}
@@ -156,6 +189,7 @@ function QualitySection({ insights, series }) {
         />
         <Stat
           label="Thời gian xử lý (trung vị)"
+          metric="seconds"
           value={seconds.n ? `${formatNumber(seconds.median)} giây` : '-'}
           detail={seconds.n ? `[Q1-Q3: ${formatNumber(seconds.q1)}-${formatNumber(seconds.q3)}] · P90: ${formatNumber(seconds.p90)} giây` : 'Chưa có dữ liệu'}
           n={seconds.n}
@@ -163,12 +197,14 @@ function QualitySection({ insights, series }) {
         />
         <Stat
           label="Câu hỏi chuyển giảng viên"
+          metric="escalationsPer100"
           value={perHundred === null ? '-' : `${formatNumber(perHundred)} / 100 câu`}
           detail={`${formatNumber(escalations.total)} yêu cầu · ${formatNumber(escalations.resolved)} đã xử lý`}
           hint="Số câu SV nhờ giảng viên trên 100 câu hỏi gửi gia sư AI. Càng thấp thì AI tự giải đáp được càng nhiều."
         />
         <Stat
           label="Đánh giá của sinh viên"
+          metric="stars"
           value={ratings.stars.n ? `${meanSd(ratings.stars)} / 5` : '-'}
           detail={ratings.stars.n ? `Trung bình ± ĐLC · n = ${formatNumber(ratings.stars.n)}` : 'Chưa có đánh giá sao'}
           n={ratings.stars.n}
@@ -302,13 +338,14 @@ function LearningSection({ insights }) {
       <div className="insight-stats">
         <Stat
           label="Cặp SV - môn đủ dữ liệu"
+          metric="pairs"
           value={formatNumber(progress.pairCount)}
           detail="Có từ 2 lượt học đã xác định mức"
           n={progress.pairCount}
         />
-        <Stat label="Cần ít hỗ trợ hơn (tiến bộ)" value={rateValue(improved)} detail={rateDetail(improved)} />
-        <Stat label="Giữ nguyên mức" value={rateValue(same)} detail={rateDetail(same)} />
-        <Stat label="Cần hỗ trợ nhiều hơn" value={rateValue(declined)} detail={rateDetail(declined)} />
+        <Stat label="Cần ít hỗ trợ hơn (tiến bộ)" metric="improved" value={rateValue(improved)} detail={rateDetail(improved)} />
+        <Stat label="Giữ nguyên mức" metric="same" value={rateValue(same)} detail={rateDetail(same)} />
+        <Stat label="Cần hỗ trợ nhiều hơn" metric="declined" value={rateValue(declined)} detail={rateDetail(declined)} />
       </div>
       <div className="insight-figures">
         <div className="insight-figure">
@@ -359,11 +396,23 @@ const METHOD_NOTES = [
   ['Khoảng tin cậy 95% (KTC 95%)', 'Tính theo phương pháp Wilson cho tỉ lệ. Khoảng càng rộng thì cỡ mẫu càng nhỏ.'],
   ['TB ± ĐLC', 'Trung bình và độ lệch chuẩn mẫu (chia n - 1).'],
   ['Trung vị [Q1-Q3]', 'Trung vị và tứ phân vị thứ nhất, thứ ba (nội suy tuyến tính). Dùng cho dữ liệu lệch như thời gian và số câu hỏi.'],
+  ['So với kỳ trước', 'Kỳ trước là cùng số ngày, ngay trước kỳ đang xem (ví dụ 01/12-31/12 so với 31/10-30/11). Tỉ lệ so bằng điểm phần trăm, số đếm so bằng chênh lệch và phần trăm thay đổi. Chỉ có khi đã chọn ngày bắt đầu hoặc học kỳ. Với cỡ mẫu nhỏ, chênh lệch có thể chỉ là ngẫu nhiên.'],
   ['Biểu đồ theo thời gian', 'Theo ngày khi kỳ thống kê dài tối đa 45 ngày, theo tuần (bắt đầu thứ Hai) khi dài hơn. Ngày hoặc tuần không có hoạt động được tính là 0.'],
 ];
 
-/** The statistics overview: use, AI answer quality and learning outcome, with method notes. */
-export default function InsightsOverview({ query, range }) {
+function comparePeriodText(previous) {
+  if (!previous?.range) return 'Chọn ngày bắt đầu hoặc học kỳ để so với kỳ trước';
+  const period = `${longDate(previous.range.from)} - ${longDate(previous.range.to)}`;
+  if (previous.query?.isPending) return `Đang tải kỳ trước (${period})`;
+  if (!previous.query?.data) return `Không tải được kỳ trước (${period})`;
+  return period;
+}
+
+/**
+ * The statistics overview: use, AI answer quality and learning outcome, with method notes.
+ * previous = { range, query } of the period just before (optional) adds "so với kỳ trước" under each number.
+ */
+export default function InsightsOverview({ query, range, previous }) {
   if (query.isPending) return <Skeleton active paragraph={{ rows: 10 }} />;
   if (!query.data) {
     return <Alert type="error" showIcon title="Không tải được số liệu thống kê. Bấm Làm mới để thử lại." />;
@@ -375,33 +424,40 @@ export default function InsightsOverview({ query, range }) {
     : series.points.length
       ? `Toàn bộ dữ liệu (${longDate(series.points[0].date)} - ${longDate(series.points[series.points.length - 1].date)})`
       : 'Toàn bộ dữ liệu';
+  const previousData = previous?.range ? previous.query?.data : null;
+  const compare = previousData
+    ? { current: overviewMetrics(insights), previous: overviewMetrics(previousData), period: comparePeriodText(previous) }
+    : null;
   return (
-    <div className="insights">
-      <div className="insight-meta">
-        <span><strong>Kỳ thống kê:</strong> {period}</span>
-        <span><strong>Đơn vị phân tích:</strong> sinh viên</span>
-        <span><strong>Cập nhật:</strong> {formatDateTime(query.dataUpdatedAt ? new Date(query.dataUpdatedAt).toISOString() : null)}</span>
+    <CompareContext.Provider value={compare}>
+      <div className="insights">
+        <div className="insight-meta">
+          <span><strong>Kỳ thống kê:</strong> {period}</span>
+          <span><strong>So với kỳ trước:</strong> {comparePeriodText(previous)}</span>
+          <span><strong>Đơn vị phân tích:</strong> sinh viên</span>
+          <span><strong>Cập nhật:</strong> {formatDateTime(query.dataUpdatedAt ? new Date(query.dataUpdatedAt).toISOString() : null)}</span>
+        </div>
+        <UsageSection insights={insights} series={series} />
+        <QualitySection insights={insights} series={series} />
+        <LearningSection insights={insights} />
+        <Collapse
+          className="insight-method"
+          items={[{
+            key: 'method',
+            label: 'Định nghĩa chỉ số và phương pháp tính',
+            children: (
+              <dl>
+                {METHOD_NOTES.map(([term, text]) => (
+                  <div key={term}>
+                    <dt>{term}</dt>
+                    <dd>{text}</dd>
+                  </div>
+                ))}
+              </dl>
+            ),
+          }]}
+        />
       </div>
-      <UsageSection insights={insights} series={series} />
-      <QualitySection insights={insights} series={series} />
-      <LearningSection insights={insights} />
-      <Collapse
-        className="insight-method"
-        items={[{
-          key: 'method',
-          label: 'Định nghĩa chỉ số và phương pháp tính',
-          children: (
-            <dl>
-              {METHOD_NOTES.map(([term, text]) => (
-                <div key={term}>
-                  <dt>{term}</dt>
-                  <dd>{text}</dd>
-                </div>
-              ))}
-            </dl>
-          ),
-        }]}
-      />
-    </div>
+    </CompareContext.Provider>
   );
 }

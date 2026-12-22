@@ -90,7 +90,7 @@ public class PracticeStatisticsService {
         long attempts = 0;
         long unfinished = 0;
 
-        for (QuizSession quiz : practiceQuizzes(students)) {
+        for (QuizSession quiz : practiceQuizzes(reader, students)) {
             CourseCounter course = null;
             if (isSubmitted(quiz)) {
                 LocalDateTime at = submittedAt(quiz);
@@ -182,7 +182,7 @@ public class PracticeStatisticsService {
         // Quiz scores per course in the range; every quiz counts towards the last activity.
         Map<String, LocalDateTime> lastActivity = new HashMap<>();
         Map<String, double[]> quizByPair = new TreeMap<>();
-        for (QuizSession quiz : practiceQuizzes(students.keySet())) {
+        for (QuizSession quiz : practiceQuizzes(reader, students.keySet())) {
             LocalDateTime at = isSubmitted(quiz) ? submittedAt(quiz) : quiz.getCreatedAt();
             if (at != null) {
                 lastActivity.merge(quiz.getStudentId(), at, (current, next) -> next.isAfter(current) ? next : current);
@@ -249,7 +249,7 @@ public class PracticeStatisticsService {
     // ------------------------------------------------------------------ Helpers
 
     /** Self-practice quizzes (and older ones without a type) of the given students that name a course. */
-    private List<QuizSession> practiceQuizzes(Set<String> students) {
+    static List<QuizSession> practiceQuizzes(StatisticsDataReader reader, Set<String> students) {
         List<QuizSession> result = new ArrayList<>();
         for (QuizSession quiz : reader.quizzes()) {
             if (!students.contains(quiz.getStudentId()) || isBlank(quiz.getCourseId())) continue;
@@ -283,11 +283,11 @@ public class PracticeStatisticsService {
                 .add(reason);
     }
 
-    private static boolean isSubmitted(QuizSession quiz) {
+    static boolean isSubmitted(QuizSession quiz) {
         return SUBMITTED.equalsIgnoreCase(trim(quiz.getStatus()));
     }
 
-    private static LocalDateTime submittedAt(QuizSession quiz) {
+    static LocalDateTime submittedAt(QuizSession quiz) {
         return quiz.getSubmittedAt() != null ? quiz.getSubmittedAt() : quiz.getUpdatedAt();
     }
 
