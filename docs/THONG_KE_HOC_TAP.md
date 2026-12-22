@@ -1,8 +1,9 @@
 # Thống kê học tập và Hồ sơ sinh viên: đã làm những gì
 
-- Nhánh: `long/features` (không merge vào main).
-- Cập nhật: 15/12/2026. Thêm Hồ sơ GV và Senior, xem mục 9. Mục 1 đến 8 mô tả bản 13/12.
-- Code nền: nhánh `fix/phase3-grounded-generation` (commit `2c1641aa`).
+- Nhánh: `long/features`, **chưa merge vào main**. Báo cáo SEP490 chỉ mô tả main, nên các phần trong tài liệu này chưa có trong báo cáo.
+- Cập nhật: 22/12/2026. Mục 2 (Thống kê học tập) viết lại theo code ở commit `0d5d94c9`: 7 tab, thêm Cần chú ý, Quiz luyện tập, So sánh các lớp, So với kỳ trước.
+- Mục 3 đến 9 vẫn mô tả bản 13/12 và 15/12. Từ 20/12 một số trang ở đó đã đổi: trang Hồ sơ sinh viên và Hồ sơ GV và Senior của ADMIN đã gộp vào trang Tài khoản.
+- Code nền: main đến commit `54718bb7`, merge vào nhánh ngày 20/12 (`e2c7dd28`). Trước đó (13/12) là nhánh `fix/phase3-grounded-generation` (`2c1641aa`).
 
 ## 1. Tóm tắt
 
@@ -10,7 +11,7 @@ Nhánh này thêm đúng **2 phần** so với code phase 3:
 
 | Phần | Ai dùng | Ở đâu | Làm được gì |
 |---|---|---|---|
-| Thống kê học tập | Chỉ ADMIN | Menu Hệ thống > Thống kê học tập (`/admin/learning-statistics`) | Xem số liệu theo môn, sinh viên, giảng viên, Senior; lọc, tìm, xuất CSV |
+| Thống kê học tập | Chỉ ADMIN | Menu Hệ thống > Thống kê học tập (`/admin/learning-statistics`) | Xem mức sử dụng gia sư AI, chất lượng trả lời, tiến bộ; sinh viên cần chú ý; quiz luyện tập; số liệu theo môn, lớp, sinh viên, giảng viên, Senior; so với kỳ trước; lọc, tìm, xuất CSV |
 | Hồ sơ sinh viên | STUDENT | Bấm vào tên trên header (`/student/profile`) | Xem hồ sơ của mình, sửa thông tin cá nhân, xem và lọc các môn đang học, đổi mật khẩu |
 | | ADMIN | Menu Hệ thống > Hồ sơ sinh viên (`/admin/student-profiles`) | Xem, tạo, sửa, xóa hồ sơ của mọi sinh viên |
 
@@ -30,84 +31,173 @@ Thống kê chỉ có xem, vì số liệu được tính từ hoạt động th
 
 ## 2. Phần 1: Thống kê học tập (ADMIN)
 
+Cập nhật 22/12/2026, theo code của nhánh ở commit `0d5d94c9`.
+
 Sinh viên, giảng viên và Senior không thấy menu này. Gọi thẳng API cũng bị chặn (403). Sinh viên chỉ xem được số liệu các môn của chính mình, ở trang Hồ sơ (mục 3.2).
 
-### 2.1 Năm tab
+Trang chỉ đọc dữ liệu, không ghi gì vào database. Code thống kê không gọi AI.
+
+### 2.1 Bảy tab
 
 | Tab | Xem được gì |
 |---|---|
-| Tổng quan | Số môn, số lớp, số tài khoản sinh viên / giảng viên / Senior; tổng câu hỏi, đúng / sai, tỉ lệ đúng, lượt học, số SV theo mức |
-| Theo môn | Mỗi môn: bao nhiêu SV hỏi, số câu hỏi, đúng / sai, tỉ lệ đúng, lượt học, số SV theo mức. Bấm nút con mắt để xem **từng sinh viên** của môn |
-| Sinh viên | Mỗi sinh viên: số môn, câu hỏi, đúng / sai, tỉ lệ đúng, lượt học, mức gần nhất. Bấm để xem theo từng môn |
-| Giảng viên | Mỗi giảng viên: lớp phụ trách, số câu hỏi và tỉ lệ đúng của sinh viên các lớp đó, số SV theo mức, số câu được chuyển lên (đã xử lý / đang mở) |
-| Senior Mentor | Mỗi Senior: số câu trả lời AI đã duyệt, tri thức đã duyệt / từ chối, nhiệm vụ đánh giá đã tạo |
+| Tổng quan | 3 phần: Mức độ sử dụng gia sư AI, Chất lượng phản hồi của AI, Kết quả học tập. Có 12 số chính, 7 hình, 2 bảng và phần "Định nghĩa chỉ số và phương pháp tính". Khi đã chọn ngày bắt đầu hoặc học kỳ, dưới mỗi số có dòng so với kỳ trước (mục 2.4) |
+| Cần chú ý (n) | Sinh viên cần giảng viên hoặc phòng đào tạo để ý. Mỗi sinh viên một dòng, kèm mọi lý do (mục 2.5). Số trên tab là số sinh viên trong danh sách |
+| Theo môn | Mỗi môn: số SV, SV đã dùng gia sư AI, câu hỏi, câu hỏi / SV, AI trả lời được, chuyển giảng viên / 100 câu, SV cần ít hỗ trợ hơn. Nút con mắt mở chi tiết môn (mục 2.7) |
+| Quiz luyện tập | Bài quiz tự luyện của sinh viên: 4 số chính, 3 hình, bảng theo môn (mục 2.6) |
+| Sinh viên | Mỗi sinh viên: mã SV, họ tên, email, số môn, câu hỏi, lượt học, nhờ giảng viên, mức gần nhất, hoạt động gần nhất. Nút con mắt mở số liệu theo từng môn |
+| Giảng viên | Mỗi giảng viên: lớp phụ trách, SV đã hỏi / tổng SV các lớp, câu hỏi của SV, tỉ lệ SV dùng AI, SV theo mức, câu chuyển lên (đã xử lý / đang mở) |
+| Senior Mentor | Mỗi Senior: số câu trả lời AI đã duyệt, tri thức đã duyệt, tri thức đã từ chối, nhiệm vụ đánh giá đã tạo, hoạt động gần nhất |
 
 Công cụ trên trang:
 
-- Cả 5 tab: lọc theo ngày, nút Làm mới.
-- Theo môn, Sinh viên, Giảng viên, Senior: sắp xếp theo cột, xuất CSV (mở bằng Excel, có tiếng Việt).
-- Sinh viên, Giảng viên, Senior và bảng từng sinh viên của một môn: ô tìm kiếm.
-- Bảng từng sinh viên của một môn: lọc theo lớp và lọc nhanh "Đã hỏi AI Tutor", "Chưa hỏi lần nào", "Tỉ lệ đúng dưới 50%".
+- Chọn học kỳ (ngày bắt đầu và kết thúc lấy từ học kỳ đó), hoặc chọn Từ ngày, Đến ngày. Nút Xóa lọc ngày, nút Làm mới.
+- Nút Xuất CSV (mở bằng Excel, có tiếng Việt) ở các tab Cần chú ý, Theo môn, Quiz luyện tập, Sinh viên, Giảng viên, Senior Mentor.
+- Các bảng sắp xếp được theo cột. Tab Cần chú ý, Theo môn, Sinh viên, Giảng viên, Senior có ô tìm kiếm.
 
-### 2.2 Các con số được tính thế nào
+### 2.2 Quy tắc chung
 
-| Chỉ số | Cách tính | Lấy từ |
-|---|---|---|
-| Số câu hỏi | Số tin nhắn của sinh viên trong các cuộc trò chuyện của môn | `ai_messages`, `ai_conversations` |
-| SV đã hỏi | Số sinh viên có ít nhất 1 câu hỏi | như trên |
-| Câu đã trả lời | Số câu **Kiểm tra hiểu** (AI Tutor hỏi lại sau khi giải thích) mà sinh viên đã chọn đáp án. Mỗi câu chỉ tính lần trả lời đầu tiên | `ai_messages.understandingCheckAttempts` |
-| Đúng / Sai | Kết quả hệ thống đã chấm cho câu đó | như trên |
-| Tỉ lệ đúng | Đúng / đã trả lời x 100, làm tròn 1 số lẻ. Chưa trả lời câu nào thì hiện "-" | như trên |
-| Lượt học | Số buổi học AI Tutor | `harness_sessions` |
-| Số SV theo mức | Mỗi sinh viên đếm 1 lần, theo mức của **buổi học gần nhất**: Hỗ trợ cao, Tiêu chuẩn, Thử thách, Chưa xác định | `harness_sessions.supportLevel` |
-| Nhờ giảng viên | Số câu hỏi sinh viên chuyển lên giảng viên | `question_escalations` |
-| Tổng SV của môn | Sinh viên ghi danh, cộng thêm SV có hoạt động mà không có dòng ghi danh. Khi lọc 1 lớp thì chỉ tính SV ghi danh trong lớp đó | `course_enrollments` |
+- Chỉ tính **tài khoản sinh viên đang hoạt động, chưa xóa**, giống trang Tài khoản. Tài khoản bị khóa, đã xóa, giảng viên, ADMIN không được tính là sinh viên.
+- Sinh viên trong phạm vi: có ghi danh môn học, hoặc có hoạt động học trong kỳ đang xem.
+- Câu hỏi: mỗi tin nhắn sinh viên gửi cho gia sư AI trong một môn (`ai_messages`, `ai_conversations`).
+- Lượt học: một buổi học với gia sư AI (`harness_sessions`). Mức hỗ trợ của sinh viên là mức của lượt học gần nhất: Hỗ trợ cao, Tiêu chuẩn, Thử thách hoặc Chưa xác định.
+- Nhờ giảng viên: câu hỏi sinh viên chuyển lên giảng viên (`question_escalations`).
+- Lọc ngày: câu hỏi theo ngày gửi, lượt học theo ngày bắt đầu, câu chuyển lên theo ngày tạo, quiz đã nộp theo ngày nộp, việc của Senior theo ngày duyệt hoặc ngày tạo.
+- Trang ADMIN không còn cột đúng / sai và tỉ lệ đúng (bỏ ngày 20/12). Backend vẫn tính các số này vì trang Hồ sơ sinh viên dùng (mục 3.2).
 
-Ví dụ: môn có 10 câu Kiểm tra hiểu đã trả lời, đúng 7 câu, thì tỉ lệ đúng là 7 / 10 x 100 = 70%.
+### 2.3 Tổng quan: các con số
 
-- Giảng viên: tính theo sinh viên ghi danh trong các lớp có `class_sections.teacherId` là giảng viên đó. Câu chuyển lên là câu có `assignedMentorId` là giảng viên đó.
-- Senior: câu trả lời AI do Senior đó duyệt, tri thức (Knowledge Candidate) do Senior đó duyệt hoặc từ chối, nhiệm vụ (Expert Task) do Senior đó tạo.
-- Lọc ngày: câu hỏi theo ngày gửi, câu trả lời theo ngày trả lời, lượt học theo ngày bắt đầu, việc của Senior theo ngày duyệt hoặc ngày tạo.
-- Quiz luyện tập chưa được tính vào đúng / sai.
+| Số | Cách tính |
+|---|---|
+| Sinh viên trong phạm vi | Như mục 2.2 |
+| Tỉ lệ SV đã dùng gia sư AI | SV có ít nhất 1 câu hỏi / SV trong phạm vi |
+| Tỉ lệ quay lại học | SV hỏi vào từ 2 ngày khác nhau trở lên / SV đã dùng gia sư AI |
+| Câu hỏi của sinh viên | Tổng câu hỏi; kèm trung vị [Q1-Q3] số câu của một SV đã dùng |
+| Tỉ lệ yêu cầu được trả lời | Yêu cầu có kết quả Thành công, Timeout một phần hoặc Bỏ qua / yêu cầu đã kết thúc. Yêu cầu đang chạy chưa tính |
+| Thời gian xử lý (trung vị) | Từ sự kiện đầu đến sự kiện cuối của mỗi yêu cầu được trả lời, kèm Q1-Q3 và P90 |
+| Câu hỏi chuyển giảng viên | Số câu nhờ giảng viên trên 100 câu hỏi |
+| Đánh giá của sinh viên | Điểm 1-5 sao sinh viên chấm cho câu trả lời của AI: trung bình ± độ lệch chuẩn |
+| Cặp SV - môn đủ dữ liệu | Một sinh viên trong một môn có từ 2 lượt học đã xác định mức |
+| Cần ít hỗ trợ hơn / Giữ nguyên / Cần hỗ trợ nhiều hơn | So mức của lượt học đầu với lượt học gần nhất trong kỳ, trên các cặp đủ dữ liệu |
 
-### 2.3 API (chỉ ADMIN)
+- Tỉ lệ có khoảng tin cậy 95% theo phương pháp Wilson. Cỡ mẫu dưới 30 thì số đó có nhãn "n nhỏ".
+- Hình theo thời gian: theo ngày khi kỳ dài tối đa 45 ngày, theo tuần (bắt đầu thứ Hai) khi dài hơn. Ngày hoặc tuần không có hoạt động tính là 0.
+- Bảng 1 là ma trận chuyển mức (lượt đầu và lượt gần nhất). Bảng 2 là thống kê mô tả (trung bình, độ lệch chuẩn, trung vị, min, max).
+
+### 2.4 So với kỳ trước
+
+- Kỳ trước là **cùng số ngày, ngay trước kỳ đang xem**. Ví dụ xem 01/11 - 21/12 (51 ngày) thì so với 11/09 - 31/10.
+- Chỉ có khi đã chọn ngày bắt đầu hoặc học kỳ. Chưa chọn ngày kết thúc thì kỳ đang xem tính đến hôm nay. Không chọn ngày thì trang ghi "Chọn ngày bắt đầu hoặc học kỳ để so với kỳ trước".
+- Tỉ lệ so bằng **điểm phần trăm** (ví dụ +5 điểm %). Số đếm so bằng chênh lệch và phần trăm thay đổi (ví dụ -75 (-22,4%)). Thời gian, số câu chuyển lên trên 100 câu và điểm sao so bằng chênh lệch có đơn vị.
+- Mỗi dòng có mũi tên lên hoặc xuống và chữ "tốt hơn" hoặc "kém hơn" khi một chiều là tốt. Ví dụ thời gian xử lý giảm là tốt hơn, tỉ lệ cần hỗ trợ nhiều hơn tăng là kém hơn. Số SV trong phạm vi, số cặp đủ dữ liệu và tỉ lệ giữ nguyên mức không có chiều tốt, nên không ghi tốt hay kém.
+- Rê chuột vào dòng đó để xem giá trị của kỳ trước. Kỳ nào không có dữ liệu thì dòng đó ghi rõ là kỳ này hay kỳ trước.
+- Với cỡ mẫu nhỏ, chênh lệch có thể chỉ là ngẫu nhiên. Trang không kiểm định thống kê cho chênh lệch.
+
+### 2.5 Cần chú ý
+
+| Lý do | Khi nào có |
+|---|---|
+| Hỗ trợ cao | Lượt học gần nhất trong kỳ của một môn ở mức Hỗ trợ cao, và môn đó không có lý do Học kém đi |
+| Học kém đi | Trong một môn, mức của lượt học gần nhất cần nhiều hỗ trợ hơn mức của lượt học đầu (cần từ 2 lượt học có mức trong kỳ). Ví dụ môn PRO192 chuyển từ Tiêu chuẩn sang Hỗ trợ cao |
+| Điểm quiz thấp | Điểm trung bình quiz luyện tập của một môn dưới 50%, tính trên từ 2 bài đã nộp trở lên trong kỳ |
+| Lâu không học | Sinh viên đã từng học, nhưng 14 ngày gần đây (tính đến hôm nay) không hỏi AI, không có lượt học, không làm quiz, không nhờ giảng viên |
+
+- Mỗi sinh viên chỉ có một dòng, kèm mọi lý do và môn của lý do đó. Rê chuột vào lý do để xem cách tính.
+- Lâu không học xét trên toàn bộ thời gian, không theo khoảng ngày đang chọn. Sinh viên chưa học lần nào không nằm trong danh sách này (xem ở trang Giảng viên nhận hỗ trợ, cột "Chưa dùng gia sư AI").
+- Thứ tự: sinh viên có nhiều lý do lên trước, sau đó theo lý do đầu tiên (Hỗ trợ cao, Học kém đi, Điểm quiz thấp, Lâu không học), rồi theo tên.
+- Số trên mỗi nút lọc là số sinh viên có lý do đó.
+- Ngưỡng 14 ngày, 50% và 2 bài nằm trong `PracticeStatisticsService` (`INACTIVE_DAYS`, `LOW_QUIZ_PERCENT`, `MIN_QUIZ_COUNT`). Admin không đổi được trên giao diện.
+
+### 2.6 Quiz luyện tập
+
+- Tính quiz tự luyện (`harness_quiz_sessions`, `quizType` là `SELF_PRACTICE` hoặc để trống ở bản ghi cũ) của tài khoản sinh viên đang hoạt động. Quiz của tài khoản giảng viên hoặc ADMIN không được tính.
+- Bài đã nộp tính theo ngày nộp. Bài bỏ dở là bài đã tạo trong kỳ nhưng chưa nộp.
+- Điểm một bài = `percentage`; bản ghi cũ không có thì lấy `score / maxScore`.
+- 4 số chính: Bài quiz đã nộp (kèm số bài bỏ dở), Tỉ lệ SV đã làm quiz (SV đã nộp ít nhất 1 bài / SV có ghi danh hoặc đã làm quiz), Điểm trung bình (kèm trung vị [Q1-Q3]), Bài dưới 50%.
+- Hình 1: số bài nộp theo tuần. Hình 2: điểm trung bình theo tuần (tuần không có bài để trống). Hình 3: số bài theo mức điểm (dưới 50%, 50% - 79%, từ 80%).
+- Bảng theo môn: SV đã làm, bài đã nộp, bài bỏ dở, điểm trung bình, bài dưới 50%.
+
+### 2.7 Chi tiết một môn và So sánh các lớp
+
+Bấm nút con mắt ở tab Theo môn để mở chi tiết môn:
+
+1. Số tổng của môn: sinh viên, số câu hỏi, AI trả lời được, nhờ giảng viên. Số SV theo mức.
+2. Bảng **So sánh các lớp** (chỉ hiện khi đang xem Tất cả lớp). Mỗi lớp một dòng: học kỳ, trạng thái lớp, giảng viên phụ trách, số SV, SV đã dùng gia sư AI, câu hỏi (và trung bình trên một SV đã dùng), nhờ giảng viên, SV ở mức Hỗ trợ cao, SV cần ít hỗ trợ hơn, SV cần hỗ trợ nhiều hơn, điểm quiz trung bình. Bấm nút ở cuối dòng để xem sinh viên của lớp đó. Có nút Xuất CSV lớp.
+3. Bảng từng sinh viên: lọc theo lớp, lọc nhanh (Đã hỏi gia sư AI, Chưa hỏi lần nào, Đang ở mức Hỗ trợ cao), tìm kiếm, Xuất CSV.
+
+Quy tắc của bảng So sánh các lớp:
+
+- Liệt kê mọi lớp của môn trong `class_sections`, kể cả lớp chưa có sinh viên, và lớp chỉ có trong ghi danh.
+- Mỗi sinh viên thuộc lớp của dòng ghi danh đầu tiên trong môn, giống bảng từng sinh viên.
+- Sinh viên học môn hoặc làm quiz môn đó mà không thuộc lớp nào được gom vào dòng "Chưa xếp lớp".
+- Tỉ lệ Hỗ trợ cao = SV có mức gần nhất là Hỗ trợ cao / SV đã có mức. Tiến bộ tính như mục 2.3, trên sinh viên của lớp.
+- Tên giảng viên lấy từ tài khoản hiện tại; không có tài khoản thì lấy tên lưu trên lớp.
+- Số SV và số câu hỏi của các dòng cộng lại bằng số tổng của môn. Riêng sinh viên chỉ làm quiz mà không ghi danh và không có hoạt động khác thì chỉ có ở dòng "Chưa xếp lớp".
+
+### 2.8 API (chỉ ADMIN)
 
 | API | Nội dung |
 |---|---|
-| `GET /api/learning-statistics/overview` | Tổng quan |
-| `GET /api/learning-statistics/courses` | Theo môn |
-| `GET /api/learning-statistics/courses/{courseId}?classId=` | 1 môn, từng sinh viên |
-| `GET /api/learning-statistics/students` | Theo sinh viên |
+| `GET /api/learning-statistics/insights` | Tab Tổng quan |
+| `GET /api/learning-statistics/attention` | Tab Cần chú ý |
+| `GET /api/learning-statistics/quizzes` | Tab Quiz luyện tập |
+| `GET /api/learning-statistics/courses/{courseId}?classId=` | Chi tiết 1 môn, từng sinh viên |
+| `GET /api/learning-statistics/courses/{courseId}/classes` | So sánh các lớp của 1 môn |
+| `GET /api/learning-statistics/students` | Tab Sinh viên |
 | `GET /api/learning-statistics/students/{studentId}` | 1 sinh viên, từng môn |
-| `GET /api/learning-statistics/teachers` | Theo giảng viên |
-| `GET /api/learning-statistics/seniors` | Theo Senior |
+| `GET /api/learning-statistics/teachers` | Tab Giảng viên |
+| `GET /api/learning-statistics/seniors` | Tab Senior Mentor |
+| `GET /api/learning-statistics/overview` | Số tổng toàn hệ thống (trang Môn học dùng) |
+| `GET /api/learning-statistics/courses` | Số liệu từng môn (trang Môn học dùng) |
 
-Mọi API nhận thêm `from`, `to` dạng `yyyy-MM-dd` (có thể bỏ trống). Lỗi: 400 dữ liệu sai, 401 chưa đăng nhập, 403 không phải ADMIN, 404 không tìm thấy.
+Mọi API nhận thêm `from`, `to` dạng `yyyy-MM-dd` (có thể bỏ trống). Lỗi: 400 dữ liệu sai, 401 chưa đăng nhập, 403 không phải ADMIN, 404 không tìm thấy. So với kỳ trước không có API riêng: trang gọi `insights` thêm một lần cho kỳ trước.
 
-### 2.4 File đã viết
+### 2.9 File
 
-Backend, đều là file mới trong `AI_Turtor_BE/src/main/java/com/ragapi/statistics/`:
+Backend, trong `AI_Turtor_BE/src/main/java/com/ragapi/statistics/`:
 
 | File | Nội dung |
 |---|---|
-| `LearningStatisticsController.java` | 7 API ở trên, kiểm tra quyền ADMIN |
-| `LearningStatisticsService.java` | Tính số liệu cho từng tab |
-| `ActivityIndex.java` | Đếm câu hỏi, đúng / sai, lượt học, mức theo từng (sinh viên, môn) |
+| `LearningStatisticsController.java` | 11 API ở trên, kiểm tra quyền ADMIN |
+| `LearningInsightsService.java`, `LearningInsights.java` | Tab Tổng quan |
+| `PracticeStatisticsService.java`, `PracticeStatistics.java` | Tab Quiz luyện tập và Cần chú ý |
+| `ClassComparisonService.java`, `ClassComparison.java` | So sánh các lớp |
+| `LearningStatisticsService.java`, `StatisticsModels.java` | Môn, sinh viên, giảng viên, Senior |
+| `ActivityIndex.java` | Đếm câu hỏi, lượt học, nhờ giảng viên, mức theo từng (sinh viên, môn) |
+| `AiRequestStats.java` | Đếm yêu cầu gửi AI và yêu cầu được trả lời |
 | `StatisticsDataReader.java` | Đọc dữ liệu từ MongoDB, chỉ lấy các trường cần, không ghi gì |
-| `StatisticsModels.java` | Kiểu dữ liệu trả về (JSON) |
 
-Frontend, đều là file mới trong `Ai_Turtor_FE/src/`:
+Frontend, trong `Ai_Turtor_FE/src/features/learning-statistics/`:
 
 | File | Nội dung |
 |---|---|
-| `features/learning-statistics/AdminLearningStatisticsPage.jsx` | Trang chính, 5 tab |
-| `features/learning-statistics/CourseStatisticsPanel.jsx` | Bảng theo môn và khung từng sinh viên |
-| `features/learning-statistics/StudentCoursesTable.jsx` | Bảng các môn của 1 sinh viên |
-| `features/learning-statistics/StatisticsParts.jsx` | Thanh tỉ lệ đúng, nhãn mức, thanh lọc ngày, thẻ chỉ số |
-| `features/learning-statistics/statisticsFormat.js` | Định dạng số / ngày, sắp xếp, xuất CSV |
-| `services/learningStatisticsApi.js` | Gọi 7 API |
+| `AdminLearningStatisticsPage.jsx` | Trang chính, 7 tab, chi tiết sinh viên |
+| `InsightsOverview.jsx`, `InsightCharts.jsx`, `InsightsOverview.css` | Tab Tổng quan, các hình |
+| `periodCompare.js` | Kỳ trước và cách so từng số |
+| `AttentionPanel.jsx` | Tab Cần chú ý |
+| `QuizPracticePanel.jsx` | Tab Quiz luyện tập |
+| `practiceStatistics.js` | Lý do cần chú ý, cột CSV của 2 tab trên |
+| `CourseStatisticsPanel.jsx`, `courseInsights.js` | Tab Theo môn và chi tiết môn |
+| `ClassComparisonTable.jsx`, `classComparison.js` | Bảng So sánh các lớp |
+| `statisticsMath.js`, `statisticsFormat.js`, `chartColors.js`, `StatisticsParts.jsx`, `StudentCoursesTable.jsx` | Tính tỉ lệ, khoảng tin cậy, định dạng, màu hình, phần dùng chung |
 
-Code thống kê có các dòng `import com.ragapi.harness.entity...`. Đó là để **đọc** buổi học, câu chuyển lên và kết quả duyệt đã có trong database. Code này không gọi AI và không ghi dữ liệu.
+`services/learningStatisticsApi.js` gọi các API ở mục 2.8.
+
+Code thống kê có các dòng `import com.ragapi.harness.entity...`. Đó là để **đọc** buổi học, câu chuyển lên, quiz và kết quả duyệt đã có trong database. Code này không gọi AI và không ghi dữ liệu.
+
+### 2.10 Đã kiểm tra (22/12)
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Test backend của phần thống kê | 30 test, đều đạt (`LearningStatisticsServiceTest` 10, `PracticeStatisticsServiceTest` 6, `LearningInsightsServiceTest` 4, `ClassComparisonServiceTest` 3, `StudentCourseProgressControllerTest` 3, `LearningStatisticsControllerTest` 2, `StaffWorkSummaryServiceTest` 2) |
+| Test giao diện trang thống kê | 7 test, đều đạt |
+| Test hàm tính (`statisticsMath`, `periodCompare`) | 10 test, đều đạt |
+| Toàn bộ test backend | 963 test, đều đạt |
+| Unit test frontend | 369 đạt |
+| Contract test frontend | 244 đạt |
+| `eslint`, `vite build` | Không lỗi |
+
+Tab Cần chú ý, Quiz luyện tập, So sánh các lớp và So với kỳ trước đã chạy thử trên trình duyệt với bản sao database `tutor_admin_test`, không ghi gì vào database chung.
 
 ## 3. Phần 2: Hồ sơ sinh viên (STUDENT và ADMIN)
 
@@ -267,6 +357,11 @@ Trước đó, ai đăng nhập cũng xem và sửa được thông tin của t�
 | 13/12 | `1f21c6ae` | Bỏ 5 ô học thuật không dùng: 7 năm, Ngành cũ, Loại tài chính, Mã thi, Bằng tốt nghiệp THPT |
 | 13/12 | `ae726fd0` | Sinh viên chỉ sửa 16 ô thông tin cá nhân, các ô khác chỉ ADMIN sửa. Hộp Đổi mật khẩu bỏ tab Hồ sơ |
 | 13/12 | `68125009` | Bỏ CMND/CCCD, hộ chiếu, bảo hiểm y tế, thông tin phụ huynh, vì nhóm yêu cầu không thêm. Sinh viên còn sửa 9 ô. Hiện MSSV dưới tên trên header |
+| 20/12 | `c188f544` | Thống kê chỉ tính tài khoản sinh viên đang hoạt động, chưa xóa |
+| 20/12 | `b0d08691` | Làm lại trang thống kê: tab Tổng quan có 3 phần, hình, khoảng tin cậy; bỏ đúng / sai khỏi trang ADMIN |
+| 21/12 | `77abcf83` | Lọc theo học kỳ |
+| 22/12 | `ac2a3739` | Thêm tab Cần chú ý và Quiz luyện tập |
+| 22/12 | `0d5d94c9` | Thêm So sánh các lớp và So với kỳ trước |
 
 ## 6. Đã kiểm tra (13/12, sau khi merge phase 3)
 
@@ -285,7 +380,7 @@ Trang hồ sơ sinh viên đã xem trên trình duyệt với dữ liệu giả 
 
 ## 7. Cách xem thử
 
-1. Đăng nhập ADMIN, vào menu Hệ thống > Thống kê học tập. Mở tab Theo môn, bấm nút con mắt để xem từng sinh viên.
+1. Đăng nhập ADMIN, vào menu Hệ thống > Thống kê học tập. Chọn một học kỳ để thấy dòng so với kỳ trước ở tab Tổng quan. Mở tab Cần chú ý và Quiz luyện tập. Mở tab Theo môn, bấm nút con mắt của một môn để xem bảng So sánh các lớp và từng sinh viên.
 2. Đăng nhập sinh viên, bấm vào tên trên header, bấm Cập nhật hồ sơ sinh viên, điền rồi lưu. Kéo xuống cuối trang, thử các bộ lọc của bảng Học phần đang ghi danh.
 3. Đăng nhập ADMIN, vào Hệ thống > Hồ sơ sinh viên. Chọn một sinh viên, sửa ngành và cơ sở rồi lưu. Đăng nhập lại bằng sinh viên đó để thấy ngành và cơ sở mới.
 4. Vẫn ở trang đó, xóa hồ sơ của một sinh viên thử. Cột Hồ sơ đổi thành Chưa có.
@@ -296,7 +391,9 @@ Trang hồ sơ sinh viên đã xem trên trình duyệt với dữ liệu giả 
 - Lỗi quyền của API tài khoản mới được sửa ở nhánh này. Main vẫn còn lỗi.
 - Sinh viên không tự xóa được cả hồ sơ, chỉ xóa được nội dung từng ô.
 - Họ tên: web không cho sinh viên sửa, nhưng app mobile vẫn cho sửa qua API tài khoản có sẵn.
-- Mỗi lần mở tab, trang thống kê đọc dữ liệu toàn hệ thống. Dữ liệu lớn thì tải chậm hơn.
+- Mỗi lần mở tab, trang thống kê đọc dữ liệu toàn hệ thống. Dữ liệu lớn thì tải chậm hơn. Tab Tổng quan tải 2 lần khi có so với kỳ trước.
+- Ngưỡng của tab Cần chú ý (14 ngày, 50%, 2 bài) cố định trong code.
+- So với kỳ trước chỉ là chênh lệch, không có kiểm định thống kê.
 - Câu chuyển sang mentor ngoài lớp (sau khi môn kết thúc) được tính cho mentor đó, không tính cho giảng viên của lớp.
 - Nhánh chưa có 2 commit dọn code mobile mới nhất trên main (13/12).
 
