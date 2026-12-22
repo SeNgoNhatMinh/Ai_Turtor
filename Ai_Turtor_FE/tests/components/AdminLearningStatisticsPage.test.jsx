@@ -9,7 +9,7 @@ import { learningStatisticsApi } from '../../src/services/learningStatisticsApi'
 vi.mock('../../src/services/learningStatisticsApi', () => ({
   learningStatisticsApi: {
     overview: vi.fn(), insights: vi.fn(), courses: vi.fn(), course: vi.fn(), students: vi.fn(), student: vi.fn(),
-    teachers: vi.fn(), seniors: vi.fn(), quizzes: vi.fn(), attention: vi.fn(), courseClasses: vi.fn(),
+    teachers: vi.fn(), seniors: vi.fn(), quizzes: vi.fn(), attention: vi.fn(), courseClasses: vi.fn(), studentTimeline: vi.fn(),
   },
 }));
 
@@ -145,6 +145,25 @@ const courseClasses = {
   ],
 };
 
+const timeline = {
+  studentId: 'a',
+  courses: [
+    {
+      courseId: 'PRF192', courseName: 'Programming Fundamentals', firstLevel: 'STANDARD', latestLevel: 'HIGH_SUPPORT', trend: 'DECLINED',
+      sessionCount: 2, questionCount: 3, quizCount: 2, quizAverage: 35, escalationCount: 1, lastActivityAt: '2026-12-04T10:00:00',
+      sessions: [{ at: '2026-12-01T09:00:00', supportLevel: 'STANDARD' }, { at: '2026-12-03T09:00:00', supportLevel: 'HIGH_SUPPORT' }],
+      quizzes: [{ at: '2026-12-02T10:00:00', percent: 40 }, { at: '2026-12-04T10:00:00', percent: 30 }],
+      questionDays: [{ date: '2026-12-02', count: 3 }],
+      escalations: [{ at: '2026-12-03T11:00:00', status: 'COMPLETED', teacherName: 'Teacher A' }],
+    },
+    {
+      courseId: 'DBI202', courseName: 'Database', firstLevel: 'CHALLENGE', latestLevel: 'CHALLENGE', trend: null,
+      sessionCount: 1, questionCount: 0, quizCount: 0, quizAverage: null, escalationCount: 0, lastActivityAt: '2026-11-20T09:00:00',
+      sessions: [{ at: '2026-11-20T09:00:00', supportLevel: 'CHALLENGE' }], quizzes: [], questionDays: [], escalations: [],
+    },
+  ],
+};
+
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><AdminLearningStatisticsPage /></QueryClientProvider>);
@@ -156,6 +175,7 @@ describe('AdminLearningStatisticsPage', () => {
     learningStatisticsApi.attention.mockResolvedValue(attention);
     learningStatisticsApi.quizzes.mockResolvedValue(quizzes);
     learningStatisticsApi.courseClasses.mockResolvedValue(courseClasses);
+    learningStatisticsApi.studentTimeline.mockResolvedValue(timeline);
     learningStatisticsApi.course.mockImplementation((courseId, params) => Promise.resolve({
       course: { courseId, courseName: 'Programming Fundamentals', totals: totals(11, 5, 20, {}), ai: null },
       classId: params.classId || null,
@@ -211,6 +231,30 @@ describe('AdminLearningStatisticsPage', () => {
     fireEvent.click(screen.getByText('Tất cả môn'));
     expect(await screen.findByText('MAE101')).toBeInTheDocument();
     expect(learningStatisticsApi.insights).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows how one student did in each course over time', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Cần chú ý (2)' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem Trần Bình theo từng môn' }));
+
+    const section = await screen.findByRole('region', { name: 'Diễn biến theo môn' });
+    await waitFor(() => expect(section).toHaveTextContent('Mức: Tiêu chuẩn đến Hỗ trợ cao (Cần hỗ trợ nhiều hơn)'));
+    expect(section).toHaveTextContent('Quiz: 2 bài, TB 35%');
+    expect(within(section).getByRole('img', { name: 'Biểu đồ mức hỗ trợ của từng lượt học' })).toBeInTheDocument();
+    expect(within(section).getByRole('img', { name: 'Biểu đồ điểm từng bài quiz' })).toBeInTheDocument();
+    // Newest first: the 30% quiz, then the question to the teacher.
+    const rows = within(section).getAllByRole('row').slice(1);
+    expect(rows[0]).toHaveTextContent('Quiz luyện tập30%');
+    expect(rows[1]).toHaveTextContent('Nhờ giảng viên');
+    expect(rows[1]).toHaveTextContent('Giảng viên: Teacher A');
+    expect(within(section).getByText('3 câu trong ngày')).toBeInTheDocument();
+
+    fireEvent.mouseDown(within(section).getByRole('combobox', { name: 'Chọn môn để xem diễn biến' }));
+    fireEvent.click(await screen.findByTitle('DBI202 - Database (1 lượt học)'));
+    await waitFor(() => expect(section).toHaveTextContent('Mức: Thử thách (chưa đủ 2 lượt học có mức)'));
+    expect(within(section).getByText('Chưa nộp bài quiz luyện tập nào.')).toBeInTheDocument();
+    expect(learningStatisticsApi.studentTimeline).toHaveBeenCalledWith('a', expect.anything(), expect.anything());
   });
 
   it('compares each overview number with the period just before the chosen dates', async () => {

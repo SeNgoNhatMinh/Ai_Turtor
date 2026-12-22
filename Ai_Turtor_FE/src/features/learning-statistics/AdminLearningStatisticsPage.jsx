@@ -18,6 +18,7 @@ import { previousRange } from './periodCompare';
 import QuizPracticePanel from './QuizPracticePanel';
 import { LevelTag, LevelTags, StatisticsToolbar } from './StatisticsParts';
 import StudentCoursesTable from './StudentCoursesTable';
+import StudentTimeline from './StudentTimeline';
 import {
   STATISTICS_QUERY_ROOT, byNumber, byText, downloadCsv, formatCount, formatDateTime,
   levelLabel, totalsCsvColumns,
@@ -87,6 +88,7 @@ function StudentDetailDrawer({ studentId, range, onClose }) {
         </Space>
       )}
       <StudentCoursesTable rows={query.data?.courses} loading={query.isFetching} />
+      <StudentTimeline studentId={studentId} range={range} />
     </Drawer>
   );
 }

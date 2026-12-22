@@ -30,6 +30,8 @@ export const learningStatisticsApi = {
     return asArray(await get('/students', range, options), 'students');
   },
   student: (studentId, range = {}, options) => get(`/students/${encodePath(studentId)}`, range, options),
+  /** One student course by course: sessions with their level, quizzes, questions per day, escalations. */
+  studentTimeline: (studentId, range = {}, options) => get(`/students/${encodePath(studentId)}/timeline`, range, options),
   async teachers(range = {}, options) {
     return asArray(await get('/teachers', range, options), 'teachers');
   },

@@ -62,7 +62,7 @@ public class StatisticsDataReader {
 
     public List<QuestionEscalation> escalations(Collection<String> courseIds, String studentId) {
         Query query = scope(courseIds, "userId", studentId);
-        query.fields().include("userId", "courseId", "classId", "status", "assignedMentorId", "createdAt");
+        query.fields().include("userId", "courseId", "classId", "status", "assignedMentorId", "assignedMentorName", "createdAt");
         return mongoTemplate.find(query, QuestionEscalation.class);
     }
 
@@ -102,6 +102,14 @@ public class StatisticsDataReader {
     }
 
     /** Quiz attempts: who, which course, status, score and times (no questions or answers). */
+    /** Quizzes of one student (same fields as {@link #quizzes()}). */
+    public List<QuizSession> quizzesOf(String studentId) {
+        Query query = new Query(Criteria.where("studentId").is(studentId));
+        query.fields().include("studentId", "courseId", "classId", "quizType", "status", "score", "maxScore",
+                "percentage", "createdAt", "submittedAt", "updatedAt");
+        return mongoTemplate.find(query, QuizSession.class);
+    }
+
     public List<QuizSession> quizzes() {
         Query query = new Query();
         query.fields().include("studentId", "courseId", "classId", "quizType", "status", "score", "maxScore",

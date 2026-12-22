@@ -253,3 +253,7 @@
     grid-template-columns: 96px 1fr 90px;
   }
 }
+
+.student-timeline__figures {
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}

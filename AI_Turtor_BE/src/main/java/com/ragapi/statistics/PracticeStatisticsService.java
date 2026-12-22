@@ -252,12 +252,16 @@ public class PracticeStatisticsService {
     static List<QuizSession> practiceQuizzes(StatisticsDataReader reader, Set<String> students) {
         List<QuizSession> result = new ArrayList<>();
         for (QuizSession quiz : reader.quizzes()) {
-            if (!students.contains(quiz.getStudentId()) || isBlank(quiz.getCourseId())) continue;
-            String type = trim(quiz.getQuizType()).toUpperCase(Locale.ROOT);
-            if (!type.isEmpty() && !SELF_PRACTICE.equals(type)) continue;
-            result.add(quiz);
+            if (students.contains(quiz.getStudentId()) && isPractice(quiz)) result.add(quiz);
         }
         return result;
+    }
+
+    /** A self-practice quiz (or an older one without a type) that names a course. */
+    static boolean isPractice(QuizSession quiz) {
+        if (isBlank(quiz.getCourseId())) return false;
+        String type = trim(quiz.getQuizType()).toUpperCase(Locale.ROOT);
+        return type.isEmpty() || SELF_PRACTICE.equals(type);
     }
 
     /** Active, not deleted student accounts by id (the same people as the other statistics). */
