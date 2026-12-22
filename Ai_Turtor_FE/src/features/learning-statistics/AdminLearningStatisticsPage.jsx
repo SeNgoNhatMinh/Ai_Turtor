@@ -21,7 +21,7 @@ import { LevelTag, LevelTags, StatisticsToolbar } from './StatisticsParts';
 import StudentCoursesTable from './StudentCoursesTable';
 import StudentTimeline from './StudentTimeline';
 import {
-  STATISTICS_QUERY_ROOT, byNumber, byText, downloadCsv, formatCount, formatDateTime,
+  STATISTICS_QUERY_ROOT, STATISTICS_STALE_MS, byNumber, byText, downloadCsv, formatCount, formatDateTime,
   levelLabel, totalsCsvColumns,
 } from './statisticsFormat';
 import { formatPercent, percent } from './statisticsMath';
@@ -39,6 +39,7 @@ const TAB_LABELS = {
 function useStatistics(key, loader, range, enabled = true) {
   return useQuery({
     queryKey: [STATISTICS_QUERY_ROOT, key, range.from, range.to],
+    staleTime: STATISTICS_STALE_MS,
     queryFn: ({ signal }) => loader(range, { signal }),
     enabled,
   });
@@ -69,6 +70,7 @@ const contains = (keyword, ...values) => !keyword
 function StudentDetailDrawer({ studentId, range, onClose }) {
   const query = useQuery({
     queryKey: [STATISTICS_QUERY_ROOT, 'student', studentId, range.from, range.to],
+    staleTime: STATISTICS_STALE_MS,
     queryFn: ({ signal }) => learningStatisticsApi.student(studentId, range, { signal }),
     enabled: Boolean(studentId),
   });

@@ -16,6 +16,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 /**
  * How many AI tutor requests each course had and how many the AI answered. Read-only.
@@ -39,10 +41,12 @@ public class AiRequestStats {
 
     /** courseIds == null means every course. start / end may be null (open range). */
     public Map<String, AiCompletion> byCourse(Collection<String> courseIds, LocalDateTime start, LocalDateTime end) {
+        // The two reads do not depend on each other: run them side by side (the database may be far away).
+        CompletableFuture<List<Document>> traces = CompletableFuture.supplyAsync(() -> traceStatuses(start, end));
         Map<String, String> courseOfTrace = courseOfTrace(courseIds);
         Map<String, long[]> counts = new HashMap<>();
         if (courseOfTrace.isEmpty()) return Map.of();
-        for (Document trace : traceStatuses(start, end)) {
+        for (Document trace : join(traces)) {
             String courseId = courseOfTrace.get(trace.getString("_id"));
             String status = trace.getString("status");
             if (courseId == null || "RUNNING".equals(status)) continue;
@@ -67,9 +71,10 @@ public class AiRequestStats {
 
     /** Every finished AI tutor request that started in the range, with or without a course. */
     public List<Request> requests(LocalDateTime start, LocalDateTime end) {
+        CompletableFuture<List<Document>> traces = CompletableFuture.supplyAsync(() -> traceStatuses(start, end));
         Map<String, String> courseOfTrace = courseOfTrace(null);
         List<Request> result = new ArrayList<>();
-        for (Document trace : traceStatuses(start, end)) {
+        for (Document trace : join(traces)) {
             String status = trace.getString("status");
             if (status == null || "RUNNING".equals(status)) continue;
             Date startedAt = trace.getDate("startedAt");
@@ -81,6 +86,15 @@ public class AiRequestStats {
                     seconds));
         }
         return result;
+    }
+
+    private static <T> T join(CompletableFuture<T> future) {
+        try {
+            return future.join();
+        } catch (CompletionException error) {
+            if (error.getCause() instanceof RuntimeException cause) throw cause;
+            throw error;
+        }
     }
 
     static AiCompletion completion(long requests, long answered) {

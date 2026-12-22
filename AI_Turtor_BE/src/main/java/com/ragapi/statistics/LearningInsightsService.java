@@ -60,6 +60,7 @@ public class LearningInsightsService {
     private final AiRequestStats aiRequestStats;
 
     public LearningInsights insights(LocalDate from, LocalDate to) {
+        reader.prefetch();
         if (from != null && to != null && from.isAfter(to)) {
             throw new IllegalArgumentException("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc");
         }

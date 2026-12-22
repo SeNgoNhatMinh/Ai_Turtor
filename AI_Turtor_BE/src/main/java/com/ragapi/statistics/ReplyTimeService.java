@@ -49,6 +49,7 @@ public class ReplyTimeService {
     }
 
     Report replyTimes(LocalDate from, LocalDate to, LocalDateTime now) {
+        reader.prefetch();
         if (from != null && to != null && from.isAfter(to)) {
             throw new IllegalArgumentException("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc");
         }

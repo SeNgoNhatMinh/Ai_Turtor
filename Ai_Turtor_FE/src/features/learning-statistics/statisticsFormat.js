@@ -1,6 +1,8 @@
 /** Shared labels, formatters, sorters and CSV export for the statistics pages. */
 
 export const STATISTICS_QUERY_ROOT = 'learning-statistics';
+/** Statistics stay on screen this long before they are read again; the Làm mới button reads them at once. */
+export const STATISTICS_STALE_MS = 5 * 60_000;
 
 export const LEVELS = [
   { key: 'HIGH_SUPPORT', label: 'Hỗ trợ cao', color: 'volcano' },

@@ -68,6 +68,7 @@ public class PracticeStatisticsService {
     // ------------------------------------------------------------------ Quizzes
 
     public QuizStatistics quizzes(LocalDate from, LocalDate to) {
+        reader.prefetch();
         checkRange(from, to);
         LocalDateTime start = start(from);
         LocalDateTime end = end(to);
@@ -138,6 +139,7 @@ public class PracticeStatisticsService {
     // ---------------------------------------------------------------- Attention
 
     public AttentionList attention(LocalDate from, LocalDate to) {
+        reader.prefetch();
         return attention(from, to, LocalDateTime.now());
     }
 

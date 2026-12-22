@@ -8,7 +8,7 @@ import { getUserFacingError } from '../../services/apiClient';
 import { learningStatisticsApi } from '../../services/learningStatisticsApi';
 import { NO_CLASS_LABEL, classCsvColumns, classIndicators } from './classComparison';
 import {
-  STATISTICS_QUERY_ROOT, byNumber, byText, downloadCsv, formatCount,
+  STATISTICS_QUERY_ROOT, STATISTICS_STALE_MS, byNumber, byText, downloadCsv, formatCount,
 } from './statisticsFormat';
 import { formatNumber, formatPercent } from './statisticsMath';
 
@@ -22,6 +22,7 @@ const share = (count, rate, total) => (total ? `${formatCount(count)}/${formatCo
 export default function ClassComparisonTable({ courseId, range, onSelectClass }) {
   const query = useQuery({
     queryKey: [STATISTICS_QUERY_ROOT, 'course-classes', courseId, range.from, range.to],
+    staleTime: STATISTICS_STALE_MS,
     queryFn: ({ signal }) => learningStatisticsApi.courseClasses(courseId, range, { signal }),
     enabled: Boolean(courseId),
   });

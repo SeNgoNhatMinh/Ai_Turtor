@@ -12,7 +12,7 @@ import { learningStatisticsApi } from '../../services/learningStatisticsApi';
 import { STATUS_COLORS, useChartColors } from './chartColors';
 import { Figure } from './InsightsOverview';
 import { LevelTag } from './StatisticsParts';
-import { STATISTICS_QUERY_ROOT, formatCount } from './statisticsFormat';
+import { STATISTICS_QUERY_ROOT, STATISTICS_STALE_MS, formatCount } from './statisticsFormat';
 import { formatNumber, formatPercent } from './statisticsMath';
 import {
   RANK_LABEL, TREND_TEXT, courseEvents, dateTimeText, dayMonth, levelPoints, questionBars, quizPoints, timeDomain,
@@ -147,6 +147,7 @@ export default function StudentTimeline({ studentId, range }) {
   const [courseId, setCourseId] = useState('');
   const query = useQuery({
     queryKey: [STATISTICS_QUERY_ROOT, 'student-timeline', studentId, range.from, range.to],
+    staleTime: STATISTICS_STALE_MS,
     queryFn: ({ signal }) => learningStatisticsApi.studentTimeline(studentId, range, { signal }),
     enabled: Boolean(studentId),
   });

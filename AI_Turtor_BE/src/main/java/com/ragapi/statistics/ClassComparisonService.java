@@ -51,6 +51,7 @@ public class ClassComparisonService {
     private final UserRepository userRepository;
 
     public CourseClasses classes(String courseId, LocalDate from, LocalDate to) {
+        reader.prefetch();
         if (from != null && to != null && from.isAfter(to)) {
             throw new IllegalArgumentException("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc");
         }

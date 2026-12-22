@@ -9,7 +9,7 @@ import { learningStatisticsApi } from '../../services/learningStatisticsApi';
 import ClassComparisonTable from './ClassComparisonTable';
 import { LevelSummary, LevelTag, TotalsMetrics } from './StatisticsParts';
 import {
-  STATISTICS_QUERY_ROOT, byNumber, byText, downloadCsv, formatCount, formatDateTime, levelLabel,
+  STATISTICS_QUERY_ROOT, STATISTICS_STALE_MS, byNumber, byText, downloadCsv, formatCount, formatDateTime, levelLabel,
 } from './statisticsFormat';
 import { formatNumber, formatPercent } from './statisticsMath';
 import { courseIndicators } from './courseInsights';
@@ -59,6 +59,7 @@ function CourseDetailDrawer({ courseId, range, onClose }) {
   const [keyword, setKeyword] = useState('');
   const detailQuery = useQuery({
     queryKey: [STATISTICS_QUERY_ROOT, 'course', courseId, classId, range.from, range.to],
+    staleTime: STATISTICS_STALE_MS,
     queryFn: ({ signal }) => learningStatisticsApi.course(courseId, { classId, ...range }, { signal }),
     enabled: Boolean(courseId),
   });

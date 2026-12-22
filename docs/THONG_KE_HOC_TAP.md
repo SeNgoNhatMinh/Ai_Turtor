@@ -61,8 +61,9 @@ Công cụ trên trang:
 - Sinh viên trong phạm vi: có ghi danh môn học, hoặc có hoạt động học trong kỳ đang xem.
 - Câu hỏi: mỗi tin nhắn sinh viên gửi cho gia sư AI trong một môn (`ai_messages`, `ai_conversations`).
 - Lượt học: một buổi học với gia sư AI (`harness_sessions`). Mức hỗ trợ của sinh viên là mức của lượt học gần nhất: Hỗ trợ cao, Tiêu chuẩn, Thử thách hoặc Chưa xác định.
-- Nhờ giảng viên: câu hỏi sinh viên chuyển lên giảng viên (`question_escalations`).
+- Nhờ giảng viên: câu hỏi sinh viên chuyển lên giảng viên (`harness_handoffs`).
 - Lọc ngày: câu hỏi theo ngày gửi, lượt học theo ngày bắt đầu, câu chuyển lên theo ngày tạo, quiz đã nộp theo ngày nộp, việc của Senior theo ngày duyệt hoặc ngày tạo.
+- Tốc độ: database chung (Atlas) ở xa, nên backend đọc các bảng song song và dùng chung một lần đọc toàn bảng cho mọi API gọi trong 30 giây. Vì vậy số liệu có thể chậm tối đa 30 giây so với database. Trang giữ số liệu 5 phút khi chuyển tab; nút Làm mới tải lại ngay.
 - Trang ADMIN không còn cột đúng / sai và tỉ lệ đúng (bỏ ngày 20/12). Backend vẫn tính các số này vì trang Hồ sơ sinh viên dùng (mục 3.2).
 
 ### 2.3 Tổng quan: các con số
@@ -200,7 +201,7 @@ Backend, trong `AI_Turtor_BE/src/main/java/com/ragapi/statistics/`:
 | `LearningStatisticsService.java`, `StatisticsModels.java` | Môn, sinh viên, giảng viên, Senior |
 | `ActivityIndex.java` | Đếm câu hỏi, lượt học, nhờ giảng viên, mức theo từng (sinh viên, môn) |
 | `AiRequestStats.java` | Đếm yêu cầu gửi AI và yêu cầu được trả lời |
-| `StatisticsDataReader.java` | Đọc dữ liệu từ MongoDB, chỉ lấy các trường cần, không ghi gì |
+| `StatisticsDataReader.java` | Đọc dữ liệu từ MongoDB, chỉ lấy các trường cần, không ghi gì. Đọc song song, dùng chung lần đọc toàn bảng trong 30 giây |
 
 Frontend, trong `Ai_Turtor_FE/src/features/learning-statistics/`:
 
@@ -226,10 +227,10 @@ Code thống kê có các dòng `import com.ragapi.harness.entity...`. Đó là 
 
 | Kiểm tra | Kết quả |
 |---|---|
-| Test backend của phần thống kê | 36 test, đều đạt (`LearningStatisticsServiceTest` 10, `PracticeStatisticsServiceTest` 6, `LearningInsightsServiceTest` 4, `ClassComparisonServiceTest` 3, `StudentTimelineServiceTest` 3, `ReplyTimeServiceTest` 3, `StudentCourseProgressControllerTest` 3, `LearningStatisticsControllerTest` 2, `StaffWorkSummaryServiceTest` 2) |
+| Test backend của phần thống kê | 39 test, đều đạt (`StatisticsDataReaderTest` 3, `LearningStatisticsServiceTest` 10, `PracticeStatisticsServiceTest` 6, `LearningInsightsServiceTest` 4, `ClassComparisonServiceTest` 3, `StudentTimelineServiceTest` 3, `ReplyTimeServiceTest` 3, `StudentCourseProgressControllerTest` 3, `LearningStatisticsControllerTest` 2, `StaffWorkSummaryServiceTest` 2) |
 | Test giao diện trang thống kê | 9 test, đều đạt |
 | Test hàm tính (`statisticsMath`, `periodCompare`, `timelinePoints`, `replyTimes`) | 17 test, đều đạt |
-| Toàn bộ test backend | 969 test, đều đạt |
+| Toàn bộ test backend | 972 test, đều đạt |
 | Unit test frontend | 371 đạt |
 | Contract test frontend | 251 đạt |
 | `eslint`, `vite build` | Không lỗi |

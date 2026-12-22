@@ -77,6 +77,7 @@ public class LearningStatisticsService {
 
     /** Whole system (Admin). */
     public Overview overview(LocalDate from, LocalDate to) {
+        reader.prefetch();
         checkRange(from, to);
         ActivityIndex index = ActivityIndex.load(reader, null, from, to);
         Set<String> students = activeStudentIds();
@@ -112,6 +113,7 @@ public class LearningStatisticsService {
 
     /** One row per course. */
     public List<CourseRow> courses(LocalDate from, LocalDate to) {
+        reader.prefetch();
         checkRange(from, to);
         ActivityIndex index = ActivityIndex.load(reader, null, from, to);
         Map<String, List<CourseEnrollment>> enrollmentsByCourse = reader.enrollments(null, null).stream()
@@ -183,6 +185,7 @@ public class LearningStatisticsService {
 
     /** Every active student account with totals over all courses (Admin). */
     public List<StudentRow> students(LocalDate from, LocalDate to) {
+        reader.prefetch();
         checkRange(from, to);
         ActivityIndex index = ActivityIndex.load(reader, null, from, to);
         Map<String, Set<String>> coursesByStudent = new HashMap<>();
@@ -251,6 +254,7 @@ public class LearningStatisticsService {
 
     /** Every active teacher, their classes and the learning totals of the students in those classes (Admin). */
     public List<TeacherRow> teachers(LocalDate from, LocalDate to) {
+        reader.prefetch();
         checkRange(from, to);
         ActivityIndex index = ActivityIndex.load(reader, null, from, to);
         Map<String, List<ClassSection>> sectionsByTeacher = classSectionRepository.findAll().stream()
