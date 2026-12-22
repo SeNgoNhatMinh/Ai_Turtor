@@ -1,7 +1,7 @@
 # Thống kê học tập và Hồ sơ sinh viên: đã làm những gì
 
 - Nhánh: `long/features`, **chưa merge vào main**. Báo cáo SEP490 chỉ mô tả main, nên các phần trong tài liệu này chưa có trong báo cáo.
-- Cập nhật: 22/12/2026. Mục 2 (Thống kê học tập) viết lại theo code ở commit `0d5d94c9`: 7 tab, thêm Cần chú ý, Quiz luyện tập, So sánh các lớp, So với kỳ trước.
+- Cập nhật: 22/12/2026. Mục 2 (Thống kê học tập) viết lại theo code ở commit `94e16f96`: 7 tab, thêm Cần chú ý, Quiz luyện tập, So sánh các lớp, So với kỳ trước, Diễn biến của một sinh viên.
 - Mục 3 đến 9 vẫn mô tả bản 13/12 và 15/12. Từ 20/12 một số trang ở đó đã đổi: trang Hồ sơ sinh viên và Hồ sơ GV và Senior của ADMIN đã gộp vào trang Tài khoản.
 - Code nền: main đến commit `54718bb7`, merge vào nhánh ngày 20/12 (`e2c7dd28`). Trước đó (13/12) là nhánh `fix/phase3-grounded-generation` (`2c1641aa`).
 
@@ -31,7 +31,7 @@ Thống kê chỉ có xem, vì số liệu được tính từ hoạt động th
 
 ## 2. Phần 1: Thống kê học tập (ADMIN)
 
-Cập nhật 22/12/2026, theo code của nhánh ở commit `0d5d94c9`.
+Cập nhật 22/12/2026, theo code của nhánh ở commit `94e16f96`.
 
 Sinh viên, giảng viên và Senior không thấy menu này. Gọi thẳng API cũng bị chặn (403). Sinh viên chỉ xem được số liệu các môn của chính mình, ở trang Hồ sơ (mục 3.2).
 
@@ -45,7 +45,7 @@ Trang chỉ đọc dữ liệu, không ghi gì vào database. Code thống kê k
 | Cần chú ý (n) | Sinh viên cần giảng viên hoặc phòng đào tạo để ý. Mỗi sinh viên một dòng, kèm mọi lý do (mục 2.5). Số trên tab là số sinh viên trong danh sách |
 | Theo môn | Mỗi môn: số SV, SV đã dùng gia sư AI, câu hỏi, câu hỏi / SV, AI trả lời được, chuyển giảng viên / 100 câu, SV cần ít hỗ trợ hơn. Nút con mắt mở chi tiết môn (mục 2.7) |
 | Quiz luyện tập | Bài quiz tự luyện của sinh viên: 4 số chính, 3 hình, bảng theo môn (mục 2.6) |
-| Sinh viên | Mỗi sinh viên: mã SV, họ tên, email, số môn, câu hỏi, lượt học, nhờ giảng viên, mức gần nhất, hoạt động gần nhất. Nút con mắt mở số liệu theo từng môn |
+| Sinh viên | Mỗi sinh viên: mã SV, họ tên, email, số môn, câu hỏi, lượt học, nhờ giảng viên, mức gần nhất, hoạt động gần nhất. Nút con mắt mở số liệu theo từng môn và diễn biến theo môn (mục 2.8) |
 | Giảng viên | Mỗi giảng viên: lớp phụ trách, SV đã hỏi / tổng SV các lớp, câu hỏi của SV, tỉ lệ SV dùng AI, SV theo mức, câu chuyển lên (đã xử lý / đang mở) |
 | Senior Mentor | Mỗi Senior: số câu trả lời AI đã duyệt, tri thức đã duyệt, tri thức đã từ chối, nhiệm vụ đánh giá đã tạo, hoạt động gần nhất |
 
@@ -134,7 +134,20 @@ Quy tắc của bảng So sánh các lớp:
 - Tên giảng viên lấy từ tài khoản hiện tại; không có tài khoản thì lấy tên lưu trên lớp.
 - Số SV và số câu hỏi của các dòng cộng lại bằng số tổng của môn. Riêng sinh viên chỉ làm quiz mà không ghi danh và không có hoạt động khác thì chỉ có ở dòng "Chưa xếp lớp".
 
-### 2.8 API (chỉ ADMIN)
+### 2.8 Diễn biến của một sinh viên
+
+Bấm nút con mắt của một sinh viên ở tab Sinh viên hoặc Cần chú ý. Dưới bảng các môn có phần **Diễn biến theo môn**, xem từng môn một (chọn môn ở ô bên phải; môn có hoạt động gần nhất hiện trước):
+
+- Dòng tóm tắt: mức của lượt học đầu và lượt học gần nhất có mức, và kết quả (Cần ít hỗ trợ hơn, Giữ nguyên mức, Cần hỗ trợ nhiều hơn; chưa đủ 2 lượt có mức thì ghi rõ); số lượt học, câu hỏi, bài quiz và điểm trung bình, số lần nhờ giảng viên.
+- Hình A: mức hỗ trợ của từng lượt học. Lên cao là cần ít hỗ trợ hơn. Lượt học chưa có mức không vẽ, số lượt đó ghi dưới tên hình.
+- Hình B: điểm từng bài quiz luyện tập đã nộp, có đường ngang ở mức 50%.
+- Hình C: số câu hỏi gửi gia sư AI theo ngày.
+- Ba hình dùng chung một trục thời gian, cùng các mốc ngày, để so được với nhau.
+- Bảng việc, mới nhất trước: lượt học (kèm mức), quiz (kèm điểm), hỏi gia sư AI (số câu trong ngày), nhờ giảng viên (kèm trạng thái và tên giảng viên đã nhận, nếu có).
+
+Cùng quy tắc với các tab khác: theo khoảng ngày đang chọn, quiz theo ngày nộp, chỉ quiz luyện tập. Mục này chỉ đọc dữ liệu.
+
+### 2.9 API (chỉ ADMIN)
 
 | API | Nội dung |
 |---|---|
@@ -145,6 +158,7 @@ Quy tắc của bảng So sánh các lớp:
 | `GET /api/learning-statistics/courses/{courseId}/classes` | So sánh các lớp của 1 môn |
 | `GET /api/learning-statistics/students` | Tab Sinh viên |
 | `GET /api/learning-statistics/students/{studentId}` | 1 sinh viên, từng môn |
+| `GET /api/learning-statistics/students/{studentId}/timeline` | Diễn biến của 1 sinh viên theo từng môn |
 | `GET /api/learning-statistics/teachers` | Tab Giảng viên |
 | `GET /api/learning-statistics/seniors` | Tab Senior Mentor |
 | `GET /api/learning-statistics/overview` | Số tổng toàn hệ thống (trang Môn học dùng) |
@@ -152,16 +166,17 @@ Quy tắc của bảng So sánh các lớp:
 
 Mọi API nhận thêm `from`, `to` dạng `yyyy-MM-dd` (có thể bỏ trống). Lỗi: 400 dữ liệu sai, 401 chưa đăng nhập, 403 không phải ADMIN, 404 không tìm thấy. So với kỳ trước không có API riêng: trang gọi `insights` thêm một lần cho kỳ trước.
 
-### 2.9 File
+### 2.10 File
 
 Backend, trong `AI_Turtor_BE/src/main/java/com/ragapi/statistics/`:
 
 | File | Nội dung |
 |---|---|
-| `LearningStatisticsController.java` | 11 API ở trên, kiểm tra quyền ADMIN |
+| `LearningStatisticsController.java` | 12 API ở trên, kiểm tra quyền ADMIN |
 | `LearningInsightsService.java`, `LearningInsights.java` | Tab Tổng quan |
 | `PracticeStatisticsService.java`, `PracticeStatistics.java` | Tab Quiz luyện tập và Cần chú ý |
 | `ClassComparisonService.java`, `ClassComparison.java` | So sánh các lớp |
+| `StudentTimelineService.java`, `StudentTimeline.java` | Diễn biến của một sinh viên |
 | `LearningStatisticsService.java`, `StatisticsModels.java` | Môn, sinh viên, giảng viên, Senior |
 | `ActivityIndex.java` | Đếm câu hỏi, lượt học, nhờ giảng viên, mức theo từng (sinh viên, môn) |
 | `AiRequestStats.java` | Đếm yêu cầu gửi AI và yêu cầu được trả lời |
@@ -179,25 +194,26 @@ Frontend, trong `Ai_Turtor_FE/src/features/learning-statistics/`:
 | `practiceStatistics.js` | Lý do cần chú ý, cột CSV của 2 tab trên |
 | `CourseStatisticsPanel.jsx`, `courseInsights.js` | Tab Theo môn và chi tiết môn |
 | `ClassComparisonTable.jsx`, `classComparison.js` | Bảng So sánh các lớp |
+| `StudentTimeline.jsx`, `timelinePoints.js` | Diễn biến theo môn của một sinh viên |
 | `statisticsMath.js`, `statisticsFormat.js`, `chartColors.js`, `StatisticsParts.jsx`, `StudentCoursesTable.jsx` | Tính tỉ lệ, khoảng tin cậy, định dạng, màu hình, phần dùng chung |
 
-`services/learningStatisticsApi.js` gọi các API ở mục 2.8.
+`services/learningStatisticsApi.js` gọi các API ở mục 2.9.
 
 Code thống kê có các dòng `import com.ragapi.harness.entity...`. Đó là để **đọc** buổi học, câu chuyển lên, quiz và kết quả duyệt đã có trong database. Code này không gọi AI và không ghi dữ liệu.
 
-### 2.10 Đã kiểm tra (22/12)
+### 2.11 Đã kiểm tra (22/12)
 
 | Kiểm tra | Kết quả |
 |---|---|
-| Test backend của phần thống kê | 30 test, đều đạt (`LearningStatisticsServiceTest` 10, `PracticeStatisticsServiceTest` 6, `LearningInsightsServiceTest` 4, `ClassComparisonServiceTest` 3, `StudentCourseProgressControllerTest` 3, `LearningStatisticsControllerTest` 2, `StaffWorkSummaryServiceTest` 2) |
-| Test giao diện trang thống kê | 7 test, đều đạt |
-| Test hàm tính (`statisticsMath`, `periodCompare`) | 10 test, đều đạt |
-| Toàn bộ test backend | 963 test, đều đạt |
-| Unit test frontend | 369 đạt |
-| Contract test frontend | 244 đạt |
+| Test backend của phần thống kê | 33 test, đều đạt (`LearningStatisticsServiceTest` 10, `PracticeStatisticsServiceTest` 6, `LearningInsightsServiceTest` 4, `ClassComparisonServiceTest` 3, `StudentTimelineServiceTest` 3, `StudentCourseProgressControllerTest` 3, `LearningStatisticsControllerTest` 2, `StaffWorkSummaryServiceTest` 2) |
+| Test giao diện trang thống kê | 8 test, đều đạt |
+| Test hàm tính (`statisticsMath`, `periodCompare`, `timelinePoints`) | 14 test, đều đạt |
+| Toàn bộ test backend | 966 test, đều đạt |
+| Unit test frontend | 370 đạt |
+| Contract test frontend | 248 đạt |
 | `eslint`, `vite build` | Không lỗi |
 
-Tab Cần chú ý, Quiz luyện tập, So sánh các lớp và So với kỳ trước đã chạy thử trên trình duyệt với bản sao database `tutor_admin_test`, không ghi gì vào database chung.
+Tab Cần chú ý, Quiz luyện tập, So sánh các lớp, So với kỳ trước và Diễn biến của một sinh viên đã chạy thử trên trình duyệt với bản sao database `tutor_admin_test`, không ghi gì vào database chung.
 
 ## 3. Phần 2: Hồ sơ sinh viên (STUDENT và ADMIN)
 
@@ -362,6 +378,7 @@ Trước đó, ai đăng nhập cũng xem và sửa được thông tin của t�
 | 21/12 | `77abcf83` | Lọc theo học kỳ |
 | 22/12 | `ac2a3739` | Thêm tab Cần chú ý và Quiz luyện tập |
 | 22/12 | `0d5d94c9` | Thêm So sánh các lớp và So với kỳ trước |
+| 22/12 | `94e16f96` | Thêm Diễn biến của một sinh viên |
 
 ## 6. Đã kiểm tra (13/12, sau khi merge phase 3)
 
@@ -380,7 +397,7 @@ Trang hồ sơ sinh viên đã xem trên trình duyệt với dữ liệu giả 
 
 ## 7. Cách xem thử
 
-1. Đăng nhập ADMIN, vào menu Hệ thống > Thống kê học tập. Chọn một học kỳ để thấy dòng so với kỳ trước ở tab Tổng quan. Mở tab Cần chú ý và Quiz luyện tập. Mở tab Theo môn, bấm nút con mắt của một môn để xem bảng So sánh các lớp và từng sinh viên.
+1. Đăng nhập ADMIN, vào menu Hệ thống > Thống kê học tập. Chọn một học kỳ để thấy dòng so với kỳ trước ở tab Tổng quan. Mở tab Cần chú ý và Quiz luyện tập. Mở tab Theo môn, bấm nút con mắt của một môn để xem bảng So sánh các lớp và từng sinh viên. Ở tab Sinh viên, bấm nút con mắt của một sinh viên rồi kéo xuống phần Diễn biến theo môn.
 2. Đăng nhập sinh viên, bấm vào tên trên header, bấm Cập nhật hồ sơ sinh viên, điền rồi lưu. Kéo xuống cuối trang, thử các bộ lọc của bảng Học phần đang ghi danh.
 3. Đăng nhập ADMIN, vào Hệ thống > Hồ sơ sinh viên. Chọn một sinh viên, sửa ngành và cơ sở rồi lưu. Đăng nhập lại bằng sinh viên đó để thấy ngành và cơ sở mới.
 4. Vẫn ở trang đó, xóa hồ sơ của một sinh viên thử. Cột Hồ sơ đổi thành Chưa có.
