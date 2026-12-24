@@ -700,6 +700,45 @@ bool isFinishedWorkReviewQuestion(String text) {
   ).hasMatch(text.trim());
 }
 
+final _reviewGradeHeading = RegExp(
+  r'^#{1,6}\s*(?:\d+\.\s*)?chỗ điền\s*$',
+  caseSensitive: false,
+  multiLine: true,
+);
+final _reviewVerdict = RegExp(
+  r'^\s*[-*]?\s*chỗ\s+\d+\s*[:.\-]\s*(đúng|chưa\s+đúng|chưa\s+điền)',
+  caseSensitive: false,
+  multiLine: true,
+);
+final _followUpQuizHeading = RegExp(
+  r'^#{1,6}\s*(?:\d+\.\s*)?kiểm tra hiểu\s*$',
+  caseSensitive: false,
+  multiLine: true,
+);
+
+/// The graded "Ôn tập lại" reply where every blank is right and the backend
+/// added no follow-up quiz (it adds one only while a mistake remains).
+bool isAllCorrectWorkReviewAnswer(String answer) {
+  if (!_reviewGradeHeading.hasMatch(answer)) return false;
+  if (_followUpQuizHeading.hasMatch(answer)) return false;
+  final verdicts = _reviewVerdict
+      .allMatches(answer)
+      .map((match) => match[1]!.toLowerCase().replaceAll(RegExp(r'\s+'), ' '))
+      .toList();
+  return verdicts.isNotEmpty && verdicts.every((verdict) => verdict == 'đúng');
+}
+
+/// The "Ôn tập lại" prompt itself records the quiz result the app locked:
+/// every quiz answer was right only when it says so and lists no mistake.
+bool isAllQuizCorrectWorkReviewPrompt(String prompt) {
+  if (!isFinishedWorkReviewQuestion(prompt)) return false;
+  return RegExp(
+        r'^\s*Các câu trắc nghiệm đều đúng\.\s*$',
+        multiLine: true,
+      ).hasMatch(prompt) &&
+      !prompt.contains('Câu trắc nghiệm chưa đúng:');
+}
+
 /// A student turn the app sent for them (quiz remediation or the finished
 /// work review). Web shows it as a card, not as a chat bubble.
 class LearningEventCardData {

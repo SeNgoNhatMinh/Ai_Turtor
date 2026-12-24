@@ -2245,6 +2245,20 @@ class ChatScreen extends HookConsumerWidget {
                         }
                       }
                     }
+                    // After an all-correct review the roadmap comes back so the
+                    // student can pick the next lesson; lessons already started
+                    // in this chat show "Đã học", also after a reopen.
+                    final historyMessages = loadedItems ?? const <AiMessage>[];
+                    final roadmapSuggestions = curriculumSuggestionsFromHistory(
+                      historyMessages,
+                    );
+                    final roadmapLearnedKeys = <String>{
+                      ...consumedKeys,
+                      ...learnedCurriculumKeys(
+                        historyMessages,
+                        roadmapSuggestions,
+                      ),
+                    };
                     const listHeaderCount = 1;
                     return ListView.builder(
                       controller: scrollController,
@@ -2423,6 +2437,25 @@ class ChatScreen extends HookConsumerWidget {
                             message.isUser || isRetryableError || isWelcomeTurn
                             ? const <String>[]
                             : nextLessonTipsForAnswer(message.content);
+                        // The hidden grading prompt behind this review: stored
+                        // in history, or only in memory right after sending.
+                        final reviewPrompt = userQuestion == null
+                            ? null
+                            : isFinishedWorkReviewQuestion(userQuestion)
+                            ? userQuestion
+                            : userQuestion.trim() == finishedWorkReviewLabel
+                            ? lastWorkReviewPrompt.value
+                            : null;
+                        // "Đúng hết" means both the quiz and every practice blank.
+                        final showRoadmapAfterReview =
+                            !message.isUser &&
+                            !isPending &&
+                            !isRetryableError &&
+                            roadmapSuggestions.isNotEmpty &&
+                            msgIndex == items.length - 1 &&
+                            reviewPrompt != null &&
+                            isAllQuizCorrectWorkReviewPrompt(reviewPrompt) &&
+                            isAllCorrectWorkReviewAnswer(message.content);
                         final showStudySuggestions =
                             msgIndex == latestSuggestionMessageIndex &&
                             revealingMessageId != message.id;
@@ -2661,6 +2694,22 @@ class ChatScreen extends HookConsumerWidget {
                                   child: CurriculumStudySuggestions(
                                     suggestions: curriculumSuggestions,
                                     learnedKeys: consumedKeys,
+                                    enabled: !isPending && !composerLocked,
+                                    onSelected: (item) => startCurriculumLesson(
+                                      label: item.suggestionText,
+                                      chapterTitle: item.chapterTitle,
+                                    ),
+                                  ),
+                                ),
+                              if (showRoadmapAfterReview)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: 48,
+                                    bottom: Insets.sm,
+                                  ),
+                                  child: CurriculumStudySuggestions(
+                                    suggestions: roadmapSuggestions,
+                                    learnedKeys: roadmapLearnedKeys,
                                     enabled: !isPending && !composerLocked,
                                     onSelected: (item) => startCurriculumLesson(
                                       label: item.suggestionText,

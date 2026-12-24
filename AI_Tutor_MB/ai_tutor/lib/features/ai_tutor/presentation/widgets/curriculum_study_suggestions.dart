@@ -5,7 +5,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/theme_extensions.dart';
+import '../../../../core/utils/ai_chat_content.dart';
 import '../../../../core/utils/study_suggestion_prompt.dart';
+import '../../../../shared/models/ai_conversation.dart';
 import '../../../../shared/models/improve_suggestion.dart';
 
 const _suggestionPageSize = 5;
@@ -69,6 +71,63 @@ List<StudyPathSuggestion> curriculumStudySuggestionsForMessage({
     return const <StudyPathSuggestion>[];
   }
   return parseCurriculumStudySuggestions(markdown);
+}
+
+/// The course roadmap from the welcome turn, which stays in the history even
+/// after the chat hides it once the student starts asking.
+List<StudyPathSuggestion> curriculumSuggestionsFromHistory(
+  List<AiMessage> messages,
+) {
+  for (final message in messages) {
+    if (message.isUser) continue;
+    final suggestions = parseCurriculumStudySuggestions(message.content);
+    if (suggestions.isNotEmpty) return suggestions;
+  }
+  return const <StudyPathSuggestion>[];
+}
+
+final _lessonNumber = RegExp(
+  r'^(?:bắt đầu\s+|bat dau\s+)?(?:bài|bai)\s+(\d+)\s*[:：.\-–—]',
+  caseSensitive: false,
+);
+
+int? _lessonNumberOf(String text) {
+  final match = _lessonNumber.firstMatch(text.trim());
+  return match == null ? null : int.tryParse(match[1]!);
+}
+
+/// Chip keys of the lessons the student started in this chat and that got a
+/// usable answer, so they show "Đã học" even after the app is reopened.
+Set<String> learnedCurriculumKeys(
+  List<AiMessage> messages,
+  List<StudyPathSuggestion> suggestions,
+) {
+  final startedNumbers = <int>{};
+  final startedKeys = <String>{};
+  for (var index = 0; index < messages.length; index++) {
+    final message = messages[index];
+    if (!message.isUser) continue;
+    final reply = index + 1 < messages.length ? messages[index + 1] : null;
+    if (reply == null ||
+        reply.isUser ||
+        reply.id.startsWith('err-') ||
+        !hasMeaningfulAiChatContent(reply.content) ||
+        isTutorUnavailableAnswer(reply.content)) {
+      continue;
+    }
+    final text = message.content.trim();
+    final number = _lessonNumberOf(text);
+    if (number != null) startedNumbers.add(number);
+    startedKeys.add(ImproveSuggestionItem.fromLabel(text).key);
+  }
+  return {
+    for (final item in suggestions)
+      if (startedKeys.contains(
+            ImproveSuggestionItem.fromLabel(item.suggestionText).key,
+          ) ||
+          startedNumbers.contains(_lessonNumberOf(item.suggestionText)))
+        ImproveSuggestionItem.fromLabel(item.suggestionText).key,
+  };
 }
 
 String stripCurriculumStudySuggestionSection(String markdown) {
