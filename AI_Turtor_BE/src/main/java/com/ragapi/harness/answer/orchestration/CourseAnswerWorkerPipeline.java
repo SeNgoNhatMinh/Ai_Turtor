@@ -9,6 +9,9 @@ import com.ragapi.harness.answer.generation.CourseAnswerGenerationService;
 import com.ragapi.harness.answer.generation.SupportLevelPrompt;
 import com.ragapi.harness.answer.policy.CourseAnswerRequestPolicyService;
 import com.ragapi.harness.model.CourseAnswerRequest;
+import com.ragapi.harness.practice.GuidedPracticeBlanks;
+import com.ragapi.harness.practice.PracticeAnswerKey;
+import com.ragapi.harness.practice.PracticeGrading;
 import com.ragapi.harness.util.StudentFacingMessages;
 import com.ragapi.harness.util.LearningPathParser;
 import com.ragapi.harness.util.PromptLeakFilter;
@@ -44,7 +47,19 @@ class CourseAnswerWorkerPipeline {
     private final AiWorkerTraceService traceService;
     private final AiWorkerOrchestrator workerOrchestrator;
 
-    record Outputs(String answer, String quiz, String deepStudy) {}
+    /**
+     * @param gradedByKey the review's verdicts come from the lesson's answer key and are
+     *                    final: later guards must not regenerate the review.
+     */
+    record Outputs(String answer, String quiz, String deepStudy, boolean gradedByKey) {
+        Outputs(String answer, String quiz, String deepStudy) {
+            this(answer, quiz, deepStudy, false);
+        }
+    }
+
+    /** A submitted practice graded against its lesson's key. */
+    record KeyedReview(GuidedPracticeBlanks.Practice practice, List<PracticeAnswerKey.Item> key,
+                       List<PracticeGrading.Grade> grades) {}
 
     Outputs run(CourseAnswerPreparation prepared, String answerPrompt, CourseAnswerRequest request) {
         String traceId = MDC.get("aiTraceId");
@@ -215,6 +230,15 @@ class CourseAnswerWorkerPipeline {
                   Do not reopen an older topic named in the style. Do not write an A/B/C quiz here.
                 """)
                 + (workReview ? "\nREVIEW PRACTICE LEVEL:\n" + supportLevel.guidedPracticeInstruction() + "\n" : "");
+        if (workReview) {
+            // Grade against the answer key written with the lesson. Without a usable key or
+            // submitted values (older clients), the review below grades as before.
+            KeyedReview keyed = gradeAgainstLessonKey(question, request.learnerMemoryContext());
+            if (keyed != null) {
+                return runKeyedReview(keyed, traceId, question, context, worker1Prompt, quizPrompt,
+                        voicedQuizPrompt, quizTopic, request);
+            }
+        }
         Map<String, Supplier<String>> lessonWorker = new LinkedHashMap<>();
         lessonWorker.put("worker-1", () -> generationService.generateWorker1GroundedAnswer(
                 worker1Prompt, question, request.teachingMode(), context, request.learnerMemoryContext(), false));
@@ -327,6 +351,151 @@ class CourseAnswerWorkerPipeline {
         }
         log.warn("{} did not produce the required output after {} attempts", workerId, REQUIRED_FOLLOW_UP_ATTEMPTS);
         return "";
+    }
+
+    /**
+     * Grades the submitted blanks against the key written together with the lesson the
+     * student studied ({@link PracticeAnswerKey}). Returns null when this review cannot be
+     * graded that way, so the caller falls back to the model-graded review.
+     */
+    KeyedReview gradeAgainstLessonKey(String question, String learnerContext) {
+        try {
+            String lesson = originalReviewLesson(learnerContext);
+            Map<Integer, String> values = PracticeGrading.studentValues(question);
+            if (values.isEmpty()) return null;
+            int expected = PracticeGrading.expectedCount(question);
+            // The client numbered the blanks of the exercise it showed; the saved lesson holds
+            // the same exercise in full when the client's copy was cut short.
+            GuidedPracticeBlanks.Practice practice = java.util.stream.Stream.of(
+                            GuidedPracticeBlanks.extract(CourseAnswerRequestPolicyService.reviewPracticeSection(question)),
+                            GuidedPracticeBlanks.extract(lesson))
+                    .flatMap(java.util.Optional::stream)
+                    .filter(candidate -> expected <= 0 || candidate.answerCount() == expected)
+                    .findFirst()
+                    .orElse(null);
+            if (practice == null) {
+                log.warn("Keyed review skipped: no exercise with the {} blank(s) the submission grades", expected);
+                return null;
+            }
+            int count = practice.answerCount();
+            List<PracticeAnswerKey.Item> key = PracticeAnswerKey.read(learnerContext);
+            if (key.size() != count) {
+                // Lessons saved before keys existed: write the key now, from the same lesson.
+                key = PracticeAnswerKey.parse(generationService.generateWorkerUtilityAnswer(
+                        PracticeAnswerKey.derivationPrompt(practice, lesson)), count);
+            }
+            if (key.size() != count) {
+                log.warn("Keyed review skipped: no usable answer key for {} blank(s)", count);
+                return null;
+            }
+            Map<Integer, PracticeGrading.Grade> decided = PracticeGrading.decideWithoutModel(key, values, practice);
+            List<Integer> pending = key.stream()
+                    .map(PracticeAnswerKey.Item::index)
+                    .filter(index -> !decided.containsKey(index))
+                    .toList();
+            if (!pending.isEmpty()) {
+                Map<Integer, PracticeGrading.Grade> judged = Map.of();
+                String judgePrompt = PracticeGrading.judgePrompt(key, values, practice, pending);
+                for (int attempt = 1; attempt <= 2 && judged.isEmpty(); attempt++) {
+                    judged = PracticeGrading.parseJudgement(
+                            generationService.generateWorkerUtilityAnswer(judgePrompt), pending);
+                }
+                if (judged.isEmpty()) {
+                    log.warn("Keyed review skipped: the judgement of {} blank(s) was not usable", pending.size());
+                    return null;
+                }
+                decided.putAll(judged);
+            }
+            List<PracticeGrading.Grade> grades = key.stream()
+                    .map(item -> decided.get(item.index()))
+                    .toList();
+            return new KeyedReview(practice, key, grades);
+        } catch (RuntimeException error) {
+            log.warn("Keyed review failed; grading the review the previous way: {}", error.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    /**
+     * A review whose blank verdicts are fixed by the lesson's key. When everything is right
+     * the student only gets the confirmation: no re-teaching, no new practice, no re-check quiz.
+     * Otherwise Worker 1 explains the fixed verdicts, and its own grading is replaced by them.
+     */
+    private Outputs runKeyedReview(KeyedReview keyed, String traceId, String question, String context,
+                                   String worker1Prompt, String lessonQuizPrompt, String reviewQuizPrompt,
+                                   String quizTopic, CourseAnswerRequest request) {
+        String grading = PracticeGrading.gradingSection(keyed.grades());
+        traceService.recordOutput(traceId, "practice-grading", "Chấm theo đáp án của bài giảng",
+                "VERIFY_REVIEW", grading, null);
+        boolean quizMistakes = hasText(CourseAnswerRequestPolicyService.reviewQuizMistakes(question));
+        boolean quizMissing = CourseAnswerRequestPolicyService.reviewMissingRequiredQuiz(question);
+        String lesson = originalReviewLesson(request.learnerMemoryContext());
+        if (PracticeGrading.allCorrect(keyed.grades()) && !quizMistakes) {
+            String completed = grading + "\n\n" + completionLine(question);
+            if (quizMissing) {
+                // Only the quiz the lesson could not show is missing: add it, do not re-teach.
+                String studentLesson = hasText(lesson) ? PracticeAnswerKey.strip(lesson) : completed;
+                Map<String, AiWorkerResult<String>> missingQuiz = workerOrchestrator.executeParallel(
+                        Map.of("worker-2", () -> produceQuizUntilUsable(
+                                quizForTaughtLesson(lessonQuizPrompt + TutorAddress.RULE, studentLesson, context),
+                                quizTopic, studentLesson, context)),
+                        LOCAL_FALLBACK_WAIT);
+                String quiz = successfulOutput(missingQuiz.get("worker-2"));
+                recordWorkerOutput(traceId, "worker-2", "Worker 2 · Quiz Generator", "GENERATE_QUIZ",
+                        quiz, missingQuiz.get("worker-2"));
+                return new Outputs(completed, quiz, "", true);
+            }
+            String next = LearningPathParser.nextLessonBullet(
+                    CourseAnswerRequestPolicyService.reviewConcept(question), request.learnerMemoryContext());
+            completed = next != null
+                    ? PromptLeakFilter.insertNextLesson(completed, next)
+                    : completed + "\n\nHãy chọn bài tiếp theo trong lộ trình môn học.";
+            return new Outputs(completed, "", "", true);
+        }
+
+        String keyedPrompt = worker1Prompt + """
+
+                FIXED PRACTICE GRADES (final; checked against the answer key written with the lesson):
+                %s
+                - Use exactly these verdicts. Never regrade a blank and never call a Đúng blank wrong.
+                - Do not write your own "## 1. Chỗ điền" list; the platform inserts it above your text.
+                - Explain only the Chưa đúng and Chưa điền blanks and the wrong quiz items.
+                - For a Chưa điền blank give the hint, not the answer.
+                """.formatted(PracticeGrading.fixedGradesForTutor(keyed.grades(), keyed.key(), keyed.practice()));
+        Map<String, AiWorkerResult<String>> lessonResults = workerOrchestrator.executeParallel(
+                Map.of("worker-1", () -> generationService.generateWorker1GroundedAnswer(
+                        keyedPrompt, question, request.teachingMode(), context, request.learnerMemoryContext(), false)),
+                LOCAL_FALLBACK_WAIT);
+        String explanation = successfulOutput(lessonResults.get("worker-1"));
+        recordWorkerOutput(traceId, "worker-1", "Worker 1 · Answer Generator", "GENERATE_ANSWER",
+                explanation, lessonResults.get("worker-1"));
+        String reviewedAnswer = PromptLeakFilter.dropNextLesson(withFixedGrading(grading, explanation));
+        Map<String, AiWorkerResult<String>> reviewQuiz = workerOrchestrator.executeParallel(
+                Map.of("worker-2", () -> produceQuizUntilUsable(
+                        quizForTaughtLesson(reviewQuizPrompt, reviewedAnswer, context),
+                        quizTopic, reviewedAnswer, context)),
+                LOCAL_FALLBACK_WAIT);
+        String quiz = successfulOutput(reviewQuiz.get("worker-2"));
+        recordWorkerOutput(traceId, "worker-2", "Worker 2 · Quiz Generator", "GENERATE_QUIZ",
+                quiz, reviewQuiz.get("worker-2"));
+        return new Outputs(reviewedAnswer, quiz, "", true);
+    }
+
+    /** The fixed grading first, then Worker 1's explanation without any grading list of its own. */
+    static String withFixedGrading(String grading, String explanation) {
+        String rest = hasText(explanation) ? explanation : "";
+        rest = Pattern.compile("(?iums)^#{1,6}\\s*(?:\\d+\\.\\s*)?"
+                        + "(?:đánh giá[^\\n]*|chỗ điền[^\\n]*)\\s*$\\n?[\\s\\S]*?(?=^#{1,6}\\s+\\S|\\z)")
+                .matcher(rest).replaceAll("").strip();
+        return rest.isBlank() ? grading : grading + "\n\n" + rest;
+    }
+
+    private static String completionLine(String question) {
+        boolean quizPresent = question != null && question.stripLeading()
+                .regionMatches(true, 0, "Học sinh đã nộp cả", 0, "Học sinh đã nộp cả".length());
+        return quizPresent
+                ? "Bạn đã làm đúng toàn bộ bài tập có hướng dẫn và các câu trắc nghiệm. Phần này bạn đã nắm vững."
+                : "Bạn đã làm đúng toàn bộ bài tập có hướng dẫn. Phần này bạn đã nắm vững.";
     }
 
     private String produceQuizUntilUsable(String primaryPrompt, String topic, String lesson, String context) {
@@ -878,7 +1047,7 @@ class CourseAnswerWorkerPipeline {
     private static String originalReviewLesson(String learnerContext) {
         if (learnerContext == null) return "";
         int start = learnerContext.lastIndexOf("ORIGINAL ASSISTANT LESSON FOR PRACTICE REVIEW");
-        return start < 0 ? "" : learnerContext.substring(start);
+        return start < 0 ? "" : PracticeAnswerKey.strip(learnerContext.substring(start));
     }
 
     static String blindQuizForValidation(String quiz) {

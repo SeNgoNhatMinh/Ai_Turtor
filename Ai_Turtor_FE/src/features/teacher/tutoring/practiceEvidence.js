@@ -47,9 +47,14 @@ function parseQuizMistakes(question) {
   return mistakes.filter((item) => item.chosen);
 }
 
+/** "Chỗ 2: Chưa điền. …": the blank number and the verdict written right after it. */
+const NUMBERED_VERDICT = /^chỗ\s+(\d{1,2})\s*[:.\-–]\s*(đúng|chưa\s+đúng|chưa\s+điền|sai)(?![\p{L}])/iu;
+
 /**
- * Ordered grades from the review's "Chỗ điền" section: [{ correct, note }].
- * Only bullets that clearly say Đúng / Chưa đúng count.
+ * Ordered grades from the review's "Chỗ điền" section: [{ correct, empty, note }].
+ * A numbered verdict ("Chỗ 2: Chưa điền") lands on its own blank, so an empty
+ * blank never shifts the grades after it; other bullets count only when they
+ * clearly say Đúng / Chưa đúng.
  */
 export function parseBlankGrades(reviewAnswer) {
   const lines = String(reviewAnswer || '').split(/\r?\n/);
@@ -59,14 +64,29 @@ export function parseBlankGrades(reviewAnswer) {
   });
   if (start < 0) return [];
   const grades = [];
+  const numbered = [];
   for (let index = start + 1; index < lines.length; index += 1) {
     const line = lines[index].trim();
     if (HEADING.test(line)) break;
     const bullet = line.match(/^(?:[-*+]|\d+[.)])\s+(.+)$/);
     if (!bullet) continue;
     const text = bullet[1].replace(/\*\*/g, '').trim();
-    if (/chưa\s+đúng|\bsai\b/i.test(text)) grades.push({ correct: false, note: text });
-    else if (/đúng/i.test(text)) grades.push({ correct: true, note: text });
+    const verdict = text.match(NUMBERED_VERDICT);
+    if (verdict) {
+      const label = verdict[2].toLowerCase().replace(/\s+/g, ' ');
+      numbered[Number(verdict[1]) - 1] = {
+        correct: label === 'đúng',
+        empty: label === 'chưa điền',
+        note: text,
+      };
+      continue;
+    }
+    if (/chưa\s+đúng|\bsai\b/i.test(text)) grades.push({ correct: false, empty: false, note: text });
+    else if (/đúng/i.test(text)) grades.push({ correct: true, empty: false, note: text });
+  }
+  if (numbered.length > 0) {
+    return Array.from({ length: numbered.length }, (_, index) => numbered[index]
+      || { correct: false, empty: true, note: '' });
   }
   return grades;
 }

@@ -18,8 +18,18 @@ import {
   MessageSquareHeart,
   Activity,
   ScanSearch,
+  LifeBuoy,
+  Presentation,
+  BadgeCheck,
+  ShieldCheck,
+  Settings,
+  School,
+  MonitorCog,
 } from 'lucide-react';
 import { ACCOUNT_ROLES, getWorkspaceRole, normalizeAccountRole } from '../constants/roles';
+
+// shortLabel is what the 72 px mini guide shows under the icon; it is always part of
+// the full label, so the text on screen stays in the button's accessible name.
 
 const navigationItems = [
   {
@@ -35,6 +45,7 @@ const navigationItems = [
     workspace: 'student',
     group: 'Học tập',
     label: 'Trò chuyện AI Tutor',
+    shortLabel: 'AI Tutor',
     description: 'Hỏi theo môn học và xem lại lịch sử trò chuyện.',
     icon: MessageSquare,
   },
@@ -43,6 +54,7 @@ const navigationItems = [
     workspace: 'student',
     group: 'Học tập',
     label: 'Quiz luyện tập',
+    shortLabel: 'Quiz',
     description: 'Tạo quiz tự ôn và làm quiz được giảng viên giao.',
     icon: ClipboardList,
   },
@@ -51,6 +63,7 @@ const navigationItems = [
     workspace: 'student',
     group: 'Hỗ trợ',
     label: 'Hỗ trợ từ giảng viên',
+    shortLabel: 'Giảng viên',
     description: 'Trao đổi câu hỏi khó và theo dõi câu trả lời chính thức.',
     icon: MessageCircle,
   },
@@ -59,6 +72,7 @@ const navigationItems = [
     workspace: 'student',
     group: 'Hỗ trợ',
     label: 'Góp ý trải nghiệm',
+    shortLabel: 'Góp ý',
     description: 'Khảo sát 2 phút về trải nghiệm dùng AI Tutor.',
     icon: MessageSquareHeart,
   },
@@ -68,6 +82,7 @@ const navigationItems = [
     allowedAccountRoles: [ACCOUNT_ROLES.TEACHER],
     group: 'Giảng dạy',
     label: 'Lớp được phân công',
+    shortLabel: 'Lớp',
     description: 'Xem lớp, sinh viên và các chủ đề còn yếu.',
     icon: LayoutGrid,
   },
@@ -77,6 +92,7 @@ const navigationItems = [
     allowedAccountRoles: [ACCOUNT_ROLES.TEACHER],
     group: 'Hỗ trợ',
     label: 'Hàng chờ hỗ trợ & tri thức AI',
+    shortLabel: 'Hàng chờ',
     description: 'Xử lý câu hỏi được chuyển lên và kiểm tra phản hồi AI.',
     icon: Inbox,
   },
@@ -86,6 +102,7 @@ const navigationItems = [
     allowedAccountRoles: [ACCOUNT_ROLES.TEACHER],
     group: 'Hỗ trợ',
     label: 'Theo dõi AI Tutor',
+    shortLabel: 'Theo dõi',
     description: 'Xem buổi học và truyền chỉ dẫn sư phạm theo từng sinh viên.',
     icon: BrainCircuit,
   },
@@ -95,6 +112,7 @@ const navigationItems = [
     allowedAccountRoles: [ACCOUNT_ROLES.TEACHER],
     group: 'Chất lượng AI',
     label: 'Đánh giá bài giảng AI',
+    shortLabel: 'Đánh giá',
     description: 'Nhận chương Senior giao, đặt câu hỏi theo giáo trình và chấm cách AI giảng.',
     icon: BrainCircuit,
   },
@@ -104,6 +122,7 @@ const navigationItems = [
     allowedAccountRoles: [ACCOUNT_ROLES.SENIOR_MENTOR],
     group: 'Kiểm duyệt chuyên môn',
     label: 'Kiểm tra đánh giá AI',
+    shortLabel: 'Kiểm tra',
     description: 'Mở chương từ mục lục sách, giao Teacher đánh giá bài giảng AI, duyệt kết quả rồi nạp RAG.',
     icon: BrainCircuit,
   },
@@ -113,6 +132,7 @@ const navigationItems = [
     allowedAccountRoles: [ACCOUNT_ROLES.SENIOR_MENTOR],
     group: 'Kiểm duyệt chuyên môn',
     label: 'Trung tâm kiểm duyệt',
+    shortLabel: 'Kiểm duyệt',
     description: 'Xử lý phản hồi nghiêm trọng và Knowledge Candidate, không can thiệp chat lớp.',
     icon: Inbox,
   },
@@ -122,6 +142,7 @@ const navigationItems = [
     allowedAccountRoles: [ACCOUNT_ROLES.SENIOR_MENTOR],
     group: 'Kiểm duyệt chuyên môn',
     label: 'Cache chương trong RAM',
+    shortLabel: 'Cache',
     description: 'Xem đoạn chương đã index được giữ trong RAM để trả lời đúng bài.',
     icon: Database,
   },
@@ -130,6 +151,7 @@ const navigationItems = [
     workspace: 'admin',
     group: 'Hệ thống',
     label: 'Tổng quan hệ thống',
+    shortLabel: 'Tổng quan',
     description: 'Theo dõi trạng thái nền tảng và chẩn đoán kỹ thuật.',
     icon: BarChart3,
   },
@@ -168,6 +190,7 @@ const navigationItems = [
     workspace: 'admin',
     group: 'Hệ thống',
     label: 'Hồ sơ giảng viên',
+    shortLabel: 'Hồ sơ',
     description: 'Hồ sơ giảng viên và import dữ liệu giảng viên.',
     icon: GraduationCap,
   },
@@ -176,6 +199,7 @@ const navigationItems = [
     workspace: 'admin',
     group: 'Hệ thống',
     label: 'Yêu cầu hỗ trợ',
+    shortLabel: 'Hỗ trợ',
     description: 'Các yêu cầu hỗ trợ đang chờ xử lý.',
     icon: AlertTriangle,
   },
@@ -192,6 +216,7 @@ const navigationItems = [
     workspace: 'admin',
     group: 'Học vụ',
     label: 'Lớp học phần',
+    shortLabel: 'Lớp học',
     description: 'Quản lý lớp học phần và giảng viên phụ trách.',
     icon: LayoutGrid,
   },
@@ -208,6 +233,7 @@ const navigationItems = [
     workspace: 'admin',
     group: 'Học vụ',
     label: 'Import sinh viên',
+    shortLabel: 'Import',
     description: 'Nhập danh sách sinh viên từ tệp.',
     icon: UploadCloud,
   },
@@ -224,6 +250,7 @@ const navigationItems = [
     workspace: 'admin',
     group: 'Học vụ',
     label: 'Curriculum AI',
+    shortLabel: 'Curriculum',
     description: 'Chỉnh curriculum guide cho AI Tutor.',
     icon: BrainCircuit,
   },
@@ -241,6 +268,7 @@ const navigationItems = [
     allowedAccountRoles: [ACCOUNT_ROLES.ADMIN],
     group: 'Giám sát AI',
     label: 'Reindex tài liệu',
+    shortLabel: 'Reindex',
     description: 'Tạo lại chỉ mục chữ và hình ảnh cho toàn bộ học liệu trong hệ thống.',
     icon: RefreshCw,
   },
@@ -250,6 +278,7 @@ const navigationItems = [
     allowedAccountRoles: [ACCOUNT_ROLES.ADMIN],
     group: 'Giám sát AI',
     label: 'Index Senior đã duyệt (RAG)',
+    shortLabel: 'Index',
     description: 'Xem/sửa/gỡ các knowledge Senior V2 đã nạp vào Elasticsearch.',
     icon: BookOpen,
   },
@@ -258,6 +287,7 @@ const navigationItems = [
     workspace: 'admin',
     group: 'Giám sát AI',
     label: 'Nhật ký trả lời AI',
+    shortLabel: 'Nhật ký',
     description: 'Quản lý provider, thống kê runtime và lịch sử yêu cầu.',
     icon: FileText,
     children: [
@@ -284,6 +314,7 @@ const navigationItems = [
     allowedAccountRoles: [ACCOUNT_ROLES.ADMIN],
     group: 'Giám sát AI',
     label: 'Truy vết yêu cầu AI',
+    shortLabel: 'Truy vết',
     description: 'Từng câu hỏi qua pipeline AI: worker, thời gian, bước lỗi và output.',
     icon: Activity,
   },
@@ -293,6 +324,7 @@ const navigationItems = [
     allowedAccountRoles: [ACCOUNT_ROLES.ADMIN],
     group: 'Giám sát AI',
     label: 'Cache câu trả lời AI',
+    shortLabel: 'Cache',
     description: 'Quản lý cache semantic: duyệt, sửa, tắt hoặc xóa câu trả lời AI đã lưu.',
     icon: Database,
   },
@@ -302,6 +334,7 @@ const navigationItems = [
     allowedAccountRoles: [ACCOUNT_ROLES.ADMIN],
     group: 'Giám sát AI',
     label: 'Góp ý trải nghiệm',
+    shortLabel: 'Góp ý',
     description: 'Kết quả khảo sát trải nghiệm của người dùng trong đợt test.',
     icon: MessageSquareHeart,
   },
@@ -321,21 +354,41 @@ export const getNavigationForRole = (role) => {
   return items;
 };
 
-export function groupAdminNavigation(items) {
-  if (!items?.length || !items.every((item) => item.workspace === 'admin')) return items || [];
-  const groups = [];
+const SECTION_ICONS = {
+  'Học tập': BookOpen,
+  'Hỗ trợ': LifeBuoy,
+  'Giảng dạy': Presentation,
+  'Chất lượng AI': BadgeCheck,
+  'Kiểm duyệt chuyên môn': ShieldCheck,
+  'Hệ thống': Settings,
+  'Học vụ': School,
+  'Giám sát AI': MonitorCog,
+};
+
+/**
+ * Sections of the side guide, in menu order. The first group's pages sit at the top
+ * level; every later group becomes a section that folds open under its own header.
+ */
+export function buildGuideSections(items) {
+  const sections = [];
   const byLabel = new Map();
-  for (const item of items) {
+  for (const item of items || []) {
     const label = item.group || 'Khác';
-    let group = byLabel.get(label);
-    if (!group) {
-      group = { type: 'group', key: `nav-group-${label}`, label, children: [] };
-      byLabel.set(label, group);
-      groups.push(group);
+    let section = byLabel.get(label);
+    if (!section) {
+      section = {
+        key: `nav-section-${sections.length}`,
+        label,
+        icon: SECTION_ICONS[label] || LayoutGrid,
+        top: sections.length === 0,
+        items: [],
+      };
+      byLabel.set(label, section);
+      sections.push(section);
     }
-    group.children.push(item);
+    section.items.push(item);
   }
-  return groups;
+  return sections;
 }
 
 export function resolveNavigationSelection(activeTab) {
@@ -343,13 +396,6 @@ export function resolveNavigationSelection(activeTab) {
   if (activeTab === 'admin-users') return 'admin-users-students';
   if (activeTab === 'admin-academic') return 'admin-academic-courses';
   return activeTab || '';
-}
-
-export function findOpenMenuKey(items, selectedKey) {
-  for (const item of items || []) {
-    if (item.children?.some((child) => child.key === selectedKey)) return item.key;
-  }
-  return '';
 }
 
 export function findNavigationItem(items, key) {

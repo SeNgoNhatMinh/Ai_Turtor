@@ -5,8 +5,31 @@ import Sidebar from '../../components/Sidebar';
 import Toast from '../../components/Toast';
 import { closeActiveConfirm } from '../../components/common/confirmDialog';
 import { findNavigationItem, getNavigationForRole } from '../../config/navigation';
+import { ACCOUNT_ROLES, normalizeAccountRole } from '../../constants/roles';
+import ContentGuard from '../../features/security/ContentGuard';
+import { CONTENT_GUARD_ENABLED } from '../../features/security/guardRules';
 import useResponsiveViewport from '../../hooks/useResponsiveViewport';
 import './AuthedLayout.css';
+
+const GUIDE_COLLAPSED_KEY = 'ai-tutor.guide-collapsed';
+// Below this width the guide starts as the mini guide, as YouTube's does.
+const GUIDE_FULL_MIN_WIDTH = 1024;
+
+function readGuideCollapsed() {
+  try {
+    return window.localStorage.getItem(GUIDE_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function storeGuideCollapsed(collapsed) {
+  try {
+    window.localStorage.setItem(GUIDE_COLLAPSED_KEY, collapsed ? '1' : '0');
+  } catch {
+    // Private browsing: the choice lasts for this page only.
+  }
+}
 
 export default function AuthedLayout({
   activeRole,
@@ -27,11 +50,27 @@ export default function AuthedLayout({
   const { isMobile, width: viewportWidth } = useResponsiveViewport();
   const [isMobileNavigationOpen, setIsMobileNavigationOpen] = useState(false);
   const [profileOpenSignal, setProfileOpenSignal] = useState(0);
+  const narrowGuide = viewportWidth < GUIDE_FULL_MIN_WIDTH;
+  const [guideCollapsed, setGuideCollapsed] = useState(() => narrowGuide || readGuideCollapsed());
+  const [guideWasNarrow, setGuideWasNarrow] = useState(narrowGuide);
+  if (guideWasNarrow !== narrowGuide) {
+    // Narrowing the window folds the guide; widening it again restores the saved choice.
+    setGuideWasNarrow(narrowGuide);
+    setGuideCollapsed(narrowGuide || readGuideCollapsed());
+  }
+  const toggleGuide = useCallback(() => {
+    const next = !guideCollapsed;
+    setGuideCollapsed(next);
+    storeGuideCollapsed(next);
+  }, [guideCollapsed]);
   const navigationItems = useMemo(
     () => getNavigationForRole(currentUser?.originalRole || currentUser?.role || activeRole),
     [activeRole, currentUser?.originalRole, currentUser?.role],
   );
   const activePageLabel = findNavigationItem(navigationItems, activeTab)?.label || 'AI Tutor';
+  // Only real student accounts are guarded; staff previewing the student view keep their tools.
+  const guardStudent = CONTENT_GUARD_ENABLED && Boolean(currentUser)
+    && normalizeAccountRole(currentUser.originalRole || currentUser.role) === ACCOUNT_ROLES.STUDENT;
   const openMobileNavigation = useCallback(() => setIsMobileNavigationOpen(true), []);
   const closeMobileNavigation = useCallback(() => setIsMobileNavigationOpen(false), []);
   const navigateHome = useCallback(() => {
@@ -55,52 +94,57 @@ export default function AuthedLayout({
   }, [activeTab, isMobile]);
 
   return (
-    <div className={`app-container role-${activeRole} ${isDarkMode ? 'dark' : 'light'} ${isMobile ? 'app-container--mobile' : ''} ${isFocusedStudentChat ? 'app-container--focused-chat' : ''}`}>
-      <Header
-        activeRole={activeRole}
-        activePageLabel={activePageLabel}
-        isMobile={isMobile}
-        onOpenNavigation={openMobileNavigation}
-        onNavigateHome={navigateHome}
-        isDarkMode={isDarkMode}
-        setIsDarkMode={setIsDarkMode}
-        currentUser={currentUser}
-        onLogout={onLogout}
-        onProfileUpdated={onProfileUpdated}
-        profileOpenSignal={profileOpenSignal}
-      />
-      <div className="main-layout">
-        {!isMobile && (
-          <Sidebar
+    <ContentGuard active={guardStudent} isDarkMode={isDarkMode}>
+      <div className={`app-container role-${activeRole} ${isDarkMode ? 'dark' : 'light'} ${isMobile ? 'app-container--mobile' : ''} ${isFocusedStudentChat ? 'app-container--focused-chat' : ''}`}>
+        <Header
+          activeRole={activeRole}
+          activePageLabel={activePageLabel}
+          isMobile={isMobile}
+          onOpenNavigation={openMobileNavigation}
+          navigationCollapsed={guideCollapsed}
+          onToggleNavigation={toggleGuide}
+          onNavigateHome={navigateHome}
+          isDarkMode={isDarkMode}
+          setIsDarkMode={setIsDarkMode}
+          currentUser={currentUser}
+          onLogout={onLogout}
+          onProfileUpdated={onProfileUpdated}
+          profileOpenSignal={profileOpenSignal}
+        />
+        <div className="main-layout">
+          {!isMobile && (
+            <Sidebar
+              accountRole={currentUser?.originalRole || currentUser?.role}
+              activeRole={activeRole}
+              activeTab={activeTab}
+              switchTab={switchTab}
+              courseId={courseId}
+              classId={classId}
+              collapsed={guideCollapsed}
+              onToggle={toggleGuide}
+            />
+          )}
+          <main id="main-content" className="content-wrapper" tabIndex="-1">
+            {children}
+          </main>
+        </div>
+        {isMobile && (
+          <MobileNavigationDrawer
+            open={isMobileNavigationOpen}
+            onClose={closeMobileNavigation}
             accountRole={currentUser?.originalRole || currentUser?.role}
             activeRole={activeRole}
             activeTab={activeTab}
             switchTab={switchTab}
+            currentUser={currentUser}
             courseId={courseId}
             classId={classId}
-            compactByDefault={viewportWidth < 1024}
+            onLogout={onLogout}
+            onOpenProfile={openProfileFromNavigation}
           />
         )}
-        <main id="main-content" className="content-wrapper" tabIndex="-1">
-          {children}
-        </main>
+        {toastMessage && <Toast message={toastMessage} onClose={onCloseToast} />}
       </div>
-      {isMobile && (
-        <MobileNavigationDrawer
-          open={isMobileNavigationOpen}
-          onClose={closeMobileNavigation}
-          accountRole={currentUser?.originalRole || currentUser?.role}
-          activeRole={activeRole}
-          activeTab={activeTab}
-          switchTab={switchTab}
-          currentUser={currentUser}
-          courseId={courseId}
-          classId={classId}
-          onLogout={onLogout}
-          onOpenProfile={openProfileFromNavigation}
-        />
-      )}
-      {toastMessage && <Toast message={toastMessage} onClose={onCloseToast} />}
-    </div>
+    </ContentGuard>
   );
 }

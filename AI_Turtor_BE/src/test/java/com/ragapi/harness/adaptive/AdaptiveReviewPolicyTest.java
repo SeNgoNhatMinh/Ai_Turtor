@@ -47,6 +47,28 @@ class AdaptiveReviewPolicyTest {
     }
 
     @Test
+    void demoThresholdsCallTwoWrongAnswersStruggling() {
+        AdaptiveReviewPolicy.Thresholds demo = new AdaptiveReviewPolicy.Thresholds(2, 2, 3, 2, 50);
+        // Production: two graded answers are not enough evidence to overrule the proposal.
+        assertThat(AdaptiveReviewPolicy.decideTargetLevel(
+                proposal("STANDARD", 70), "STANDARD", null, facts(0, 2))).isEqualTo("STANDARD");
+        assertThat(AdaptiveReviewPolicy.decideTargetLevel(
+                proposal("STANDARD", 70), "STANDARD", null, facts(0, 2), demo)).isEqualTo("HIGH_SUPPORT");
+        assertThat(AdaptiveReviewPolicy.decideTargetLevel(
+                proposal("STANDARD", 70), "STANDARD", null, facts(1, 1), demo)).isEqualTo("HIGH_SUPPORT");
+        assertThat(AdaptiveReviewPolicy.decideTargetLevel(
+                proposal("STANDARD", 70), "STANDARD", null, facts(2, 1), demo)).isEqualTo("STANDARD");
+    }
+
+    @Test
+    void thresholdsStayInARange() {
+        AdaptiveReviewPolicy.Thresholds clamped = new AdaptiveReviewPolicy.Thresholds(0, -1, 0, 0, 500);
+        assertThat(clamped).isEqualTo(new AdaptiveReviewPolicy.Thresholds(1, 1, 1, 1, 100));
+        assertThat(AdaptiveReviewSettings.defaults().thresholds()).isEqualTo(AdaptiveReviewPolicy.DEFAULTS);
+        assertThat(AdaptiveReviewSettings.defaults().autoApplySupportLevel()).isFalse();
+    }
+
+    @Test
     void reversingTheLastChangeNeedsHighConfidence() {
         AdaptiveLearningReview previous = AdaptiveLearningReview.builder()
                 .currentSupportLevel("STANDARD")

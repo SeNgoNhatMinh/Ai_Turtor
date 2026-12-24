@@ -29,7 +29,6 @@ function StudentMentorFlow({ escalation, currentUser, compact = false, onEscalat
   const [offeredMentors, setOfferedMentors] = useState([]);
   const [selectedMentorId, setSelectedMentorId] = useState("");
   const [hasLoadedOffer, setHasLoadedOffer] = useState(false);
-  const [routeMessage, setRouteMessage] = useState("");
   const [actionError, setActionError] = useState("");
   const autoOfferEscalationIdRef = useRef("");
 
@@ -92,7 +91,6 @@ function StudentMentorFlow({ escalation, currentUser, compact = false, onEscalat
       setHasLoadedOffer(true);
       setOfferedMentors(suggestions);
       setSelectedMentorId(suggestions[0]?.id || "");
-      setRouteMessage(offer?.message || "Hãy chọn một giáo viên để tiếp tục trao đổi câu hỏi này.");
       updateEscalationCache({
         ...detail,
         id: escalationId,
@@ -194,7 +192,6 @@ function StudentMentorFlow({ escalation, currentUser, compact = false, onEscalat
       </div>
 
       {actionError && <Alert type="error" showIcon title={actionError} />}
-      {routeMessage && <Alert type="info" showIcon title={routeMessage} />}
 
       {mentors.length === 0 ? (
         <div className="mentor-selection-flow__empty">
@@ -247,13 +244,6 @@ function StudentMentorFlow({ escalation, currentUser, compact = false, onEscalat
               </Radio>
             ))}
           </Radio.Group>
-          {!selectedMentorOnline && selectedMentor && (
-            <Alert
-              type="info"
-              showIcon
-              title={`${selectedMentor.mentorName || "Giáo viên này"} đang offline. Yêu cầu vẫn sẽ được gửi đúng giảng viên và họ có thể phản hồi khi quay lại.`}
-            />
-          )}
           <ActionButton
             intent="primary"
             loading={selectMutation.isPending}

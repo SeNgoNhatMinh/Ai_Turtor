@@ -1,5 +1,9 @@
 package com.ragapi.harness.review;
 import com.ragapi.harness.adaptive.AdaptiveReviewPrompts;
+import com.ragapi.harness.adaptive.AdaptiveReviewSettings;
+import com.ragapi.entity.UserNotification;
+import com.ragapi.service.notification.UserNotificationService;
+import org.springframework.test.util.ReflectionTestUtils;
 import com.ragapi.harness.directive.PedagogicalDirectiveService;
 import com.ragapi.service.course.ClassRosterService;
 import com.ragapi.service.llm.OpenRouterChatService;
@@ -862,6 +866,103 @@ class AdaptiveLearningReviewServiceTest {
 
         verify(reviewRepository, never()).save(any());
         verify(chatService, never()).generateUtility(anyString());
+    }
+
+    /** The demo stack: two wrong answers start a review and the AI applies its level at once. */
+    private UserNotificationService useDemoSettings() {
+        UserNotificationService notifications = org.mockito.Mockito.mock(UserNotificationService.class);
+        ReflectionTestUtils.setField(service, "settings", new AdaptiveReviewSettings(2, 2, 3, 2, 50, true));
+        ReflectionTestUtils.setField(service, "notifications", notifications);
+        return notifications;
+    }
+
+    @Test
+    void demoSettingsAutoApplyHighSupportAndTellTheTeacherAfterTwoWrongAnswers() {
+        UserNotificationService notifications = useDemoSettings();
+        stubCourseConversations(COURSE, conversations(COURSE, 2));
+        List<AiMessage> messages = cycleMessages(2, "ok");
+        markQuizWrong(messages.get(1), "Đóng gói trong Java là gì?");
+        markQuizWrong(messages.get(3), "Kế thừa trong Java là gì?");
+        stubQuestionCycle(2, messages);
+        when(chatService.generateUtility(anyString()))
+                .thenReturn(assessmentJson(80, 80, 80, 80, "STANDARD"));
+        when(directiveService.createDraft(any(PedagogicalDirectiveRequest.class),
+                eq(PedagogicalDirectiveService.AI_ACTOR_ID), anyString()))
+                .thenReturn(PedagogicalDirective.builder().id("dir-draft").build());
+        when(directiveService.confirm("dir-draft", PedagogicalDirectiveService.AI_ACTOR_ID))
+                .thenReturn(PedagogicalDirective.builder().id("dir-ai").build());
+        ClassSection section = new ClassSection();
+        section.setCourseId(COURSE);
+        section.setClassId(CLASS);
+        section.setTeacherId("teacher-1");
+        when(classSectionRepository.findByCourseIdAndClassId(COURSE, CLASS)).thenReturn(Optional.of(section));
+        UserNotification stored = UserNotification.builder().id("note-1").userId("teacher-1").build();
+        when(notifications.recordSupportLevelReview(any())).thenReturn(stored);
+
+        service.onUnderstandingCheckRecorded(STUDENT, COURSE, CLASS);
+
+        ArgumentCaptor<AdaptiveLearningReview> captor = ArgumentCaptor.forClass(AdaptiveLearningReview.class);
+        verify(reviewRepository, org.mockito.Mockito.atLeastOnce()).save(captor.capture());
+        AdaptiveLearningReview review = captor.getValue();
+        assertThat(review.getTriggerType()).isEqualTo(AdaptiveLearningReviewService.TRIGGER_EARLY_REPEATED_MISTAKES);
+        assertThat(review.getSuggestedSupportLevel()).isEqualTo("HIGH_SUPPORT");
+        assertThat(review.getAppliedDirectiveId()).isEqualTo("dir-ai");
+        ArgumentCaptor<PedagogicalDirectiveRequest> directive = ArgumentCaptor.forClass(PedagogicalDirectiveRequest.class);
+        verify(directiveService).archiveAutoAppliedDirectives(STUDENT, COURSE, CLASS);
+        verify(directiveService).createDraft(directive.capture(), eq(PedagogicalDirectiveService.AI_ACTOR_ID), anyString());
+        assertThat(directive.getValue().getSupportLevel()).isEqualTo("HIGH_SUPPORT");
+        verify(realtimeEvents).publishToUser(eq(STUDENT), eq("SUPPORT_LEVEL_CHANGED"),
+                anyString(), anyString(), anyString(), any());
+        ArgumentCaptor<UserNotificationService.SupportLevelNotice> notice =
+                ArgumentCaptor.forClass(UserNotificationService.SupportLevelNotice.class);
+        verify(notifications).recordSupportLevelReview(notice.capture());
+        assertThat(notice.getValue().teacherUserId()).isEqualTo("teacher-1");
+        assertThat(notice.getValue().applied()).isTrue();
+        assertThat(notice.getValue().fromLevel()).isEqualTo("STANDARD");
+        assertThat(notice.getValue().toLevel()).isEqualTo("HIGH_SUPPORT");
+        assertThat(notice.getValue().reason()).isEqualTo("Sai liên tiếp, đúng 0/2 câu kiểm tra gần nhất");
+        verify(notifications).publishStored(eq(stored), eq("ADAPTIVE_LEARNING_REVIEW_CREATED"),
+                eq("ADAPTIVE_LEARNING_REVIEW"), anyString(), anyString(), any());
+        verify(realtimeEvents, never()).publishToUser(eq("teacher-1"), anyString(),
+                anyString(), anyString(), anyString(), any());
+    }
+
+    @Test
+    void productionThresholdsWaitForAThirdWrongAnswer() {
+        stubCourseConversations(COURSE, conversations(COURSE, 2));
+        List<AiMessage> messages = cycleMessages(2, "ok");
+        markQuizWrong(messages.get(1), "Đóng gói trong Java là gì?");
+        markQuizWrong(messages.get(3), "Kế thừa trong Java là gì?");
+        when(messageRepository.countByConversationIdInAndRole(anyList(), eq("STUDENT"))).thenReturn(2L);
+        when(messageRepository.findByConversationIdInOrderByCreatedAtAsc(anyList())).thenReturn(messages);
+
+        service.onUnderstandingCheckRecorded(STUDENT, COURSE, CLASS);
+
+        verify(reviewRepository, never()).save(any());
+        verify(chatService, never()).generateUtility(anyString());
+    }
+
+    @Test
+    void autoApplyLeavesATeacherControlledLevelAlone() {
+        UserNotificationService notifications = useDemoSettings();
+        stubCourseConversations(COURSE, conversations(COURSE, 2));
+        List<AiMessage> messages = cycleMessages(2, "ok");
+        markQuizWrong(messages.get(1), "Đóng gói trong Java là gì?");
+        markQuizWrong(messages.get(3), "Đóng gói trong Java là gì?");
+        stubQuestionCycle(2, messages);
+        when(chatService.generateUtility(anyString()))
+                .thenReturn(assessmentJson(30, 30, 30, 30, "HIGH_SUPPORT"));
+        when(directiveService.hasTeacherControlledDirective(STUDENT, COURSE, CLASS)).thenReturn(true);
+
+        service.onUnderstandingCheckRecorded(STUDENT, COURSE, CLASS);
+
+        verify(directiveService, never()).createDraft(any(PedagogicalDirectiveRequest.class), anyString(), anyString());
+        verify(realtimeEvents, never()).publishToUser(eq(STUDENT), eq("SUPPORT_LEVEL_CHANGED"),
+                anyString(), anyString(), anyString(), any());
+        ArgumentCaptor<AdaptiveLearningReview> captor = ArgumentCaptor.forClass(AdaptiveLearningReview.class);
+        verify(reviewRepository, org.mockito.Mockito.atLeastOnce()).save(captor.capture());
+        assertThat(captor.getValue().getAppliedDirectiveId()).isNull();
+        assertThat(captor.getValue().getSuggestedSupportLevel()).isEqualTo("HIGH_SUPPORT");
     }
 
     private AdaptiveLearningReview pendingReview() {

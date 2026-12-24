@@ -1,5 +1,5 @@
 import { useDeferredValue, useMemo, useState } from 'react';
-import { BookOpen, CalendarClock, RefreshCw } from 'lucide-react';
+import { BookOpen, CalendarClock, RefreshCw, Users } from 'lucide-react';
 import ActionButton from '../../../../components/common/ActionButton';
 import AsyncState from '../../../../components/common/AsyncState';
 import { CollectionSearch } from '../../../../components/common/CollectionControls';
@@ -32,8 +32,8 @@ function TicketPreview({ ticket, isActive, onSelect }) {
   const preview = describeSupportQuestion(ticket).title;
   const answered = isAnsweredTicket(ticket);
   const meta = [
-    ticket?.courseId && `Môn ${ticket.courseId}`,
-    ticket?.classId && `Lớp ${ticket.classId}`,
+    ticket?.courseId && { key: 'course', Icon: BookOpen, label: `Môn ${ticket.courseId}` },
+    ticket?.classId && { key: 'class', Icon: Users, label: `Lớp ${ticket.classId}` },
   ].filter(Boolean);
 
   return (
@@ -48,8 +48,8 @@ function TicketPreview({ ticket, isActive, onSelect }) {
         <span className="mentor-ticket-title">{preview}</span>
       </div>
       <div className="mentor-ticket-meta">
-        <span><CalendarClock size={13} />{formatSupportDateTime(ticket?.updatedAt || ticket?.createdAt)}</span>
-        {meta.map((item) => <span key={item}><BookOpen size={13} />{item}</span>)}
+        <span><CalendarClock size={13} aria-hidden="true" />{formatSupportDateTime(ticket?.updatedAt || ticket?.createdAt)}</span>
+        {meta.map(({ key, Icon, label }) => <span key={key}><Icon size={13} aria-hidden="true" />{label}</span>)}
       </div>
       <div className="mentor-ticket-footer">
         <StatusTag status={getSupportTicketStatus(ticket)} />

@@ -111,7 +111,8 @@
   gap: 8px;
   padding: 12px;
   border-top: 1px solid var(--color-card-border);
-  background: var(--color-surface-subtle);
+  /* Same plain surface as the history list above, no separate tinted panel. */
+  background: transparent;
 }
 
 .chat-history-settings .chat-header-course-select.ant-select,

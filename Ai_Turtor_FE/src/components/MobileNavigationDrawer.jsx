@@ -1,15 +1,11 @@
 import { memo, useMemo, useState } from 'react';
-import { Drawer, Menu } from 'antd';
+import { Drawer } from 'antd';
 import { LogOut, Search, UserRound, X } from 'lucide-react';
-import {
-  findOpenMenuKey,
-  getNavigationForRole,
-  groupAdminNavigation,
-  resolveNavigationSelection,
-} from '../config/navigation';
+import { getNavigationForRole, resolveNavigationSelection } from '../config/navigation';
 import { getAccountRoleLabel, normalizeAccountRole } from '../constants/roles';
 import { includesSearchText } from '../utils/searchText';
 import FptBrand from './common/FptBrand';
+import GuideNav from './navigation/GuideNav';
 import { getNameInitials } from '../utils/displayNames';
 import './MobileNavigationDrawer.css';
 
@@ -32,42 +28,19 @@ function MobileNavigationDrawer({
   const navigation = useMemo(() => getNavigationForRole(normalizedRole), [normalizedRole]);
   const avatarText = getNameInitials(currentUser?.fullName || roleLabel, 'AI');
   const selectedKey = resolveNavigationSelection(activeTab);
-  const openParentKey = findOpenMenuKey(navigation, selectedKey);
-  const items = useMemo(() => {
-    const filtered = navigation.flatMap((item) => {
-      const children = (item.children || []).filter((child) => (
-        includesSearchText(`${item.label} ${child.label} ${child.description}`, searchQuery)
-      ));
-      const selfMatch = includesSearchText(`${item.label} ${item.description}`, searchQuery);
-      if (searchQuery && !selfMatch && children.length === 0) return [];
-      return [{
-        ...item,
-        children: item.children ? (searchQuery && !selfMatch ? children : item.children) : undefined,
-      }];
-    });
-    const toMenuItem = (item) => {
-      if (item.type === 'group') {
-        return {
-          type: 'group',
-          key: item.key,
-          label: item.label,
-          children: item.children.map(toMenuItem),
-        };
-      }
-      return {
-        key: item.key,
-        icon: item.icon ? <item.icon size={20} aria-hidden="true" /> : undefined,
-        label: item.label,
-        children: item.children?.map((child) => ({
-          key: child.key,
-          label: child.label,
-        })),
-      };
-    };
-    return groupAdminNavigation(filtered).map(toMenuItem);
-  }, [navigation, searchQuery]);
+  const items = useMemo(() => navigation.flatMap((item) => {
+    const children = (item.children || []).filter((child) => (
+      includesSearchText(`${item.label} ${child.label} ${child.description}`, searchQuery)
+    ));
+    const selfMatch = includesSearchText(`${item.label} ${item.description}`, searchQuery);
+    if (searchQuery && !selfMatch && children.length === 0) return [];
+    return [{
+      ...item,
+      children: item.children ? (searchQuery && !selfMatch ? children : item.children) : undefined,
+    }];
+  }), [navigation, searchQuery]);
 
-  const navigate = ({ key }) => {
+  const navigate = (key) => {
     switchTab(key);
     onClose();
   };
@@ -117,20 +90,20 @@ function MobileNavigationDrawer({
         )}
       </label>
 
-      <nav className="mobile-navigation-drawer__menu" aria-label={`Menu ${roleLabel}`}>
+      <div className="mobile-navigation-drawer__menu">
         {items.length ? (
-          <Menu
-            key={`${normalizedRole}:${openParentKey || 'root'}`}
-            mode="inline"
-            selectedKeys={[selectedKey]}
-            defaultOpenKeys={openParentKey ? [openParentKey] : []}
-            items={items}
-            onClick={navigate}
+          <GuideNav
+            navigation={items}
+            selectedKey={selectedKey}
+            onNavigate={navigate}
+            expandAll={Boolean(searchQuery)}
+            idPrefix="drawer-guide"
+            label={`Menu ${roleLabel}`}
           />
         ) : (
           <p className="mobile-navigation-drawer__empty">Không tìm thấy chức năng phù hợp.</p>
         )}
-      </nav>
+      </div>
 
       <div className="mobile-navigation-drawer__footer">
         <button type="button" onClick={onOpenProfile} disabled={!currentUser}>

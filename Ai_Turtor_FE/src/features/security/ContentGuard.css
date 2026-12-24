@@ -1,0 +1,203 @@
+/* ---- whole-page lock (DevTools or a docked side panel is open) ----------- */
+
+body.content-guard-locked > *:not(.content-guard-overlay) {
+  visibility: hidden !important;
+}
+
+.content-guard-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 20% 15%, rgba(23, 92, 211, 0.1), transparent 45%),
+    #f5f7fb;
+  color: #101828;
+  user-select: none;
+}
+
+.content-guard-overlay--dark {
+  background:
+    radial-gradient(circle at 20% 15%, rgba(132, 173, 255, 0.12), transparent 45%),
+    #0f1115;
+  color: #f9fafb;
+}
+
+.content-guard-overlay__card {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: min(440px, 100%);
+  padding: 32px 28px 26px;
+  border: 1px solid #e4eaf2;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 24px 60px rgba(0, 27, 61, 0.14);
+  text-align: center;
+}
+
+.content-guard-overlay--dark .content-guard-overlay__card {
+  border-color: #2f2f2f;
+  background: #171717;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.content-guard-overlay__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: #fef3f2;
+  color: #d92d20;
+}
+
+.content-guard-overlay--dark .content-guard-overlay__icon {
+  background: #3b1a17;
+  color: #f97066;
+}
+
+.content-guard-overlay__card h2 {
+  margin: 4px 0 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.content-guard-overlay__card p {
+  margin: 0;
+  color: #475467;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.content-guard-overlay__steps {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  margin: 4px 0 6px;
+  padding: 12px 14px 12px 32px;
+  border-radius: 12px;
+  background: #f5f8fc;
+  color: #344054;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.content-guard-overlay--dark .content-guard-overlay__card p {
+  color: #b9c0ca;
+}
+
+.content-guard-overlay--dark .content-guard-overlay__steps {
+  background: #212121;
+  color: #d0d5dd;
+}
+
+.content-guard-overlay__reload {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border: 1px solid #d0d5dd;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.content-guard-overlay__reload:hover {
+  background: #f5f8fc;
+}
+
+.content-guard-overlay--dark .content-guard-overlay__reload {
+  border-color: #3a3a3a;
+}
+
+.content-guard-overlay--dark .content-guard-overlay__reload:hover {
+  background: #212121;
+}
+
+.content-guard-overlay__reload:focus-visible {
+  outline: 2px solid #175cd3;
+  outline-offset: 2px;
+}
+
+/* ---- assessment shield (quiz, guided exercise) --------------------------- */
+
+.assessment-shield {
+  position: relative;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Students still type their answers. */
+.assessment-shield input,
+.assessment-shield textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.assessment-shield.is-away .assessment-shield__content {
+  visibility: hidden;
+}
+
+.assessment-shield__cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 6px;
+  min-height: 120px;
+  padding: 18px 20px;
+  border: 1px dashed #c7d2e2;
+  border-radius: 14px;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(23, 92, 211, 0.04),
+    rgba(23, 92, 211, 0.04) 10px,
+    transparent 10px,
+    transparent 20px
+  ), var(--color-card-bg, #fff);
+  color: #475467;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.assessment-shield__cover strong {
+  color: var(--color-text-main, #101828);
+  font-size: 0.9rem;
+}
+
+.assessment-shield__cover svg {
+  color: #175cd3;
+}
+
+:is(.app-container.dark, body.theme-dark) .assessment-shield__cover {
+  border-color: #3a3a3a;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(132, 173, 255, 0.06),
+    rgba(132, 173, 255, 0.06) 10px,
+    transparent 10px,
+    transparent 20px
+  ), #171717;
+  color: #b9c0ca;
+}
+
+:is(.app-container.dark, body.theme-dark) .assessment-shield__cover svg {
+  color: #84adff;
+}
+
+@media print {
+  .assessment-shield {
+    display: none !important;
+  }
+}

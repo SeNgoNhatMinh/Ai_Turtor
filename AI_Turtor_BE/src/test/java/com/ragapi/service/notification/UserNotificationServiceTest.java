@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -114,6 +115,39 @@ class UserNotificationServiceTest {
 
         assertThat(realtime.roleEvents).containsExactly("GOLD_QA_SUBMITTED|GOLD_QA|gold-1");
         assertThat(realtime.userEvents).isEmpty();
+    }
+
+    @Test
+    void recordSupportLevelReviewTellsTheTeacherWhatChangedAndLinksToTheStudent() {
+        UserNotificationRepository repository = mock(UserNotificationRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        when(repository.save(any(UserNotification.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(users.findById("teacher-1")).thenReturn(Optional.of(User.builder().id("teacher-1").role("TEACHER").build()));
+        UserNotificationService service = new UserNotificationService(repository, users, new CapturingRealtime());
+
+        UserNotification applied = service.recordSupportLevelReview(new UserNotificationService.SupportLevelNotice(
+                "teacher-1", "rev-1", "student-1", "Lan Anh (SE000123)", "PRJ301", "SE 1832",
+                "STANDARD", "HIGH_SUPPORT", true, "Sai liên tiếp, đúng 0/2 câu kiểm tra gần nhất"));
+
+        assertThat(applied.getUserId()).isEqualTo("teacher-1");
+        assertThat(applied.getType()).isEqualTo(UserNotificationService.SUPPORT_LEVEL);
+        assertThat(applied.getTitle()).isEqualTo("AI đã chuyển Lan Anh (SE000123) sang mức Hỗ trợ cao");
+        assertThat(applied.getBody()).isEqualTo("Tiêu chuẩn → Hỗ trợ cao · Sai liên tiếp, đúng 0/2 câu kiểm tra gần nhất. "
+                + "Đã áp dụng ngay; bạn có thể giữ, sửa hoặc hoàn tác.");
+        assertThat(applied.getEntityType()).isEqualTo("ADAPTIVE_LEARNING_REVIEW");
+        assertThat(applied.getEntityId()).isEqualTo("rev-1");
+        assertThat(applied.getLinkPath()).isEqualTo(
+                "/teacher/ai-tutoring?focus=support&courseId=PRJ301&classId=SE+1832&studentId=student-1&reviewId=rev-1");
+
+        UserNotification pending = service.recordSupportLevelReview(new UserNotificationService.SupportLevelNotice(
+                "teacher-1", "rev-2", "student-1", "", "PRJ301", "SE1832",
+                "HIGH_SUPPORT", "STANDARD", false, ""));
+        assertThat(pending.getTitle()).isEqualTo("AI đề xuất chuyển Một sinh viên sang mức Tiêu chuẩn");
+        assertThat(pending.getBody()).isEqualTo("Hỗ trợ cao → Tiêu chuẩn. Chờ bạn duyệt trước khi áp dụng.");
+
+        assertThat(service.recordSupportLevelReview(new UserNotificationService.SupportLevelNotice(
+                "TEACHER_A", "rev-3", "student-1", "", "PRJ301", "SE1832",
+                "STANDARD", "HIGH_SUPPORT", true, ""))).isNull();
     }
 
     private static UserNotificationService service(RealtimeEventService realtime) {

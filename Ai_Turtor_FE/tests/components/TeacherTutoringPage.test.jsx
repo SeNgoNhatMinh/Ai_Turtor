@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TeacherTutoringPage from '../../src/features/teacher/tutoring/TeacherTutoringPage';
 import { teacherApi } from '../../src/services/teacherApi';
@@ -136,6 +137,7 @@ Giải thích: JSP được biên dịch thành servlet và chạy trên server.
         courseId="PRJ301"
         classId="SE1840"
       />,
+      { wrapper: MemoryRouter },
     );
 
     await openClassRoster();
@@ -161,6 +163,7 @@ Giải thích: JSP được biên dịch thành servlet và chạy trên server.
         courseId="PRJ301"
         classId="SE1840"
       />,
+      { wrapper: MemoryRouter },
     );
 
     expect(await screen.findByText('Các lớp bạn đang đứng lớp')).toBeVisible();
@@ -184,6 +187,7 @@ Giải thích: JSP được biên dịch thành servlet và chạy trên server.
         courseId="PRJ301"
         classId="SE1840"
       />,
+      { wrapper: MemoryRouter },
     );
 
     await openClassRoster();
@@ -250,6 +254,7 @@ Giải thích: JSP được biên dịch thành servlet và chạy trên server.
         courseId="PRJ301"
         classId="SE1840"
       />,
+      { wrapper: MemoryRouter },
     );
 
     await openClassRoster();
@@ -277,6 +282,7 @@ Giải thích: JSP được biên dịch thành servlet và chạy trên server.
         courseId="PRJ301"
         classId="SE1840"
       />,
+      { wrapper: MemoryRouter },
     );
 
     await openClassRoster();
@@ -323,6 +329,7 @@ Giải thích: JSP được biên dịch thành servlet và chạy trên server.
         courseId="PRJ301"
         classId="SE1840"
       />,
+      { wrapper: MemoryRouter },
     );
 
     await waitFor(() => {
@@ -338,5 +345,22 @@ Giải thích: JSP được biên dịch thành servlet và chạy trên server.
     await openClassRoster('SE1833');
     expect(await screen.findByText('Tran Thi B')).toBeVisible();
     expect(screen.queryByText('Nguyen Van A')).not.toBeInTheDocument();
+  });
+
+  it('opens the student a support-level notification links to', async () => {
+    render(
+      <MemoryRouter
+        initialEntries={[`/teacher/ai-tutoring?focus=support&courseId=PRJ301&classId=SE1840&studentId=${studentId}&reviewId=rev-1`]}
+      >
+        <TeacherTutoringPage
+          teacherId="teacher-1"
+          courseId="PRJ301"
+          classId="SE1840"
+        />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('heading', { name: 'Cách AI đang hỗ trợ sinh viên' })).toBeVisible();
+    expect(screen.getAllByText('Nguyen Van A · SE1840001').length).toBeGreaterThan(0);
   });
 });

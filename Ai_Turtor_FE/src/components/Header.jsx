@@ -18,6 +18,8 @@ function Header({
   activePageLabel,
   isMobile = false,
   onOpenNavigation,
+  navigationCollapsed = false,
+  onToggleNavigation,
   onNavigateHome,
   isDarkMode,
   setIsDarkMode,
@@ -51,30 +53,55 @@ function Header({
     return getNameInitials(currentUser?.fullName) || getNameInitials(roleLabel, 'AI');
   };
 
+  const brand = (
+    <button
+      type="button"
+      className="logo-area"
+      onClick={onNavigateHome}
+      aria-label="Về trang đầu của thanh điều hướng"
+      title="Về trang đầu"
+    >
+      <FptBrand compact={isMobile} />
+      {isMobile && <strong className="mobile-page-title">{activePageLabel}</strong>}
+    </button>
+  );
+  const guideToggleLabel = navigationCollapsed ? 'Mở thanh điều hướng' : 'Thu gọn thanh điều hướng';
+
   return (
     <header className="top-nav">
-      {isMobile && (
-        <button
-          type="button"
-          className="mobile-navigation-trigger"
-          onClick={onOpenNavigation}
-          aria-label="Mở menu điều hướng"
-          aria-haspopup="dialog"
-        >
-          <Menu size={22} aria-hidden="true" />
-        </button>
+      {isMobile ? (
+        <>
+          <button
+            type="button"
+            className="mobile-navigation-trigger"
+            onClick={onOpenNavigation}
+            aria-label="Mở menu điều hướng"
+            aria-haspopup="dialog"
+          >
+            <Menu size={22} aria-hidden="true" />
+          </button>
+          {brand}
+        </>
+      ) : (
+        // Menu button beside the logo, as on YouTube: it folds the side guide.
+        <div className="top-nav__start">
+          {onToggleNavigation && (
+            <button
+              type="button"
+              className="guide-toggle"
+              onClick={onToggleNavigation}
+              aria-label={guideToggleLabel}
+              title={guideToggleLabel}
+              aria-expanded={!navigationCollapsed}
+              aria-controls="desktop-primary-navigation"
+            >
+              <Menu size={22} aria-hidden="true" />
+            </button>
+          )}
+          {brand}
+        </div>
       )}
-      <button
-        type="button"
-        className="logo-area"
-        onClick={onNavigateHome}
-        aria-label="Về trang đầu của thanh điều hướng"
-        title="Về trang đầu"
-      >
-        <FptBrand compact={isMobile} />
-        {isMobile && <strong className="mobile-page-title">{activePageLabel}</strong>}
-      </button>
-      
+
       <div className="role-switcher-container" aria-label="Không gian làm việc hiện tại">
         <span className="role-label">Không gian: {roleLabel}</span>
       </div>

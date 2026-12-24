@@ -6,6 +6,8 @@ import com.ragapi.harness.directive.PedagogicalDirectiveService;
 import com.ragapi.service.course.ClassRosterService;
 import com.ragapi.service.llm.OpenRouterChatService;
 import com.ragapi.service.notification.RealtimeEventService;
+import com.ragapi.service.notification.UserNotificationService;
+import com.ragapi.harness.adaptive.AdaptiveReviewSettings;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -68,6 +70,13 @@ public class AdaptiveLearningReviewService {
     private final PedagogicalDirectiveService directiveService;
     private final TeachingBehaviorService behaviorService;
     private final StudentTeachingProfileService profileService;
+    private final AdaptiveReviewSettings settings;
+    private final UserNotificationService notifications;
+
+    /** Unit tests may build the service without the settings bean; production always injects it. */
+    private AdaptiveReviewSettings settings() {
+        return settings == null ? AdaptiveReviewSettings.defaults() : settings;
+    }
 
     /**
      * Called after a student question (and its answer) is durably saved. Every
@@ -179,11 +188,14 @@ public class AdaptiveLearningReviewService {
                     wrongByConcept.merge(normalizeConceptKey(attempt), 1L, Long::sum);
                 }
             }
+            var thresholds = settings().thresholds();
             boolean repeatedSameConcept = wrongByConcept.values().stream()
-                    .anyMatch(count -> count >= EARLY_SAME_CONCEPT_WRONG_THRESHOLD);
-            long wrongThreshold = reviewedInCycle ? EARLY_SAME_CONCEPT_WRONG_THRESHOLD : EARLY_TOTAL_WRONG_THRESHOLD;
+                    .anyMatch(count -> count >= thresholds.earlySameConceptWrong());
+            long wrongThreshold = reviewedInCycle
+                    ? Math.min(thresholds.earlySameConceptWrong(), thresholds.earlyTotalWrong())
+                    : thresholds.earlyTotalWrong();
             boolean struggling = repeatedSameConcept || totalWrong >= wrongThreshold;
-            boolean consistentSuccess = totalWrong == 0 && totalCorrect >= EARLY_CORRECT_STREAK_THRESHOLD;
+            boolean consistentSuccess = totalWrong == 0 && totalCorrect >= thresholds.earlyCorrectStreak();
             if (!struggling && !consistentSuccess) return;
 
             String effectiveClassId = (classId != null && !classId.isBlank())
@@ -229,7 +241,8 @@ public class AdaptiveLearningReviewService {
                 .findByStudentIdAndCourseIdOrderByCreatedAtDesc(studentId, courseId)
                 .stream().findFirst().orElse(null);
         String suggested = failure == null
-                ? decideTargetLevel(assessment, currentSupportLevel, previousReview, facts)
+                ? decideTargetLevel(assessment, currentSupportLevel, previousReview, facts,
+                        settings().thresholds())
                 : normalizeLevel(currentSupportLevel, "STANDARD");
         AdaptiveLearningReview review = AdaptiveLearningReview.builder()
                 .id(UUID.randomUUID().toString())
@@ -271,8 +284,8 @@ public class AdaptiveLearningReviewService {
                 studentId, courseId, questionCount, saved.getSuggestedSupportLevel(),
                 saved.getConfidencePercent());
         scoreBehaviorsUsedSincePreviousReview(saved, previousReview, facts);
-        applySupportLevelAutomatically(saved);
-        publishReviewCreated(saved);
+        boolean applied = applySupportLevelAutomatically(saved);
+        publishReviewCreated(saved, applied, facts);
         if (failure != null) {
             // AdaptiveReviewRepairScheduler retries PENDING+evaluationError reviews automatically.
             log.info("Adaptive review {} saved incomplete; background repair will retry the assessment",
@@ -308,7 +321,8 @@ public class AdaptiveLearningReviewService {
                 .findFirst()
                 .orElse(null);
         String suggested = parsed.failure() == null
-                ? decideTargetLevel(assessment, review.getCurrentSupportLevel(), previousReview, facts)
+                ? decideTargetLevel(assessment, review.getCurrentSupportLevel(), previousReview, facts,
+                        settings().thresholds())
                 : normalizeLevel(review.getCurrentSupportLevel(), "STANDARD");
 
         review.setSuggestedSupportLevel(suggested);
@@ -328,7 +342,12 @@ public class AdaptiveLearningReviewService {
         review.setUpdatedAt(LocalDateTime.now());
         AdaptiveLearningReview saved = reviewRepository.save(review);
         if (parsed.failure() == null) {
-            applySupportLevelAutomatically(saved);
+            boolean applied = applySupportLevelAutomatically(saved);
+            // The first attempt failed, so the teacher has not heard about this decision yet.
+            if (!Objects.equals(normalizeLevel(saved.getSuggestedSupportLevel(), "STANDARD"),
+                    normalizeLevel(saved.getCurrentSupportLevel(), "STANDARD"))) {
+                publishReviewCreated(saved, applied, facts);
+            }
         }
         attachStudentIdentity(saved);
         return saved;
@@ -430,17 +449,61 @@ public class AdaptiveLearningReviewService {
 
     /**
      * After assessment, store pending recommendations for the teacher and refresh
-     * the learning-profile hypotheses. Does <strong>not</strong> confirm AI
-     * directives or activate teaching strategies in chat — teacher approval is required.
+     * the learning-profile hypotheses. Teaching strategies always wait for the teacher.
+     *
+     * <p>The support level waits for the teacher too, unless
+     * {@code adaptive.review.auto-apply-support-level} is on: then the AI confirms its
+     * guarded decision as a system directive right away (the guardrails of
+     * {@link com.ragapi.harness.adaptive.AdaptiveReviewPolicy#decideTargetLevel} already
+     * kept weak evidence at the current level). A teacher's own directive is never
+     * overwritten, and a teacher decision on the review later replaces or reverts it.
+     *
+     * @return true when the level was applied now
      */
-    private void applySupportLevelAutomatically(AdaptiveLearningReview review) {
-        if (review.getEvaluationError() != null && !review.getEvaluationError().isBlank()) return;
+    private boolean applySupportLevelAutomatically(AdaptiveLearningReview review) {
+        if (review.getEvaluationError() != null && !review.getEvaluationError().isBlank()) return false;
         applyStrategiesAutomatically(review);
         String suggested = normalizeLevel(review.getSuggestedSupportLevel(), "STANDARD");
         String current = normalizeLevel(review.getCurrentSupportLevel(), "STANDARD");
-        if (!suggested.equals(current)) {
+        if (suggested.equals(current)) return false;
+        if (!settings().autoApplySupportLevel()) {
             log.info("Support level suggestion {}→{} for student {} in course {} awaits teacher approval",
                     current, suggested, review.getStudentId(), review.getCourseId());
+            return false;
+        }
+        if (review.getClassId() == null || review.getClassId().isBlank()) return false;
+        try {
+            if (directiveService.hasTeacherControlledDirective(
+                    review.getStudentId(), review.getCourseId(), review.getClassId())) {
+                log.info("Support level suggestion {}→{} for student {} in course {} left to the teacher, "
+                                + "who controls the level", current, suggested,
+                        review.getStudentId(), review.getCourseId());
+                return false;
+            }
+            directiveService.archiveAutoAppliedDirectives(
+                    review.getStudentId(), review.getCourseId(), review.getClassId());
+            PedagogicalDirectiveRequest directiveRequest = new PedagogicalDirectiveRequest();
+            directiveRequest.setStudentId(review.getStudentId());
+            directiveRequest.setCourseId(review.getCourseId());
+            directiveRequest.setClassId(review.getClassId());
+            directiveRequest.setTopic(String.join(", ", safeList(review.getKnowledgeGaps())));
+            directiveRequest.setInstruction(autoAppliedInstruction(review, suggested));
+            directiveRequest.setSupportLevel(suggested);
+            directiveRequest.setPriority(85);
+            PedagogicalDirective draft = directiveService.createDraft(
+                    directiveRequest, PedagogicalDirectiveService.AI_ACTOR_ID, "AI Tutor (tự động)");
+            PedagogicalDirective confirmed = directiveService.confirm(
+                    draft.getId(), PedagogicalDirectiveService.AI_ACTOR_ID);
+            review.setAppliedDirectiveId(confirmed.getId());
+            review.setUpdatedAt(LocalDateTime.now());
+            reviewRepository.save(review);
+            log.info("AI auto-applied support level {}→{} for student {} in course {} (directive {})",
+                    current, suggested, review.getStudentId(), review.getCourseId(), confirmed.getId());
+            publishSupportLevelChanged(review, suggested);
+            return true;
+        } catch (Exception error) {
+            log.warn("Could not auto-apply support level for review {}: {}", review.getId(), error.getMessage());
+            return false;
         }
     }
 
@@ -509,25 +572,90 @@ public class AdaptiveLearningReviewService {
         }
     }
 
-    private void publishReviewCreated(AdaptiveLearningReview review) {
+    /**
+     * Tells the class teacher about the review. A support-level change (applied, or
+     * waiting for approval) also lands in the teacher's notification inbox; the same
+     * realtime event then carries the inbox fields, so open review cards refresh and
+     * the bell shows it at once.
+     */
+    private void publishReviewCreated(AdaptiveLearningReview review, boolean applied, EvidenceFacts facts) {
         if (review.getClassId() == null || review.getClassId().isBlank()) return;
-        classSectionRepository.findByCourseIdAndClassId(review.getCourseId(), review.getClassId())
+        String teacherId = classSectionRepository.findByCourseIdAndClassId(review.getCourseId(), review.getClassId())
                 .map(section -> section.getTeacherId())
-                .filter(teacherId -> teacherId != null && !teacherId.isBlank())
-                .ifPresent(teacherId -> realtimeEvents.publishToUser(
-                        teacherId,
-                        "ADAPTIVE_LEARNING_REVIEW_CREATED",
-                        "ADAPTIVE_LEARNING_REVIEW",
-                        review.getId(),
-                        review.getStatus(),
-                        Map.of(
-                                "reviewId", review.getId(),
-                                "courseId", review.getCourseId(),
-                                "classId", review.getClassId(),
-                                "studentId", review.getStudentId(),
-                                "overallPercent", review.getOverallPercent(),
-                                "status", review.getStatus()
-                        )));
+                .filter(id -> id != null && !id.isBlank())
+                .map(String::trim)
+                .orElse(null);
+        if (teacherId == null) return;
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("reviewId", review.getId());
+        data.put("courseId", review.getCourseId());
+        data.put("classId", review.getClassId());
+        data.put("studentId", review.getStudentId());
+        data.put("overallPercent", review.getOverallPercent());
+        data.put("status", review.getStatus());
+        data.put("currentSupportLevel", normalizeLevel(review.getCurrentSupportLevel(), "STANDARD"));
+        data.put("suggestedSupportLevel", normalizeLevel(review.getSuggestedSupportLevel(), "STANDARD"));
+        data.put("supportLevelApplied", applied);
+        var notification = recordSupportLevelNotification(review, teacherId, applied, facts);
+        if (notification != null) {
+            notifications.publishStored(notification, "ADAPTIVE_LEARNING_REVIEW_CREATED",
+                    "ADAPTIVE_LEARNING_REVIEW", review.getId(), review.getStatus(), data);
+            return;
+        }
+        realtimeEvents.publishToUser(teacherId, "ADAPTIVE_LEARNING_REVIEW_CREATED",
+                "ADAPTIVE_LEARNING_REVIEW", review.getId(), review.getStatus(), data);
+    }
+
+    /** Inbox entry for a level change only: an unchanged level is not worth a notification. */
+    private com.ragapi.entity.UserNotification recordSupportLevelNotification(
+            AdaptiveLearningReview review, String teacherId, boolean applied, EvidenceFacts facts) {
+        if (notifications == null) return null;
+        String from = normalizeLevel(review.getCurrentSupportLevel(), "STANDARD");
+        String to = normalizeLevel(review.getSuggestedSupportLevel(), "STANDARD");
+        if (from.equals(to)) return null;
+        try {
+            attachStudentIdentity(review);
+            return notifications.recordSupportLevelReview(new UserNotificationService.SupportLevelNotice(
+                    teacherId,
+                    review.getId(),
+                    review.getStudentId(),
+                    studentLabel(review),
+                    review.getCourseId(),
+                    review.getClassId(),
+                    from,
+                    to,
+                    applied,
+                    supportLevelReason(review, facts)));
+        } catch (Exception error) {
+            log.warn("Could not store the support-level notification for review {}: {}",
+                    review.getId(), error.getMessage());
+            return null;
+        }
+    }
+
+    private static String studentLabel(AdaptiveLearningReview review) {
+        String name = review.getStudentName() == null ? "" : review.getStudentName().trim();
+        String code = review.getStudentCode() == null ? "" : review.getStudentCode().trim();
+        if (!name.isEmpty() && !code.isEmpty() && !name.equalsIgnoreCase(code)) return name + " (" + code + ")";
+        if (!name.isEmpty()) return name;
+        return code;
+    }
+
+    /** One short evidence sentence a teacher can verify, from graded quiz answers only. */
+    static String supportLevelReason(AdaptiveLearningReview review, EvidenceFacts facts) {
+        int graded = facts == null ? 0 : facts.graded();
+        int correct = facts == null ? 0 : facts.correct();
+        String trigger = review.getTriggerType() == null ? "" : review.getTriggerType();
+        String quiz = graded > 0 ? "đúng " + correct + "/" + graded + " câu kiểm tra" : "";
+        if (TRIGGER_EARLY_REPEATED_MISTAKES.equals(trigger)) {
+            return graded > 0 ? "Sai liên tiếp, " + quiz + " gần nhất" : "Sai lặp lại trong các câu kiểm tra gần nhất";
+        }
+        if (TRIGGER_EARLY_CONSISTENT_SUCCESS.equals(trigger)) {
+            return graded > 0 ? "Làm tốt liên tục, " + quiz + " gần nhất" : "Làm đúng liên tục các câu gần nhất";
+        }
+        String cycle = "Sau " + (review.getQuestionCount() == null ? CYCLE_SIZE : review.getQuestionCount())
+                + " câu hỏi trong môn";
+        return graded > 0 ? cycle + ", " + quiz : cycle;
     }
 
     public Optional<String> adaptiveSupportLevel(String studentId, String courseId, String classId) {

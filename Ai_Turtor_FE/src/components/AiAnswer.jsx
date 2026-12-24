@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import MarkdownRenderer from './markdown/MarkdownRenderer';
 import GuidedPracticeFill from '../features/student/chat/components/GuidedPracticeFill';
 import UnderstandingCheckQuiz from '../features/student/chat/components/UnderstandingCheckQuiz';
+import AssessmentShield from '../features/security/AssessmentShield';
 import {
   extractGuidedPractice,
   readGuidedPracticeDraft,
@@ -107,16 +108,17 @@ function AnswerWithQuizzes({
         const savedAttempt = (Array.isArray(understandingAttempts) ? understandingAttempts : [])
           .find((attempt) => Number(attempt?.quizIndex ?? -1) === index);
         return (
-          <UnderstandingCheckQuiz
-            key={`${quiz.question}-${index}`}
-            quiz={withAttemptAnswer(quiz, savedAttempt)}
-            reviewer={reviewer}
-            lockedKey={savedAttempt?.selectedKey || (index === 0 ? understandingSelectedKey : '')}
-            attemptId={attemptId ? `${attemptId}:${index + 1}` : `inline-quiz-${index + 1}`}
-            onLockAnswer={onLockAnswer
-              ? (key, attempt) => onLockAnswer(key, { ...attempt, quizIndex: index })
-              : undefined}
-          />
+          <AssessmentShield key={`${quiz.question}-${index}`} disabled={reviewer} label="câu hỏi kiểm tra">
+            <UnderstandingCheckQuiz
+              quiz={withAttemptAnswer(quiz, savedAttempt)}
+              reviewer={reviewer}
+              lockedKey={savedAttempt?.selectedKey || (index === 0 ? understandingSelectedKey : '')}
+              attemptId={attemptId ? `${attemptId}:${index + 1}` : `inline-quiz-${index + 1}`}
+              onLockAnswer={onLockAnswer
+                ? (key, attempt) => onLockAnswer(key, { ...attempt, quizIndex: index })
+                : undefined}
+            />
+          </AssessmentShield>
         );
       })}
       <MarkdownPart
@@ -290,15 +292,17 @@ function AiAnswer({
         {...shared}
         understandingCheck={checkInAfter ? null : understandingCheck}
       />
-      <GuidedPracticeFill
-        practice={practice}
-        reviewer={reviewer}
-        attemptId={attemptId}
-        waitsForQuiz={waitsForQuiz}
-        quizFinished={quizFinished}
-        onSaved={() => setPracticeSaved(true)}
-        reviewerEvidence={reviewer ? reviewerPracticeEvidence : null}
-      />
+      <AssessmentShield disabled={reviewer} label="bài tập có hướng dẫn">
+        <GuidedPracticeFill
+          practice={practice}
+          reviewer={reviewer}
+          attemptId={attemptId}
+          waitsForQuiz={waitsForQuiz}
+          quizFinished={quizFinished}
+          onSaved={() => setPracticeSaved(true)}
+          reviewerEvidence={reviewer ? reviewerPracticeEvidence : null}
+        />
+      </AssessmentShield>
       <AnswerWithQuizzes
         markdown={practice.after}
         {...shared}

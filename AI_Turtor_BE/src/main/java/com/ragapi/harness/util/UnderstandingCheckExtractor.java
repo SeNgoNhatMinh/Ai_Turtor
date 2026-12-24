@@ -186,6 +186,7 @@ public final class UnderstandingCheckExtractor {
      */
     public static String stripHiddenAnswerMetadata(String answer) {
         if (answer == null || answer.isBlank()) return answer;
+        answer = com.ragapi.harness.practice.PracticeAnswerKey.strip(answer);
         Matcher heading = CHECK_HEADING.matcher(answer);
         if (!heading.find()) return answer;
         int bodyStart = heading.end();

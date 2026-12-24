@@ -349,7 +349,7 @@
 .mentor-ticket-item.is-active {
   border-color: #4d7fb8;
   background: #f1f7ff;
-  box-shadow: inset 3px 0 0 #174a8b;
+  box-shadow: 0 0 0 1px #4d7fb8;
 }
 
 .mentor-ticket-item:focus-visible,
@@ -360,7 +360,7 @@
 
 .mentor-ticket-item__top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   min-width: 0;
 }
@@ -370,6 +370,8 @@
   width: 7px;
   height: 7px;
   border-radius: 999px;
+  /* Centre the dot on the first title line, not on a wrapped two-line title. */
+  margin-top: calc((0.85rem * 1.45 - 7px) / 2);
   background: #f59e0b;
   box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.13);
 }
@@ -401,7 +403,10 @@
 }
 
 .mentor-ticket-meta {
+  gap: 4px 12px;
   margin-top: 7px;
+  /* Line up with the title text, past the status dot. */
+  padding-left: 15px;
   color: #71717a;
   font-size: 0.74rem;
 }
@@ -411,7 +416,11 @@
   align-items: center;
   gap: 4px;
   min-width: 0;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+}
+
+.mentor-ticket-meta svg {
+  flex: 0 0 auto;
 }
 
 .mentor-ticket-footer {
@@ -627,14 +636,6 @@
   font-weight: 650;
 }
 
-.mentor-review-block--answer {
-  border-left: 3px solid #22a06b;
-}
-
-.mentor-review-block--ai {
-  border-left: 3px solid #8b5cf6;
-}
-
 .mentor-review-markdown {
   width: 100%;
   min-width: 0;
@@ -663,63 +664,10 @@
   max-width: none;
 }
 
-.mentor-review-waiting {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 13px 14px;
-  border: 1px solid #f1d7a8;
-  border-radius: 12px;
-  background: #fffbf2;
-  color: #9a6700;
-}
-
-.mentor-review-waiting h3 {
-  margin: 0 0 3px;
-  color: inherit;
-  font-size: 0.9rem;
-}
-
-.mentor-review-waiting p {
-  margin: 0;
-  color: #795b18;
-  font-size: 0.82rem;
-  line-height: 1.5;
-}
-
 .mentor-review-state-hint {
   color: #667085;
   font-size: 0.82rem;
   line-height: 1.5;
-}
-
-.mentor-review-learning-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 13px 14px;
-  border: 1px solid #d9e4ef;
-  border-radius: 12px;
-  background: #f8fbff;
-  color: #71717a;
-  font-size: 0.8rem;
-  line-height: 1.5;
-}
-
-.mentor-review-learning-note strong {
-  display: block;
-  margin-bottom: 2px;
-  color: #3f3f46;
-  font-size: 0.82rem;
-}
-
-.mentor-review-learning-note span {
-  display: block;
-}
-
-.mentor-review-learning-note > svg {
-  flex: 0 0 auto;
-  color: #174a8b;
 }
 
 .mentor-review-page .mentor-selection-flow {
@@ -750,14 +698,12 @@
 :is(.app-container.dark, body.theme-dark) .mentor-review-list-card,
 :is(.app-container.dark, body.theme-dark) .mentor-review-detail-card,
 :is(.app-container.dark, body.theme-dark) .mentor-review-block,
-:is(.app-container.dark, body.theme-dark) .mentor-review-waiting,
 :is(.app-container.dark, body.theme-dark) .mentor-review-page .mentor-selection-flow,
 body.theme-dark .mentor-review-detail__header,
 body.theme-dark .mentor-review-shared-header,
 body.theme-dark .mentor-review-list-card,
 body.theme-dark .mentor-review-detail-card,
 body.theme-dark .mentor-review-block,
-body.theme-dark .mentor-review-waiting,
 body.theme-dark .mentor-review-page .mentor-selection-flow {
   border-color: #3f3f46;
   background: #111;
@@ -829,22 +775,16 @@ body.theme-dark .mentor-ticket-item.is-active {
   background: #181818;
 }
 
+:is(.app-container.dark, body.theme-dark) .mentor-ticket-item.is-active,
+body.theme-dark .mentor-ticket-item.is-active {
+  border-color: #5b8fc9;
+  box-shadow: 0 0 0 1px #5b8fc9;
+}
+
 :is(.app-container.dark, body.theme-dark) .mentor-review-block > span,
 body.theme-dark .mentor-review-block > span {
   border-bottom-color: #27272a;
   color: #d4d4d8;
-}
-
-:is(.app-container.dark, body.theme-dark) .mentor-review-learning-note,
-body.theme-dark .mentor-review-learning-note {
-  border-color: #27272a;
-  background: #111;
-  color: #a1a1aa;
-}
-
-:is(.app-container.dark, body.theme-dark) .mentor-review-learning-note strong,
-body.theme-dark .mentor-review-learning-note strong {
-  color: #e4e4e7;
 }
 
 @media (prefers-reduced-motion: reduce) {

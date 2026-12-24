@@ -285,7 +285,7 @@ test('student login resolves enrollment context and supports dark mode', async (
 test('main student workspace does not overflow the viewport', async ({ page }) => {
   await signIn(page);
   if (page.viewportSize().width <= 767) {
-    await expect(page.locator('.main-sidebar')).toHaveCount(0);
+    await expect(page.locator('.app-guide')).toHaveCount(0);
     await page.getByRole('button', { name: 'Mở menu điều hướng' }).click();
     const mobileDrawer = page.getByRole('dialog', { name: 'FPT University AI Tutor' });
     await expect(mobileDrawer).toBeVisible();
@@ -293,7 +293,7 @@ test('main student workspace does not overflow the viewport', async ({ page }) =
     await page.keyboard.press('Escape');
     await expect(mobileDrawer).not.toBeVisible();
   } else {
-    await expect(page.locator('.main-sidebar')).not.toHaveClass(/main-sidebar--collapsed/);
+    await expect(page.locator('.app-guide')).not.toHaveClass(/app-guide--mini/);
     await expect(page.getByText('Trò chuyện AI Tutor', { exact: true })).toBeVisible();
   }
   await expect.poll(async () => page.evaluate(() => ({

@@ -1,0 +1,225 @@
+/* Desktop side guide (YouTube layout): a plain column under the header, 248 px open
+   and 72 px as a mini guide, scrolling on its own. Rows are styled in GuideNav.css. */
+.app-guide {
+  --guide-width: 248px;
+  --guide-mini-width: 72px;
+  position: relative;
+  z-index: 6;
+  display: flex;
+  flex: 0 0 var(--guide-width);
+  flex-direction: column;
+  width: var(--guide-width);
+  min-width: var(--guide-width);
+  max-width: var(--guide-width);
+  height: 100%;
+  min-height: 0;
+  background: #ffffff;
+  color: #0f0f0f;
+  transition:
+    flex-basis 180ms ease,
+    width 180ms ease,
+    min-width 180ms ease,
+    max-width 180ms ease;
+}
+
+.app-guide--mini {
+  flex-basis: var(--guide-mini-width);
+  width: var(--guide-mini-width);
+  min-width: var(--guide-mini-width);
+  max-width: var(--guide-mini-width);
+}
+
+:is(.app-container.dark, body.theme-dark) .app-guide {
+  background: rgb(9, 13, 20);
+  color: #f1f1f1;
+}
+
+.app-guide__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+/* Like YouTube, the scrollbar only shows while the pointer is over the guide. */
+.app-guide__scroll:hover,
+.app-guide__scroll:focus-within {
+  scrollbar-color: rgba(0, 0, 0, 0.22) transparent;
+}
+
+:is(.app-container.dark, body.theme-dark) .app-guide__scroll:hover,
+:is(.app-container.dark, body.theme-dark) .app-guide__scroll:focus-within {
+  scrollbar-color: rgba(255, 255, 255, 0.26) transparent;
+}
+
+.app-guide--mini .app-guide__scroll {
+  padding: 4px;
+  scrollbar-width: none;
+}
+
+.app-guide--mini .app-guide__scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Current course (students) or workspace (teachers, senior mentors) under the menu. */
+.app-guide__card {
+  margin: 12px 0 4px;
+  padding: 16px 12px 4px;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.app-guide__card-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #606060;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.app-guide__card strong {
+  display: block;
+  margin-top: 8px;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-guide__card-detail {
+  display: block;
+  margin-top: 2px;
+  overflow: hidden;
+  color: #606060;
+  font-size: 13px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-guide__card button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin-top: 12px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #0f0f0f;
+  color: #ffffff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.app-guide__card button:hover {
+  background: #272727;
+}
+
+.app-guide__card button:focus-visible {
+  outline: 2px solid #1674c8;
+  outline-offset: 2px;
+}
+
+:is(.app-container.dark, body.theme-dark) .app-guide__card {
+  border-top-color: rgba(255, 255, 255, 0.12);
+}
+
+:is(.app-container.dark, body.theme-dark) .app-guide__card-eyebrow,
+:is(.app-container.dark, body.theme-dark) .app-guide__card-detail {
+  color: #aaaaaa;
+}
+
+:is(.app-container.dark, body.theme-dark) .app-guide__card button {
+  background: #f1f1f1;
+  color: #0f0f0f;
+}
+
+:is(.app-container.dark, body.theme-dark) .app-guide__card button:hover {
+  background: #d9d9d9;
+}
+
+:is(.app-container.dark, body.theme-dark) .app-guide__card button:focus-visible {
+  outline-color: #7cc4ff;
+}
+
+/* Phones get the navigation drawer instead; no rail may remain. */
+@media (max-width: 767px), (max-width: 1023px) and (hover: none) and (pointer: coarse) {
+  .app-guide {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-guide,
+  .app-guide__card button {
+    transition: none;
+  }
+}
+
+/* Fold button pinned under the guide: the full guide shows "Thu gọn", the mini guide
+   only the arrow, centred in the 72 px rail. */
+.app-guide__footer {
+  flex: 0 0 auto;
+  padding: 8px 12px 12px;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.app-guide--mini .app-guide__footer {
+  padding: 8px 4px 12px;
+}
+
+.app-guide__toggle {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.app-guide--mini .app-guide__toggle {
+  justify-content: center;
+  padding: 0;
+}
+
+.app-guide__toggle:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.app-guide__toggle:active {
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.app-guide__toggle:focus-visible {
+  outline: 2px solid #1674c8;
+  outline-offset: 2px;
+}
+
+:is(.app-container.dark, body.theme-dark) .app-guide__footer {
+  border-top-color: rgba(255, 255, 255, 0.12);
+}
+
+:is(.app-container.dark, body.theme-dark) .app-guide__toggle:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+:is(.app-container.dark, body.theme-dark) .app-guide__toggle:active {
+  background: rgba(255, 255, 255, 0.16);
+}

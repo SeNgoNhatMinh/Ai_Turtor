@@ -19,6 +19,38 @@ public final class AdaptiveReviewPolicy {
     public static final int EARLY_TOTAL_WRONG_THRESHOLD = 3;
     /** Correct answers without any mistake that justify an early review towards less support. */
     public static final int EARLY_CORRECT_STREAK_THRESHOLD = 4;
+    /** Graded quiz answers needed before low accuracy forces HIGH_SUPPORT. */
+    public static final int STRUGGLING_MIN_GRADED = 3;
+    /** Accuracy (%) at or below which a student with enough graded answers is clearly struggling. */
+    public static final int STRUGGLING_MAX_ACCURACY = 34;
+
+    /**
+     * The tunable thresholds of the early review and the struggling guardrail.
+     * Production keeps {@link #DEFAULTS}; a demo can lower them through
+     * {@code adaptive.review.*} so two wrong answers already move the level.
+     */
+    public record Thresholds(
+            int earlySameConceptWrong,
+            int earlyTotalWrong,
+            int earlyCorrectStreak,
+            int strugglingMinGraded,
+            int strugglingMaxAccuracy
+    ) {
+        public Thresholds {
+            earlySameConceptWrong = Math.max(1, earlySameConceptWrong);
+            earlyTotalWrong = Math.max(1, earlyTotalWrong);
+            earlyCorrectStreak = Math.max(1, earlyCorrectStreak);
+            strugglingMinGraded = Math.max(1, strugglingMinGraded);
+            strugglingMaxAccuracy = Math.max(0, Math.min(100, strugglingMaxAccuracy));
+        }
+    }
+
+    public static final Thresholds DEFAULTS = new Thresholds(
+            EARLY_SAME_CONCEPT_WRONG_THRESHOLD,
+            EARLY_TOTAL_WRONG_THRESHOLD,
+            EARLY_CORRECT_STREAK_THRESHOLD,
+            STRUGGLING_MIN_GRADED,
+            STRUGGLING_MAX_ACCURACY);
 
     private AdaptiveReviewPolicy() {}
 
@@ -48,12 +80,20 @@ public final class AdaptiveReviewPolicy {
      */
     public static String decideTargetLevel(Map<String, Object> assessment, String currentLevelRaw,
                                      AdaptiveLearningReview previousReview, EvidenceFacts facts) {
+        return decideTargetLevel(assessment, currentLevelRaw, previousReview, facts, DEFAULTS);
+    }
+
+    public static String decideTargetLevel(Map<String, Object> assessment, String currentLevelRaw,
+                                     AdaptiveLearningReview previousReview, EvidenceFacts facts,
+                                     Thresholds thresholds) {
+        Thresholds limits = thresholds == null ? DEFAULTS : thresholds;
         String current = normalizeLevel(currentLevelRaw, "STANDARD");
         String target = normalizeLevel(assessment.get("suggestedSupportLevel"), current);
         int confidence = number(assessment.get("confidencePercent"), 0);
         int accuracy = facts.accuracyPercent();
 
-        boolean clearlyStruggling = facts.graded() >= 3 && accuracy <= 34;
+        boolean clearlyStruggling = facts.graded() >= limits.strugglingMinGraded()
+                && accuracy <= limits.strugglingMaxAccuracy();
         if (clearlyStruggling && supportNeedRank(target) <= supportNeedRank(current)
                 && !"HIGH_SUPPORT".equals(current)) {
             target = "HIGH_SUPPORT";
