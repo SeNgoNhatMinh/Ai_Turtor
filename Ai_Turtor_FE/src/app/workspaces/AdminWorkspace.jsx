@@ -8,7 +8,6 @@ const adminPages = {
   'admin-academic': lazy(() => import('../../features/admin/academic/AdminAcademicPage')),
   'admin-ai-logs': lazy(() => import('../../features/admin/ai-logs/AdminAiLogsPage')),
   'admin-ai-logs-providers': lazy(() => import('../../features/admin/ai-logs/AdminAiLogsPage')),
-  'admin-ai-logs-stats': lazy(() => import('../../features/admin/ai-logs/AdminAiLogsPage')),
   'admin-ai-logs-history': lazy(() => import('../../features/admin/ai-logs/AdminAiLogsPage')),
   'admin-ai-traces': lazy(() => import('../../features/admin/ai-traces/AdminAiTracesPage')),
   'admin-answer-cache': lazy(() => import('../../features/admin/answer-cache/AdminAnswerCachePage')),
@@ -40,7 +39,6 @@ export default function AdminWorkspace({
   const aiLogSection = {
     'admin-ai-logs': 'providers',
     'admin-ai-logs-providers': 'providers',
-    'admin-ai-logs-stats': 'runtime',
     'admin-ai-logs-history': 'history',
   }[activeTab];
   const userSection = {

@@ -5,22 +5,17 @@ import AiLogFilters from './components/AiLogFilters';
 import AiLogMetrics from './components/AiLogMetrics';
 import AiRequestLogsTable from './components/AiRequestLogsTable';
 import LlmProviderManagementTable from './components/LlmProviderManagementTable';
-import ProviderStatusTable from './components/ProviderStatusTable';
 import { useAdminAiLogs } from './hooks/useAdminAiLogs';
 import './AdminAiLogsPage.css';
 
 const SECTIONS = {
   providers: {
-    title: 'Quản lý LLM Provider Chain',
-    description: 'Xem thứ tự ưu tiên, model và các thao tác bật, tắt, khôi phục provider đang có.',
-  },
-  runtime: {
-    title: 'Thống kê runtime theo provider',
-    description: 'Số liệu từ lần khởi động backend gần nhất. Công thức thống kê giữ nguyên.',
+    title: 'LLM Provider',
+    description: 'Thứ tự ưu tiên, model, trạng thái và số lần gọi của từng provider; bật, tắt hoặc khôi phục provider.',
   },
   history: {
-    title: 'Theo dõi tiến trình & lỗi AI',
-    description: 'Theo dõi trạng thái yêu cầu, lọc lỗi và xem chi tiết câu hỏi/phản hồi. Nhật ký tự làm mới định kỳ.',
+    title: 'Lịch sử câu hỏi & chi phí',
+    description: 'Câu hỏi, câu trả lời, token và chi phí của từng yêu cầu. Xem worker chạy ra sao ở trang Truy vết yêu cầu AI.',
   },
 };
 
@@ -73,12 +68,11 @@ export default function AdminAiLogsPage({ section = 'providers' }) {
           title={controller.providerNotice}
         />
       )}
-      {section === 'runtime' && controller.providerError && (
-        <Alert className="admin-ai-logs-alert" type="error" showIcon title={controller.providerError} />
-      )}
       {section === 'providers' && (
         <LlmProviderManagementTable
           providers={controller.providerConfigs}
+          runtimeStats={controller.providerStats}
+          runtimeLoading={controller.providerLoading}
           loading={controller.providerConfigLoading}
           mutationKey={controller.providerMutationKey}
           onUpdate={controller.updateProvider}
@@ -87,23 +81,6 @@ export default function AdminAiLogsPage({ section = 'providers' }) {
           onRestore={controller.restoreProvider}
           onReload={controller.reloadProviderChain}
         />
-      )}
-      {section === 'runtime' && (
-        <>
-          <ProviderStatusTable
-            providers={controller.providerStats}
-            providerConfigs={controller.providerConfigs}
-            loading={controller.providerLoading}
-          />
-          <Alert
-            className="admin-ai-logs-observability-note"
-            style={{ marginTop: 16 }}
-            type="info"
-            showIcon
-            message="Nhật ký worker đã chuyển sang trang riêng"
-            description={<Link to="/admin/ai-traces">Mở trang Truy vết yêu cầu AI</Link>}
-          />
-        </>
       )}
       {section === 'history' && (
         <AiRequestLogsTable

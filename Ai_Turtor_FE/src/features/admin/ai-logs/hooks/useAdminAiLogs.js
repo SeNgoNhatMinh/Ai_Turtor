@@ -45,13 +45,13 @@ export function useAdminAiLogs(section = 'history') {
   const providerConfigsQuery = useQuery({
     queryKey: queryKeys.adminLlmProviders(),
     queryFn: ({ signal }) => adminAiLogsApi.getProviders({ signal }),
-    enabled: section === 'providers' || section === 'runtime',
+    enabled: section === 'providers',
     staleTime: 30_000,
   });
   const providerStatsQuery = useQuery({
     queryKey: queryKeys.adminLlmProviderStats(),
     queryFn: ({ signal }) => adminAiLogsApi.getProviderStats({ signal }),
-    enabled: section === 'runtime',
+    enabled: section === 'providers',
     staleTime: 15_000,
   });
 

@@ -283,30 +283,22 @@ const navigationItems = [
     icon: BookOpen,
   },
   {
-    key: 'admin-ai-logs',
+    key: 'admin-ai-logs-providers',
     workspace: 'admin',
     group: 'Giám sát AI',
-    label: 'Nhật ký trả lời AI',
-    shortLabel: 'Nhật ký',
-    description: 'Quản lý provider, thống kê runtime và lịch sử yêu cầu.',
+    label: 'LLM Provider',
+    shortLabel: 'Provider',
+    description: 'Thứ tự, model, trạng thái và số lần gọi của từng provider.',
+    icon: BrainCircuit,
+  },
+  {
+    key: 'admin-ai-logs-history',
+    workspace: 'admin',
+    group: 'Giám sát AI',
+    label: 'Lịch sử câu hỏi & chi phí',
+    shortLabel: 'Lịch sử',
+    description: 'Câu hỏi, câu trả lời, token và chi phí của từng yêu cầu.',
     icon: FileText,
-    children: [
-      {
-        key: 'admin-ai-logs-providers',
-        label: 'Quản lý LLM Provider Chain',
-        description: 'Thứ tự ưu tiên, model và thao tác bật tắt provider.',
-      },
-      {
-        key: 'admin-ai-logs-stats',
-        label: 'Thống kê runtime theo provider',
-        description: 'Số lần gọi, thành công và cooldown của từng provider.',
-      },
-      {
-        key: 'admin-ai-logs-history',
-        label: 'Lịch sử yêu cầu',
-        description: 'Nhật ký câu hỏi, câu trả lời và trạng thái xử lý.',
-      },
-    ],
   },
   {
     key: 'admin-ai-traces',

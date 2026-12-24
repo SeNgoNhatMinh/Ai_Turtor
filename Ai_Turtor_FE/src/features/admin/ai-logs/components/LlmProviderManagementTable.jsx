@@ -36,8 +36,31 @@ function getEnableBlockReason(provider) {
   return '';
 }
 
+/** Counters since the last backend start, read next to the provider's settings. */
+function RuntimeStats({ stats, loading }) {
+  if (!stats) {
+    return <Text type="secondary">{loading ? 'Đang tải…' : 'Chưa có lần gọi'}</Text>;
+  }
+  return (
+    <Space direction="vertical" size={3} className="admin-provider-runtime-cell">
+      <Text>
+        {stats.attempts || 0} lần gọi · {stats.successes || 0} thành công
+      </Text>
+      <Space size={4} wrap>
+        <Tag color={stats.quotaFailures ? 'error' : 'success'}>Lỗi quota: {stats.quotaFailures || 0}</Tag>
+        {stats.coolingDown && <Tag color="warning">Đang nghỉ</Tag>}
+      </Space>
+      {Boolean(stats.skippedDuringCooldown) && (
+        <Text type="secondary">Bỏ qua do cooldown: {stats.skippedDuringCooldown}</Text>
+      )}
+    </Space>
+  );
+}
+
 export default function LlmProviderManagementTable({
   providers,
+  runtimeStats,
+  runtimeLoading = false,
   loading,
   mutationKey,
   onUpdate,
@@ -49,6 +72,7 @@ export default function LlmProviderManagementTable({
   const [form] = Form.useForm();
   const [editingProvider, setEditingProvider] = useState(null);
   const anyMutationRunning = Boolean(mutationKey);
+  const statsById = new Map((runtimeStats || []).map((stats) => [stats.provider, stats]));
 
   const openEditor = (provider) => {
     setEditingProvider(provider);
@@ -132,6 +156,14 @@ export default function LlmProviderManagementTable({
             </Text>
           )}
         </Space>
+      ),
+    },
+    {
+      title: 'Runtime (từ lần khởi động gần nhất)',
+      key: 'runtime',
+      width: 230,
+      render: (_, provider) => (
+        <RuntimeStats stats={statsById.get(provider.providerId)} loading={runtimeLoading} />
       ),
     },
     {
@@ -232,7 +264,7 @@ export default function LlmProviderManagementTable({
     <>
       <Card
         className="admin-ai-logs-section-card admin-provider-management-card"
-        title="Quản lý LLM provider chain"
+        title="LLM provider chain"
         extra={(
           <Button
             icon={<RefreshCw size={15} />}
@@ -259,7 +291,7 @@ export default function LlmProviderManagementTable({
           pagination={false}
           searchKeys={['providerId', 'label', 'effectiveModel', 'family', 'adminDeleted']}
           searchPlaceholder="Tìm theo tên provider, model hoặc trạng thái"
-          scroll={{ x: 1180 }}
+          scroll={{ x: 1410 }}
           columns={columns}
           rowClassName={(provider) => provider.adminDeleted ? 'admin-provider-row--deleted' : ''}
         />

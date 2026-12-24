@@ -70,7 +70,8 @@ export const appRoutes = [
   { role: 'admin', tab: 'admin-academic-curriculum', path: '/admin/academic/curriculum', navigationPath: true },
   { role: 'admin', tab: 'admin-academic-ai-context', path: '/admin/academic/ai-context', navigationPath: true },
   { role: 'admin', tab: 'admin-ai-logs-providers', path: '/admin/ai-logs/providers', navigationPath: true },
-  { role: 'admin', tab: 'admin-ai-logs-stats', path: '/admin/ai-logs/runtime', navigationPath: true },
+  // Runtime stats now live in the provider table; the old link opens that page.
+  { role: 'admin', tab: 'admin-ai-logs-providers', path: '/admin/ai-logs/runtime' },
   { role: 'admin', tab: 'admin-ai-logs-history', path: '/admin/ai-logs/history', navigationPath: true },
   { role: 'admin', tab: 'admin-ai-logs', path: '/admin/ai-logs', navigationPath: true },
   {
