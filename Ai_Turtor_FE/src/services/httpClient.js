@@ -19,6 +19,11 @@ export function getUserFacingError(error, fallback = 'Đã xảy ra lỗi. Vui l
   return getSafeUserMessage(error.userMessage || error.message, fallback);
 }
 
+function isHtmlPage(response) {
+  const contentType = response?.headers?.get?.('content-type') || '';
+  return contentType.toLowerCase().includes('text/html');
+}
+
 async function parseResponse(response, responseType) {
   if (response.status === 204) return null;
   const contentType = response.headers.get('content-type') || '';
@@ -135,6 +140,17 @@ export async function httpRequest(path, options = {}) {
 
         if (!response.ok) {
           throw normalizeError(null, response, parsedBody);
+        }
+        if (isHtmlPage(response)) {
+          // The web server answered with the app's own page: the API path does not exist
+          // behind the proxy. That is an error, not data.
+          throw new ApiError({
+            message: 'Máy chủ trả về trang web thay vì dữ liệu. Đường dẫn API không tồn tại.',
+            userMessage: 'Máy chủ trả về trang web thay vì dữ liệu. Vui lòng thử lại sau.',
+            status: response.status,
+            code: 'UNEXPECTED_HTML_RESPONSE',
+            details: null,
+          });
         }
 
         return parsedBody;

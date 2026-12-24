@@ -23,7 +23,7 @@ const PROBLEMS = ['FAILED', 'TIMED_OUT', 'INCOMPLETE'];
 
 const KPIS = [
   { key: 'users', label: 'Tài khoản', hint: 'Sinh viên, giảng viên, quản trị', icon: Users, tone: 'orange', to: '/admin/users/students', value: (s) => s.users ?? s.totalUsers },
-  { key: 'mentors', label: 'Giảng viên', hint: 'Hồ sơ đang có trong hệ thống', icon: GraduationCap, tone: 'green', to: '/admin/users/teachers', value: (s) => s.mentors },
+  { key: 'mentors', label: 'Giảng viên', hint: 'Hồ sơ đang có trong hệ thống', icon: GraduationCap, tone: 'green', to: '/admin/users/mentors', value: (s) => s.mentors },
   { key: 'courses', label: 'Môn học', hint: 'Môn đang được quản lý', icon: Library, tone: 'blue', to: '/admin/academic/courses', value: (s) => s.courses ?? s.totalCourses },
   { key: 'escalations', label: 'Yêu cầu hỗ trợ', hint: 'Câu hỏi sinh viên chuyển lên', icon: AlertTriangle, tone: 'amber', to: '/admin/users/escalations', value: (s) => s.escalations },
 ];

@@ -134,6 +134,14 @@ public class SecurityConfig {
                                 "/api/teacher/teaching-behavior-executions",
                                 "/api/teacher/students/*/teaching/**").hasAnyRole("TEACHER", "ADMIN")
                         .requestMatchers("/api/admin/**", "/api/academic/**").hasRole("ADMIN")
+                        // Roster aliases under /api/courses: adding, importing and removing students is
+                        // admin-only like /api/admin; reading a roster is for staff, and a teacher only
+                        // for their own class (checked in ClassSectionController).
+                        .requestMatchers(HttpMethod.POST, "/api/courses/*/class-sections/*/students",
+                                "/api/courses/*/class-sections/*/students/import").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/courses/*/class-sections/*/students/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/courses/*/class-sections/*/students")
+                                .hasAnyRole("TEACHER", "SENIOR_MENTOR", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/mentors/import/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/mentors/import/**").hasAnyRole("ADMIN", "TEACHER", "SENIOR_MENTOR")
                         .requestMatchers("/api/mentor/**", "/api/teachers/**").hasAnyRole("TEACHER", "SENIOR_MENTOR", "ADMIN")

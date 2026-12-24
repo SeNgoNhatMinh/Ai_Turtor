@@ -35,25 +35,63 @@ public class ClassRosterService {
      * The class roster with each enrollment's account identity applied. All
      * accounts are loaded in three bulk queries up front, so a 40-student class
      * costs a handful of database round trips instead of several per student.
+     * Read only: see {@link #readableRoster}.
      */
     public List<CourseEnrollment> listClassStudents(String courseId, String classId) {
-        List<CourseEnrollment> enrollments = courseEnrollmentRepository.findByCourseIdAndClassId(courseId, classId);
+        return readableRoster(courseEnrollmentRepository.findByCourseIdAndClassId(courseId, classId));
+    }
+
+    /**
+     * Enrollments as a roster should show them, without writing anything. Rows whose
+     * account was deleted, and rows of staff accounts, are left out of the result but
+     * stay in the database; names, emails and codes come from the account in memory.
+     * The stored studentId is kept, so IDs in the result always match the database
+     * and later lookups by (studentId, courseId, classId) find the same row.
+     */
+    public List<CourseEnrollment> readableRoster(List<CourseEnrollment> enrollments) {
+        if (enrollments == null || enrollments.isEmpty()) {
+            return List.of();
+        }
         UserLookup users = UserLookup.load(userRepository, enrollments);
         List<CourseEnrollment> roster = new ArrayList<>();
         for (CourseEnrollment enrollment : enrollments) {
+            if (enrollment == null) {
+                continue;
+            }
             Optional<User> account = users.resolve(enrollment);
-            if (account.isEmpty() && looksLikeAccountId(enrollment.getStudentId())) {
-                courseEnrollmentRepository.delete(enrollment);
+            if (isHiddenFromRoster(enrollment, account)) {
                 continue;
             }
-            if (account.isPresent() && isStaffRole(account.get().getRole())) {
-                courseEnrollmentRepository.delete(enrollment);
-                continue;
-            }
-            applyAccountIdentity(enrollment, account, true);
+            String storedStudentId = enrollment.getStudentId();
+            applyAccountIdentity(enrollment, account, false);
+            enrollment.setStudentId(storedStudentId);
             roster.add(enrollment);
         }
         return roster;
+    }
+
+    /**
+     * The enrollment of one student in one class: by its stored studentId first, then
+     * by the account that a legacy row (keyed by email or student code) belongs to.
+     */
+    public Optional<CourseEnrollment> findClassEnrollment(String studentId, String courseId, String classId) {
+        Optional<CourseEnrollment> exact = courseEnrollmentRepository
+                .findByStudentIdAndCourseIdAndClassId(studentId, courseId, classId);
+        if (exact.isPresent() || isBlank(studentId)) {
+            return exact;
+        }
+        List<CourseEnrollment> rows = courseEnrollmentRepository.findByCourseIdAndClassId(courseId, classId);
+        UserLookup users = UserLookup.load(userRepository, rows);
+        return rows.stream()
+                .filter(row -> users.resolve(row).map(User::getId).filter(studentId::equals).isPresent())
+                .findFirst();
+    }
+
+    private static boolean isHiddenFromRoster(CourseEnrollment enrollment, Optional<User> account) {
+        if (account.isEmpty()) {
+            return looksLikeAccountId(enrollment.getStudentId());
+        }
+        return isStaffRole(account.get().getRole());
     }
 
     /** Accounts for a set of enrollments, matched in memory with the same precedence as {@link #resolveUser}. */
@@ -211,17 +249,6 @@ public class ClassRosterService {
 
     public void copyProfileOnto(CourseEnrollment enrollment) {
         applyAccountIdentity(enrollment, false);
-    }
-
-    public boolean removeOrphanAccountEnrollment(CourseEnrollment enrollment) {
-        if (enrollment == null || !looksLikeAccountId(enrollment.getStudentId())) {
-            return false;
-        }
-        if (resolveUser(enrollment).isPresent()) {
-            return false;
-        }
-        courseEnrollmentRepository.delete(enrollment);
-        return true;
     }
 
     private static boolean looksLikeAccountId(String value) {

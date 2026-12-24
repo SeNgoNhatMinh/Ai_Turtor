@@ -7,12 +7,11 @@ import {
   writeJsonStorage,
   writeLastPath,
 } from '../utils/storage';
-import { getAdminSectionRedirect, getHomeRouteForRole, getRouteConfig, getRouteForTab, getRouteState } from './routes';
+import { getHomeRouteForRole, getRouteForTab, getRouteState, isRestorablePath } from './routes';
 
 export function useAppNavigation({ currentUser, currentUserRole }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const routeConfig = useMemo(() => getRouteConfig(location.pathname), [location.pathname]);
   const routeState = useMemo(() => getRouteState(location.pathname), [location.pathname]);
   const initialUiState = readJsonStorage(APP_UI_STATE_KEY, {});
 
@@ -45,30 +44,14 @@ export function useAppNavigation({ currentUser, currentUserRole }) {
   useEffect(() => {
     if (!currentUser) return;
     const nextPath = `${location.pathname}${location.search || ''}`;
-    if (nextPath === '/' || nextPath.startsWith('/login')) return;
+    // Aliases, redirects and unknown URLs are never stored, so a reload cannot land
+    // on an intermediate URL that sends the user somewhere else again.
+    if (!isRestorablePath(location.pathname)) return;
     writeLastPath(nextPath);
   }, [currentUser, location.pathname, location.search]);
 
-  useEffect(() => {
-    if (!routeState) return;
-    if (currentUser && currentUserRole !== 'admin' && routeState.role !== currentUserRole) {
-      if (routeConfig?.allowedAccountRoles?.length) return;
-      navigate(getHomeRouteForRole(currentUserRole), { replace: true });
-      return;
-    }
-  }, [currentUser, currentUserRole, navigate, routeConfig, routeState]);
-
-  useEffect(() => {
-    if (!currentUser) return;
-    if (routeState) return;
-    navigate(getHomeRouteForRole(activeRole), { replace: true });
-  }, [activeRole, currentUser, navigate, routeState]);
-
-  useEffect(() => {
-    const target = getAdminSectionRedirect(location.pathname);
-    if (!target || target === location.pathname) return;
-    navigate(target, { replace: true });
-  }, [location.pathname, navigate]);
+  // Redirects live in AppRouter alone: routeRedirects for aliases, WorkspaceRoute for a
+  // page of another role, and the wildcard route for unknown URLs.
 
   const switchTab = (tab) => {
     const route = getRouteForTab(tab);

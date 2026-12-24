@@ -20,6 +20,7 @@ import './AdminAiTracesPage.css';
 
 const { Text } = Typography;
 const PAGE_SIZE = 20;
+const VALID_STATUSES = new Set(STATUS_FILTERS.map((option) => option.value).filter(Boolean));
 
 function WorkerDots({ workers = {} }) {
   return (
@@ -101,7 +102,9 @@ const COLUMNS = [
 
 export default function AdminAiTracesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [status, setStatus] = useState('');
+  // ?status= picks the filter (unknown values mean "all"); ?trace= opens one trace.
+  const statusParam = String(searchParams.get('status') || '').toUpperCase();
+  const status = VALID_STATUSES.has(statusParam) ? statusParam : '';
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [live, setLive] = useState(true);
@@ -119,6 +122,13 @@ export default function AdminAiTracesPage() {
   const data = listQuery.data;
   const counts = data?.statusCounts || {};
   const totalAll = Object.values(counts).reduce((sum, value) => sum + Number(value || 0), 0);
+
+  const changeStatus = (value) => {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set('status', value); else next.delete('status');
+    setSearchParams(next, { replace: true });
+    setPage(1);
+  };
 
   const openTrace = (traceId) => {
     const next = new URLSearchParams(searchParams);
@@ -159,7 +169,7 @@ export default function AdminAiTracesPage() {
         <div className="admin-ai-traces-toolbar">
           <Segmented
             value={status}
-            onChange={(value) => { setStatus(value); setPage(1); }}
+            onChange={changeStatus}
             options={filterOptions}
             className="admin-ai-traces-filters"
           />

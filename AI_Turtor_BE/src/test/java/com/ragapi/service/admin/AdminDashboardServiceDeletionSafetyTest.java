@@ -30,6 +30,8 @@ class AdminDashboardServiceDeletionSafetyTest {
     @Mock QuestionEscalationRepository escalationRepository;
     @Mock UserOwnedRecordCleanup cleanup;
     @Mock MongoTemplate mongoTemplate;
+    @Mock com.ragapi.repository.CourseRepository courseRepository;
+    @Mock com.ragapi.service.auth.ActiveSessionService activeSessionService;
 
     @InjectMocks AdminDashboardService service;
 
@@ -51,6 +53,8 @@ class AdminDashboardServiceDeletionSafetyTest {
         service.deleteUser("student-1", "admin-1");
 
         verify(cleanup).revokeAccessRecords(user);
+        // The deleted account's open session ends at once, not when its token expires.
+        verify(activeSessionService).endSession("student-1");
         verify(userRepository, never()).delete(user);
         ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(saved.capture());

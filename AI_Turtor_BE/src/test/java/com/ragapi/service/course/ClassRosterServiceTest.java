@@ -81,6 +81,38 @@ class ClassRosterServiceTest {
     }
 
     @Test
+    void readingRosterNeverWritesAndKeepsStoredStudentIds() {
+        CourseEnrollment legacy = CourseEnrollment.builder()
+                .id("e-legacy").studentId("SE170009").courseId("PRJ301").classId("SE1832").build();
+        when(enrollmentRepository.findByCourseIdAndClassId("PRJ301", "SE1832")).thenReturn(List.of(legacy));
+        when(userRepository.findByStudentCodeIn(any())).thenReturn(List.of(User.builder()
+                .id("acc-9").fullName("Test Student Nine").studentCode("SE170009").role("STUDENT").build()));
+
+        List<CourseEnrollment> roster = service.listClassStudents("PRJ301", "SE1832");
+
+        assertEquals(1, roster.size());
+        assertEquals("Test Student Nine", roster.get(0).getStudentName());
+        // The ID in the result is the stored one, so later lookups find the same row.
+        assertEquals("SE170009", roster.get(0).getStudentId());
+        verify(enrollmentRepository, never()).save(any(CourseEnrollment.class));
+        verify(enrollmentRepository, never()).delete(any(CourseEnrollment.class));
+    }
+
+    @Test
+    void findsClassEnrollmentOfALegacyRowByItsAccount() {
+        CourseEnrollment legacy = CourseEnrollment.builder()
+                .id("e-legacy").studentId("SE170009").courseId("PRJ301").classId("SE1832").build();
+        when(enrollmentRepository.findByStudentIdAndCourseIdAndClassId("acc-9", "PRJ301", "SE1832"))
+                .thenReturn(Optional.empty());
+        when(enrollmentRepository.findByCourseIdAndClassId("PRJ301", "SE1832")).thenReturn(List.of(legacy));
+        when(userRepository.findByStudentCodeIn(any())).thenReturn(List.of(User.builder()
+                .id("acc-9").studentCode("SE170009").role("STUDENT").build()));
+
+        assertEquals(Optional.of(legacy), service.findClassEnrollment("acc-9", "PRJ301", "SE1832"));
+        assertEquals(Optional.empty(), service.findClassEnrollment("acc-other", "PRJ301", "SE1832"));
+    }
+
+    @Test
     void rosterMatchesAccountsByEmailAndStudentCodeInBulk() {
         CourseEnrollment byEmail = CourseEnrollment.builder()
                 .studentId("SE170001").studentEmail("d@fpt.edu.vn").courseId("PRJ301").classId("SE1832").build();
@@ -135,7 +167,8 @@ class ClassRosterServiceTest {
 
         assertEquals(1, roster.size());
         assertEquals("Tran Thi C", roster.get(0).getStudentName());
-        verify(enrollmentRepository).delete(adminEnroll);
+        // Reading a roster hides staff rows but never deletes them.
+        verify(enrollmentRepository, never()).delete(any(CourseEnrollment.class));
     }
 
     @Test
@@ -158,7 +191,7 @@ class ClassRosterServiceTest {
         List<CourseEnrollment> roster = service.listClassStudents("PRJ301", "PRJ301-01");
 
         assertEquals(0, roster.size());
-        verify(enrollmentRepository).delete(orphan);
+        verify(enrollmentRepository, never()).delete(any(CourseEnrollment.class));
     }
 
     @Test

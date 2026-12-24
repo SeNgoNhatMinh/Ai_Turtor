@@ -114,19 +114,21 @@ public class AdminDashboardController {
             ));
         } catch (Exception e) {
             log.error("Error deleting user", e);
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            return ResponseEntity.status(ErrorStatus.of(e))
                     .body(Map.of("error", e.getMessage()));
         }
     }
 
     @PatchMapping("/users/{userId}")
-    public ResponseEntity<?> updateUser(@PathVariable String userId, @RequestBody AdminUserUpdateRequest request) {
+    public ResponseEntity<?> updateUser(@PathVariable String userId, @RequestBody AdminUserUpdateRequest request,
+                                        Authentication authentication) {
         try {
-            User user = adminDashboardService.updateUser(userId, request);
+            User user = adminDashboardService.updateUser(userId, request,
+                    authentication == null ? null : authentication.getName());
             return ResponseEntity.ok(user);
         } catch (Exception e) {
             log.error("Error updating user", e);
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            return ResponseEntity.status(ErrorStatus.of(e))
                     .body(Map.of("error", e.getMessage()));
         }
     }
@@ -154,7 +156,7 @@ public class AdminDashboardController {
             return ResponseEntity.ok(Map.of("status", "DELETED", "mentorId", mentorId));
         } catch (Exception e) {
             log.error("Error deleting mentor", e);
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            return ResponseEntity.status(ErrorStatus.of(e))
                     .body(Map.of("error", e.getMessage()));
         }
     }
@@ -167,7 +169,7 @@ public class AdminDashboardController {
             return ResponseEntity.ok(mentor);
         } catch (Exception e) {
             log.error("Error updating mentor", e);
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            return ResponseEntity.status(ErrorStatus.of(e))
                     .body(Map.of("error", e.getMessage()));
         }
     }
@@ -180,7 +182,7 @@ public class AdminDashboardController {
             return ResponseEntity.ok(adminDashboardService.updateTeacherRole(teacherId, request));
         } catch (Exception e) {
             log.error("Error updating teacher role", e);
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            return ResponseEntity.status(ErrorStatus.of(e))
                     .body(Map.of("error", e.getMessage()));
         }
     }
@@ -222,7 +224,7 @@ public class AdminDashboardController {
             ));
         } catch (Exception e) {
             log.error("Error deleting mentor escalation", e);
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            return ResponseEntity.status(ErrorStatus.of(e))
                     .body(Map.of("error", e.getMessage()));
         }
     }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appRoutes, getHomeRouteForRole, getRouteState } from '../src/app/routes.js';
+import { appRoutes, getAdminSectionRedirect, getHomeRouteForRole, getRouteState, isRestorablePath } from '../src/app/routes.js';
 import { groupTeacherExpertTasks } from '../src/features/expert-training/expertTaskBoardUtils.js';
 import { isTutorV2Reviewer } from '../src/features/expert-training/expertTrainingUtils.js';
 import {
@@ -26,7 +26,9 @@ test('education routes: each role has a home and student cannot open expert-trai
   assert.ok(studentPaths.every((path) => path.startsWith('/student/')));
   assert.ok(teacherExpert.every((route) => route.allowedAccountRoles?.includes('TEACHER')));
   assert.equal(getRouteState('/student/chat')?.role, 'student');
-  assert.equal(getRouteState('/admin/v2'), null);
+  // /admin/v2 is an old alias, not a page: it redirects to reindex and is never restored.
+  assert.equal(getAdminSectionRedirect('/admin/v2'), '/admin/reindex');
+  assert.equal(isRestorablePath('/admin/v2'), false);
 });
 
 test('education navigation tabs stay within each workspace role', () => {
