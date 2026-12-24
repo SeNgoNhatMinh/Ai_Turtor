@@ -1380,6 +1380,9 @@ class ChatScreen extends HookConsumerWidget {
       <String, Map<int, UnderstandingRemediationAttempt>>{},
     ).value;
     final remediationStarted = useRef(<String>{}).value;
+    // The hidden grading prompt behind the "Ôn tập lại" bubble, so a failed
+    // review can be sent again (the bubble itself only shows the label).
+    final lastWorkReviewPrompt = useRef<String?>(null);
 
     String normalizeComparableText(String? value) {
       return (value ?? '').trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
@@ -1650,6 +1653,18 @@ class ChatScreen extends HookConsumerWidget {
           entry.selected.key != correctKey;
     }
 
+    void sendWorkReviewPrompt(String prompt) {
+      lastWorkReviewPrompt.value = prompt;
+      unawaited(
+        sendStudyPromptInChat(
+          prompt,
+          displayMessage: finishedWorkReviewLabel,
+          interactionType: 'GUIDED_PRACTICE_REVIEW',
+          clickedSuggestion: finishedWorkReviewLabel,
+        ),
+      );
+    }
+
     /// Web `buildFinishedWorkReviewPrompt` turn, sent once per answer.
     void sendFinishedWorkReview(
       AiMessage message,
@@ -1660,10 +1675,25 @@ class ChatScreen extends HookConsumerWidget {
       if (activeCourse == null || composerLocked) return;
       if (!remediationStarted.add(message.id)) return;
       final progress = mergedQuizProgress(message, quizzes);
+      final practice = extractGuidedPractice(message.content);
+      final blankValues = draft.values.map((value) => value.trim()).toList();
+      final blankCount = [
+        practice?.blankCount ?? 0,
+        blankValues.length,
+        1,
+      ].reduce((a, b) => a > b ? a : b);
       final prompt = buildFinishedWorkReviewPrompt(
         draftText: draft.text,
         incorrectAnswers: progress.values.where(isIncorrectAttempt),
         originalQuestion: originalQuestion,
+        quizPresent: quizzes.isNotEmpty,
+        quizRequiredButMissing: RegExp(
+          r'Phần trắc nghiệm[^\n]*(?:chưa tạo được câu hỏi|chưa đủ 2 câu hỏi) đã kiểm chứng',
+          caseSensitive: false,
+        ).hasMatch(message.content),
+        blankCount: blankCount,
+        practiceSection: practice?.section ?? '',
+        blankValues: blankValues,
       );
       if (prompt.isEmpty) return;
       writeGuidedPracticeDraft(
@@ -1671,14 +1701,7 @@ class ChatScreen extends HookConsumerWidget {
         message.id,
         draft.copyWith(locked: true, reviewed: true),
       );
-      unawaited(
-        sendStudyPromptInChat(
-          prompt,
-          displayMessage: finishedWorkReviewLabel,
-          interactionType: 'GUIDED_PRACTICE_REVIEW',
-          clickedSuggestion: finishedWorkReviewLabel,
-        ),
-      );
+      sendWorkReviewPrompt(prompt);
     }
 
     UnderstandingCheckGrade? sendQuizRemediation(
@@ -2282,10 +2305,13 @@ class ChatScreen extends HookConsumerWidget {
                         final hasUsableAssistantContent =
                             message.isUser ||
                             hasMeaningfulAiChatContent(message.content);
+                        // The backend's "chưa soạn xong…" reply is a failed
+                        // turn, not an answer: it must offer Thử lại.
                         final isRetryableError =
                             !message.isUser &&
                             (message.id.startsWith('err-') ||
-                                !hasUsableAssistantContent);
+                                !hasUsableAssistantContent ||
+                                isTutorUnavailableAnswer(message.content));
                         final visibleMessageContent = hasUsableAssistantContent
                             ? message.content
                             : 'AI Tutor chưa trả về nội dung đầy đủ. Vui lòng thử lại.';
@@ -2677,6 +2703,28 @@ class ChatScreen extends HookConsumerWidget {
                                       onPressed: isPending || composerLocked
                                           ? null
                                           : () {
+                                              // A failed "Ôn tập lại" resends the
+                                              // hidden grading prompt, never the
+                                              // short label as a new question.
+                                              final reviewPrompt =
+                                                  isFinishedWorkReviewQuestion(
+                                                    userQuestion,
+                                                  )
+                                                  ? userQuestion
+                                                  : userQuestion.trim() ==
+                                                        finishedWorkReviewLabel
+                                                  ? lastWorkReviewPrompt.value
+                                                  : null;
+                                              if (reviewPrompt != null) {
+                                                sendWorkReviewPrompt(
+                                                  reviewPrompt,
+                                                );
+                                                return;
+                                              }
+                                              if (userQuestion.trim() ==
+                                                  finishedWorkReviewLabel) {
+                                                return;
+                                              }
                                               final bar =
                                                   chatInputKey.currentState;
                                               if (bar == null) return;

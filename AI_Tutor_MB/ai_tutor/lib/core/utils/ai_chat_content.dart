@@ -7,6 +7,19 @@ String sanitizeAiChatContent(String content) {
   return _stripSourceSection(content).trimRight();
 }
 
+/// Câu backend trả khi chưa tạo được câu trả lời (StudentFacingMessages
+/// GENERATION_BUSY / GENERATION_UNAVAILABLE / RAG_EMPTY / CODE_MENTOR_BUSY).
+/// Đây là lỗi tạm thời: chat phải cho học sinh bấm Thử lại.
+final _tutorUnavailablePattern = RegExp(
+  r'^Tôi (?:chưa soạn xong ý này|chưa giảng được phần này|chưa tổng hợp được câu trả lời|chưa phân tích xong phần này)',
+  caseSensitive: false,
+);
+
+bool isTutorUnavailableAnswer(String content) {
+  final text = sanitizeAiChatContent(content).trim();
+  return text.length < 400 && _tutorUnavailablePattern.hasMatch(text);
+}
+
 /// Một phản hồi chỉ gồm heading (ví dụ `## Theo tài liệu môn học`) không phải
 /// là câu trả lời có thể hiển thị. Dùng guard này trước khi tạo bubble/triggers.
 bool hasMeaningfulAiChatContent(String content) {

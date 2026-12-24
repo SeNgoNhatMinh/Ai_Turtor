@@ -3,10 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('rejects an answer that only contains a markdown heading', () {
-    expect(
-      hasMeaningfulAiChatContent('## Theo tài liệu môn học'),
-      isFalse,
-    );
+    expect(hasMeaningfulAiChatContent('## Theo tài liệu môn học'), isFalse);
   });
 
   test('removes a trailing source section without losing the answer body', () {
@@ -65,5 +62,21 @@ List là một dãy có thứ tự và có thể thay đổi.
     ).join('\n');
     final markdown = '## Lưu ý\n$items';
     expect(splitLongProseParagraphs(markdown), markdown);
+  });
+
+  test('treats the backend busy reply as a retryable failed turn', () {
+    expect(
+      isTutorUnavailableAnswer(
+        'Tôi chưa soạn xong ý này từ tài liệu. Bạn bấm Thử lại giúp tôi, hoặc hỏi gọn hơn một ý nhé.',
+      ),
+      isTrue,
+    );
+    expect(
+      isTutorUnavailableAnswer(
+        'Tôi chưa giảng được phần này lúc này. Bạn thử lại giúp tôi, hoặc gửi mentor nếu cần gấp nhé.',
+      ),
+      isTrue,
+    );
+    expect(isTutorUnavailableAnswer('## 1. Chỗ điền\n- Chỗ 1: Đúng'), isFalse);
   });
 }

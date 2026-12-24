@@ -762,6 +762,11 @@ String buildFinishedWorkReviewPrompt({
   required String draftText,
   Iterable<UnderstandingRemediationAttempt> incorrectAnswers = const [],
   String originalQuestion = '',
+  bool quizPresent = true,
+  bool quizRequiredButMissing = false,
+  int blankCount = 0,
+  String practiceSection = '',
+  List<String> blankValues = const [],
 }) {
   final draft = draftText.trim();
   if (draft.isEmpty) return '';
@@ -798,12 +803,30 @@ String buildFinishedWorkReviewPrompt({
           ].join('\n');
         }(),
   ];
+  final section = practiceSection.trim();
   return [
-    'Học sinh đã nộp cả bài tập có hướng dẫn và quiz. Hãy sửa bài.',
+    quizPresent
+        ? 'Học sinh đã nộp cả bài tập có hướng dẫn và quiz. Hãy sửa bài.'
+        : 'Học sinh đã nộp bài tập có hướng dẫn. Hãy sửa bài.',
     if (concept.isNotEmpty) 'Concept học sinh đã hỏi: $concept',
+    // The backend counts the blanks it must grade from this line; without it
+    // the per-blank grading cannot be checked or repaired.
+    if (blankCount > 0) 'Số chỗ cần chấm: $blankCount',
+    if (section.isNotEmpty)
+      'Đề bài tập gốc:\n${section.length > 2500 ? section.substring(0, 2500) : section}',
+    if (blankValues.isNotEmpty)
+      [
+        'Giá trị từng chỗ đã điền:',
+        for (var index = 0; index < blankValues.length; index++)
+          '- Chỗ ${index + 1}: ${blankValues[index].length > 300 ? blankValues[index].substring(0, 300) : blankValues[index]}',
+      ].join('\n'),
     'Bài tập có hướng dẫn đã điền:',
     draft,
-    mistakeLines.isNotEmpty
+    quizRequiredButMissing
+        ? 'Quiz bắt buộc chưa tạo được đủ số câu ở bài trước; chưa được xác nhận hoàn thành. Hãy tạo thêm quiz đã kiểm chứng, bám bài giảng và tài liệu trước khi chuyển bài.'
+        : !quizPresent
+        ? 'Lượt này không có quiz để chấm.'
+        : mistakeLines.isNotEmpty
         ? ['Câu trắc nghiệm chưa đúng:', ...mistakeLines].join('\n')
         : 'Các câu trắc nghiệm đều đúng.',
     'Chấm từng chỗ đã điền: Đúng hoặc Chưa đúng. Chỗ sai thì viết lại đúng đoạn đó.',
@@ -813,7 +836,7 @@ String buildFinishedWorkReviewPrompt({
     'Nếu tất cả đều đúng, chỉ xác nhận ngắn, không giảng lại.',
     'Nếu đoạn tài liệu không có một phương thức, vẫn chấm chỗ điền theo yêu cầu của bài và nói một câu là đoạn trích chưa nêu phương thức đó.',
     'Không từ chối cả bài. Không chép lại cả bài code. Không nhắc lại đề quiz hay các lựa chọn.',
-    'Không mở chủ đề mới, không tạo quiz hay bài tập mới.',
+    'Bắt đầu bằng phần chấm từng chỗ điền. Không mở chủ đề mới; bài tập và quiz vòng sau do hệ thống thêm theo định dạng.',
   ].join('\n\n');
 }
 
