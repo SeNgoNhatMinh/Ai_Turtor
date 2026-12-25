@@ -81,6 +81,12 @@ public class OpenAIConfig {
     @Value("${rag.embedding.nvidia.max-retries:3}")
     private int nvidiaEmbeddingMaxRetries;
 
+    @Value("${rag.embedding.nvidia.query-timeout-seconds:8}")
+    private int nvidiaEmbeddingQueryTimeoutSeconds;
+
+    @Value("${rag.embedding.nvidia.query-max-retries:0}")
+    private int nvidiaEmbeddingQueryMaxRetries;
+
     private final ObjectMapper objectMapper;
 
     public OpenAIConfig(ObjectMapper objectMapper) {
@@ -141,6 +147,8 @@ public class OpenAIConfig {
                     nvidiaEmbeddingModel,
                     Duration.ofSeconds(nvidiaEmbeddingTimeoutSeconds),
                     nvidiaEmbeddingMaxRetries,
+                    Duration.ofSeconds(nvidiaEmbeddingQueryTimeoutSeconds),
+                    nvidiaEmbeddingQueryMaxRetries,
                     objectMapper
             );
         }

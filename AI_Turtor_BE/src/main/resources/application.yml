@@ -309,6 +309,8 @@ rag:
       model: ${NVIDIA_EMBEDDING_MODEL:nvidia/nemotron-3-embed-1b}
       timeout-seconds: ${NVIDIA_EMBEDDING_TIMEOUT_SECONDS:30}
       max-retries: ${NVIDIA_EMBEDDING_MAX_RETRIES:3}
+      query-timeout-seconds: ${NVIDIA_EMBEDDING_QUERY_TIMEOUT_SECONDS:8}
+      query-max-retries: ${NVIDIA_EMBEDDING_QUERY_MAX_RETRIES:0}
   retrieval:
     top-k: 20
     num-candidates: 80

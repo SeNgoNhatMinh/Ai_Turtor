@@ -36,6 +36,10 @@ public final class StudentChatIntentDetector {
     private static final Pattern PRACTICE_TOPIC = Pattern.compile(
             "(?iu)(?:\\bvề\\b|\\bve\\b|\\babout\\b|\\bon\\b|\\bchủ\\s+đề\\b)\\s+(.+)$"
     );
+    private static final Pattern LEARNING_PATH_REQUEST = Pattern.compile(
+            "(?:\\blo trinh\\b|\\bke hoach hoc\\b|\\bdanh sach bai\\b"
+                    + "|\\broadmap\\b|\\blearning path\\b|\\bstudy plan\\b)"
+    );
 
     private StudentChatIntentDetector() {
     }
@@ -84,6 +88,11 @@ public final class StudentChatIntentDetector {
         if (!isPracticeRequest(question)) return null;
         java.util.regex.Matcher matcher = PRACTICE_TOPIC.matcher(question == null ? "" : question.strip());
         return matcher.find() && !matcher.group(1).isBlank() ? matcher.group(1).strip() : null;
+    }
+
+    /** An explicit request for a course path, rather than a lesson on a named topic. */
+    public static boolean isLearningPathRequest(String question) {
+        return LEARNING_PATH_REQUEST.matcher(normalize(question)).find();
     }
 
     private static String normalize(String question) {

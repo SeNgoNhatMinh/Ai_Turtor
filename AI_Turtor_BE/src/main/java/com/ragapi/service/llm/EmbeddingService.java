@@ -59,6 +59,20 @@ public class EmbeddingService {
         return findMemoized(embeddingCacheIdentity() + "|" + sanitized);
     }
 
+    /** Reads an existing query vector without making an external embedding request. */
+    public Optional<Embedding> findCachedQueryEmbedding(String text) {
+        String sanitized = validateAndSanitize(text);
+        String cacheKey = embeddingCacheIdentity() + "|" + sanitized;
+        Optional<Embedding> memoized = findMemoized(cacheKey);
+        if (memoized.isPresent()) return memoized;
+        float[] cached = sharedRedisCache.get(QUERY_EMBEDDING_CACHE, cacheKey, float[].class)
+                .orElse(null);
+        if (cached == null || cached.length == 0) return Optional.empty();
+        Embedding embedding = Embedding.from(cached);
+        memoize(cacheKey, embedding);
+        return Optional.of(embedding);
+    }
+
     public void clearRequestMemo() {
         requestMemo.remove();
     }
@@ -98,17 +112,8 @@ public class EmbeddingService {
             return embedUncached(text, false);
         }
         String cacheKey = embeddingCacheIdentity() + "|" + text;
-        Optional<Embedding> memoized = findMemoized(cacheKey);
-        if (memoized.isPresent()) {
-            return memoized.get();
-        }
-        float[] cached = sharedRedisCache.get(QUERY_EMBEDDING_CACHE, cacheKey, float[].class)
-                .orElse(null);
-        if (cached != null && cached.length > 0) {
-            Embedding embedding = Embedding.from(cached);
-            memoize(cacheKey, embedding);
-            return embedding;
-        }
+        Optional<Embedding> cached = findCachedQueryEmbedding(text);
+        if (cached.isPresent()) return cached.get();
         Embedding generated = embedUncached(text, true);
         sharedRedisCache.put(
                 QUERY_EMBEDDING_CACHE,

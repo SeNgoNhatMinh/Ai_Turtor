@@ -52,8 +52,8 @@ class TeachingBehaviorRetrievalServiceTest {
 
     @BeforeEach
     void setUp() {
-        // No embedding provider in unit tests: retrieval falls back to lexical matching.
-        when(embeddingService.generateQueryEmbedding(anyString())).thenThrow(new IllegalStateException("offline"));
+        // No cached embedding in unit tests: retrieval falls back to lexical matching.
+        when(embeddingService.findCachedQueryEmbedding(anyString())).thenReturn(Optional.empty());
         when(repository.findByScopeAndStudentIdAndCourseIdAndStatusIn(eq(SCOPE_STUDENT), eq(STUDENT), eq(COURSE), anyCollection()))
                 .thenReturn(personal);
         when(repository.findTop500ByScopeAndCourseIdAndStatus(SCOPE_COURSE, COURSE, STATUS_APPROVED)).thenReturn(course);
@@ -101,6 +101,7 @@ class TeachingBehaviorRetrievalServiceTest {
         var guidance = retrieval.retrieve(STUDENT, COURSE, CLASS, "STANDARD", "đa hình là gì", "oop", false);
 
         assertThat(guidance.behaviorIds()).contains("p-1");
+        verify(embeddingService, never()).generateQueryEmbedding(anyString());
         assertThat(guidance.promptBlock()).contains("ví dụ con vật");
     }
 
