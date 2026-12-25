@@ -176,6 +176,12 @@ public final class TextSanitizer {
         if (value == null || !value.contains("\\n")) {
             return false;
         }
+        // A normally formatted Markdown answer can contain literal backslash-n in
+        // code and inline examples. Decode only an entirely escaped transport body;
+        // decoding a mixed body corrupts runnable code such as write("x\\n").
+        if (value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0) {
+            return false;
+        }
         return Pattern.compile("(?s).*#{1,6}\\s+[^\\\\n]+\\\\n.*").matcher(value).matches()
                 || Pattern.compile("(?s).*\\\\n\\s*#{1,6}\\s+.*").matcher(value).matches()
                 || Pattern.compile("(?s).*\\\\n\\s*(?:[-*+]\\s+|\\d+[.)]\\s+).*").matcher(value).matches()

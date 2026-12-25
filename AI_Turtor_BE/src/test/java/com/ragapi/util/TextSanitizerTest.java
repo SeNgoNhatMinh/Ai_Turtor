@@ -10,6 +10,29 @@ import static org.junit.jupiter.api.Assertions.*;
 class TextSanitizerTest {
 
     @Test
+    void preservesPythonNewlineEscapeInsideFormattedLesson() {
+        String answer = """
+                ## Giảng lại dễ hiểu
+
+                `write()` does not add `\\n` automatically.
+
+                ```python
+                f.write('first\\n')
+                f.write('second\\n')
+                ```
+
+                ## Kiểm tra hiểu
+                Câu hỏi: What happens without `\\n`?
+                """;
+
+        String cleaned = TextSanitizer.cleanForStudentAnswer(answer);
+
+        assertTrue(cleaned.contains("`\\n` automatically"));
+        assertTrue(cleaned.contains("f.write('first\\n')"));
+        assertFalse(cleaned.contains("f.write('first\n')"));
+    }
+
+    @Test
     void repairsCommonMojibake() {
         // UTF-8 "Bạn muốn học" misread as Latin-1/Windows-1252
         String broken = "B\u00e1\u00ba\u00a1n mu\u00e1\u00bb\u0081n h\u00e1\u00bb\u008dc JSP";

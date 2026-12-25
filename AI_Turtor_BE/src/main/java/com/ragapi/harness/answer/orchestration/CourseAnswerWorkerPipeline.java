@@ -75,7 +75,9 @@ class CourseAnswerWorkerPipeline {
                 ? """
                 You are Worker 2: an independent re-check quiz author after a wrong student answer.
                 Create ONE easier multiple-choice question about the SAME concept in STUDENT QUESTION.
-                Paraphrase the question and every choice. Do not copy the previous item.
+                Test transfer to a small concrete situation using the same taught operation and
+                different literal values. Ask what happens or what result follows. Do not merely
+                paraphrase the previous question or reuse its answer choices.
                 Do not re-teach the lesson and do not diagnose the prior wrong choice.
                 Keep 'Giải thích' to one short sentence; do not repeat Worker 1's re-teach.
                 Use only COURSE MATERIAL CONTEXT. Vietnamese unless the student used another language.
@@ -201,9 +203,16 @@ class CourseAnswerWorkerPipeline {
 
                 WORKER-1 SCOPE (remediation / giảng lại):
                 - Include "## 1. Chẩn đoán lỗi sai" using the chosen option named in STUDENT QUESTION.
-                - Then re-teach once under "## 2. Giảng lại dễ hiểu". The paragraphs and one visual aid
-                  stay in that same section. Do not add an empty heading or a second heading for the explanation.
+                - Then re-teach once under "## 2. Giảng lại dễ hiểu". Within that section, write
+                  "### Giải thích khái niệm (Conceptual Explanation)" with a real explanation, followed by
+                  "### Minh họa trực quan (Visual Representation)" with one grounded visual aid.
+                  Do not add an empty heading or a second top-level heading for the explanation.
                 - Every other bold section title continues that same count.
+                - Stay with the incorrect concept. Do not introduce alternative methods or APIs absent
+                  from COURSE MATERIAL CONTEXT. If you create an illustrative example, label it
+                  "Ví dụ minh họa do AI tạo (dựa trên tài liệu)"; never claim it is copied from the source.
+                - Keep each code example self-contained and internally executable: do not use a
+                  resource after closing it, and show any changed example as a complete snippet.
                 - Do NOT include "## Kiểm tra hiểu", "## Quiz tự luyện", or any A/B/C quiz.
                 - Do NOT include "## Học chuyên sâu". Worker 3 owns clickable deep-study titles.
                 - Do not repeat the same explanation twice.
@@ -287,15 +296,19 @@ class CourseAnswerWorkerPipeline {
             log.warn("Worker 1 failed to generate the main answer");
             answer = StudentFacingMessages.GENERATION_UNAVAILABLE;
         }
-        String lessonAlignedQuizPrompt = quizForTaughtLesson(voicedQuizPrompt, answer, context);
+        String lessonAlignedQuizPrompt = quizForTaughtLesson(voicedQuizPrompt, answer, context, remediation);
         String quizLesson = answer;
         Map<String, Supplier<String>> followUpWorkers = new LinkedHashMap<>();
         followUpWorkers.put("worker-2", () -> produceQuizUntilUsable(
                 lessonAlignedQuizPrompt, quizTopic, quizLesson, context));
-        followUpWorkers.put("worker-3", () -> produceUntilUsable(
-                "worker-3",
-                () -> generationService.generateWorkerUtilityAnswer(deepStudyPrompt),
-                text -> hasText(normalizeDeepStudyTitles(text))));
+        // A wrong-answer turn should finish as soon as its re-check quiz is ready.
+        // Deep-study suggestions belong to a new lesson, not this remediation cycle.
+        if (!remediation) {
+            followUpWorkers.put("worker-3", () -> produceUntilUsable(
+                    "worker-3",
+                    () -> generationService.generateWorkerUtilityAnswer(deepStudyPrompt),
+                    text -> hasText(normalizeDeepStudyTitles(text))));
+        }
         Map<String, AiWorkerResult<String>> results =
                 workerOrchestrator.executeParallel(followUpWorkers, LOCAL_FALLBACK_WAIT);
         String quiz = successfulOutput(results.get("worker-2"));
@@ -305,7 +318,7 @@ class CourseAnswerWorkerPipeline {
         if (!hasText(quiz)) {
             log.warn("Worker 2 did not produce a quiz; main answer will still be returned");
         }
-        if (!hasText(normalizeDeepStudyTitles(deepStudy))) {
+        if (!remediation && !hasText(normalizeDeepStudyTitles(deepStudy))) {
             log.warn("Worker 3 did not produce deep-study titles; main answer will still be returned");
         }
         return new Outputs(answer, quiz, deepStudy);
@@ -672,6 +685,11 @@ class CourseAnswerWorkerPipeline {
     }
 
     static String quizForTaughtLesson(String quizPrompt, String lesson, String context) {
+        return quizForTaughtLesson(quizPrompt, lesson, context, false);
+    }
+
+    private static String quizForTaughtLesson(String quizPrompt, String lesson,
+                                              String context, boolean remediation) {
         return quizPrompt + """
 
                 STUDENT LESSON:
@@ -682,13 +700,17 @@ class CourseAnswerWorkerPipeline {
                 COURSE MATERIAL CONTEXT. A fact present only in the source, but absent from
                 the taught lesson, is NOT eligible for this quiz. Prefer straightforward
                 questions about the lesson's definitions, mechanisms and explained examples.
-                Do not introduce a new example, operation, edge case or API in a question.
+                %s
                 Check code and conditions as written.
                 Exactly one choice must be true without unstated assumptions. Ignore future study topics.
 
                 LESSON-ALIGNED COURSE EXCERPTS (prefer these over unrelated chapter passages):
                 %s
                 """.formatted(limitLessonForQuiz(lesson),
+                remediation
+                        ? "Use different literal values in a short scenario with the SAME taught operation. "
+                          + "Do not introduce a new operation, edge case or API."
+                        : "Do not introduce a new example, operation, edge case or API in a question.",
                 QuizEvidenceSelector.select(context, taughtLesson(lesson), 1_800));
     }
 
@@ -1231,10 +1253,16 @@ class CourseAnswerWorkerPipeline {
                 .replaceFirst("(?m)^Q\\d+\\.\\s*", "").trim();
         if (question.length() < 12) return false;
         if (hasUnintroducedRepeatedMarker(item, question)) return false;
+        java.util.Set<String> distinctChoices = new java.util.HashSet<>();
         for (String letter : List.of("A", "B", "C", "D")) {
-            Matcher option = Pattern.compile("(?m)^" + letter + "\\.\\s+\\S.*$").matcher(item);
+            Matcher option = Pattern.compile("(?m)^" + letter + "\\.\\s+(\\S.*)$").matcher(item);
             int count = 0;
-            while (option.find()) count++;
+            while (option.find()) {
+                count++;
+                String choice = option.group(1).trim()
+                        .replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
+                if (!distinctChoices.add(choice)) return false;
+            }
             if (letter.equals("D") ? count > 1 : count != 1) return false;
         }
         Matcher key = Pattern.compile("(?im)^Đáp án(?: đúng)?\\s*:\\s*([A-D])\\s*$").matcher(item);

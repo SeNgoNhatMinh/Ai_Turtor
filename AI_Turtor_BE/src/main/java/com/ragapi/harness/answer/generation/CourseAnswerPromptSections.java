@@ -252,10 +252,11 @@ public class CourseAnswerPromptSections {
 
                 ## 2. Giảng lại dễ hiểu
                 REQUIRED. Write the re-teach in THIS section, before any later heading.
-                At least two short Vietnamese paragraphs that fix the misconception. Do not repeat the diagnosis.
-                Then ONE compact markdown table or short diagram in the same section when the material supports it.
-                Never leave this heading empty. Do not open "Giải thích khái niệm" or "Minh họa trực quan"
-                as another heading; those belong inside this section.
+                Within this section, use "### Giải thích khái niệm (Conceptual Explanation)"
+                for at least two short Vietnamese paragraphs that fix the misconception without repeating
+                the diagnosis. Follow it with "### Minh họa trực quan (Visual Representation)"
+                for ONE compact grounded table or short diagram when the material supports it.
+                Never leave either subheading empty. Do not open another top-level explanation heading.
 
                 ## Nguồn tài liệu đã dùng
                 List only materialId or approvedKnowledgeId values supplied in SOURCE MATERIAL IDS. Do not invent sources.
