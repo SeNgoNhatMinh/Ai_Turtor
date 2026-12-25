@@ -1,5 +1,5 @@
 import { Alert, Skeleton } from 'antd';
-import { Bot, Clock3, GraduationCap, MessageSquareText, ShieldCheck } from 'lucide-react';
+import { Bot, GraduationCap, MessageSquareText } from 'lucide-react';
 import AsyncState from '../../../../components/common/AsyncState';
 import StatusTag from '../../../../components/common/StatusTag';
 import MarkdownRenderer from '../../../../components/markdown/MarkdownRenderer';
@@ -72,8 +72,7 @@ function SupportConversationDetail({
   const assignedMentor = getAssignedMentor(ticket);
   const aiSnapshot = getAiSnapshot(ticket);
   const status = normalizeSupportStatus(ticket.status);
-  const isChatActive = ['IN_CHAT', 'CHAT_ACTIVE', 'MENTOR_SELECTED'].includes(status);
-  // Answered or closed tickets have nothing left to start: no mentor picker, no "waiting" notice.
+  // Answered or closed tickets have nothing left to start: no mentor picker.
   const isClosed = isAnsweredTicket(ticket) || ['COMPLETED', 'CLOSED', 'CANCELLED'].includes(status);
   const question = describeSupportQuestion(ticket);
 
@@ -150,34 +149,13 @@ function SupportConversationDetail({
                   <KnowledgeImageGallery images={ticket.mentorAnswerImages} />
                 </ReviewBlock>
               ) : !isClosed && (
-                <>
-                  <StudentMentorFlow
-                    key={ticket.id}
-                    escalation={ticket}
-                    currentUser={currentUser}
-                    onEscalationChange={onEscalationChange}
-                  />
-                  {!isChatActive && (
-                    <div className="mentor-review-waiting">
-                      <Clock3 size={19} aria-hidden="true" />
-                      <div>
-                        <h3>Đang chờ bắt đầu hỗ trợ</h3>
-                        <p>
-                          Hệ thống cần tìm giảng viên phụ trách môn/lớp, sau đó bạn chọn giảng viên để mở cuộc trò chuyện hai chiều.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </>
+                <StudentMentorFlow
+                  key={ticket.id}
+                  escalation={ticket}
+                  currentUser={currentUser}
+                  onEscalationChange={onEscalationChange}
+                />
               )}
-
-              <div className="mentor-review-learning-note" role="note">
-                <ShieldCheck size={18} aria-hidden="true" />
-                <div>
-                  <strong>Kiểm soát tri thức AI</strong>
-                  <span>Câu trả lời của giảng viên chỉ được đưa vào RAG sau khi Senior Mentor hoặc Admin phê duyệt.</span>
-                </div>
-              </div>
             </>
           )}
         </div>

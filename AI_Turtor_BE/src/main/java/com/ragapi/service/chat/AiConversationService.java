@@ -1,4 +1,7 @@
 package com.ragapi.service.chat;
+
+import com.ragapi.harness.practice.GuidedPracticeBlanks;
+import com.ragapi.harness.practice.PracticeAnswerKey;
 import com.ragapi.service.notification.RealtimeEventService;
 import com.ragapi.harness.curriculum.CourseCurriculumOverviewService;
 import com.ragapi.harness.curriculum.CourseIndexedChunkLoader;
@@ -348,6 +351,91 @@ public class AiConversationService {
         return understanding().buildRecentTutorContext(conversationId, userId, 6, 500, false);
     }
 
+    /** The exact lesson that assigned the exercise, beyond the 500-character chat-history window. */
+    public String latestLessonForPracticeReview(String conversationId, String userId, String courseId) {
+        String safeConversationId = trimToNull(conversationId);
+        String safeUserId = trimToNull(userId);
+        if (safeConversationId == null || safeUserId == null || courseId == null) return "";
+        AiConversation conversation = requireConversation(safeConversationId, safeUserId);
+        if (!courseId.equalsIgnoreCase(conversation.getCourseId())) return "";
+        List<AiMessage> messages = messageRepository.findByConversationIdOrderByCreatedAtAsc(safeConversationId);
+        for (int index = messages.size() - 1; index >= 0; index--) {
+            AiMessage message = messages.get(index);
+            String content = message.getContent();
+            if (!"ASSISTANT".equalsIgnoreCase(message.getRole()) || content == null
+                    || !content.contains("Bài tập có hướng dẫn")) continue;
+            int quizStart = content.indexOf("## Kiểm tra hiểu");
+            String lesson = quizStart >= 0 ? content.substring(0, quizStart) : content;
+            if (lesson.length() <= 6_000) return lesson;
+            int practiceStart = lesson.lastIndexOf("Bài tập có hướng dẫn");
+            String practice = practiceStart >= 0 ? lesson.substring(practiceStart) : "";
+            return lesson.substring(0, 4_000) + "\n...\n" +
+                    practice.substring(0, Math.min(practice.length(), 2_000));
+        }
+        return "";
+    }
+
+    /**
+     * The lesson whose guided practice the student submitted, and that practice's answer key.
+     *
+     * @param lesson     the lesson text for the reviewing tutor (cut like
+     *                   {@link #latestLessonForPracticeReview}, keeping the exercise heading)
+     * @param keyPayload the stored answer key, or null for lessons saved before keys existed
+     */
+    public record PracticeReviewSource(String lesson, String keyPayload) {
+        public static final PracticeReviewSource NONE = new PracticeReviewSource("", null);
+    }
+
+    /**
+     * Finds the assistant message whose exercise is the one submitted: the newest message
+     * with the same "Bài tập có hướng dẫn" section, else the newest message with any.
+     */
+    public PracticeReviewSource practiceReviewSource(
+            String conversationId, String userId, String courseId, String submittedPracticeSection) {
+        String safeConversationId = trimToNull(conversationId);
+        String safeUserId = trimToNull(userId);
+        if (safeConversationId == null || safeUserId == null || courseId == null) return PracticeReviewSource.NONE;
+        AiConversation conversation = requireConversation(safeConversationId, safeUserId);
+        if (!courseId.equalsIgnoreCase(conversation.getCourseId())) return PracticeReviewSource.NONE;
+        String submitted = comparablePractice(submittedPracticeSection);
+        AiMessage latest = null;
+        List<AiMessage> messages = messageRepository.findByConversationIdOrderByCreatedAtAsc(safeConversationId);
+        for (int index = messages.size() - 1; index >= 0; index--) {
+            AiMessage message = messages.get(index);
+            String content = message.getContent();
+            if (!"ASSISTANT".equalsIgnoreCase(message.getRole()) || content == null
+                    || !content.contains("Bài tập có hướng dẫn")) continue;
+            if (latest == null) latest = message;
+            if (submitted.isEmpty()) break;
+            String stored = GuidedPracticeBlanks.extract(content)
+                    .map(GuidedPracticeBlanks.Practice::section)
+                    .map(AiConversationService::comparablePractice)
+                    .orElse("");
+            // The client may cut a long exercise; its copy then starts the stored one.
+            if (!stored.isEmpty() && (stored.equals(submitted) || stored.startsWith(submitted))) {
+                return new PracticeReviewSource(lessonForPracticeReview(content), message.getPracticeAnswerKey());
+            }
+        }
+        return latest == null
+                ? PracticeReviewSource.NONE
+                : new PracticeReviewSource(lessonForPracticeReview(latest.getContent()), latest.getPracticeAnswerKey());
+    }
+
+    private static String lessonForPracticeReview(String content) {
+        int quizStart = content.indexOf("## Kiểm tra hiểu");
+        String lesson = quizStart >= 0 ? content.substring(0, quizStart) : content;
+        if (lesson.length() <= 6_000) return lesson;
+        int practiceStart = lesson.lastIndexOf("Bài tập có hướng dẫn");
+        // Keep the exercise heading line ("## 3. Bài tập có hướng dẫn") so it can be parsed again.
+        int headingStart = practiceStart < 0 ? -1 : lesson.lastIndexOf('\n', practiceStart) + 1;
+        String practice = headingStart >= 0 ? lesson.substring(headingStart) : "";
+        return lesson.substring(0, 4_000) + "\n...\n" + practice.substring(0, Math.min(practice.length(), 2_500));
+    }
+
+    private static String comparablePractice(String section) {
+        return section == null ? "" : section.replaceAll("\\s+", " ").strip();
+    }
+
     /** Read the last numbered roadmap from the student's own conversation, beyond compact prompt history. */
     public String latestRoadmapLessonTitle(String conversationId, String userId, String courseId, int number) {
         String safeConversationId = trimToNull(conversationId);
@@ -479,6 +567,9 @@ public class AiConversationService {
     ) {
         AiConversation conversation = resolveOrCreateConversationForNewExchange(userId, conversationId, courseId, classId);
         LocalDateTime now = LocalDateTime.now();
+        // The practice answer key leaves the visible content here and is kept on its own field.
+        String practiceAnswerKey = PracticeAnswerKey.payload(answer);
+        answer = PracticeAnswerKey.strip(answer);
 
         AiMessage userMessage = messageRepository.save(AiMessage.builder()
                 .id(UUID.randomUUID().toString())
@@ -517,6 +608,7 @@ public class AiConversationService {
                 .understandingCheck(understandingCheck)
                 .understandingCheckAttempts(checkAttempts)
                 .understandingAttemptId(firstAttemptId)
+                .practiceAnswerKey(practiceAnswerKey)
                 .teachingStrategy(strategy == null ? null : strategy.code())
                 .teachingStrategyName(strategy == null ? null : strategy.name())
                 .teachingStrategyReason(strategy == null ? null : strategy.reason())

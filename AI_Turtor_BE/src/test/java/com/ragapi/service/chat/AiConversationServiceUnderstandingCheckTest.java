@@ -139,6 +139,46 @@ class AiConversationServiceUnderstandingCheckTest {
     }
 
     @Test
+    void practiceAnswerKeyIsStoredApartFromTheVisibleAnswer() {
+        String lesson = "## 1. Bài giảng\njspInit chạy một lần.\n\n## 2. Bài tập có hướng dẫn\n- jspInit chạy ____ lần";
+        String answer = com.ragapi.harness.practice.PracticeAnswerKey.append(lesson, List.of(
+                new com.ragapi.harness.practice.PracticeAnswerKey.Item(1, "một", List.of("1"), "một lần")));
+
+        service.saveExchangeWithMessages("student-1", "conversation-1", null, null,
+                "jspInit là gì?", answer, null);
+
+        org.mockito.ArgumentCaptor<AiMessage> saved = org.mockito.ArgumentCaptor.forClass(AiMessage.class);
+        verify(messageRepository, org.mockito.Mockito.times(2)).save(saved.capture());
+        AiMessage assistant = saved.getAllValues().get(1);
+        assertEquals(lesson, assistant.getContent());
+        assertEquals(com.ragapi.harness.practice.PracticeAnswerKey.payload(answer), assistant.getPracticeAnswerKey());
+    }
+
+    @Test
+    void practiceReviewFindsTheLessonOfTheSubmittedExerciseWithItsKey() {
+        when(conversationRepository.findByIdAndUserId("conversation-1", "student-1"))
+                .thenReturn(Optional.of(AiConversation.builder()
+                        .id("conversation-1").userId("student-1").courseId("PRJ301").build()));
+        AiMessage older = AiMessage.builder().role("ASSISTANT").practiceAnswerKey("key-old")
+                .content("## 1. jspInit\nBài cũ.\n\n## 2. Bài tập có hướng dẫn\n- jspInit chạy ____ lần").build();
+        AiMessage newer = AiMessage.builder().role("ASSISTANT").practiceAnswerKey("key-new")
+                .content("## 1. jspDestroy\nBài mới.\n\n## 2. Bài tập có hướng dẫn\n- jspDestroy dọn ____").build();
+        when(messageRepository.findByConversationIdOrderByCreatedAtAsc("conversation-1"))
+                .thenReturn(List.of(older, newer));
+
+        AiConversationService.PracticeReviewSource matched = service.practiceReviewSource(
+                "conversation-1", "student-1", "PRJ301", "## 2. Bài tập có hướng dẫn\n- jspInit chạy   ____ lần");
+        AiConversationService.PracticeReviewSource fallback = service.practiceReviewSource(
+                "conversation-1", "student-1", "PRJ301", "");
+
+        assertEquals("key-old", matched.keyPayload());
+        assertTrue(matched.lesson().contains("Bài cũ."));
+        assertEquals("key-new", fallback.keyPayload());
+        assertEquals(AiConversationService.PracticeReviewSource.NONE,
+                service.practiceReviewSource("conversation-1", "student-1", "CEA201", ""));
+    }
+
+    @Test
     void messageHistoryBreaksTimestampTiesWithStudentBeforeAssistant() {
         when(messageRepository.findByConversationId(eq("conversation-1"), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));

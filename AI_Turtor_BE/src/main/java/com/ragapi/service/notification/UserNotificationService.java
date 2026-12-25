@@ -26,6 +26,8 @@ public class UserNotificationService {
     public static final String SUPPORT_REQUEST = "SUPPORT_REQUEST";
     public static final String KNOWLEDGE_REVIEW = "KNOWLEDGE_REVIEW";
     public static final String GOLD_QA_REVIEW = "GOLD_QA_REVIEW";
+    /** The AI moved, or proposes to move, a student to another support level. */
+    public static final String SUPPORT_LEVEL = "SUPPORT_LEVEL";
 
     static final int PREVIEW_LIMIT = 140;
     private static final List<String> REVIEWER_ROLES = List.of("SENIOR_MENTOR", "ADMIN");
@@ -122,6 +124,81 @@ public class UserNotificationService {
                     .build()));
         }
         return saved;
+    }
+
+    /**
+     * One AI support-level decision for the class teacher.
+     *
+     * @param applied true when the AI already applied the level; false when it waits for approval
+     * @param reason  short evidence sentence, for example "Sai 2/2 câu kiểm tra gần nhất"
+     */
+    public record SupportLevelNotice(
+            String teacherUserId,
+            String reviewId,
+            String studentId,
+            String studentLabel,
+            String courseId,
+            String classId,
+            String fromLevel,
+            String toLevel,
+            boolean applied,
+            String reason
+    ) {}
+
+    /**
+     * Stores the teacher's inbox entry for an AI support-level decision. Returns null
+     * when the class teacher has no account, so the caller can fall back to a plain
+     * realtime event.
+     */
+    public UserNotification recordSupportLevelReview(SupportLevelNotice notice) {
+        if (notice == null || blank(notice.teacherUserId()) || blank(notice.reviewId())) return null;
+        String teacherUserId = notice.teacherUserId().trim();
+        if (userRepository.findById(teacherUserId).isEmpty()) return null;
+        String student = displayName(notice.studentLabel(), "Một sinh viên");
+        String target = supportLevelLabel(notice.toLevel());
+        String title = (notice.applied() ? "AI đã chuyển " : "AI đề xuất chuyển ")
+                + student + " sang mức " + target;
+        String change = supportLevelLabel(notice.fromLevel()) + " → " + target;
+        String reason = blank(notice.reason()) ? "" : " · " + notice.reason().trim();
+        String action = notice.applied()
+                ? "Đã áp dụng ngay; bạn có thể giữ, sửa hoặc hoàn tác."
+                : "Chờ bạn duyệt trước khi áp dụng.";
+        return save(base()
+                .userId(teacherUserId)
+                .type(SUPPORT_LEVEL)
+                .title(title)
+                .body(preview(change + reason + ". " + action, action))
+                .courseId(notice.courseId())
+                .classId(notice.classId())
+                .entityType("ADAPTIVE_LEARNING_REVIEW")
+                .entityId(notice.reviewId())
+                .linkPath(supportLevelLink(notice))
+                .build());
+    }
+
+    /** Teacher-facing names, the same as the AI review card. */
+    static String supportLevelLabel(String level) {
+        String key = level == null ? "" : level.trim().toUpperCase(java.util.Locale.ROOT);
+        return switch (key) {
+            case "HIGH_SUPPORT" -> "Hỗ trợ cao";
+            case "CHALLENGE" -> "Thử thách";
+            default -> "Tiêu chuẩn";
+        };
+    }
+
+    private static String supportLevelLink(SupportLevelNotice notice) {
+        StringBuilder link = new StringBuilder("/teacher/ai-tutoring?focus=support");
+        appendParam(link, "courseId", notice.courseId());
+        appendParam(link, "classId", notice.classId());
+        appendParam(link, "studentId", notice.studentId());
+        appendParam(link, "reviewId", notice.reviewId());
+        return link.toString();
+    }
+
+    private static void appendParam(StringBuilder link, String name, String value) {
+        if (blank(value)) return;
+        link.append('&').append(name).append('=')
+                .append(java.net.URLEncoder.encode(value.trim(), java.nio.charset.StandardCharsets.UTF_8));
     }
 
     /**

@@ -81,33 +81,35 @@ class ClassRosterServiceTest {
     }
 
     @Test
-    void enrollmentListSyncsWithAccountsInBulkAndDropsOrphans() {
-        String goneId = "11111111-2222-4333-8444-555555555555";
-        CourseEnrollment orphan = CourseEnrollment.builder()
-                .id("e-orphan").studentId(goneId).courseId("PRJ301").classId("SE1832").build();
-        CourseEnrollment renamed = CourseEnrollment.builder()
-                .id("e-renamed").studentId("user-3").studentName("Old Name").courseId("PRJ301").classId("SE1832").build();
-        CourseEnrollment unchanged = CourseEnrollment.builder()
-                .id("e-same").studentId("user-4").studentName("Same Name").studentEmail("same@fpt.edu.vn").studentCode("SE000004")
-                .courseId("PRO192").classId("SE1801").build();
-        when(userRepository.findAllById(any())).thenReturn(List.of(
-                User.builder().id("user-3").fullName("New Name").role("STUDENT").build(),
-                User.builder().id("user-4").fullName("Same Name").email("same@fpt.edu.vn").studentCode("SE000004").role("STUDENT").build()));
-        when(userRepository.findByEmailIn(any())).thenReturn(List.of());
-        when(userRepository.findByStudentCodeIn(any())).thenReturn(List.of());
-        when(enrollmentRepository.save(any(CourseEnrollment.class))).thenAnswer(invocation -> invocation.getArgument(0));
+    void readingRosterNeverWritesAndKeepsStoredStudentIds() {
+        CourseEnrollment legacy = CourseEnrollment.builder()
+                .id("e-legacy").studentId("SE170009").courseId("PRJ301").classId("SE1832").build();
+        when(enrollmentRepository.findByCourseIdAndClassId("PRJ301", "SE1832")).thenReturn(List.of(legacy));
+        when(userRepository.findByStudentCodeIn(any())).thenReturn(List.of(User.builder()
+                .id("acc-9").fullName("Test Student Nine").studentCode("SE170009").role("STUDENT").build()));
 
-        List<CourseEnrollment> kept = service.syncWithAccounts(List.of(orphan, renamed, unchanged));
+        List<CourseEnrollment> roster = service.listClassStudents("PRJ301", "SE1832");
 
-        assertEquals(List.of("e-renamed", "e-same"), kept.stream().map(CourseEnrollment::getId).toList());
-        assertEquals("New Name", kept.get(0).getStudentName());
-        verify(enrollmentRepository).delete(orphan);
-        verify(enrollmentRepository).save(renamed);
-        verify(enrollmentRepository, never()).save(unchanged);
-        // One bulk lookup for the whole list, never one query per row.
-        verify(userRepository, never()).findById(any());
-        verify(userRepository, never()).findByEmail(any());
-        verify(userRepository, never()).findByStudentCode(any());
+        assertEquals(1, roster.size());
+        assertEquals("Test Student Nine", roster.get(0).getStudentName());
+        // The ID in the result is the stored one, so later lookups find the same row.
+        assertEquals("SE170009", roster.get(0).getStudentId());
+        verify(enrollmentRepository, never()).save(any(CourseEnrollment.class));
+        verify(enrollmentRepository, never()).delete(any(CourseEnrollment.class));
+    }
+
+    @Test
+    void findsClassEnrollmentOfALegacyRowByItsAccount() {
+        CourseEnrollment legacy = CourseEnrollment.builder()
+                .id("e-legacy").studentId("SE170009").courseId("PRJ301").classId("SE1832").build();
+        when(enrollmentRepository.findByStudentIdAndCourseIdAndClassId("acc-9", "PRJ301", "SE1832"))
+                .thenReturn(Optional.empty());
+        when(enrollmentRepository.findByCourseIdAndClassId("PRJ301", "SE1832")).thenReturn(List.of(legacy));
+        when(userRepository.findByStudentCodeIn(any())).thenReturn(List.of(User.builder()
+                .id("acc-9").studentCode("SE170009").role("STUDENT").build()));
+
+        assertEquals(Optional.of(legacy), service.findClassEnrollment("acc-9", "PRJ301", "SE1832"));
+        assertEquals(Optional.empty(), service.findClassEnrollment("acc-other", "PRJ301", "SE1832"));
     }
 
     @Test
@@ -165,7 +167,8 @@ class ClassRosterServiceTest {
 
         assertEquals(1, roster.size());
         assertEquals("Tran Thi C", roster.get(0).getStudentName());
-        verify(enrollmentRepository).delete(adminEnroll);
+        // Reading a roster hides staff rows but never deletes them.
+        verify(enrollmentRepository, never()).delete(any(CourseEnrollment.class));
     }
 
     @Test
@@ -188,7 +191,7 @@ class ClassRosterServiceTest {
         List<CourseEnrollment> roster = service.listClassStudents("PRJ301", "PRJ301-01");
 
         assertEquals(0, roster.size());
-        verify(enrollmentRepository).delete(orphan);
+        verify(enrollmentRepository, never()).delete(any(CourseEnrollment.class));
     }
 
     @Test

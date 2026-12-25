@@ -44,6 +44,11 @@ public class AiMessage {
     private String understandingSelectedKey;
     private Boolean understandingCorrect;
     private LocalDateTime understandingAnsweredAt;
+    /**
+     * Encoded answer key of this message's guided practice, written from the lesson
+     * (see PracticeAnswerKey). Server-side only: no student projection maps it.
+     */
+    private String practiceAnswerKey;
     /** Primary teaching strategy (TeachingStrategyCatalog code) used for this explanation. */
     private String teachingStrategy;
     private String teachingStrategyName;

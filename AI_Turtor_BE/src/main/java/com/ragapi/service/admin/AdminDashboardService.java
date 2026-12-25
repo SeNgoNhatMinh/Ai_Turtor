@@ -22,6 +22,8 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
+import com.ragapi.repository.CourseRepository;
+import com.ragapi.service.auth.ActiveSessionService;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -35,6 +37,10 @@ public class AdminDashboardService {
     private final QuestionEscalationRepository questionEscalationRepository;
     private final UserOwnedRecordCleanup userOwnedRecordCleanup;
     private final MongoTemplate mongoTemplate;
+    private final CourseRepository courseRepository;
+    private final ActiveSessionService activeSessionService;
+
+    private static final java.util.Set<String> ACCOUNT_ROLES = java.util.Set.of("STUDENT", "TEACHER", "SENIOR_MENTOR", "ADMIN");
 
     @Value("${admin.account.email:admin@system.local}")
     private String systemAdminEmail;
@@ -44,10 +50,14 @@ public class AdminDashboardService {
      * support requests are the ones the admin list shows (not archived, of active students).
      */
     public Map<String, Object> getDashboardStats() {
+        long users = mongoTemplate.count(new Query(Criteria.where("deletedAt").is(null)), User.class);
+        // The support-request card counts what the admin list shows (not archived, of active students).
+        long escalations = filterMentorEscalations(null, null, null, null, null).size();
         return Map.of(
-                "users", mongoTemplate.count(new Query(Criteria.where("deletedAt").is(null)), User.class),
+                "users", users,
                 "mentors", mentorRepository.count(),
-                "escalations", filterMentorEscalations(null, null, null, null, null).size()
+                "courses", courseRepository.count(),
+                "escalations", escalations
         );
     }
 
@@ -120,7 +130,7 @@ public class AdminDashboardService {
             throw new IllegalArgumentException("Lý do xóa tối đa 300 ký tự.");
         }
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new java.util.NoSuchElementException("User not found"));
         if (isProtectedSystemAdmin(user)) {
             throw new IllegalArgumentException("System admin account cannot be deleted.");
         }
@@ -163,20 +173,48 @@ public class AdminDashboardService {
         user.setDeletionReason(trimmedReason == null ? "ADMIN_ACCOUNT_DELETION" : trimmedReason);
         user.setUpdatedAt(now);
         userRepository.save(user);
+        activeSessionService.endSession(user.getId());
     }
 
     public User updateUser(String userId, AdminUserUpdateRequest request) {
+        return updateUser(userId, request, null);
+    }
+
+    /**
+     * Lock, unlock or change the role of an account. The role must be one of the four
+     * account roles (the same rule as the teacher role endpoint, which only switches
+     * between TEACHER and SENIOR_MENTOR). The protected system admin and the signed-in
+     * admin's own account cannot be locked or demoted, so the system always keeps an
+     * admin. A lock or a role change ends the account's current session.
+     */
+    public User updateUser(String userId, AdminUserUpdateRequest request, String requesterId) {
+        if (request == null) {
+            throw new IllegalArgumentException("Request body is required");
+        }
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new java.util.NoSuchElementException("User not found"));
         if (user.getDeletedAt() != null) {
             throw new IllegalArgumentException("Deleted account cannot be updated or reactivated.");
+        }
+        String nextRole = request.getRole() == null || request.getRole().isBlank()
+                ? null : request.getRole().trim().toUpperCase(Locale.ROOT);
+        if (nextRole != null && !ACCOUNT_ROLES.contains(nextRole)) {
+            throw new IllegalArgumentException("role must be one of STUDENT, TEACHER, SENIOR_MENTOR, ADMIN");
+        }
+        boolean locking = Boolean.FALSE.equals(request.getIsActive()) && !Boolean.FALSE.equals(user.getIsActive());
+        boolean roleChanging = nextRole != null && !nextRole.equalsIgnoreCase(String.valueOf(user.getRole()));
+        if ((locking || roleChanging) && isProtectedSystemAdmin(user)) {
+            throw new IllegalArgumentException("System admin account cannot be locked or change role.");
+        }
+        if ((locking || roleChanging) && requesterId != null && requesterId.equals(user.getId())) {
+            throw new IllegalArgumentException("You cannot lock or change the role of your own account.");
         }
 
         if (request.getIsActive() != null) {
             user.setIsActive(request.getIsActive());
         }
-        if (request.getRole() != null && !request.getRole().isBlank()) {
-            user.setRole(request.getRole());
+        if (nextRole != null) {
+            user.setRole(nextRole);
         }
         if (StudentCodeAllocator.prefixForRole(user.getRole()) != null
                 && !StudentCodeAllocator.matchesRole(user.getStudentCode(), user.getRole())) {
@@ -184,7 +222,11 @@ public class AdminDashboardService {
         }
         user.setUpdatedAt(LocalDateTime.now());
 
-        return userRepository.save(user);
+        User saved = userRepository.save(user);
+        if (locking || roleChanging) {
+            activeSessionService.endSession(user.getId());
+        }
+        return saved;
     }
 
     public List<Mentor> filterMentors(String query, Boolean active, Boolean verified, String city) {
@@ -198,13 +240,13 @@ public class AdminDashboardService {
 
     public void deleteMentor(String mentorId) {
         Mentor mentor = mentorRepository.findById(mentorId)
-                .orElseThrow(() -> new RuntimeException("Mentor not found"));
+                .orElseThrow(() -> new java.util.NoSuchElementException("Mentor not found"));
         mentorRepository.delete(mentor);
     }
 
     public Mentor updateMentor(String mentorId, AdminMentorUpdateRequest request) {
         Mentor mentor = mentorRepository.findById(mentorId)
-                .orElseThrow(() -> new RuntimeException("Mentor not found"));
+                .orElseThrow(() -> new java.util.NoSuchElementException("Mentor not found"));
 
         if (request.getIsActive() != null) {
             mentor.setIsActive(request.getIsActive());
@@ -228,7 +270,7 @@ public class AdminDashboardService {
         }
 
         Mentor mentor = mentorRepository.findById(teacherId)
-                .orElseThrow(() -> new IllegalArgumentException("Teacher not found"));
+                .orElseThrow(() -> new java.util.NoSuchElementException("Teacher not found"));
 
         User user = userRepository.findById(teacherId)
                 .or(() -> mentor.getEmail() == null ? java.util.Optional.empty()
@@ -243,6 +285,9 @@ public class AdminDashboardService {
         }
         user.setUpdatedAt(LocalDateTime.now());
         userRepository.save(user);
+        if (!role.equalsIgnoreCase(String.valueOf(previousRole))) {
+            activeSessionService.endSession(user.getId());
+        }
 
         return Map.of(
                 "teacherId", mentor.getId(),
@@ -273,7 +318,7 @@ public class AdminDashboardService {
 
     public void archiveMentorEscalation(String escalationId, String archivedBy) {
         QuestionEscalation request = questionEscalationRepository.findById(escalationId)
-                .orElseThrow(() -> new RuntimeException("Escalation not found"));
+                .orElseThrow(() -> new java.util.NoSuchElementException("Escalation not found"));
         if (request.getHiddenFromAdminAt() != null) {
             return;
         }

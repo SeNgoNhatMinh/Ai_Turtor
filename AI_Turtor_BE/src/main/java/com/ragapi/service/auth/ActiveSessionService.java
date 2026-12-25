@@ -59,6 +59,20 @@ public class ActiveSessionService {
         return Objects.equals(cached.sessionId(), sessionId);
     }
 
+    /**
+     * Ends the account's current session at once, for example after an admin locks the
+     * account or changes its role: the next request with the old token gets 401 and the
+     * user signs in again (and gets a token with the new role, if still allowed in).
+     */
+    public void endSession(String userId) {
+        if (userId == null || userId.isBlank()) {
+            return;
+        }
+        mongoTemplate.remove(new org.springframework.data.mongodb.core.query.Query(
+                org.springframework.data.mongodb.core.query.Criteria.where("_id").is(userId)), AuthActiveSession.class);
+        cache.remove(userId);
+    }
+
     private static void requireUserId(String userId) {
         if (userId == null || userId.isBlank()) {
             throw new IllegalArgumentException("userId is required");

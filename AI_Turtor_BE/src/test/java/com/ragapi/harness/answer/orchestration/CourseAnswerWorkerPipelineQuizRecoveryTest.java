@@ -170,6 +170,125 @@ class CourseAnswerWorkerPipelineQuizRecoveryTest {
         assertThat(checks.get()).isEqualTo(3);
     }
 
+    @Test
+    void topsUpTwoVerifiedItemsToThreeOnlyAfterBothIndependentChecks() {
+        String lesson = "Tomcat runs servlets. Jetty is a web container. "
+                + "WebLogic is a full application server. A WAR is deployed in webapps.";
+        String source = "Tomcat runs servlets. Jetty is a web container. "
+                + "WebLogic is a full application server. A WAR is deployed in webapps.";
+        String firstTwo = """
+                Q1. Which server runs servlets?
+                A. Tomcat
+                B. SQL
+                C. Python
+                D. Redis
+                Đáp án đúng: A
+                Giải thích: Tomcat runs servlets.
+
+                Q2. Which is a full application server?
+                A. Jetty
+                B. WebLogic
+                C. Redis
+                D. SQL
+                Đáp án đúng: B
+                Giải thích: WebLogic is a full application server.
+                """;
+        String third = """
+                Q1. Where is a WAR deployed?
+                A. conf
+                B. bin
+                C. webapps
+                D. logs
+                Đáp án đúng: C
+                Giải thích: A WAR is deployed in webapps.
+                """;
+        CourseAnswerGenerationService generation = mock(CourseAnswerGenerationService.class);
+        AtomicInteger checks = new AtomicInteger();
+        when(generation.generateWorkerUtilityAnswer(anyString())).thenAnswer(invocation -> {
+            String prompt = invocation.getArgument(0);
+            if (!prompt.contains("independent assessment checker")) return third;
+            checks.incrementAndGet();
+            assertThat(prompt).contains("A WAR is deployed in webapps")
+                    .contains("sourceQuote")
+                    .hasSizeLessThan(10_000);
+            return "{\"items\":[{\"index\":1,\"valid\":true,"
+                    + "\"lessonQuote\":\"A WAR is deployed in webapps\","
+                    + "\"sourceQuote\":\"A WAR is deployed in webapps\","
+                    + "\"optionTruth\":{\"A\":false,\"B\":false,\"C\":true,\"D\":false}}]}";
+        });
+
+        String result = pipeline(generation).completeVerifiedLessonQuiz(
+                "Learn web containers", lesson, source, firstTwo);
+
+        assertThat(CourseAnswerWorkerPipeline.quizItemCount(result)).isEqualTo(3);
+        assertThat(result).contains("Where is a WAR deployed?");
+        assertThat(checks.get()).isEqualTo(2);
+    }
+
+    @Test
+    void preservesPrimaryVerifiedItemsOmittedByPartialChallenge() {
+        String facts = "Tomcat runs servlets. Jetty is a web container. A WAR is deployed in webapps.";
+        String threeQuestions = """
+                Q1.
+                Which runtime runs servlets?
+                A. Tomcat
+                B. SQL
+                C. Python
+                D. Redis
+                Đáp án đúng: A
+                Giải thích: Tomcat runs servlets.
+
+                Q2.
+                Which tool is a web container?
+                A. Redis
+                B. Jetty
+                C. SQL
+                D. Python
+                Đáp án đúng: B
+                Giải thích: Jetty is a web container.
+
+                Q3.
+                Where is a WAR deployed?
+                A. conf
+                B. bin
+                C. webapps
+                D. logs
+                Đáp án đúng: C
+                Giải thích: A WAR is deployed in webapps.
+                """;
+        String first = verdict(1, "Tomcat runs servlets", "A");
+        String second = verdict(2, "Jetty is a web container", "B");
+        String third = verdict(3, "A WAR is deployed in webapps", "C");
+        CourseAnswerGenerationService generation = mock(CourseAnswerGenerationService.class);
+        AtomicInteger checks = new AtomicInteger();
+        when(generation.generateWorkerUtilityAnswer(anyString())).thenAnswer(invocation -> {
+            String prompt = invocation.getArgument(0);
+            int call = checks.incrementAndGet();
+            if (!prompt.contains("trying to DISPROVE")) {
+                return "{\"items\":[" + first + "," + second + "," + third + "]}";
+            }
+            if (call == 2) return "{\"items\":[" + first + "]}";
+            if (prompt.contains("Which tool is a web container?")) {
+                return "{\"items\":[" + verdict(1, "Jetty is a web container", "B") + "]}";
+            }
+            return "{\"items\":[" + verdict(1, "A WAR is deployed in webapps", "C") + "]}";
+        });
+
+        String result = pipeline(generation).verifyQuizItems(threeQuestions, facts, facts);
+
+        assertThat(CourseAnswerWorkerPipeline.quizItemCount(result)).isEqualTo(3);
+        assertThat(result).contains("Which runtime runs servlets?", "Which tool is a web container?",
+                "Where is a WAR deployed?");
+        assertThat(checks.get()).isEqualTo(2);
+    }
+
+    private static String verdict(int index, String quote, String correct) {
+        return "{\"index\":" + index + ",\"valid\":true,\"lessonQuote\":\"" + quote
+                + "\",\"sourceQuote\":\"" + quote + "\",\"optionTruth\":{"
+                + "\"A\":" + "A".equals(correct) + ",\"B\":" + "B".equals(correct)
+                + ",\"C\":" + "C".equals(correct) + ",\"D\":" + "D".equals(correct) + "}}";
+    }
+
     private static String fileModeVerdict() {
         return "{\"items\":[{\"index\":1,\"valid\":true,"
                 + "\"lessonQuote\":\"Chế độ ghi 'w' tạo mới hoặc ghi đè nội dung cũ\","

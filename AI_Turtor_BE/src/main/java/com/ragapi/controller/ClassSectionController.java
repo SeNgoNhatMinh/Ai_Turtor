@@ -27,6 +27,7 @@ import lombok.AllArgsConstructor;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -144,8 +145,11 @@ public class ClassSectionController {
             @PathVariable String courseId,
             @PathVariable String classId
     ) {
-        ClassSection section = classSectionRepository.findByCourseIdAndClassId(courseId, classId)
-                .orElseThrow(() -> new IllegalArgumentException("Class section not found"));
+        var found = classSectionRepository.findByCourseIdAndClassId(courseId, classId);
+        if (found.isEmpty()) {
+            return notFound("CLASS_SECTION_NOT_FOUND", "Class section " + courseId + "/" + classId + " does not exist");
+        }
+        ClassSection section = found.get();
         List<CourseEnrollment> enrollments = courseEnrollmentRepository.findByCourseIdAndClassId(courseId, classId);
         if (!enrollments.isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of(
@@ -173,7 +177,8 @@ public class ClassSectionController {
             @RequestParam(value = "teacherId", required = false) String teacherId,
             @RequestParam(value = "page", required = false) Integer page,
             @RequestParam(value = "size", required = false) Integer size,
-            @RequestParam(value = "query", required = false) String query
+            @RequestParam(value = "query", required = false) String query,
+            Authentication authentication
     ) {
         var section = classSectionRepository.findByCourseIdAndClassId(courseId, classId);
         if (section.isEmpty()) {
@@ -187,7 +192,14 @@ public class ClassSectionController {
                     "classId", classId
             ));
         }
-        if (!isBlank(teacherId) && !teacherId.equals(section.get().getTeacherId())) {
+        // A teacher sees only their own class: the signed-in account decides, not the
+        // teacherId query parameter, which is still honoured as an extra filter.
+        String requesterId = authentication == null ? null : authentication.getName();
+        boolean requesterIsTeacher = hasRole(authentication, "TEACHER") && !hasRole(authentication, "ADMIN")
+                && !hasRole(authentication, "SENIOR_MENTOR");
+        String sectionTeacherId = section.get().getTeacherId();
+        if ((requesterIsTeacher && (isBlank(requesterId) || !requesterId.equals(sectionTeacherId)))
+                || (!isBlank(teacherId) && !teacherId.equals(sectionTeacherId))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("error", "This teacher is not assigned to the requested class section"));
         }
@@ -371,8 +383,11 @@ public class ClassSectionController {
         if (validationError != null) {
             return ResponseEntity.badRequest().body(Map.of("error", validationError));
         }
-        CourseEnrollment enrollment = courseEnrollmentRepository.findById(enrollmentId)
-                .orElseThrow(() -> new IllegalArgumentException("Enrollment not found"));
+        var found = courseEnrollmentRepository.findById(enrollmentId);
+        if (found.isEmpty()) {
+            return notFound("ENROLLMENT_NOT_FOUND", "Enrollment " + enrollmentId + " does not exist");
+        }
+        CourseEnrollment enrollment = found.get();
         applyEnrollmentUpdate(enrollment, request);
         CourseEnrollment saved = courseEnrollmentRepository.save(enrollment);
         publishEnrollmentEvent("ENROLLMENT_UPDATED", saved);
@@ -382,11 +397,22 @@ public class ClassSectionController {
     @DeleteMapping({"/academic/enrollments/{enrollmentId}", "/admin/enrollments/{enrollmentId}"})
     @Operation(summary = "Delete one student enrollment")
     public ResponseEntity<?> deleteEnrollment(@PathVariable String enrollmentId) {
-        CourseEnrollment enrollment = courseEnrollmentRepository.findById(enrollmentId)
-                .orElseThrow(() -> new IllegalArgumentException("Enrollment not found"));
+        var found = courseEnrollmentRepository.findById(enrollmentId);
+        if (found.isEmpty()) {
+            return notFound("ENROLLMENT_NOT_FOUND", "Enrollment " + enrollmentId + " does not exist");
+        }
+        CourseEnrollment enrollment = found.get();
         courseEnrollmentRepository.delete(enrollment);
         publishEnrollmentEvent("ENROLLMENT_DELETED", enrollment);
         return ResponseEntity.ok(Map.of("status", "DELETED", "enrollmentId", enrollmentId));
+    }
+
+    private static ResponseEntity<Map<String, Object>> notFound(String code, String message) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
+                "code", code,
+                "error", code,
+                "message", message
+        ));
     }
 
     @DeleteMapping({"/admin/class-sections/{courseId}/{classId}/students/{studentId}", "/courses/{courseId}/class-sections/{classId}/students/{studentId}"})
@@ -396,8 +422,12 @@ public class ClassSectionController {
             @PathVariable String classId,
             @PathVariable String studentId
     ) {
-        CourseEnrollment enrollment = courseEnrollmentRepository.findByStudentIdAndCourseIdAndClassId(studentId, courseId, classId)
-                .orElseThrow(() -> new IllegalArgumentException("Enrollment not found"));
+        var found = classRosterService.findClassEnrollment(studentId, courseId, classId);
+        if (found.isEmpty()) {
+            return notFound("ENROLLMENT_NOT_FOUND",
+                    "Student " + studentId + " is not enrolled in " + courseId + "/" + classId);
+        }
+        CourseEnrollment enrollment = found.get();
         courseEnrollmentRepository.delete(enrollment);
         publishEnrollmentEvent("ENROLLMENT_DELETED", enrollment);
         return ResponseEntity.ok(Map.of(
@@ -428,12 +458,12 @@ public class ClassSectionController {
 
         String safeStatus = trimToNull(status);
         String safeQuery = normalizeAccentInsensitive(optionalMaxLength(query, "query", SHORT_TEXT_MAX_LENGTH));
-        List<CourseEnrollment> inScope = enrollments.stream()
+        // Read only: rows of deleted or staff accounts are hidden, never deleted here.
+        List<CourseEnrollment> matching = enrollments.stream()
                 .filter(item -> safeClassId == null || safeClassId.equalsIgnoreCase(item.getClassId()))
                 .filter(item -> safeStatus == null || safeStatus.equalsIgnoreCase(isBlank(item.getStatus()) ? "ACTIVE" : item.getStatus().trim()))
                 .toList();
-        // One bulk account lookup for every row instead of two or three queries per row.
-        List<CourseEnrollment> result = classRosterService.syncWithAccounts(inScope).stream()
+        List<CourseEnrollment> result = classRosterService.readableRoster(matching).stream()
                 .filter(item -> safeQuery.isBlank() || Stream.of(
                                 item.getStudentId(),
                                 item.getStudentCode(),
@@ -624,5 +654,10 @@ public class ClassSectionController {
 
     private boolean isBlank(String value) {
         return value == null || value.isBlank();
+    }
+
+    private static boolean hasRole(Authentication authentication, String role) {
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> ("ROLE_" + role).equals(authority.getAuthority()));
     }
 }

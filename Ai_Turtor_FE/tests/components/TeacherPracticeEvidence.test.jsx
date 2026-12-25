@@ -71,6 +71,24 @@ describe('practice evidence parsing', () => {
     expect(parseBlankGrades(reviewAnswer).map((grade) => grade.correct)).toEqual([false, true]);
   });
 
+  it('keeps an empty blank in its place so later grades do not shift', () => {
+    const grades = parseBlankGrades([
+      '## 1. Chỗ điền',
+      '- Chỗ 1: Đúng. Em đã sửa chỗ sai của lần trước.',
+      '- Chỗ 2: Chưa điền. Chỗ này chưa có câu trả lời.',
+      '- Chỗ 3: Chưa đúng. Bài nói jspInit chỉ chạy một lần.',
+      '',
+      '## 2. Giảng lại',
+      '- Đúng ra là chạy một lần.',
+    ].join('\n'));
+
+    expect(grades.map(({ correct, empty }) => [correct, empty])).toEqual([
+      [true, false],
+      [false, true],
+      [false, false],
+    ]);
+  });
+
   it('reads concept and wrong quiz choices from the hidden submission turn', () => {
     const submission = parseWorkSubmission(submissionPrompt, reviewAnswer);
     expect(submission.concept).toBe('Servlet xử lý GET thế nào?');

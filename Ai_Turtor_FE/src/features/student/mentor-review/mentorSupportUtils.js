@@ -82,12 +82,10 @@ export const formatSupportDateTime = (value) => {
   if (!value) return 'Chưa có thời gian';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'Chưa có thời gian';
-  return date.toLocaleString('vi-VN', {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  // Date first, then time: "25 thg 12, 01:50" instead of vi-VN's "01:50 25 thg 12".
+  const day = date.toLocaleDateString('vi-VN', { day: 'numeric', month: 'short' });
+  const time = date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  return `${day}, ${time}`;
 };
 
 export const isAnsweredTicket = (ticket) => {

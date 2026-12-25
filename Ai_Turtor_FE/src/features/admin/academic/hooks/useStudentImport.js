@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '../../../../app/queryKeys';
 import { adminAcademicApi } from '../../../../services/adminAcademicApi';
 import { getUserFacingError } from '../../../../services/apiClient';
+import { describeImportOutcome } from '../importOutcome';
 
 export function useStudentImport({
   triggerToast,
@@ -64,8 +65,9 @@ export function useStudentImport({
         dryRun,
       });
       setStudentImportResult(result);
-      triggerToast(dryRun ? 'Đã kiểm tra dữ liệu import.' : 'Đã import sinh viên thành công.');
-      if (!dryRun) loadStudentEnrollments();
+      const outcome = describeImportOutcome(result, dryRun);
+      triggerToast(outcome.message, outcome.type === 'error' ? 'error' : undefined);
+      if (outcome.saved) loadStudentEnrollments();
     } catch (error) {
       setStudentImportResult(error?.details || null);
       triggerToast(getUserFacingError(error, 'Import sinh viên thất bại.'), 'error');

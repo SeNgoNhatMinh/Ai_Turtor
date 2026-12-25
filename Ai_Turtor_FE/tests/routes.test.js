@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appRoutes, getAdminSectionRedirect, getHomeRouteForRole, getRouteForTab, getRouteState } from '../src/app/routes.js';
+import {
+  appRoutes,
+  getAdminSectionRedirect,
+  getHomeRouteForRole,
+  getRouteForTab,
+  getRouteState,
+  isRestorablePath,
+  routeRedirects,
+} from '../src/app/routes.js';
 
 test('keeps every canonical route unique', () => {
   assert.equal(new Set(appRoutes.map((route) => route.path)).size, appRoutes.length);
@@ -27,7 +35,7 @@ test('maps route paths and navigation tabs in both directions', () => {
   );
   assert.deepEqual(
     getRouteState('/admin/expert-training'),
-    { role: 'admin', tab: 'admin-expert-training' },
+    { role: 'admin', tab: 'admin-reindex' },
   );
 });
 
@@ -52,8 +60,73 @@ test('uses stable role home routes and rejects unknown routes', () => {
   assert.equal(getRouteState('/admin/accounts/import')?.tab, 'admin-accounts-import');
   assert.equal(getRouteState('/admin/announcements')?.tab, 'admin-announcements');
   assert.equal(getRouteState('/admin/audit-logs')?.tab, 'admin-audit-logs');
-  assert.equal(getRouteState('/admin/users/teachers')?.tab, 'admin-users-teachers');
+  assert.equal(getRouteState('/admin/users/teachers')?.tab, 'admin-accounts');
   assert.equal(getRouteState('/admin/academic/enrollments')?.tab, 'admin-academic-enrollments');
   assert.equal(getRouteState('/teacher/voice'), null);
   assert.equal(getRouteState('/unknown'), null);
+});
+
+test('admin path matrix opens the expected tab, with or without a trailing slash', () => {
+  const matrix = {
+    '/admin/dashboard': 'admin-dashboard',
+    '/admin/feedback': 'admin-feedback',
+    '/admin/users/mentors': 'admin-users-mentors',
+    '/admin/users/escalations': 'admin-users-escalations',
+    '/admin/academic/courses': 'admin-academic-courses',
+    '/admin/academic/classes': 'admin-academic-classes',
+    '/admin/academic/enrollments': 'admin-academic-enrollments',
+    '/admin/academic/import': 'admin-academic-import',
+    '/admin/academic/materials': 'admin-academic-materials',
+    '/admin/academic/curriculum': 'admin-academic-curriculum',
+    '/admin/academic/ai-context': 'admin-academic-ai-context',
+    '/admin/ai-logs/providers': 'admin-ai-logs-providers',
+    '/admin/ai-logs/history': 'admin-ai-logs-history',
+    '/admin/ai-traces': 'admin-ai-traces',
+    '/admin/answer-cache': 'admin-answer-cache',
+    '/admin/reindex': 'admin-reindex',
+    '/admin/indexed-teaching-notes': 'admin-indexed-notes',
+  };
+  for (const [path, tab] of Object.entries(matrix)) {
+    for (const variant of [path, `${path}/`]) {
+      assert.deepEqual(getRouteState(variant), { role: 'admin', tab }, variant);
+      assert.equal(isRestorablePath(variant), true, variant);
+    }
+    assert.equal(getRouteForTab(tab), path);
+  }
+});
+
+test('every old admin URL has exactly one redirect to a real page', () => {
+  const expected = {
+    '/admin/users': '/admin/accounts',
+    '/admin/users/students': '/admin/accounts?tab=students',
+    '/admin/users/teachers': '/admin/accounts?tab=teachers',
+    '/admin/users/senior-mentors': '/admin/accounts?tab=seniors',
+    '/admin/users/admins': '/admin/accounts?tab=admins',
+    '/admin/student-profiles': '/admin/accounts?tab=students',
+    '/admin/staff-profiles': '/admin/accounts?tab=teachers',
+    '/admin/academic': '/admin/academic/courses',
+    '/admin/review-queue': '/admin/dashboard',
+    '/admin/expert-training': '/admin/reindex',
+    '/admin/v2': '/admin/reindex',
+    '/admin/ai-logs': '/admin/ai-logs/providers',
+    '/admin/ai-logs/runtime': '/admin/ai-logs/providers',
+  };
+  assert.deepEqual({ ...routeRedirects }, expected);
+  for (const [from, to] of Object.entries(expected)) {
+    assert.equal(getAdminSectionRedirect(`${from}/`), to);
+    assert.equal(getAdminSectionRedirect(`${from}?tab=x`), to);
+    // The alias reports the tab of its target, so the menu highlights the right page.
+    assert.deepEqual(getRouteState(from), getRouteState(to));
+    // Aliases are not stored as the last page, so a reload never bounces through them.
+    assert.equal(isRestorablePath(from), false);
+    assert.equal(isRestorablePath(to), true);
+    assert.equal(appRoutes.some((route) => route.path === from), false, `${from} must not also be a page`);
+  }
+});
+
+test('unknown URLs are not restorable pages', () => {
+  for (const path of ['/admin/unknown', '/admin/users/everyone', '/admin', '/nothing-here']) {
+    assert.equal(getRouteState(path), null, path);
+    assert.equal(isRestorablePath(path), false, path);
+  }
 });

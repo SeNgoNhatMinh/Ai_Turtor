@@ -135,26 +135,18 @@
     overscroll-behavior: contain;
   }
 
-  .mobile-navigation-drawer__menu .ant-menu {
-    border-inline-end: 0 !important;
-    background: transparent;
+  /* Same guide as the desktop sidebar, with 48 px rows for touch. */
+  .mobile-navigation-drawer__menu .guide-nav {
+    padding: 4px 0;
   }
 
-  .mobile-navigation-drawer__menu .ant-menu-item {
-    display: flex;
-    align-items: center;
+  .mobile-navigation-drawer__menu .guide-nav__row {
     min-height: 48px;
-    height: auto;
-    margin-inline: 0;
-    padding-block: 8px;
-    border-radius: 10px;
-    line-height: 1.35;
+    font-size: 15px;
   }
 
-  .mobile-navigation-drawer__menu .ant-menu-item-selected {
-    background: var(--role-soft, #ececec);
-    color: var(--role-accent-hover, #202123);
-    font-weight: 750;
+  .mobile-navigation-drawer__menu .guide-nav__tree > li:last-child::before {
+    height: 24px;
   }
 
   .mobile-navigation-drawer__footer {
@@ -195,8 +187,7 @@
     border-color: #2f2f2f;
   }
 
-  body:has(.app-container.dark) .mobile-navigation-drawer__context,
-  body:has(.app-container.dark) .mobile-navigation-drawer__menu .ant-menu-item-selected {
+  body:has(.app-container.dark) .mobile-navigation-drawer__context {
     background: #2a2a2a;
   }
 
@@ -209,8 +200,6 @@
     color: #f3f4f6;
   }
 
-  body:has(.app-container.dark) .mobile-navigation-drawer__menu .ant-menu,
-  body:has(.app-container.dark) .mobile-navigation-drawer__menu .ant-menu-item,
   body:has(.app-container.dark) .mobile-navigation-drawer__footer button {
     background-color: transparent;
     color: #f3f4f6;
@@ -218,11 +207,5 @@
 
   body:has(.app-container.dark) .mobile-navigation-drawer__footer {
     border-color: #2f2f2f;
-  }
-
-  body:has(.app-container.dark) .mobile-navigation-drawer-root:is(.role-teacher, .role-senior, .role-admin)
-    .mobile-navigation-drawer__menu .ant-menu-item-selected {
-    background: color-mix(in srgb, var(--role-accent) 24%, #171717);
-    color: color-mix(in srgb, var(--role-soft) 88%, #ffffff);
   }
 }

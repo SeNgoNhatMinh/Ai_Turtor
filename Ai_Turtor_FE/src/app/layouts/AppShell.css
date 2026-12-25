@@ -53,6 +53,61 @@
     background: rgba(255, 255, 255, 0.08);
 }
 
+/* Menu button and logo, YouTube style. Pulled 8 px left so the button lines up with
+   the icons of the side guide below it (both centred 36 px from the edge). */
+.top-nav__start {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    min-width: 0;
+    margin-left: -8px;
+}
+
+.guide-toggle {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #0f0f0f;
+    cursor: pointer;
+    transition: background-color 120ms ease;
+}
+
+.guide-toggle:hover {
+    background: rgba(0, 0, 0, 0.06);
+}
+
+.guide-toggle:active {
+    background: rgba(0, 0, 0, 0.1);
+}
+
+.guide-toggle:focus-visible {
+    outline: 2px solid #1674c8;
+    outline-offset: 2px;
+}
+
+:is(.app-container.dark, body.theme-dark) .guide-toggle {
+    color: #f1f1f1;
+}
+
+:is(.app-container.dark, body.theme-dark) .guide-toggle:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+:is(.app-container.dark, body.theme-dark) .guide-toggle:active {
+    background: rgba(255, 255, 255, 0.16);
+}
+
+:is(.app-container.dark, body.theme-dark) .guide-toggle:focus-visible {
+    outline-color: #7cc4ff;
+}
+
 .pulse-dot {
     width: 10px;
     height: 10px;
@@ -193,26 +248,6 @@
     color: #9fb0c6;
 }
 
-/* ==========================================
-   MAIN LAYOUT & SIDEBAR
-   ========================================== */
-.main-sidebar {
-    width: var(--sidebar-width);
-    background: rgba(10, 15, 30, 0.4);
-    border-right: 1px solid var(--color-card-border);
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: 24px 16px;
-    transition: width 200ms var(--ease-out), padding 200ms var(--ease-out), background-color 0.22s ease;
-    overflow: hidden;
-}
-
-.main-sidebar--collapsed {
-    width: 72px;
-    padding: 14px 8px;
-}
-
 @media (max-width: 767px), (max-width: 1023px) and (hover: none) and (pointer: coarse) {
     .top-nav {
         display: grid;
@@ -309,11 +344,6 @@
         inset: -11px -4px;
     }
 
-
-    .main-sidebar {
-        display: none;
-    }
-
     :is(.app-container.dark, body.theme-dark) .top-nav {
         background: #171717;
         border-bottom-color: #2f2f2f;
@@ -335,123 +365,3 @@
         display: none;
     }
 }
-
-.sidebar-topbar {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    flex: 0 0 auto;
-    min-height: 38px;
-    margin-bottom: 8px;
-}
-
-.main-sidebar--collapsed .sidebar-topbar {
-    justify-content: center;
-}
-
-.sidebar-menu-wrap {
-    flex: 1;
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding: 8px 0;
-}
-
-.sidebar-learning-card {
-    flex: 0 0 auto;
-    margin-top: 18px;
-    padding: 15px;
-    border: 1px solid rgba(255, 255, 255, 0.13);
-    border-radius: 16px;
-    background: rgba(255, 255, 255, 0.08);
-    color: #FFFFFF;
-    box-shadow: 0 14px 30px rgba(0, 16, 42, 0.18);
-}
-
-.sidebar-learning-card__icon {
-    display: grid;
-    place-items: center;
-    width: 38px;
-    height: 38px;
-    margin-bottom: 12px;
-    border-radius: 11px;
-    background: rgba(255, 255, 255, 0.14);
-    color: #9FD5FF;
-}
-
-.sidebar-learning-card__content small,
-.sidebar-learning-card__content strong,
-.sidebar-learning-card__content span { display: block; }
-.sidebar-learning-card__content small { color: #C7D9EE !important; font-size: 0.78rem; font-weight: 600;}
-.sidebar-learning-card__content strong { overflow: hidden; margin-top: 5px; color: #FFFFFF; font-size: 1rem; text-overflow: ellipsis; white-space: nowrap; }
-.sidebar-learning-card__content span { overflow: hidden; margin-top: 3px; color: #C7D9EE; font-size: 0.78rem; text-overflow: ellipsis; white-space: nowrap; }
-.sidebar-learning-card button {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 7px;
-    width: 100%;
-    margin-top: 14px;
-    padding: 10px 11px;
-    border: 0;
-    border-radius: 10px;
-    background: var(--color-action-primary);
-    color: #FFFFFF;
-    font: inherit;
-    font-size: 0.78rem;
-    font-weight: 800;
-    cursor: pointer;
-}
-.main-sidebar--collapsed .sidebar-learning-card { display: none; }
-
-.main-sidebar--collapsed .sidebar-menu-wrap {
-    padding: 8px 0;
-}
-
-.sidebar-nav {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-.nav-group {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    animation: fadeIn var(--transition-speed) ease;
-}
-
-.nav-item {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 16px;
-    background: transparent;
-    border: none;
-    color: var(--color-text-muted);
-    font-family: var(--font-sans);
-    font-size: 0.9rem;
-    font-weight: 500;
-    cursor: pointer;
-    border-radius: var(--border-radius-md);
-    text-align: left;
-    transition: background-color var(--transition-speed) ease, border-color var(--transition-speed) ease, color var(--transition-speed) ease, box-shadow var(--transition-speed) ease;
-    width: 100%;
-}
-
-.nav-item svg {
-    width: 18px;
-    height: 18px;
-}
-
-.nav-item:hover {
-    background: rgba(255,255,255,0.03);
-    color: var(--color-text-main);
-}
-
-.nav-item.active {
-    background: rgba(255, 255, 255, 0.08);
-    color: var(--color-text-main);
-    box-shadow: inset 3px 0 0 var(--color-primary);
-    font-weight: 600;
-}
-

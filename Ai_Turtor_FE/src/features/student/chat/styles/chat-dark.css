@@ -339,7 +339,7 @@
 
 :is(.app-container.dark, body.theme-dark) .chat-history-settings {
   border-top-color: var(--color-card-border);
-  background: var(--color-card-bg);
+  background: transparent;
 }
 
 :is(.app-container.dark, body.theme-dark) .chat-history-settings__switch {

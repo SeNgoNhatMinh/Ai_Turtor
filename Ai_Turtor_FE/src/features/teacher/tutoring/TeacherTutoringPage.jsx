@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { Button, Card, Drawer, Empty, Input, Select, Skeleton, Tag } from "antd";
 import { ArrowRight, GraduationCap, Lightbulb, MessageSquareText, Search, TriangleAlert, Users } from "lucide-react";
 import { queryKeys } from "../../../app/queryKeys";
@@ -12,6 +13,7 @@ import { tutorSessionApi } from "../../../services/tutorSessionApi";
 import { getPersonEmail } from "../../../utils/displayNames";
 import {
   buildClassStudentRows,
+  classScopeKey,
   formatTeacherStudentLabel,
   formatTutorWhen,
   groupRowsByClass,
@@ -60,6 +62,24 @@ function collectRecentChats(student) {
 }
 
 const STUDENT_PAGE_SIZE_OPTIONS = [12, 24, 48];
+const LINK_PARAMS = ["focus", "courseId", "classId", "studentId", "reviewId"];
+
+/**
+ * A notification links one student's support panel:
+ * /teacher/ai-tutoring?focus=support&courseId=…&classId=…&studentId=…
+ */
+function readTutoringLink(params) {
+  const courseId = String(params.get("courseId") || "").trim();
+  const classId = String(params.get("classId") || "").trim();
+  if (!courseId || !classId) return null;
+  return {
+    courseId,
+    classId,
+    key: classScopeKey(courseId, classId),
+    studentId: String(params.get("studentId") || "").trim(),
+    focus: params.get("focus") === "chats" ? "chats" : "support",
+  };
+}
 
 /** Card tone and status tag, matching the Senior review tiles. */
 function studentTileStatus(student) {
@@ -144,6 +164,12 @@ export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [classQuery, setClassQuery] = useState("");
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const link = useMemo(() => readTutoringLink(searchParams), [searchParams]);
+  // Each notification click is a new navigation (location.key), even to the same link.
+  const [linkClassApplied, setLinkClassApplied] = useState("");
+  const [linkStudentApplied, setLinkStudentApplied] = useState("");
 
   const classesQuery = useQuery({
     queryKey: queryKeys.teacherClasses(teacherId),
@@ -285,11 +311,6 @@ export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId
     setQuery("");
     setSelectedStudent(null);
     closeTranscript();
-    const scope = classScopes.find((item) => item.key === key);
-    if (scope) {
-      setCourseId?.(scope.courseId);
-      setClassId?.(scope.classId);
-    }
   };
 
   const openStudent = (student, focus = "support") => {
@@ -298,6 +319,56 @@ export default function TeacherTutoringPage({ teacherId, setCourseId, setClassId
     setDrawerFocus(focus);
     setVisibleChatCount(RECENT_CHAT_LIMIT);
   };
+
+  // Follow a notification link: open its class, then the student once the roster is loaded.
+  // State is adjusted while rendering (no effect round-trip), once per navigation.
+  const linkScope = link ? classScopes.find((scope) => scope.key === link.key) || null : null;
+  if (linkScope && linkClassApplied !== location.key) {
+    setLinkClassApplied(location.key);
+    if (activeClassKey !== linkScope.key) {
+      setActiveClassKey(linkScope.key);
+      setStudentPage(0);
+      setQuery("");
+      setSelectedStudent(null);
+      setSelectedSummary(null);
+    }
+  }
+  const linkClassReady = Boolean(linkScope && effectiveActiveClassKey === linkScope.key && !tutoringQuery.isPending);
+  const linkUnknownClass = Boolean(link && !linkScope && !classesQuery.isPending);
+  if (link && linkStudentApplied !== location.key && (linkClassReady || linkUnknownClass)) {
+    setLinkStudentApplied(location.key);
+    if (link.studentId) {
+      const row = studentRows.find((student) => String(student.studentId || student.id || "") === link.studentId);
+      setSelectedStudent(row || {
+        id: link.studentId,
+        studentId: link.studentId,
+        courseId: link.courseId,
+        classId: link.classId,
+        classKey: link.key,
+        classLabel: linkScope?.label || link.classId,
+      });
+      setSelectedSummary(null);
+      setDrawerFocus(link.focus);
+      setVisibleChatCount(RECENT_CHAT_LIMIT);
+    }
+  }
+  const linkDone = Boolean(link && linkStudentApplied === location.key);
+  useEffect(() => {
+    if (!linkDone) return;
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      LINK_PARAMS.forEach((name) => next.delete(name));
+      return next;
+    }, { replace: true });
+  }, [linkDone, setSearchParams]);
+  // The app shell keeps the course and class the teacher is looking at.
+  const activeCourseId = activeScope?.courseId || "";
+  const activeClassId = activeScope?.classId || "";
+  useEffect(() => {
+    if (!activeCourseId || !activeClassId) return;
+    setCourseId?.(activeCourseId);
+    setClassId?.(activeClassId);
+  }, [activeClassId, activeCourseId, setClassId, setCourseId]);
 
   const openTranscript = (summary) => {
     setSelectedSummary({ ...summary, _transcriptKind: "summary" });

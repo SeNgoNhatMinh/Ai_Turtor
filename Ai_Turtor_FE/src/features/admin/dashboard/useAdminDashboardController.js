@@ -7,14 +7,27 @@ import { getUserFacingError } from '../../../services/apiClient';
 import { useRealtimeEvent, useRealtimeReconnect } from '../../realtime/realtimeContext';
 import { REALTIME_EVENT_TYPES } from '../../realtime/realtimeEvents';
 
+const isCount = (value) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
+
+/**
+ * The course count the "Môn học" card reads as `courses`. The server sends it; older
+ * servers sent it under academic.courses or not at all, and only then is the course
+ * list loaded to count it. 0 is a real count, not a missing one.
+ */
+export async function normalizeAdminStats(stats, loadCourses) {
+  const base = stats && typeof stats === 'object' ? stats : {};
+  if (isCount(base.courses)) return { ...base, courses: Number(base.courses) };
+  if (isCount(base.academic?.courses)) return { ...base, courses: Number(base.academic.courses) };
+  const courses = await loadCourses();
+  return { ...base, courses: Array.isArray(courses) ? courses.length : 0 };
+}
+
 export function useAdminDashboardController({ triggerToast }) {
   const statsQuery = useQuery({
     queryKey: queryKeys.adminDashboardStats(),
     queryFn: async ({ signal }) => {
       const stats = await diagnosticsApi.getAdminStats({ signal });
-      if (Number.isFinite(Number(stats?.academic?.courses))) return stats || {};
-      const courses = await adminAcademicApi.getCourses({ signal });
-      return { ...(stats || {}), courses: Array.isArray(courses) ? courses.length : 0 };
+      return normalizeAdminStats(stats, () => adminAcademicApi.getCourses({ signal }));
     },
     staleTime: 30_000,
   });

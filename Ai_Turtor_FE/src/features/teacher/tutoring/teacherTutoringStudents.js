@@ -156,7 +156,7 @@ export function sessionHeadline(session, fallbackTopics = []) {
   return when ? `Học tự do · ${when}` : 'Học tự do';
 }
 
-function classScopeKey(courseId, classId) {
+export function classScopeKey(courseId, classId) {
   return `${String(courseId || '').trim().toUpperCase()}::${String(classId || '').trim().toUpperCase()}`;
 }
 

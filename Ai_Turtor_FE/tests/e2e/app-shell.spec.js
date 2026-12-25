@@ -205,6 +205,10 @@ async function mockBackend(page, unexpectedRequests) {
       '/api/admin/llm-providers': { providers: [] },
       '/api/admin/llm-providers/stats': { providers: [] },
       '/api/admin/ai-logs': { logs: [], summary: {} },
+      '/api/admin/ai-worker-traces/requests': { items: [], statusCounts: {}, totalElements: 0 },
+      '/api/tutor/answer-cache/diagnostics': {},
+      '/api/tutor/answer-cache/hits/recent': { hits: [] },
+      '/api/admin/materials/reindex-runs/current': {},
     };
     if (request.method() === 'GET' && Object.hasOwn(explicitGetContracts, url.pathname)) {
       await route.fulfill({
@@ -285,7 +289,7 @@ test('student login resolves enrollment context and supports dark mode', async (
 test('main student workspace does not overflow the viewport', async ({ page }) => {
   await signIn(page);
   if (page.viewportSize().width <= 767) {
-    await expect(page.locator('.main-sidebar')).toHaveCount(0);
+    await expect(page.locator('.app-guide')).toHaveCount(0);
     await page.getByRole('button', { name: 'Mở menu điều hướng' }).click();
     const mobileDrawer = page.getByRole('dialog', { name: 'FPT University AI Tutor' });
     await expect(mobileDrawer).toBeVisible();
@@ -293,7 +297,7 @@ test('main student workspace does not overflow the viewport', async ({ page }) =
     await page.keyboard.press('Escape');
     await expect(mobileDrawer).not.toBeVisible();
   } else {
-    await expect(page.locator('.main-sidebar')).not.toHaveClass(/main-sidebar--collapsed/);
+    await expect(page.locator('.app-guide')).not.toHaveClass(/app-guide--mini/);
     await expect(page.getByText('Trò chuyện AI Tutor', { exact: true })).toBeVisible();
   }
   await expect.poll(async () => page.evaluate(() => ({
@@ -663,9 +667,12 @@ test('admin routes load their independent feature pages', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Môn học & lớp học' })).toBeVisible();
   await expect(page.locator('.page-header')).toHaveCSS('border-radius', '20px');
 
-  await page.goto('/admin/ai-logs');
-  await expect(page.getByRole('heading', { name: 'Nhật ký hỏi đáp AI' })).toBeVisible();
-  await expect(page.getByText('Quản lý LLM provider')).toBeVisible();
+  // Old AI log links open the merged provider page.
+  for (const oldPath of ['/admin/ai-logs', '/admin/ai-logs/runtime']) {
+    await page.goto(oldPath);
+    await expect(page).toHaveURL(/\/admin\/ai-logs\/providers$/);
+    await expect(page.getByRole('heading', { name: 'LLM Provider' })).toBeVisible();
+  }
 
   await page.goto('/admin/answer-cache');
   await expect(page.getByRole('heading', { name: 'Quản lý cache câu trả lời AI' })).toBeVisible();
@@ -674,6 +681,41 @@ test('admin routes load their independent feature pages', async ({ page }) => {
   await page.goto('/admin/reindex');
   await expect(page.getByRole('heading', { name: 'Reindex toàn bộ tài liệu' })).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/reindex$/);
+});
+
+test('old admin URLs, trailing slashes, history and unknown paths land on the right page', async ({ page }) => {
+  test.setTimeout(90000);
+  await signInAsAdmin(page);
+  await expect(page.getByRole('heading', { name: 'Tổng quan hệ thống' })).toBeVisible();
+
+  const redirects = [
+    ['/admin/review-queue', /\/admin\/dashboard$/],
+    ['/admin/academic/semesters', /\/admin\/academic\/courses$/],
+    ['/admin/v2', /\/admin\/reindex$/],
+    ['/admin/expert-training/', /\/admin\/reindex$/],
+    ['/admin/users/', /\/admin\/users\/students$/],
+    ['/admin/no-such-page', /\/admin\/dashboard$/],
+  ];
+  for (const [from, to] of redirects) {
+    await page.goto(from);
+    await expect(page, from).toHaveURL(to);
+  }
+
+  // Each account tab keeps its role through Back/Forward and a reload.
+  await page.goto('/admin/users/teachers/');
+  await expect(page).toHaveURL(/\/admin\/users\/teachers\/?$/);
+  await page.goto('/admin/users/mentors');
+  await page.goBack();
+  await expect(page).toHaveURL(/\/admin\/users\/teachers\/?$/);
+  await page.goForward();
+  await expect(page).toHaveURL(/\/admin\/users\/mentors$/);
+  await page.reload();
+  await expect(page).toHaveURL(/\/admin\/users\/mentors$/);
+
+  // The trace filter comes from the URL, and closing a trace keeps the filter.
+  await page.goto('/admin/ai-traces?status=FAILED');
+  await expect(page.locator('.admin-ai-traces-filters .ant-segmented-item-selected')).toContainText('Lỗi');
+  await expect(page).toHaveURL(/status=FAILED/);
 });
 
 test('Ant Design academic controls remain clickable around cards and anchored confirms', async ({ page }) => {

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatRelativeTime,
+  groupNotificationsByDay,
   notificationFromRealtimeEvent,
+  notificationKind,
   resolveNotificationPath,
+  supportLevelChange,
   upsertNotification,
 } from '../../src/features/notifications/notificationModel';
 
@@ -66,5 +70,60 @@ describe('shared notifications model', () => {
     expect(next.notifications.map((item) => item.id)).toEqual(['notice-1', 'older']);
     expect(next.unreadCount).toBe(1);
     expect(upsertNotification(next, next.notifications[0])).toBe(next);
+  });
+
+  it('reads the support-level change the AI announced to the teacher', () => {
+    const applied = {
+      type: 'SUPPORT_LEVEL',
+      title: 'AI đã chuyển Lan Anh sang mức Hỗ trợ cao',
+      body: 'Tiêu chuẩn → Hỗ trợ cao · Sai liên tiếp, đúng 0/2 câu kiểm tra gần nhất. '
+        + 'Đã áp dụng ngay; bạn có thể giữ, sửa hoặc hoàn tác.',
+    };
+
+    expect(supportLevelChange(applied)).toMatchObject({
+      from: 'Tiêu chuẩn',
+      to: 'Hỗ trợ cao',
+      fromTone: 'standard',
+      toTone: 'high',
+      applied: true,
+    });
+    expect(supportLevelChange(applied).detail).toMatch(/^Sai liên tiếp/);
+    expect(supportLevelChange({
+      type: 'SUPPORT_LEVEL',
+      title: 'AI đề xuất chuyển Lan Anh sang mức Tiêu chuẩn',
+      body: 'Hỗ trợ cao → Tiêu chuẩn. Chờ bạn duyệt trước khi áp dụng.',
+    })).toMatchObject({ applied: false, detail: 'Chờ bạn duyệt trước khi áp dụng.' });
+    expect(supportLevelChange({ type: 'SUPPORT_REPLY', body: 'Tiêu chuẩn → Hỗ trợ cao' })).toBeNull();
+    expect(notificationKind(applied).key).toBe('support-level');
+    expect(notificationKind({ type: 'UNKNOWN' }).key).toBe('general');
+  });
+
+  it('opens the student a support-level notification is about', () => {
+    expect(resolveNotificationPath({
+      type: 'SUPPORT_LEVEL',
+      linkPath: '/teacher/ai-tutoring?focus=support&courseId=PRJ301&classId=SE1832&studentId=student-1',
+    }, 'TEACHER')).toBe('/teacher/ai-tutoring?focus=support&courseId=PRJ301&classId=SE1832&studentId=student-1');
+    expect(resolveNotificationPath({ type: 'SUPPORT_LEVEL' }, 'TEACHER')).toBe('/teacher/ai-tutoring');
+  });
+
+  it('writes short relative times and groups by day', () => {
+    const now = new Date('2026-12-25T10:00:00').getTime();
+
+    expect(formatRelativeTime('2026-12-25T09:59:40', now)).toBe('Vừa xong');
+    expect(formatRelativeTime('2026-12-25T09:30:00', now)).toBe('30 phút trước');
+    expect(formatRelativeTime('2026-12-25T01:00:00', now)).toBe('9 giờ trước');
+    expect(formatRelativeTime('2026-12-24T08:15:00', now)).toBe('Hôm qua, 08:15');
+    expect(formatRelativeTime('2026-12-21T08:15:00', now)).toBe('4 ngày trước');
+    expect(formatRelativeTime('', now)).toBe('');
+    expect(groupNotificationsByDay([
+      { id: 'a', createdAt: '2026-12-25T09:00:00' },
+      { id: 'b', createdAt: '2026-12-24T23:00:00' },
+      { id: 'c', createdAt: '2026-12-01T00:00:00' },
+      { id: 'd' },
+    ], now).map((group) => [group.label, group.items.map((item) => item.id)])).toEqual([
+      ['Hôm nay', ['a']],
+      ['Hôm qua', ['b']],
+      ['Trước đó', ['c', 'd']],
+    ]);
   });
 });

@@ -94,13 +94,11 @@ textarea.ant-input:focus::placeholder {
 }
 
 .app-container.light .top-nav,
-.app-container.light .main-sidebar,
 .app-container.light .content-wrapper {
     background-color: var(--color-bg-dark);
 }
 
 .app-container.light .top-nav,
-.app-container.light .main-sidebar,
 .app-container.light .ant-card,
 .app-container.light .glass-card,
 .app-container.light .panel-card,
@@ -114,103 +112,6 @@ textarea.ant-input:focus::placeholder {
 .app-container.light .panel-card,
 .app-container.light .stats-card {
     background: #FFFFFF !important;
-}
-
-.app-container.light .main-sidebar .ant-menu-item-selected {
-    background: #ECECEC !important;
-    color: #202123 !important;
-    box-shadow: none !important;
-}
-
-.app-container.light .main-sidebar .ant-menu-item-selected,
-.app-container.light .main-sidebar .ant-menu-item-selected *,
-.app-container.light .main-sidebar .ant-menu-item-selected .ant-menu-title-content,
-.app-container.light .main-sidebar .ant-menu-item-selected .ant-menu-title-content *,
-.app-container.light .main-sidebar .ant-menu-item-selected .ant-menu-item-icon,
-.app-container.light .main-sidebar .ant-menu-item-selected svg {
-    color: #202123 !important;
-    fill: none;
-    stroke: currentColor !important;
-}
-
-.app-container.light .main-sidebar .ant-menu-light .ant-menu-item,
-.app-container.light .main-sidebar .ant-menu-light .ant-menu-item .ant-menu-title-content,
-.app-container.light .main-sidebar .ant-menu-light .ant-menu-item .ant-menu-item-icon,
-.app-container.light .main-sidebar .ant-menu-light .ant-menu-item svg,
-.app-container.light .main-sidebar .ant-menu-light .ant-menu-submenu-title,
-.app-container.light .main-sidebar .ant-menu-light .ant-menu-submenu-title .ant-menu-title-content,
-.app-container.light .main-sidebar .ant-menu-light .ant-menu-submenu-title .ant-menu-title-content span,
-.app-container.light .main-sidebar .ant-menu-light .ant-menu-submenu-title .ant-menu-item-icon,
-.app-container.light .main-sidebar .ant-menu-light .ant-menu-submenu-title svg,
-.app-container.light .main-sidebar .ant-menu-light .ant-menu-submenu-arrow {
-    color: #FFFFFF !important;
-}
-
-.app-container.light .main-sidebar .ant-menu-light .ant-menu-item-selected,
-.app-container.light .main-sidebar .ant-menu-light .ant-menu-item-selected .ant-menu-title-content,
-.app-container.light .main-sidebar .ant-menu-light .ant-menu-item-selected .ant-menu-item-icon,
-.app-container.light .main-sidebar .ant-menu-light .ant-menu-item-selected svg {
-    color: #0B2D59 !important;
-}
-
-.app-container.light .main-sidebar .ant-menu-item:hover {
-    background: rgba(255, 255, 255, 0.12) !important;
-    color: #FFFFFF !important;
-}
-
-.sidebar-nav-tooltip .ant-tooltip-inner,
-.sidebar-nav-tooltip.ant-tooltip .ant-tooltip-inner,
-.sidebar-nav-tooltip .ant-tooltip-content .ant-tooltip-inner {
-    background: var(--color-card-bg) !important;
-    color: var(--color-text-body) !important;
-    border: 1px solid var(--color-card-border);
-    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
-    font-weight: 600;
-}
-
-.sidebar-tooltip-text,
-.sidebar-nav-tooltip .sidebar-tooltip-text,
-.sidebar-nav-tooltip.ant-tooltip .sidebar-tooltip-text {
-    color: #202123 !important;
-    font-weight: 700;
-    line-height: 1.35;
-}
-
-.sidebar-nav-tooltip .ant-tooltip-inner *,
-.sidebar-nav-tooltip.ant-tooltip .ant-tooltip-inner * {
-    color: var(--color-text-body) !important;
-}
-
-.sidebar-nav-tooltip .ant-tooltip-inner .sidebar-tooltip-text,
-.sidebar-nav-tooltip.ant-tooltip .ant-tooltip-inner .sidebar-tooltip-text {
-    color: var(--color-text-main) !important;
-}
-
-.sidebar-nav-tooltip .ant-tooltip-arrow::before,
-.sidebar-nav-tooltip.ant-tooltip .ant-tooltip-arrow::before {
-    background: var(--color-card-bg) !important;
-    border: 1px solid var(--color-card-border);
-}
-
-:is(.app-container.dark, body.theme-dark) .sidebar-nav-tooltip .ant-tooltip-inner,
-body:has(.app-container.dark) .sidebar-nav-tooltip .ant-tooltip-inner,
-body:has(.app-container.dark) .sidebar-nav-tooltip.ant-tooltip .ant-tooltip-inner {
-    background: #202123 !important;
-    color: #F9FAFB !important;
-    border-color: #3F3F46;
-}
-
-:is(.app-container.dark, body.theme-dark) .sidebar-nav-tooltip .ant-tooltip-inner *,
-body:has(.app-container.dark) .sidebar-nav-tooltip .ant-tooltip-inner *,
-body:has(.app-container.dark) .sidebar-nav-tooltip.ant-tooltip .ant-tooltip-inner * {
-    color: #F9FAFB !important;
-}
-
-:is(.app-container.dark, body.theme-dark) .sidebar-nav-tooltip .ant-tooltip-arrow::before,
-body:has(.app-container.dark) .sidebar-nav-tooltip .ant-tooltip-arrow::before,
-body:has(.app-container.dark) .sidebar-nav-tooltip.ant-tooltip .ant-tooltip-arrow::before {
-    background: #202123 !important;
-    border-color: #3F3F46;
 }
 
 .app-container.light .ant-table-thead > tr > th {
@@ -419,23 +320,7 @@ body:has(.app-container.dark) .sidebar-nav-tooltip.ant-tooltip .ant-tooltip-arro
 .app-container:is(.role-teacher, .role-senior, .role-admin):not(.dark) .portal-view,
 .app-container:is(.role-teacher, .role-senior, .role-admin):not(.dark) .ant-layout,
 .app-container:is(.role-teacher, .role-senior, .role-admin):not(.dark) .ant-layout-content {
-  background: var(--role-surface) !important;
-}
-
-.app-container.role-student:not(.dark) .main-sidebar {
-  background: linear-gradient(180deg, var(--color-navigation) 0%, var(--color-navigation-soft) 100%) !important;
-}
-
-/* Dark mode keeps the student's FPT navy sidebar like the other roles keep theirs.
-   Fixed values: in dark mode --color-navigation-soft becomes a light text blue. */
-.app-container.role-student.dark .main-sidebar {
-  background: linear-gradient(180deg, #001b3d 0%, #0b3b82 100%) !important;
-  box-shadow: 14px 0 36px rgba(0, 27, 61, 0.24);
-}
-
-.app-container:is(.role-teacher, .role-senior, .role-admin) .main-sidebar {
-  background: linear-gradient(180deg, var(--role-nav-start) 0%, var(--role-nav-end) 100%) !important;
-  box-shadow: 14px 0 36px color-mix(in srgb, var(--role-nav-start) 24%, transparent);
+  background: #ffffff !important;
 }
 
 .app-container:is(.role-teacher, .role-senior, .role-admin) .top-nav::after {
@@ -470,7 +355,7 @@ body:has(.app-container.dark) .sidebar-nav-tooltip.ant-tooltip .ant-tooltip-arro
 
 .app-container:is(.role-teacher, .role-senior, .role-admin):not(.dark) .page-header {
   border-color: color-mix(in srgb, var(--role-accent) 20%, #e4eaf2);
-  background: linear-gradient(120deg, #ffffff 0%, var(--role-surface) 72%, var(--role-soft) 135%);
+  background: #ffffff;
 }
 
 .app-container:is(.role-teacher, .role-senior, .role-admin) .page-header__eyebrow {
@@ -526,29 +411,6 @@ body:has(.app-container.dark) .sidebar-nav-tooltip.ant-tooltip .ant-tooltip-arro
 ) {
   border-color: var(--role-accent) !important;
   box-shadow: 0 0 0 3px var(--color-focus-ring) !important;
-}
-
-.app-container:is(.role-teacher, .role-senior, .role-admin) .main-sidebar .ant-menu-item-selected {
-  color: var(--role-nav-start) !important;
-}
-
-.app-container:is(.role-teacher, .role-senior, .role-admin) .main-sidebar .ant-menu-item-selected svg {
-  color: var(--role-accent) !important;
-}
-
-.app-container:is(.role-teacher, .role-senior, .role-admin) .sidebar-role-card {
-  border-color: color-mix(in srgb, var(--role-soft) 38%, transparent);
-  background: color-mix(in srgb, var(--role-nav-start) 54%, transparent);
-}
-
-.app-container:is(.role-teacher, .role-senior, .role-admin) .sidebar-role-card .sidebar-learning-card__icon {
-  background: color-mix(in srgb, var(--role-accent) 60%, #ffffff) !important;
-  color: var(--role-nav-start) !important;
-}
-
-.app-container:is(.role-teacher, .role-senior, .role-admin) .sidebar-role-card button {
-  background: rgba(255, 255, 255, 0.96) !important;
-  color: var(--role-nav-start) !important;
 }
 
 .app-container:is(.role-teacher, .role-senior, .role-admin).dark .role-switcher-container .role-label {

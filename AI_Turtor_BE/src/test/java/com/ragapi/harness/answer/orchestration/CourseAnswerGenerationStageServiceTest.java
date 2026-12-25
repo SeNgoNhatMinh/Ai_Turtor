@@ -171,7 +171,7 @@ class CourseAnswerGenerationStageServiceTest {
     }
 
     @Test
-    void singlePassModeReturnsUsableLessonWithoutStartingSecondProviderChain() {
+    void singlePassConceptExplanationDoesNotStartSecondProviderChain() {
         CourseAnswerGenerationService generationService = mock(CourseAnswerGenerationService.class);
         CourseAnswerEvidenceService evidenceService = mock(CourseAnswerEvidenceService.class);
         CanonicalTutorAnswerCacheService cacheService = mock(CanonicalTutorAnswerCacheService.class);
@@ -183,7 +183,7 @@ class CourseAnswerGenerationStageServiceTest {
                 .question("Start lesson 3")
                 .courseId("PRJ301")
                 .classId("PRJ301-01")
-                .teachingMode("LESSON_TEACH")
+                .teachingMode("EXPLAIN_CONCEPT")
                 .build();
         CourseAnswerPreparation prepared = new CourseAnswerPreparation(
                 request,
@@ -206,7 +206,7 @@ class CourseAnswerGenerationStageServiceTest {
 
 
         when(generationService.generateWorker1GroundedAnswer(
-                anyString(), eq(request.question()), eq("LESSON_TEACH"), anyString(), eq(null), anyBoolean()))
+                anyString(), eq(request.question()), eq("EXPLAIN_CONCEPT"), anyString(), eq(null), anyBoolean()))
                 .thenReturn(firstAnswer);
         when(evidenceService.selectAnswerEvidenceChunks(eq(List.of()), eq(request.question()), anyString()))
                 .thenReturn(List.of());
@@ -302,13 +302,13 @@ class CourseAnswerGenerationStageServiceTest {
                 mock(AiWorkerTraceService.class), inlineWorkerOrchestrator());
         CourseAnswerRequest request = CourseAnswerRequest.builder()
                 .question("Start lesson 3").courseId("PRJ301").classId("PRJ301-01")
-                .teachingMode("LESSON_TEACH").build();
+                .teachingMode("EXPLAIN_CONCEPT").build();
         CourseAnswerPreparation prepared = new CourseAnswerPreparation(request, System.nanoTime(),
                 request.question(), request.courseId(), request.question(), List.of(),
                 "Expression Language replaces scriptlet expressions in JSP pages.", Map.of(), "COURSE_MATERIAL",
                 List.of("PRJ301 material"), 0.9, true, false, false, null);
         when(generationService.generateWorker1GroundedAnswer(
-                anyString(), eq(request.question()), eq("LESSON_TEACH"), anyString(), eq(null), anyBoolean()))
+                anyString(), eq(request.question()), eq("EXPLAIN_CONCEPT"), anyString(), eq(null), anyBoolean()))
                 .thenReturn("## Explanation\nExpression Language reads scoped values without embedding Java code. "
                         + "It was invented by Oracle in 1999 for Quarkus.");
         when(generationService.verifyGrounding(anyString(), anyString(), anyString()))
@@ -685,6 +685,108 @@ class CourseAnswerGenerationStageServiceTest {
                 anyString(), eq(request.question()), eq("EXPLAIN_CONCEPT"), anyString(), eq(null), anyBoolean());
     }
 
+    @Test
+    void lessonWithGuidedPracticeButNoVerifiedQuizIsNotPublished() {
+        CourseAnswerGenerationService generation = mock(CourseAnswerGenerationService.class);
+        CourseAnswerEvidenceService evidence = mock(CourseAnswerEvidenceService.class);
+        CanonicalTutorAnswerCacheService cache = mock(CanonicalTutorAnswerCacheService.class);
+        CourseAnswerResultService results = mock(CourseAnswerResultService.class);
+        CourseAnswerGenerationStageService service = new CourseAnswerGenerationStageService(
+                generation, new CourseAnswerPromptSections(), evidence, cache, results,
+                mock(AiWorkerTraceService.class), inlineWorkerOrchestrator());
+        CourseAnswerRequest request = CourseAnswerRequest.builder()
+                .question("Learn how a linked list works")
+                .courseId("CSD203")
+                .classId("CSD203-01")
+                .teachingMode("LESSON_TEACH")
+                .build();
+        String source = "A singly linked list has nodes. Each node stores a value and a next reference. "
+                + "The final node has a null next reference.";
+        CourseAnswerPreparation prepared = new CourseAnswerPreparation(
+                request, System.nanoTime(), request.question(), "CSD203", request.question(),
+                List.of(), source, Map.of(), "COURSE_MATERIAL", List.of("Main Material"),
+                0.9, true, false, false, null);
+        String lesson = "## 1. Linked lists\nA singly linked list has nodes. Each node stores a value "
+                + "and a next reference. The final node has a null next reference. "
+                + "The next reference connects the nodes in order.";
+        CourseRagAnswer unavailable = CourseRagAnswer.builder()
+                .answer(StudentFacingMessages.GENERATION_BUSY).build();
+        when(generation.generateWorker1GroundedAnswer(
+                anyString(), eq(request.question()), eq("LESSON_TEACH"), anyString(), eq(null), anyBoolean()))
+                .thenReturn(lesson);
+        when(generation.generateWorkerUtilityAnswer(anyString())).thenReturn("");
+        when(results.softUnavailable(StudentFacingMessages.GENERATION_BUSY, List.of("Main Material")))
+                .thenReturn(unavailable);
+
+        CourseRagAnswer answer = service.generate(prepared);
+
+        assertSame(unavailable, answer);
+        verify(generation, atLeastOnce()).generateWorkerUtilityAnswer(anyString());
+        verify(cache, never()).storeRagAnswerAsync(anyString(), anyString(), anyString(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void lessonKeepsAllThreeWorkerTwoQuestionsWithoutSecondaryLlmVerdicts() {
+        CourseAnswerGenerationService generation = mock(CourseAnswerGenerationService.class);
+        CourseAnswerEvidenceService evidence = mock(CourseAnswerEvidenceService.class);
+        CourseAnswerGenerationStageService service = new CourseAnswerGenerationStageService(
+                generation, new CourseAnswerPromptSections(), evidence,
+                mock(CanonicalTutorAnswerCacheService.class), mock(CourseAnswerResultService.class),
+                mock(AiWorkerTraceService.class), inlineWorkerOrchestrator());
+        CourseAnswerRequest request = CourseAnswerRequest.builder()
+                .question("Teach web containers").courseId("WEB101").classId("WEB101-01")
+                .teachingMode("LESSON_TEACH").build();
+        CourseAnswerPreparation prepared = new CourseAnswerPreparation(
+                request, System.nanoTime(), request.question(), "WEB101", request.question(),
+                List.of(), "Tomcat runs servlets. Jetty is a web container. A WAR is deployed in webapps.",
+                Map.of(), "COURSE_MATERIAL", List.of("Main Material"),
+                0.9, true, false, false, null);
+        String lesson = "Tomcat runs servlets. Jetty is a web container. "
+                + "A WAR is deployed in webapps.";
+        String workerTwo = """
+                Q1.
+                Which runtime runs servlets?
+                A. Tomcat
+                B. SQL
+                C. Python
+                D. Redis
+                Đáp án đúng: A
+                Giải thích: Tomcat runs servlets.
+
+                Q2.
+                Which tool is a web container?
+                A. Redis
+                B. Jetty
+                C. SQL
+                D. Python
+                Đáp án đúng: B
+                Giải thích: Jetty is a web container.
+
+                Q3.
+                Where is a WAR deployed?
+                A. conf
+                B. bin
+                C. webapps
+                D. logs
+                Đáp án đúng: C
+                Giải thích: A WAR is deployed in webapps.
+                """;
+        when(generation.generateWorker1GroundedAnswer(
+                anyString(), eq(request.question()), eq("LESSON_TEACH"), anyString(), eq(null), anyBoolean()))
+                .thenReturn(lesson);
+        when(generation.generateWorkerUtilityAnswer(anyString())).thenAnswer(invocation -> {
+            String prompt = invocation.getArgument(0);
+            return prompt.contains("Worker 2") ? workerTwo : "";
+        });
+
+        CourseRagAnswer result = service.generate(prepared);
+
+        assertEquals(3, com.ragapi.harness.util.UnderstandingCheckExtractor
+                .extractAll(result.getAnswer()).size());
+        verify(generation, never()).generateWorkerUtilityAnswer(contains("independent assessment checker"));
+    }
+
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings = {"LESSON_TEACH", "EXAM_PRACTICE"})
     void workerTwoRetriesUntilTheReplyIsARealQuiz(String teachingMode) {
@@ -788,6 +890,7 @@ class CourseAnswerGenerationStageServiceTest {
         assertEquals(true, result.getAnswer().contains("Q2."));
         assertEquals(2, com.ragapi.harness.util.UnderstandingCheckExtractor
                 .extractAll(result.getAnswer()).size());
+        assertEquals(false, result.getAnswer().contains("chưa đủ 3 câu hỏi"));
         assertEquals(true, result.getAnswer().contains("## Học chuyên sâu"));
         verify(generationService, times(1)).generateWorkerUtilityAnswer(contains("Worker 2"));
         assertEquals(1, quizAttempts.get());

@@ -99,6 +99,18 @@ public class CourseAnswerRequestPolicyService {
         return block.find() ? block.group(1).trim() : "";
     }
 
+    /** The "Đề bài tập gốc:" exercise a finished-work review quotes, or "" when it has none. */
+    public static String reviewPracticeSection(String question) {
+        if (question == null || !isFinishedWorkReview(question)) {
+            return "";
+        }
+        java.util.regex.Matcher block = java.util.regex.Pattern
+                .compile("(?s)Đề bài tập gốc:\\s*\\n(.*?)(?=\\n\\s*\\n(?:Giá trị từng chỗ đã điền:"
+                        + "|Bài tập có hướng dẫn đã điền:)|\\z)")
+                .matcher(question);
+        return block.find() ? block.group(1).strip() : "";
+    }
+
     /** The original lesson required a quiz, but no verified item could be shown. */
     public static boolean reviewMissingRequiredQuiz(String question) {
         return isFinishedWorkReview(question)

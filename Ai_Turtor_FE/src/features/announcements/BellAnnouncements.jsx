@@ -14,7 +14,7 @@ export default function BellAnnouncements({
   return (
     <>
       <p className="notification-panel__section">Thông báo chung</p>
-      <ul aria-label="Thông báo chung">
+      <ul className="notification-announcements" aria-label="Thông báo chung">
         {announcements.map((item) => (
           <li key={item.id}>
             <button type="button" onClick={onOpen}>

@@ -1,5 +1,8 @@
 package com.ragapi.harness.answer.orchestration;
 
+import com.ragapi.harness.aiworker.AiWorkerResult;
+import com.ragapi.harness.practice.GuidedPracticeBlanks;
+import com.ragapi.harness.practice.PracticeAnswerKey;
 import com.ragapi.dto.CourseRagAnswer;
 import com.ragapi.dto.RagSourceEvidence;
 import com.ragapi.harness.review.CanonicalTutorAnswerCacheService;
@@ -32,6 +35,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.text.Normalizer;
+import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -68,7 +74,8 @@ public class CourseAnswerGenerationStageService {
                 request.classId(),
                 hasText(request.baselineDraftAnswer()),
                 withStrategyInstruction(request),
-                request.learnerMemoryContext(),
+                // The practice answer key rides along for grading only; the tutor never reads it.
+                PracticeAnswerKey.strip(request.learnerMemoryContext()),
                 request.teachingMode(),
                 prepared.understandingRemediation(),
                 CourseAnswerWorkerPipeline.resolveSupportLevel(request)
@@ -118,8 +125,11 @@ public class CourseAnswerGenerationStageService {
             // A graded review has no lesson body, worked example or explanation-first shape;
             // judging it like a lesson forced a retry that fell through to the weakest model.
             boolean reviewingWork = CourseAnswerRequestPolicyService.isFinishedWorkReview(prepared.question());
+            // Verdicts taken from the lesson's answer key are final: a regenerated review would
+            // grade the blanks again from scratch.
             boolean recoveryNeeded = reviewingWork
-                    ? StudentAnswerCompletenessGuard.isClearlyIncomplete(answer) || !hasReviewGrading(answer)
+                    ? !workerOutputs.gradedByKey()
+                    && (StudentAnswerCompletenessGuard.isClearlyIncomplete(answer) || !hasReviewGrading(answer))
                     : StudentAnswerCompletenessGuard.isClearlyIncomplete(answer)
                     || isIncompleteLesson(request, answer)
                     || initialInsufficientMaterialAnswer
@@ -287,12 +297,14 @@ public class CourseAnswerGenerationStageService {
                         CourseAnswerRequestPolicyService.reviewConcept(prepared.question()),
                         level, writtenPractice);
             }
+            // Write the practice's answer key from this lesson while the quiz work below runs:
+            // the student's practice is graded later against what this lesson taught.
+            CompletableFuture<AiWorkerResult<String>> practiceKey = startPracticeKey(request, answerBody);
             StringBuilder finalContent = new StringBuilder(answerBody.trim());
-            // A lesson that passed validation keeps Worker 2's quiz. A phrase such as
-            // "không được" or a method name outside one excerpt must not drop it.
-            // A review adds another quiz only when the graded work still has an error.
+            // Worker 2 already writes the lesson quiz. Keep every well-formed item instead
+            // of sending it through two more LLM verdicts that can omit valid items.
             String checkedQuiz = hasText(workerOutputs.quiz())
-                    ? workerPipeline.verifyQuizItems(workerOutputs.quiz(), answerBody, prepared.context()) : "";
+                    ? CourseAnswerWorkerPipeline.usableQuizItems(workerOutputs.quiz()) : "";
             boolean quizRequired = !request.textbookOnly()
                     && !StudentFacingMessages.isInsufficientMaterialAnswer(answerBody)
                     && (workReview
@@ -300,11 +312,11 @@ public class CourseAnswerGenerationStageService {
                     : ("LESSON_TEACH".equalsIgnoreCase(request.teachingMode())
                     || "EXAM_PRACTICE".equalsIgnoreCase(request.teachingMode())));
             if (quizRequired && !hasText(checkedQuiz)) {
-                log.warn("Lesson quiz missing or rejected; recovering against the final lesson and source");
+                log.warn("Worker 2 quiz missing or malformed; recovering against the final lesson and source");
                 checkedQuiz = workerPipeline.recoverQuizForFinalLesson(
                         prepared.question(), answerBody, prepared.context());
             }
-            // A new lesson needs at least two distinct, independently checked questions.
+            // Try to offer three distinct questions; the Worker 2 items stay intact.
             // Review and remediation turns still test only the student's specific mistake.
             if (quizRequired && !workReview && !prepared.understandingRemediation()) {
                 checkedQuiz = workerPipeline.completeVerifiedLessonQuiz(
@@ -312,17 +324,19 @@ public class CourseAnswerGenerationStageService {
             }
             boolean newLessonQuiz = quizRequired && !workReview && !prepared.understandingRemediation();
             boolean enoughQuizItems = !newLessonQuiz
-                    || CourseAnswerWorkerPipeline.quizItemCount(checkedQuiz) >= 2;
+                    || CourseAnswerWorkerPipeline.quizItemCount(checkedQuiz) >= 1;
+            if (newLessonQuiz && !hasText(checkedQuiz)) {
+                // Without even one verified item the student cannot enter the assessment
+                // and remediation cycle. Let the whole lesson be retried instead of
+                // publishing an exercise-only turn as if it were ready to study.
+                log.warn("Lesson withheld because no usable quiz item survived recovery");
+                return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY, prepared.sourceLabels());
+            }
             if (hasText(checkedQuiz)) {
-                if (!enoughQuizItems) {
-                    finalContent.append("\n\n*Phần trắc nghiệm của bài này chưa đủ 2 câu hỏi đã kiểm chứng. "
-                            + "Bài học chưa hoàn tất; vui lòng thử lại sau.*");
-                }
                 finalContent.append("\n\n## Kiểm tra hiểu\n\n")
                         .append(CourseAnswerWorkerPipeline.normalizeWorkerQuizMarkdown(checkedQuiz));
             } else if (quizRequired) {
-                finalContent.append("\n\n*Phần trắc nghiệm của bài này chưa tạo được câu hỏi đã kiểm chứng "
-                        + "(cần tối thiểu 2 câu). "
+                finalContent.append("\n\n*Phần trắc nghiệm của bài này chưa tạo được câu hỏi đã kiểm chứng. "
                         + "Bài học chưa hoàn tất; vui lòng thử lại sau.*");
             }
             String deepStudyTitles = CourseAnswerWorkerPipeline.normalizeDeepStudyTitles(workerOutputs.deepStudy());
@@ -339,7 +353,7 @@ public class CourseAnswerGenerationStageService {
             List<RagSourceEvidence> alignedSourceEvidence = evidenceService.buildSourceEvidence(
                     alignedChunks, prepared.courseId(), prepared.materialsById(), answer);
             CourseRagAnswer generated = CourseRagAnswer.builder()
-                    .answer(answer)
+                    .answer(PracticeAnswerKey.append(answer, awaitPracticeKey(practiceKey, answer)))
                     .confidence(prepared.confidence())
                     .sources(alignedSourceLabels)
                     .sourceEvidence(alignedSourceEvidence)
@@ -814,6 +828,51 @@ public class CourseAnswerGenerationStageService {
             return pedagogical;
         }
         return pedagogical == null || pedagogical.isBlank() ? instruction : instruction + "\n" + pedagogical;
+    }
+
+    private static final Duration PRACTICE_KEY_WORKER_WAIT = Duration.ofMinutes(3);
+    /** Extra wait for the key once the lesson and its quiz are ready; a late key is written at review time. */
+    private static final long PRACTICE_KEY_EXTRA_WAIT_SECONDS = 20;
+
+    private CompletableFuture<AiWorkerResult<String>> startPracticeKey(CourseAnswerRequest request, String lesson) {
+        if (request != null && request.textbookOnly()) return null;
+        GuidedPracticeBlanks.Practice practice = GuidedPracticeBlanks.extract(lesson).orElse(null);
+        if (practice == null) return null;
+        String prompt = PracticeAnswerKey.derivationPrompt(practice, lesson);
+        return workerOrchestrator.submit("practice-key",
+                () -> generationService.generateWorkerUtilityAnswer(prompt), PRACTICE_KEY_WORKER_WAIT);
+    }
+
+    /** The key for the exercise of the final answer, or an empty list. Never fails the lesson. */
+    private List<PracticeAnswerKey.Item> awaitPracticeKey(
+            CompletableFuture<AiWorkerResult<String>> practiceKey, String finalAnswer) {
+        if (practiceKey == null) return List.of();
+        try {
+            AiWorkerResult<String> result = practiceKey.get(PRACTICE_KEY_EXTRA_WAIT_SECONDS, TimeUnit.SECONDS);
+            if (result == null || result.status() != AiWorkerResult.Status.SUCCESS) return List.of();
+            // Count the blanks of the exercise the student will actually see.
+            int count = GuidedPracticeBlanks.extract(finalAnswer)
+                    .map(GuidedPracticeBlanks.Practice::answerCount)
+                    .orElse(0);
+            List<PracticeAnswerKey.Item> key = PracticeAnswerKey.parse(result.value(), count);
+            if (key.isEmpty()) {
+                log.warn("Practice answer key unusable for {} blank(s); it will be written at review time", count);
+            } else {
+                traceService.recordOutput(traceService.currentTraceId(), "practice-key",
+                        "Đáp án bài tập có hướng dẫn (ẩn với sinh viên)", "GENERATE_PRACTICE_KEY",
+                        result.value(), result.durationMs());
+            }
+            return key;
+        } catch (java.util.concurrent.TimeoutException late) {
+            log.info("Practice answer key not ready in time; it will be written at review time");
+            return List.of();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return List.of();
+        } catch (java.util.concurrent.ExecutionException | RuntimeException failed) {
+            log.warn("Practice answer key failed: {}", failed.getClass().getSimpleName());
+            return List.of();
+        }
     }
 
     /** The required "## 1. Chỗ điền" grading heading. */

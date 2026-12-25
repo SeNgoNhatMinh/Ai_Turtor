@@ -44,7 +44,7 @@
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
     /* Surfaces */
-    --color-bg-dark: #F4F7FC;            /* page background (historic name) */
+    --color-bg-dark: #FFFFFF;            /* page background (historic name): plain white like the side guide */
     --color-bg-deep: #FFFFFF;
     --color-card-bg: #FFFFFF;
     --color-surface-subtle: #F8FAFC;
@@ -101,7 +101,6 @@
     --border-radius-lg: var(--radius-lg);
 
     /* Layout */
-    --sidebar-width: 260px;
     --header-height: 70px;
     --transition-speed: 0.18s;
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);

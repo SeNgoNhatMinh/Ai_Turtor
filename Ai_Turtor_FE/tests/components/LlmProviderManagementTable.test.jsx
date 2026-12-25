@@ -40,6 +40,32 @@ describe('LlmProviderManagementTable', () => {
     expect(screen.getByText('Đang hoạt động')).toBeInTheDocument();
   });
 
+  it('shows runtime counters in the same row as the provider settings', () => {
+    render(
+      <LlmProviderManagementTable
+        {...defaultProps}
+        runtimeStats={[{
+          provider: 'groq-1',
+          attempts: 12,
+          successes: 9,
+          quotaFailures: 3,
+          skippedDuringCooldown: 2,
+          coolingDown: true,
+        }]}
+      />,
+    );
+
+    expect(screen.getByText('12 lần gọi · 9 thành công')).toBeInTheDocument();
+    expect(screen.getByText('Lỗi quota: 3')).toBeInTheDocument();
+    expect(screen.getByText('Đang nghỉ')).toBeInTheDocument();
+    expect(screen.getByText('Bỏ qua do cooldown: 2')).toBeInTheDocument();
+  });
+
+  it('says when a provider has no calls yet', () => {
+    render(<LlmProviderManagementTable {...defaultProps} runtimeStats={[]} />);
+    expect(screen.getByText('Chưa có lần gọi')).toBeInTheDocument();
+  });
+
   it('shows a short admin label instead of the raw updatedBy UUID', () => {
     const adminId = '52689fa4-7397-41fb-9650-35a1b2c3d672';
     render(

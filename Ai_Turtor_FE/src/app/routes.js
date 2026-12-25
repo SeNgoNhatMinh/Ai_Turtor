@@ -113,17 +113,8 @@ export const appRoutes = [
     allowedAccountRoles: ['ADMIN'],
     navigationPath: true,
   },
-  { role: 'admin', tab: 'admin-users', path: '/admin/users' },
-  // Old profile page links; getAdminSectionRedirect sends them to the accounts page.
-  { role: 'admin', tab: 'admin-student-profiles', path: '/admin/student-profiles' },
-  { role: 'admin', tab: 'admin-staff-profiles', path: '/admin/staff-profiles' },
-  { role: 'admin', tab: 'admin-users-students', path: '/admin/users/students', navigationPath: true },
-  { role: 'admin', tab: 'admin-users-teachers', path: '/admin/users/teachers', navigationPath: true },
-  { role: 'admin', tab: 'admin-users-senior-mentors', path: '/admin/users/senior-mentors', navigationPath: true },
-  { role: 'admin', tab: 'admin-users-admins', path: '/admin/users/admins', navigationPath: true },
   { role: 'admin', tab: 'admin-users-mentors', path: '/admin/users/mentors', navigationPath: true },
   { role: 'admin', tab: 'admin-users-escalations', path: '/admin/users/escalations', navigationPath: true },
-  { role: 'admin', tab: 'admin-academic', path: '/admin/academic' },
   { role: 'admin', tab: 'admin-academic-courses', path: '/admin/academic/courses', navigationPath: true },
   { role: 'admin', tab: 'admin-academic-classes', path: '/admin/academic/classes', navigationPath: true },
   { role: 'admin', tab: 'admin-academic-enrollments', path: '/admin/academic/enrollments', navigationPath: true },
@@ -132,9 +123,7 @@ export const appRoutes = [
   { role: 'admin', tab: 'admin-academic-curriculum', path: '/admin/academic/curriculum', navigationPath: true },
   { role: 'admin', tab: 'admin-academic-ai-context', path: '/admin/academic/ai-context', navigationPath: true },
   { role: 'admin', tab: 'admin-ai-logs-providers', path: '/admin/ai-logs/providers', navigationPath: true },
-  { role: 'admin', tab: 'admin-ai-logs-stats', path: '/admin/ai-logs/runtime', navigationPath: true },
   { role: 'admin', tab: 'admin-ai-logs-history', path: '/admin/ai-logs/history', navigationPath: true },
-  { role: 'admin', tab: 'admin-ai-logs', path: '/admin/ai-logs', navigationPath: true },
   {
     role: 'admin',
     tab: 'admin-ai-traces',
@@ -170,15 +159,19 @@ const tabRoutes = appRoutes.reduce((routes, route) => {
   return routes;
 }, {});
 
+// The teacher alias depends on the account (teacher or senior), so AppRouter decides it.
 const legacyRouteStates = {
   '/teacher/expert-training': { role: 'teacher', tab: 'teacher-expert-training' },
-  '/admin/expert-training': { role: 'admin', tab: 'admin-expert-training' },
-  '/admin/review-queue': { role: 'admin', tab: 'admin-dashboard' },
 };
 
-const adminSectionRedirects = {
-  '/admin/users': '/admin/accounts',
+/**
+ * Old or section-level admin URLs and the page each one opens. AppRouter renders one
+ * <Navigate replace> per entry; nothing else redirects these paths. Query strings are
+ * dropped because they belonged to the old page.
+ */
+export const routeRedirects = Object.freeze({
   // The old per-role account pages are now tabs of the one accounts page.
+  '/admin/users': '/admin/accounts',
   '/admin/users/students': '/admin/accounts?tab=students',
   '/admin/users/teachers': '/admin/accounts?tab=teachers',
   '/admin/users/senior-mentors': '/admin/accounts?tab=seniors',
@@ -187,11 +180,26 @@ const adminSectionRedirects = {
   '/admin/student-profiles': '/admin/accounts?tab=students',
   '/admin/staff-profiles': '/admin/accounts?tab=teachers',
   '/admin/academic': '/admin/academic/courses',
-};
+  '/admin/review-queue': '/admin/dashboard',
+  '/admin/expert-training': '/admin/reindex',
+  '/admin/v2': '/admin/reindex',
+  '/admin/ai-logs': '/admin/ai-logs/providers',
+  '/admin/ai-logs/runtime': '/admin/ai-logs/providers',
+});
+
+function normalizePath(pathname) {
+  return String(pathname || '').split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+}
 
 export function getAdminSectionRedirect(pathname) {
-  const normalizedPath = String(pathname || '').replace(/\/+$/, '') || '/';
-  return adminSectionRedirects[normalizedPath] || '';
+  return routeRedirects[normalizePath(pathname)] || '';
+}
+
+/** True for paths worth reopening after a reload: real pages, not aliases or unknown URLs. */
+export function isRestorablePath(pathname) {
+  const normalizedPath = normalizePath(pathname);
+  if (routeRedirects[normalizedPath] || legacyRouteStates[normalizedPath]) return false;
+  return appRoutes.some(({ path }) => matchPath({ path, end: true }, normalizedPath));
 }
 
 export function getRouteForTab(tab) {
@@ -209,7 +217,8 @@ export function getHomeRouteForRole(role) {
 }
 
 export function getRouteConfig(pathname) {
-  const normalizedPath = String(pathname || '').replace(/\/+$/, '') || '/';
+  const redirect = routeRedirects[normalizePath(pathname)];
+  const normalizedPath = normalizePath(redirect || pathname);
   if (legacyRouteStates[normalizedPath]) {
     return { ...legacyRouteStates[normalizedPath], path: normalizedPath, legacy: true };
   }

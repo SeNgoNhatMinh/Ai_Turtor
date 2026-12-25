@@ -144,6 +144,27 @@ void main() {
     expect(buildFinishedWorkReviewPrompt(draftText: '  '), isEmpty);
   });
 
+  test('finished work review carries the blank count and filled values', () {
+    final prompt = buildFinishedWorkReviewPrompt(
+      draftText: '1. IBM System/370\n2. RISC',
+      originalQuestion: 'Bắt đầu bài 1: Giới thiệu (Introduction)',
+      blankCount: 2,
+      practiceSection: '## Bài tập có hướng dẫn\n1. ____: kiến trúc năm 1970',
+      blankValues: const ['IBM System/370', 'RISC'],
+    );
+    // The backend grades exactly this many blanks and repairs from it.
+    expect(prompt, contains('Số chỗ cần chấm: 2'));
+    expect(prompt, contains('Đề bài tập gốc:\n## Bài tập có hướng dẫn'));
+    expect(
+      prompt,
+      contains(
+        'Giá trị từng chỗ đã điền:\n- Chỗ 1: IBM System/370\n- Chỗ 2: RISC',
+      ),
+    );
+    expect(prompt, contains('Bắt đầu bằng phần chấm từng chỗ điền.'));
+    expect(isFinishedWorkReviewQuestion(prompt), isTrue);
+  });
+
   testWidgets('quiz keeps right/wrong hidden until the grade is revealed', (
     tester,
   ) async {

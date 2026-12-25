@@ -18,6 +18,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -25,6 +26,54 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class CourseAnswerWorkerPipelineReviewTest {
+
+    @Test
+    void legacyRiscReviewRepairsTheTableUsingTheOriginalLessonEvidence() {
+        CourseAnswerGenerationService generation = mock(CourseAnswerGenerationService.class);
+        AiWorkerOrchestrator orchestrator = mock(AiWorkerOrchestrator.class);
+        when(orchestrator.executeParallel(anyMap(), any(Duration.class))).thenAnswer(call -> {
+            Map<String, Supplier<String>> jobs = call.getArgument(0);
+            Map<String, AiWorkerResult<String>> done = new LinkedHashMap<>();
+            jobs.forEach((id, job) -> done.put(id, AiWorkerResult.success(job.get(), 0L)));
+            return done;
+        });
+        String question = """
+                Học sinh đã nộp cả bài tập có hướng dẫn và quiz. Hãy sửa bài.
+                Concept học sinh đã hỏi: Bắt đầu bài 1: Giới thiệu
+                Bài tập có hướng dẫn đã điền:
+                ```
+                1. IBM System/370: Kiến trúc giới thiệu năm 1970.
+                2. RISC (Reduced Instruction Set Computer): Một xu hướng kiến trúc.
+                ```
+                Các câu trắc nghiệm đều đúng.
+                """;
+        String originalLesson = "ORIGINAL ASSISTANT LESSON FOR PRACTICE REVIEW:\n"
+                + "RISC (Reduced Instruction Set Computer): Là một xu hướng kiến trúc.\n"
+                + "## Bài tập có hướng dẫn\n2. ____: Một xu hướng kiến trúc.";
+        CourseAnswerRequest request = CourseAnswerRequest.builder()
+                .question(question).courseId("CEA201").teachingMode("EXPLAIN_CONCEPT")
+                .learnerMemoryContext("Long unrelated memory. ".repeat(300) + originalLesson).build();
+        CourseAnswerPreparation prepared = new CourseAnswerPreparation(request, 0L, question,
+                "CEA201", question, List.of(), "Kiến trúc máy tính và RISC", Map.of(),
+                "COURSE_MATERIAL", List.of(), 1.0, true, true, false, null);
+        when(generation.generateWorker1GroundedAnswer(anyString(), eq(question),
+                eq("EXPLAIN_CONCEPT"), anyString(), anyString(), anyBoolean()))
+                .thenReturn("## Đánh giá\n| 1 | Đúng |\n| 2 | Chưa đúng | RISC không được đề cập. |");
+        when(generation.generateWorkerUtilityAnswer(anyString())).thenReturn("""
+                {"grades":[{"index":1,"status":"CORRECT","reason":"Đúng theo bài."},
+                {"index":2,"status":"CORRECT","reason":"RISC được nêu trong bài giảng gốc."}]}
+                """);
+
+        CourseAnswerWorkerPipeline.Outputs output = new CourseAnswerWorkerPipeline(
+                generation, mock(AiWorkerTraceService.class), orchestrator).run(prepared, "prompt", request);
+
+        assertThat(output.answer()).contains("Chỗ 1: Đúng", "Chỗ 2: Đúng")
+                .doesNotContain("RISC không được đề cập");
+        assertThat(output.quiz()).isBlank();
+        verify(generation).generateWorkerUtilityAnswer(argThat(prompt ->
+                prompt.contains("ORIGINAL ASSISTANT LESSON FOR PRACTICE REVIEW")
+                        && prompt.contains("RISC (Reduced Instruction Set Computer)")));
+    }
 
     @Test
     void tableThatOmitsABlankGetsOneBoundedStructuredRepairBeforeCompletion() {

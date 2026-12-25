@@ -17,7 +17,21 @@ const ACCOUNT_ROLE_ORDER = [
   ACCOUNT_ROLES.ADMIN,
 ];
 
-export function useAdminUsersController({ triggerToast, handleAdminImport, initialRole = ACCOUNT_ROLES.STUDENT }) {
+/**
+ * Data for one section of the accounts page. Each section loads only what it shows:
+ * account lists and role counts for the four role tabs, mentor profiles (with the
+ * staff accounts that tell their role) for "mentors", support requests for
+ * "escalations". A section of null loads everything, as before.
+ */
+export function useAdminUsersController({
+  triggerToast,
+  handleAdminImport,
+  initialRole = ACCOUNT_ROLES.STUDENT,
+  section = null,
+}) {
+  const showsAccounts = section === null || !['mentors', 'escalations'].includes(section);
+  const showsMentors = section === null || section === 'mentors';
+  const showsEscalations = section === null || section === 'escalations';
   const queryClient = useQueryClient();
   const [userSearchQ, setUserSearchQ] = useState('');
   const [userFilterRole, setUserFilterRole] = useState(initialRole);
@@ -43,16 +57,20 @@ export function useAdminUsersController({ triggerToast, handleAdminImport, initi
       '',
       { signal, page, size: pageSize },
     ),
+    // The support tab matches requests to the loaded accounts for search.
+    enabled: showsAccounts || showsEscalations,
     staleTime: 30_000,
   });
   const mentorsQuery = useQuery({
     queryKey: queryKeys.adminMentors(),
     queryFn: ({ signal }) => adminUsersApi.getAdminMentors('', { signal }),
+    enabled: showsMentors,
     staleTime: 60_000,
   });
   const escalationsQuery = useQuery({
     queryKey: queryKeys.adminEscalations(),
     queryFn: ({ signal }) => adminUsersApi.getAdminEscalations('', { signal }),
+    enabled: showsEscalations,
     staleTime: 15_000,
   });
 
@@ -70,7 +88,7 @@ export function useAdminUsersController({ triggerToast, handleAdminImport, initi
         '',
         { signal, page: 0, size: 1 },
       ),
-      enabled: role !== userFilterRole,
+      enabled: showsAccounts && role !== userFilterRole,
       staleTime: 30_000,
     })),
   });
@@ -83,6 +101,7 @@ export function useAdminUsersController({ triggerToast, handleAdminImport, initi
       ]);
       return [...teachers, ...seniors];
     },
+    enabled: showsMentors,
     staleTime: 30_000,
   });
 

@@ -12,6 +12,8 @@ const NOTIFICATION_EVENT_TYPES = [
   ...REALTIME_EVENT_TYPES.supportEscalation,
   ...REALTIME_EVENT_TYPES.knowledgeCandidate,
   ...REALTIME_EVENT_TYPES.expertContributions,
+  // AI support-level decisions reach the class teacher's inbox.
+  ...REALTIME_EVENT_TYPES.adaptiveReview,
 ];
 
 export function useNotifications(userId, { onArrived } = {}) {

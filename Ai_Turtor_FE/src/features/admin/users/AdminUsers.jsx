@@ -16,6 +16,7 @@ function AdminUsers({ section = 'students', triggerToast, handleAdminImport }) {
     triggerToast,
     handleAdminImport,
     initialRole: ROLE_BY_SECTION[section] || ACCOUNT_ROLES.STUDENT,
+    section,
   });
 
   if (section === 'mentors') {

@@ -8,6 +8,7 @@ import {
   getQuizQuestions,
   getQuizSessionId,
 } from './quizQuestionUtils';
+import AssessmentShield from '../../security/AssessmentShield';
 
 export default function QuizRunner({ quiz, onSubmit, submitting = false }) {
   const [answers, setAnswers] = useState({});
@@ -77,52 +78,54 @@ export default function QuizRunner({ quiz, onSubmit, submitting = false }) {
           <p className="quiz-runner-submitting__label">Đang nộp quiz — bài làm đang được gửi tới backend.</p>
         </Card>
       ) : (
-        <div className="quiz-runner-question-list">
-          {questions.map((question, index) => {
-            const questionName = getQuestionName(question, index);
-            const choices = getQuestionChoices(question);
-            return (
-              <Card
-                key={getQuestionId(question, index)}
-                className="quiz-runner-question"
-                title={<><span>{index + 1}.</span> {getQuestionText(question, index)}</>}
-              >
-                <Radio.Group
-                  className="quiz-runner-options"
-                  value={answers[questionName]}
-                  onChange={(event) => setAnswers((current) => ({
-                    ...current,
-                    [questionName]: event.target.value,
-                  }))}
-                  aria-label={`Câu ${index + 1}`}
+        <AssessmentShield label="bài quiz">
+          <div className="quiz-runner-question-list">
+            {questions.map((question, index) => {
+              const questionName = getQuestionName(question, index);
+              const choices = getQuestionChoices(question);
+              return (
+                <Card
+                  key={getQuestionId(question, index)}
+                  className="quiz-runner-question"
+                  title={<><span>{index + 1}.</span> {getQuestionText(question, index)}</>}
                 >
-                  {choices.map((choice) => (
-                    <Radio
-                      key={choice.value}
-                      value={choice.value}
-                      className={answers[questionName] === choice.value ? 'is-selected' : ''}
-                    >
-                      {choice.text}
-                    </Radio>
-                  ))}
-                </Radio.Group>
-              </Card>
-            );
-          })}
+                  <Radio.Group
+                    className="quiz-runner-options"
+                    value={answers[questionName]}
+                    onChange={(event) => setAnswers((current) => ({
+                      ...current,
+                      [questionName]: event.target.value,
+                    }))}
+                    aria-label={`Câu ${index + 1}`}
+                  >
+                    {choices.map((choice) => (
+                      <Radio
+                        key={choice.value}
+                        value={choice.value}
+                        className={answers[questionName] === choice.value ? 'is-selected' : ''}
+                      >
+                        {choice.text}
+                      </Radio>
+                    ))}
+                  </Radio.Group>
+                </Card>
+              );
+            })}
 
-          {questions.length > 0 && (
-            <div className="quiz-runner-submit">
-              <Button
-                type="primary"
-                size="large"
-                onClick={handleSubmit}
-                disabled={!canSubmit}
-              >
-                Nộp quiz
-              </Button>
-            </div>
-          )}
-        </div>
+            {questions.length > 0 && (
+              <div className="quiz-runner-submit">
+                <Button
+                  type="primary"
+                  size="large"
+                  onClick={handleSubmit}
+                  disabled={!canSubmit}
+                >
+                  Nộp quiz
+                </Button>
+              </div>
+            )}
+          </div>
+        </AssessmentShield>
       )}
     </div>
   );

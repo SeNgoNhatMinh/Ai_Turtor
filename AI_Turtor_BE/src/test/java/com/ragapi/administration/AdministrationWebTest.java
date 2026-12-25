@@ -181,7 +181,7 @@ class AdministrationWebTest {
         assertThat(entry.getTargetId()).isEqualTo("PRO192 / SE1832 / student-9");
         assertThat(entry.getTargetName()).isEqualTo("Nguyễn Văn An (SE123456)");
         assertThat(entry.isSuccess()).isFalse();
-        assertThat(entry.getStatusCode()).isEqualTo(400);
+        assertThat(entry.getStatusCode()).isEqualTo(404);
     }
 
     @Test

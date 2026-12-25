@@ -30,6 +30,7 @@ class AdminDashboardStatsTest {
     @Mock QuestionEscalationRepository escalationRepository;
     @Mock UserOwnedRecordCleanup cleanup;
     @Mock MongoTemplate mongoTemplate;
+    @Mock com.ragapi.repository.CourseRepository courseRepository;
 
     @InjectMocks AdminDashboardService service;
 
@@ -48,6 +49,6 @@ class AdminDashboardStatsTest {
 
         Map<String, Object> stats = service.getDashboardStats();
 
-        assertThat(stats).containsEntry("escalations", 1).containsEntry("users", 2L).containsEntry("mentors", 1L);
+        assertThat(stats).containsEntry("escalations", 1L).containsEntry("users", 2L).containsEntry("mentors", 1L);
     }
 }

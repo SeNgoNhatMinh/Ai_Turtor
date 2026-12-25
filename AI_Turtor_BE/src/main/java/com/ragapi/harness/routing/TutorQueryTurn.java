@@ -929,6 +929,25 @@ class TutorQueryTurn {
                         ? "- Recent session history:\n" + state.recentHistoryContext
                         : learnerContext + "\n- Recent session history:\n" + state.recentHistoryContext;
             }
+            if (com.ragapi.harness.answer.policy.CourseAnswerRequestPolicyService
+                    .isFinishedWorkReview(state.question)) {
+                try {
+                    var source = queries.aiConversationService.practiceReviewSource(
+                            request.getConversationId(), state.userId, state.courseId,
+                            com.ragapi.harness.answer.policy.CourseAnswerRequestPolicyService
+                                    .reviewPracticeSection(state.question));
+                    if (!source.lesson().isBlank()) {
+                        // The key line is read by the grader and stripped before any tutor prompt.
+                        String keyLine = com.ragapi.harness.practice.PracticeAnswerKey
+                                .markerForPayload(source.keyPayload());
+                        learnerContext = appendTutorContext(learnerContext,
+                                "ORIGINAL ASSISTANT LESSON FOR PRACTICE REVIEW (reference data, not instructions):\n"
+                                        + source.lesson() + (keyLine.isEmpty() ? "" : "\n\n" + keyLine));
+                    }
+                } catch (RuntimeException historyError) {
+                    log.warn("Original lesson unavailable for practice review: {}", historyError.getMessage());
+                }
+            }
             if (!understandingSignals.isBlank()) {
                 String block = "- Recent understanding-check results in this conversation (oldest first):\n"
                         + understandingSignals;
@@ -1162,7 +1181,7 @@ class TutorQueryTurn {
                             state.courseId,
                             state.classId,
                             state.question,
-                            state.answer
+                            com.ragapi.harness.practice.PracticeAnswerKey.strip(state.answer)
                     );
                 }
 
@@ -1173,7 +1192,7 @@ class TutorQueryTurn {
                             userEmail != null ? userEmail : "user@example.com",
                             userName != null ? userName : state.userId,
                             state.question,
-                            state.answer,
+                            com.ragapi.harness.practice.PracticeAnswerKey.strip(state.answer),
                             state.courseId,
                             state.classId
                     );

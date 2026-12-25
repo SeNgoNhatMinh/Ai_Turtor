@@ -334,3 +334,16 @@ rag:
     max-context-chars: ${RAG_GENERATION_MAX_CONTEXT_CHARS:8000}
     ollama-max-context-chars: ${RAG_GENERATION_OLLAMA_MAX_CONTEXT_CHARS:6000}
     quality-fallback-enabled: ${RAG_GENERATION_QUALITY_FALLBACK_ENABLED:false}
+
+adaptive:
+  review:
+    # Early adaptive review inside an open question cycle, from graded understanding checks.
+    early-same-concept-wrong: ${ADAPTIVE_EARLY_SAME_CONCEPT_WRONG:2}
+    early-total-wrong: ${ADAPTIVE_EARLY_TOTAL_WRONG:3}
+    early-correct-streak: ${ADAPTIVE_EARLY_CORRECT_STREAK:4}
+    # At least this many graded answers at or below this accuracy (%) force HIGH_SUPPORT.
+    struggling-min-graded: ${ADAPTIVE_STRUGGLING_MIN_GRADED:3}
+    struggling-max-accuracy: ${ADAPTIVE_STRUGGLING_MAX_ACCURACY:34}
+    # false: a level change waits for the teacher. true: the AI applies it at once
+    # (the teacher is notified and can still modify or reject it).
+    auto-apply-support-level: ${ADAPTIVE_AUTO_APPLY_SUPPORT_LEVEL:false}
