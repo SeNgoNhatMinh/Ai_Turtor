@@ -3,6 +3,7 @@ package com.ragapi.service.student;
 import com.ragapi.entity.User;
 import com.ragapi.repository.MentorRepository;
 import com.ragapi.repository.UserRepository;
+import com.ragapi.service.auth.ActiveSessionService;
 import com.ragapi.service.auth.RefreshTokenService;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -26,8 +27,9 @@ class UserServicePasswordResetTest {
     private final UserRepository users = mock(UserRepository.class);
     private final RefreshTokenService refreshTokens = mock(RefreshTokenService.class);
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+    private final ActiveSessionService sessions = mock(ActiveSessionService.class);
     private final UserService service = new UserService(
-            users, mock(MentorRepository.class), null, refreshTokens, encoder);
+            users, mock(MentorRepository.class), null, refreshTokens, encoder, sessions, null);
 
     @Test
     void setsAHashedTemporaryPasswordAndSignsTheUserOut() {
@@ -42,6 +44,8 @@ class UserServicePasswordResetTest {
         assertTrue(encoder.matches(temporary, user.getPassword()));
         verify(users).save(user);
         verify(refreshTokens).revokeAllForUser("u1");
+        // The open session ends at once, not when its access token expires.
+        verify(sessions).endSession("u1");
     }
 
     @Test
@@ -59,6 +63,7 @@ class UserServicePasswordResetTest {
         assertThrows(IllegalArgumentException.class, () -> service.resetPasswordByAdmin("gone"));
         verify(users, never()).save(any(User.class));
         verify(refreshTokens, never()).revokeAllForUser("gone");
+        verify(sessions, never()).endSession("gone");
     }
 
     @Test

@@ -209,7 +209,8 @@ export default function NotificationBell({ userId, accountRole = '', isDarkMode 
     ? `Thông báo, ${unreadCount} chưa đọc`
     : 'Thông báo';
 
-  const renderList = () => {
+  // announcementCount: admin announcements shown above, so an empty list means no personal ones.
+  const renderList = (announcementCount = 0) => {
     if (isLoading && notifications.length === 0) return <PanelSkeleton />;
     if (visible.length === 0) {
       const allRead = notifications.length > 0;
@@ -218,7 +219,11 @@ export default function NotificationBell({ userId, accountRole = '', isDarkMode 
           <span className="notification-panel__empty-icon" aria-hidden="true">
             {allRead ? <CheckCheck size={20} /> : <BellOff size={20} />}
           </span>
-          <strong>{allRead ? 'Bạn đã đọc hết thông báo' : 'Chưa có thông báo'}</strong>
+          <strong>
+            {allRead
+              ? 'Bạn đã đọc hết thông báo'
+              : announcementCount ? 'Chưa có thông báo riêng' : 'Chưa có thông báo'}
+          </strong>
           <span>
             {allRead
               ? 'Thông báo mới sẽ hiện ở đây ngay khi có.'
@@ -348,7 +353,7 @@ export default function NotificationBell({ userId, accountRole = '', isDarkMode 
                   formatTime={(value) => formatRelativeTime(value, now)}
                   onOpen={() => { setOpen(false); setShowAnnouncements(true); }}
                 >
-                  {() => renderList()}
+                  {(announcementCount) => renderList(announcementCount)}
                 </BellAnnouncements>
               </div>
             </div>

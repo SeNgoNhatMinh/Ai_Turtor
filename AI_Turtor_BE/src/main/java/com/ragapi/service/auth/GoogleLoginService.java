@@ -1,5 +1,6 @@
 package com.ragapi.service.auth;
 
+import com.ragapi.administration.accounts.EnrollmentAccountLinker;
 import com.ragapi.dto.UserLoginResponse;
 import com.ragapi.entity.User;
 import com.ragapi.repository.UserRepository;
@@ -16,12 +17,14 @@ public class GoogleLoginService {
     private final GoogleTokenVerifier tokenVerifier;
     private final UserRepository userRepository;
     private final MentorRepository mentorRepository;
+    private final EnrollmentAccountLinker enrollmentAccountLinker;
 
     public GoogleLoginService(GoogleTokenVerifier tokenVerifier, UserRepository userRepository,
-                              MentorRepository mentorRepository) {
+                              MentorRepository mentorRepository, EnrollmentAccountLinker enrollmentAccountLinker) {
         this.tokenVerifier = tokenVerifier;
         this.userRepository = userRepository;
         this.mentorRepository = mentorRepository;
+        this.enrollmentAccountLinker = enrollmentAccountLinker;
     }
 
     public UserLoginResponse login(String credential) {
@@ -31,6 +34,7 @@ public class GoogleLoginService {
             throw new IllegalArgumentException("Invalid Google email");
         }
         User user = userRepository.findByGoogleSubject(identity.subject()).orElse(null);
+        boolean created = false;
         if (user == null) {
             user = userRepository.findByEmailIgnoreCase(email).orElse(null);
             if (user != null) {
@@ -62,6 +66,7 @@ public class GoogleLoginService {
                         .studentCode(StudentCodeAllocator.allocateForRole("STUDENT", userRepository::existsByStudentCode))
                         .createdAt(now)
                         .build();
+                created = true;
             }
         }
         if (!Boolean.TRUE.equals(user.getIsActive()) || !"STUDENT".equalsIgnoreCase(user.getRole())) {
@@ -70,6 +75,10 @@ public class GoogleLoginService {
         user.setLastLoginAt(LocalDateTime.now());
         user.setUpdatedAt(LocalDateTime.now());
         user = userRepository.save(user);
+        if (created) {
+            // A class enrollment made earlier with this email gets the new account id.
+            enrollmentAccountLinker.linkNewAccounts(java.util.List.of(user));
+        }
         return UserLoginResponse.builder()
                 .userId(user.getId()).email(user.getEmail()).fullName(user.getFullName())
                 .avatarUrl(user.getAvatarUrl()).role(user.getRole())

@@ -62,6 +62,7 @@ public class StudentAccountImportService {
     private final MongoTemplate mongoTemplate;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
+    private final EnrollmentAccountLinker enrollmentAccountLinker;
 
     public enum RowStatus { VALID, ERROR }
 
@@ -126,6 +127,8 @@ public class StudentAccountImportService {
         if (!users.isEmpty()) {
             userRepository.saveAll(users);
             log.info("Admin created {} student accounts from Excel ({} rows skipped)", users.size(), skipped.size());
+            // Students already put in a class by code or email get the new account id on that row.
+            enrollmentAccountLinker.linkNewAccounts(users);
         }
         return new ImportResult(rows.size(), created.size(), skipped.size(), created, skipped);
     }

@@ -1,5 +1,6 @@
 package com.ragapi.administration;
 
+import com.ragapi.administration.accounts.EnrollmentAccountLinker;
 import com.ragapi.administration.accounts.StudentAccountImportService;
 import com.ragapi.administration.accounts.StudentAccountImportService.RowStatus;
 import com.ragapi.entity.User;
@@ -38,12 +39,13 @@ class StudentAccountImportServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final MongoTemplate mongo = mock(MongoTemplate.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
+    private final EnrollmentAccountLinker linker = mock(EnrollmentAccountLinker.class);
     private StudentAccountImportService service;
 
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2026-12-21T03:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"));
-        service = new StudentAccountImportService(users, mongo, encoder, clock);
+        service = new StudentAccountImportService(users, mongo, encoder, clock, linker);
         when(encoder.encode(anyString())).thenAnswer(inv -> "hash:" + inv.getArgument(0));
         when(mongo.find(any(Query.class), eq(User.class))).thenReturn(List.of(
                 User.builder().email("Taken@School.edu.vn").build()));
@@ -93,6 +95,7 @@ class StudentAccountImportServiceTest {
         assertThat(rows.get(5).rowNumber()).isEqualTo(8);
         assertThat(rows.get(5).status()).isEqualTo(RowStatus.VALID);
         verify(users, never()).saveAll(any());
+        verify(linker, never()).linkNewAccounts(any());
     }
 
     @Test
@@ -118,6 +121,8 @@ class StudentAccountImportServiceTest {
         assertThat(first.getIsActive()).isTrue();
         assertThat(first.getPassword()).isEqualTo("hash:" + created.get(0).temporaryPassword());
         assertThat(first.getEmail()).isEqualTo("an@school.edu.vn");
+        // Class enrollments made earlier with the code or email are linked to the new accounts.
+        verify(linker).linkNewAccounts(saved.getValue());
     }
 
     @Test

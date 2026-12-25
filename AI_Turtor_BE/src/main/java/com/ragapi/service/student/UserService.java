@@ -1,4 +1,6 @@
 package com.ragapi.service.student;
+import com.ragapi.administration.accounts.EnrollmentAccountLinker;
+import com.ragapi.service.auth.ActiveSessionService;
 import com.ragapi.service.auth.JwtService;
 import com.ragapi.service.auth.RefreshTokenService;
 
@@ -37,6 +39,9 @@ public class UserService {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    private ActiveSessionService activeSessionService;
+    private EnrollmentAccountLinker enrollmentAccountLinker;
+
     public UserRegisterResponse register(UserRegisterRequest request) {
         if (request.getEmail() == null || request.getEmail().isBlank()) {
             throw new RuntimeException("Email kh\u00f4ng \u0111\u01b0\u1ee3c tr\u1ed1ng");
@@ -70,6 +75,8 @@ public class UserService {
 
         user = userRepository.save(user);
         log.info("User registered: {}", user.getEmail());
+        // A class enrollment made earlier with this email gets the new account id.
+        enrollmentAccountLinker.linkNewAccounts(java.util.List.of(user));
 
         return UserRegisterResponse.builder()
                 .userId(user.getId())
@@ -234,6 +241,8 @@ public class UserService {
         user.setUpdatedAt(LocalDateTime.now());
         userRepository.save(user);
         refreshTokenService.revokeAllForUser(user.getId());
+        // The current session ends now too, like a lock or a role change: the old token gets 401.
+        activeSessionService.endSession(user.getId());
         log.info("Password reset by admin for user: {}", user.getId());
         return temporary.toString();
     }

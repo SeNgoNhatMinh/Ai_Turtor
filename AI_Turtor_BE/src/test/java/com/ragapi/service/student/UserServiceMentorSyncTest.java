@@ -21,7 +21,7 @@ class UserServiceMentorSyncTest {
 
     private final UserRepository users = mock(UserRepository.class);
     private final MentorRepository mentors = mock(MentorRepository.class);
-    private final UserService service = new UserService(users, mentors, null, null, null);
+    private final UserService service = new UserService(users, mentors, null, null, null, null, null);
 
     private void updatePhone(String role) {
         when(users.findById("u1")).thenReturn(Optional.of(

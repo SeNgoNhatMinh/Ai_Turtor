@@ -89,7 +89,9 @@ describe('NotificationBell', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Thông báo' }));
     expect(await screen.findByText('Thông báo chung')).toBeInTheDocument();
     expect(screen.getByText('Thông báo của bạn')).toBeInTheDocument();
-    expect(screen.getByText('Chưa có thông báo')).toBeInTheDocument();
+    // The announcements are above, so the empty personal list says so.
+    expect(screen.getByText('Chưa có thông báo riêng')).toBeInTheDocument();
+    expect(screen.queryByText('Chưa có thông báo')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Bảo trì hệ thống/ }));
     const drawer = (await screen.findAllByText('Bảo trì hệ thống')).at(-1).closest('.ant-drawer');
