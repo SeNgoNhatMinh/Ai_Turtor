@@ -11,7 +11,7 @@ const ROLE_BY_SECTION = {
   admins: ACCOUNT_ROLES.ADMIN,
 };
 
-function AdminUsers({ section = 'students', triggerToast, handleAdminImport }) {
+function AdminUsers({ section = 'students', triggerToast, handleAdminImport, initialStage }) {
   const controller = useAdminUsersController({
     triggerToast,
     handleAdminImport,
@@ -33,6 +33,7 @@ function AdminUsers({ section = 'students', triggerToast, handleAdminImport }) {
         <AdminEscalationsTab
           escalations={controller.escalations}
           users={controller.users.list}
+          initialStage={initialStage}
         />
       </div>
     );

@@ -141,7 +141,7 @@ public class LearningStatisticsController {
     }
 
     @GetMapping("/attention")
-    @Operation(summary = "Students who need a look: high support, support level got worse, low quiz scores, inactive")
+    @Operation(summary = "Students who need a look: high support, support level got worse, low quiz scores, inactive, never used the AI tutor")
     public ResponseEntity<?> attention(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -149,8 +149,14 @@ public class LearningStatisticsController {
         return adminOnly(authentication, () -> practiceService.attention(from, to));
     }
 
+    @GetMapping("/unused-classes")
+    @Operation(summary = "Active classes with students where nobody has ever asked the AI tutor")
+    public ResponseEntity<?> unusedClasses(Authentication authentication) {
+        return adminOnly(authentication, classComparisonService::unusedClasses);
+    }
+
     @GetMapping("/reply-times")
-    @Operation(summary = "How long students wait for a teacher's first reply after picking the teacher, by teacher, and the questions still waiting")
+    @Operation(summary = "How long students wait for a teacher's first reply after picking the teacher, by teacher, the questions still waiting, and how many have no teacher yet")
     public ResponseEntity<?> replyTimes(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,

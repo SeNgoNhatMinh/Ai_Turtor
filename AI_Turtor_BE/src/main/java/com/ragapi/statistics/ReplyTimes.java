@@ -23,8 +23,12 @@ public final class ReplyTimes {
      * assigned: questions given to a teacher in the range (the student picked the teacher). replied: the teacher
      * wrote in the chat. waiting: no reply yet and the question is still open. closedWithoutReply: closed or
      * cancelled with no reply in the chat. replyMinutes: from the pick to the first reply.
+     * overdue: the part of waiting that has waited {@link ReplyTimeService#OVERDUE_HOURS} hours or more.
+     * notPicked: open questions sent in the range for which the student has not picked a teacher yet. They are not
+     * in assigned or waiting, and they are the same requests as "Chưa chọn giảng viên" on the support page.
      */
-    public record Summary(long assigned, long replied, long waiting, long closedWithoutReply, Distribution replyMinutes) {
+    public record Summary(long assigned, long replied, long waiting, long closedWithoutReply, Distribution replyMinutes,
+                          long overdue, long notPicked, Double oldestNotPickedMinutes) {
     }
 
     /** One teacher. oldestWaitingMinutes: how long the oldest open question has waited until now (null if none). */

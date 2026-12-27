@@ -10,7 +10,7 @@ export function formatWait(minutes) {
   return `${formatNumber(value / (24 * 60))} ngày`;
 }
 
-/** "median (Q1 - Q3)" of a Distribution of minutes; "-" when there is no reply. */
+/** "median (Q1 - Q3)", the usual wait and the middle half of the waits, of a Distribution of minutes; "-" when there is no reply. */
 export function waitSpread(distribution) {
   if (!distribution?.n) return '-';
   return `${formatWait(distribution.median)} (${formatWait(distribution.q1)} - ${formatWait(distribution.q3)})`;

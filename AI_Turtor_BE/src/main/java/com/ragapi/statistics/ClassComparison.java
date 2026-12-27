@@ -14,6 +14,16 @@ public final class ClassComparison {
     public record CourseClasses(Range range, String courseId, String courseName, List<ClassRow> classes) {
     }
 
+    /** An ACTIVE class with students where nobody has ever asked the AI tutor in the course of the class. */
+    public record UnusedClass(
+            String courseId,
+            String courseName,
+            String classId,
+            String semesterId,
+            String teacherName,
+            long studentCount) {
+    }
+
     /**
      * One class of the course. classId == null is the row of students in the course without a class
      * (active in the course or practised a quiz there, but not enrolled in a class).

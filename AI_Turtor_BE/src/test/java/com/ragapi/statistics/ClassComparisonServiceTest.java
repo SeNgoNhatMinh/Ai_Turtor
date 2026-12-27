@@ -1,5 +1,7 @@
 package com.ragapi.statistics;
 
+import com.ragapi.entity.AiConversation;
+import com.ragapi.entity.AiMessage;
 import com.ragapi.entity.ClassSection;
 import com.ragapi.entity.Course;
 import com.ragapi.entity.CourseEnrollment;
@@ -11,6 +13,7 @@ import com.ragapi.repository.CourseRepository;
 import com.ragapi.repository.UserRepository;
 import com.ragapi.statistics.ClassComparison.ClassRow;
 import com.ragapi.statistics.ClassComparison.CourseClasses;
+import com.ragapi.statistics.ClassComparison.UnusedClass;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -42,12 +45,14 @@ class ClassComparisonServiceTest {
     private static final LocalDate TO = LocalDate.of(2026, 12, 31);
 
     private ClassComparisonService service;
+    private StatisticsDataReader reader;
+    private ClassSectionRepository classSectionRepository;
 
     @BeforeEach
     void setUp() {
-        StatisticsDataReader reader = mock(StatisticsDataReader.class);
+        reader = mock(StatisticsDataReader.class);
         CourseRepository courseRepository = mock(CourseRepository.class);
-        ClassSectionRepository classSectionRepository = mock(ClassSectionRepository.class);
+        classSectionRepository = mock(ClassSectionRepository.class);
         UserRepository userRepository = mock(UserRepository.class);
         service = new ClassComparisonService(reader, courseRepository, classSectionRepository, userRepository);
 
@@ -73,6 +78,27 @@ class ClassComparisonServiceTest {
                 quiz("gone", 10.0, day(2)),
                 QuizSession.builder().studentId("A").courseId("PRF192").quizType("SELF_PRACTICE")
                         .status("GENERATED").createdAt(day(2)).build()));
+    }
+
+    @Test
+    void activeClassesWhereNobodyAskedTheTutorAreListed() {
+        ClassSection closed = section("SE04", null, null);
+        closed.setStatus("CLOSED");
+        when(classSectionRepository.findAll()).thenReturn(List.of(
+                section("SE01", "t1", "Tên cũ"), section("SE02", "t2", "Cô Hai"), section("SE03", null, null), closed));
+        when(reader.enrollments(any(), any())).thenReturn(List.of(
+                enrollment("A", "SE01"), enrollment("B", "SE01"), enrollment("gone", "SE01"),
+                enrollment("C", "SE02"), enrollment("D", "SE04")));
+        // C asked in PRF192. A asked too, but in another course, so SE01 of PRF192 is still unused.
+        when(reader.conversations(any(), any())).thenReturn(List.of(
+                AiConversation.builder().id("c1").userId("C").courseId("PRF192").build(),
+                AiConversation.builder().id("c2").userId("A").courseId("DBI202").build()));
+        when(reader.messages(anyCollection())).thenReturn(List.of(
+                AiMessage.builder().conversationId("c1").role("STUDENT").createdAt(day(2)).build(),
+                AiMessage.builder().conversationId("c2").role("STUDENT").createdAt(day(2)).build()));
+
+        // SE03 has no students and SE04 is closed.
+        assertEquals(List.of(new UnusedClass("PRF192", null, "SE01", "FA26", "Thầy Một", 2)), service.unusedClasses());
     }
 
     @Test

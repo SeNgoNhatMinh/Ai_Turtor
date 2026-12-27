@@ -46,6 +46,8 @@ class LearningStatisticsControllerTest {
             assertEquals(HttpStatus.FORBIDDEN, controller.courseClasses("PRF192", null, null, user).getStatusCode(), role);
         }
         assertEquals(HttpStatus.UNAUTHORIZED, controller.courseClasses("PRF192", null, null, null).getStatusCode());
+        assertEquals(HttpStatus.UNAUTHORIZED, controller.unusedClasses(null).getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN, controller.unusedClasses(auth("t1", "TEACHER")).getStatusCode());
         verifyNoInteractions(classComparisonService);
         assertEquals(HttpStatus.UNAUTHORIZED, controller.studentTimeline("s1", null, null, null).getStatusCode());
         assertEquals(HttpStatus.FORBIDDEN, controller.studentTimeline("s1", null, null, auth("s1", "STUDENT")).getStatusCode());
@@ -73,6 +75,8 @@ class LearningStatisticsControllerTest {
         verify(practiceService).attention(null, null);
         assertEquals(HttpStatus.OK, controller.courseClasses("PRF192", null, null, admin).getStatusCode());
         verify(classComparisonService).classes("PRF192", null, null);
+        assertEquals(HttpStatus.OK, controller.unusedClasses(admin).getStatusCode());
+        verify(classComparisonService).unusedClasses();
         assertEquals(HttpStatus.OK, controller.studentTimeline("s1", null, null, admin).getStatusCode());
         verify(timelineService).timeline("s1", null, null);
         assertEquals(HttpStatus.OK, controller.replyTimes(null, null, admin).getStatusCode());

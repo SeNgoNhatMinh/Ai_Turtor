@@ -15,7 +15,7 @@ import './AdminEscalationsTab.css';
 /** Status groups an admin filters by; the raw status stays on each row. */
 const STAGES = [
   { value: 'all', label: 'Tất cả' },
-  { value: 'waiting', label: 'Đang chờ' },
+  { value: 'waiting', label: 'Chưa chọn giảng viên' },
   { value: 'chat', label: 'Đang trao đổi' },
   { value: 'done', label: 'Đã xử lý' },
   { value: 'cancelled', label: 'Đã hủy' },
@@ -139,9 +139,9 @@ function EscalationDrawer({ record, users, onClose, onArchive }) {
   );
 }
 
-export default function AdminEscalationsTab({ escalations, users }) {
+export default function AdminEscalationsTab({ escalations, users, initialStage }) {
   const [search, setSearch] = useState('');
-  const [stage, setStage] = useState('all');
+  const [stage, setStage] = useState(STAGES.some((item) => item.value === initialStage) ? initialStage : 'all');
   const [course, setCourse] = useState('');
   const [openId, setOpenId] = useState('');
 

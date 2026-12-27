@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import {
   Alert, Button, Drawer, Input, Space, Table, Tabs, Tag, Tooltip,
 } from 'antd';
@@ -13,7 +14,7 @@ import AttentionPanel from './AttentionPanel';
 import CourseStatisticsPanel from './CourseStatisticsPanel';
 import { courseCsvColumns } from './courseInsights';
 import InsightsOverview from './InsightsOverview';
-import { attentionCsv, quizCourseCsv } from './practiceStatistics';
+import { attentionCsv, quizCourseCsv, studentsToLookAt } from './practiceStatistics';
 import { previousRange } from './periodCompare';
 import QuizPracticePanel from './QuizPracticePanel';
 import ReplyTimePanel from './ReplyTimePanel';
@@ -22,9 +23,10 @@ import StudentCoursesTable from './StudentCoursesTable';
 import StudentTimeline from './StudentTimeline';
 import {
   STATISTICS_QUERY_ROOT, STATISTICS_STALE_MS, byNumber, byText, downloadCsv, formatCount, formatDateTime,
-  levelLabel, totalsCsvColumns,
+  levelLabel, statisticsKey, totalsCsvColumns,
 } from './statisticsFormat';
 import { formatPercent, percent } from './statisticsMath';
+import './StatisticsPrint.css';
 
 const TAB_LABELS = {
   overview: 'Tổng quan',
@@ -38,7 +40,7 @@ const TAB_LABELS = {
 
 function useStatistics(key, loader, range, enabled = true) {
   return useQuery({
-    queryKey: [STATISTICS_QUERY_ROOT, key, range.from, range.to],
+    queryKey: statisticsKey(key, range),
     staleTime: STATISTICS_STALE_MS,
     queryFn: ({ signal }) => loader(range, { signal }),
     enabled,
@@ -266,7 +268,10 @@ function SeniorsTab({ query, keyword, setKeyword }) {
 export default function AdminLearningStatisticsPage() {
   const queryClient = useQueryClient();
   const [range, setRange] = useState({ from: '', to: '' });
-  const [tab, setTab] = useState('overview');
+  // The tab is in the address (?tab=teachers), so the admin home page can link to it.
+  const [params, setParams] = useSearchParams();
+  const tab = TAB_LABELS[params.get('tab')] ? params.get('tab') : 'overview';
+  const setTab = (next) => setParams(next === 'overview' ? {} : { tab: next }, { replace: true });
   const [keywords, setKeywords] = useState({ students: '', teachers: '', seniors: '' });
   const [attentionStudentId, setAttentionStudentId] = useState('');
   const setKeyword = (key) => (value) => setKeywords((current) => ({ ...current, [key]: value }));
@@ -307,7 +312,8 @@ export default function AdminLearningStatisticsPage() {
     teachers: teachersQuery.data,
     seniors: seniorsQuery.data,
   }[tab];
-  const attentionCount = attentionQuery.data?.students?.length;
+  // Only students who have learned; the "Chưa dùng AI" list is often most of the school.
+  const attentionCount = attentionQuery.data ? studentsToLookAt(attentionQuery.data.students).length : undefined;
 
   return (
     <div className="learning-statistics-page">
@@ -323,6 +329,8 @@ export default function AdminLearningStatisticsPage() {
             onRefresh={() => queryClient.invalidateQueries({ queryKey: [STATISTICS_QUERY_ROOT] })}
             onExport={exports[tab]}
             exportDisabled={!exportData?.length}
+            onPrint={tab === 'overview' ? () => window.print() : undefined}
+            printDisabled={!insightsQuery.data}
           />
         )}
       />
@@ -343,7 +351,7 @@ export default function AdminLearningStatisticsPage() {
           {
             key: 'attention',
             label: attentionCount === undefined ? TAB_LABELS.attention : `${TAB_LABELS.attention} (${formatCount(attentionCount)})`,
-            children: <AttentionPanel query={attentionQuery} onOpenStudent={setAttentionStudentId} />,
+            children: <AttentionPanel query={attentionQuery} onOpenStudent={setAttentionStudentId} initialReason={params.get('reason')} />,
           },
           {
             key: 'courses',

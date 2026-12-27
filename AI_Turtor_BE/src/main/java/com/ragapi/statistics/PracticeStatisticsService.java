@@ -33,6 +33,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 import static com.ragapi.statistics.ActivityIndex.inRange;
 import static com.ragapi.statistics.ActivityIndex.isAfter;
@@ -51,7 +52,7 @@ public class PracticeStatisticsService {
     /** Average quiz score below this percentage, over at least MIN_QUIZ_COUNT quizzes, is "low". */
     static final double LOW_QUIZ_PERCENT = 50;
     static final int MIN_QUIZ_COUNT = 2;
-    static final List<String> REASON_ORDER = List.of("HIGH_SUPPORT", "DECLINED", "LOW_QUIZ", "INACTIVE");
+    static final List<String> REASON_ORDER = List.of("HIGH_SUPPORT", "DECLINED", "LOW_QUIZ", "INACTIVE", "NEVER_USED");
 
     private static final String STUDENT_ROLE = "STUDENT";
     private static final String SUBMITTED = "SUBMITTED";
@@ -203,14 +204,30 @@ public class PracticeStatisticsService {
             }
         });
 
+        Map<String, CourseEnrollment> enrollments = new HashMap<>();
+        Map<String, Set<String>> classes = new HashMap<>();
+        for (CourseEnrollment enrollment : reader.enrollments(null, null)) {
+            if (isBlank(enrollment.getStudentId()) || isBlank(enrollment.getCourseId())) continue;
+            enrollments.putIfAbsent(enrollment.getStudentId(), enrollment);
+            classes.computeIfAbsent(enrollment.getStudentId(), key -> new TreeSet<>())
+                    .add(isBlank(enrollment.getClassId()) ? enrollment.getCourseId().trim()
+                            : enrollment.getCourseId().trim() + "/" + enrollment.getClassId().trim());
+        }
+
         // Inactive: learned before, but nothing in the last INACTIVE_DAYS days (all time, up to now).
+        // Never used: enrolled, but no learning activity at all.
         ActivityIndex all = ActivityIndex.load(reader, null, null, null, null);
         for (String studentId : students.keySet()) {
             LocalDateTime last = lastActivity.get(studentId);
             for (ActivityIndex.Counter counter : all.coursesOf(studentId).values()) {
                 if (isAfter(counter.lastActivityAt, last)) last = counter.lastActivityAt;
             }
-            if (last == null) continue;
+            if (last == null) {
+                if (enrollments.containsKey(studentId)) {
+                    add(reasons, studentId, new Reason("NEVER_USED", null, null, null, null, null, null));
+                }
+                continue;
+            }
             lastActivity.put(studentId, last);
             long days = Duration.between(last, now).toDays();
             if (days >= INACTIVE_DAYS) {
@@ -218,10 +235,6 @@ public class PracticeStatisticsService {
             }
         }
 
-        Map<String, CourseEnrollment> enrollments = new HashMap<>();
-        for (CourseEnrollment enrollment : reader.enrollments(null, null)) {
-            if (!isBlank(enrollment.getStudentId())) enrollments.putIfAbsent(enrollment.getStudentId(), enrollment);
-        }
         Map<String, Long> counts = new LinkedHashMap<>();
         REASON_ORDER.forEach(type -> counts.put(type, 0L));
         List<AttentionStudent> rows = new ArrayList<>();
@@ -240,7 +253,7 @@ public class PracticeStatisticsService {
                     firstNonBlank(user.getStudentCode(), enrollment == null ? null : enrollment.getStudentCode()),
                     firstNonBlank(user.getFullName(), enrollment == null ? null : enrollment.getStudentName()),
                     firstNonBlank(user.getEmail(), enrollment == null ? null : enrollment.getStudentEmail()),
-                    lastActivity.get(studentId), list));
+                    List.copyOf(classes.getOrDefault(studentId, Set.of())), lastActivity.get(studentId), list));
         });
         rows.sort(Comparator.comparingInt((AttentionStudent row) -> -row.reasons().size())
                 .thenComparingInt(row -> REASON_ORDER.indexOf(row.reasons().get(0).type()))

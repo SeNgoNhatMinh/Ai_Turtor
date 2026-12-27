@@ -1,6 +1,6 @@
 // Shared helpers for the quiz practice and attention panels (kept out of the .jsx files for fast refresh).
-import { formatDateTime, levelLabel } from './statisticsFormat';
-import { formatNumber } from './statisticsMath';
+import { formatDateTime, levelLabel } from './statisticsFormat.js';
+import { formatNumber } from './statisticsMath.js';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 export const LOW_QUIZ_PERCENT = 50;
@@ -56,7 +56,17 @@ export const ATTENTION_REASONS = {
     color: 'default',
     rule: (data) => `Đã từng học nhưng ${data?.inactiveDays ?? 14} ngày gần đây (tính đến hôm nay) không hỏi AI, không học, không làm quiz.`,
   },
+  NEVER_USED: {
+    label: 'Chưa dùng AI',
+    color: 'blue',
+    rule: () => 'Có ghi danh môn học nhưng từ trước đến nay chưa hỏi AI, chưa học, chưa làm quiz lần nào.',
+  },
 };
+
+export const isNeverUsed = (row) => row.reasons.some((reason) => reason.type === 'NEVER_USED');
+
+/** Students who have learned and need a look; the usually long "Chưa dùng AI" list is kept apart. */
+export const studentsToLookAt = (students = []) => students.filter((row) => !isNeverUsed(row));
 
 /** "PRF192: Tiêu chuẩn → Hỗ trợ cao" and the like. */
 export function reasonText(reason) {
@@ -70,15 +80,21 @@ export function reasonText(reason) {
       return `${course}quiz TB ${formatNumber(reason.quizAverage)}% (${reason.quizCount} bài)`;
     case 'INACTIVE':
       return `${reason.inactiveDays} ngày`;
+    case 'NEVER_USED':
+      return '';
     default:
       return `${course}${reason.type}`;
   }
 }
 
+/** "Học kém đi: PRF192: ..."; only the label when a reason has no more to say. */
+const reasonLabel = (reason) => [ATTENTION_REASONS[reason.type]?.label || reason.type, reasonText(reason)].filter(Boolean).join(': ');
+
 export const attentionCsv = [
   { title: 'Mã SV', value: (row) => row.studentCode },
   { title: 'Họ tên', value: (row) => row.studentName },
   { title: 'Email', value: (row) => row.email },
-  { title: 'Lý do', value: (row) => row.reasons.map((reason) => `${ATTENTION_REASONS[reason.type]?.label || reason.type}: ${reasonText(reason)}`).join('; ') },
+  { title: 'Lớp', value: (row) => (row.classes || []).join('; ') },
+  { title: 'Lý do', value: (row) => row.reasons.map(reasonLabel).join('; ') },
   { title: 'Hoạt động gần nhất', value: (row) => formatDateTime(row.lastActivityAt) },
 ];

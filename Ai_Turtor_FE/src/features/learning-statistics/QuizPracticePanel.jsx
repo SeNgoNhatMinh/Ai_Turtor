@@ -4,7 +4,7 @@ import { LabelledBars, TrendChart } from './InsightCharts';
 import { Figure, Section, Stat } from './InsightsOverview';
 import { byNumber, byText, formatCount } from './statisticsFormat';
 import {
-  formatInterval, formatNumber, formatPercent, medianIqr, percent, wilson,
+  formatInterval, formatNumber, formatPercent, formatShare, percent, wilson,
 } from './statisticsMath';
 import { LOW_QUIZ_PERCENT as LOW, weeklyPoints } from './practiceStatistics';
 import './InsightsOverview.css';
@@ -74,20 +74,20 @@ export default function QuizPracticePanel({ query }) {
           <Stat
             label="Tỉ lệ SV đã làm quiz"
             value={formatPercent(practised.rate)}
-            detail={`n = ${formatNumber(practised.k)}/${formatNumber(practised.n)} · ${formatInterval(practised)}`}
+            detail={formatShare(practised, 'sinh viên')}
             n={practised.n}
-            hint="Số SV đã nộp ít nhất 1 quiz / số SV đang học (có ghi danh môn hoặc đã làm quiz)."
+            hint={`Số SV đã nộp ít nhất 1 quiz / số SV đang học (có ghi danh môn hoặc đã làm quiz). ${formatInterval(practised)}.`}
           />
           <Stat
             label="Điểm trung bình"
             value={data.scores?.n ? `${formatNumber(data.scores.mean)}%` : '-'}
-            detail={data.scores?.n ? `Trung vị ${medianIqr(data.scores)}% · n = ${formatNumber(data.scores.n)} bài` : 'Chưa có bài nộp'}
-            hint="Điểm của một bài = số câu đúng / số câu. Trung vị [Q1-Q3] tính trên các bài đã nộp."
+            detail={data.scores?.n ? `${formatNumber(data.scores.n)} bài, một nửa trong khoảng ${formatNumber(data.scores.q1)}% đến ${formatNumber(data.scores.q3)}%` : 'Chưa có bài nộp'}
+            hint="Điểm của một bài = số câu đúng / số câu."
           />
           <Stat
             label={`Bài dưới ${LOW}%`}
             value={formatPercent(low.rate)}
-            detail={`n = ${formatNumber(low.k)}/${formatNumber(low.n)} bài`}
+            detail={formatShare(low, 'bài')}
             hint={`Số bài có điểm dưới ${LOW}% / số bài đã nộp. Tỉ lệ cao cho thấy sinh viên còn hổng kiến thức ở môn đó.`}
           />
         </div>

@@ -43,6 +43,17 @@ describe('AdminEscalationsTab', () => {
     expect(screen.getByText('JPA là gì?')).toBeInTheDocument();
   });
 
+  it('opens on the group named in the address and ignores an unknown one', () => {
+    const tab = (stage) => <AdminEscalationsTab escalations={{ list, loading: false, reload: vi.fn(), remove: vi.fn() }} users={[]} initialStage={stage} />;
+    const { unmount } = render(tab('waiting'));
+    expect(screen.getByText('Chưa chọn giảng viên 1')).toBeInTheDocument();
+    expect(screen.getByText('Tính đa hình là gì?')).toBeInTheDocument();
+    expect(screen.queryByText('JPA là gì?')).not.toBeInTheDocument();
+    unmount();
+    render(tab('nothing'));
+    expect(screen.getByText('JPA là gì?')).toBeInTheDocument();
+  });
+
   it('opens the detail drawer with the AI answer and blocks archiving an open chat', async () => {
     renderTab();
     fireEvent.click(screen.getByText('Tính đa hình là gì?'));

@@ -129,7 +129,7 @@ function AiPulse({ onNavigate }) {
         <div className="admin-pulse__body">
           <dl className="admin-pulse__stats">
             <div className="admin-pulse__stat admin-pulse__stat--hero">
-              <dt>Trả lời được</dt>
+              <dt>AI phản hồi xong</dt>
               <dd className="admin-num">{ready ? (rate == null ? '—' : `${rate.toLocaleString('vi-VN')}%`) : '—'}</dd>
               <span className="admin-pulse__sub">{ready ? `${formatCount(answered)} / ${formatCount(total)} yêu cầu đang lưu` : 'Đang tải…'}</span>
             </div>

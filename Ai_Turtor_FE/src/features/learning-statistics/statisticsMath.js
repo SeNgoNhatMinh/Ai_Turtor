@@ -33,10 +33,16 @@ export function wilson(k, n, z = 1.96) {
   return { rate: round(p), low: round(Math.max(0, centre - half)), high: round(Math.min(1, centre + half)), k, n };
 }
 
-/** "x% (KTC 95%: a-b%)" text for a Wilson result. */
+/** "Khoảng tin cậy 95%: a-b%" text for a Wilson result. */
 export function formatInterval(result) {
   if (!result || result.rate === null) return 'Chưa có dữ liệu';
-  return `KTC 95%: ${formatNumber(result.low)}-${formatNumber(result.high)}%`;
+  return `Khoảng tin cậy 95%: ${formatNumber(result.low)}-${formatNumber(result.high)}%`;
+}
+
+/** "10 / 40 sinh viên": the two counts behind a rate, in plain words. */
+export function formatShare(result, unit) {
+  if (!result || result.rate === null) return 'Chưa có dữ liệu';
+  return `${formatNumber(result.k)} / ${formatNumber(result.n)} ${unit}`;
 }
 
 /** "mean ± sd" of a Distribution from the API. */

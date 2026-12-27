@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   fireEvent, render, screen, waitFor, within,
 } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminLearningStatisticsPage from '../../src/features/learning-statistics/AdminLearningStatisticsPage';
 import { learningStatisticsApi } from '../../src/services/learningStatisticsApi';
@@ -10,7 +11,7 @@ vi.mock('../../src/services/learningStatisticsApi', () => ({
   learningStatisticsApi: {
     overview: vi.fn(), insights: vi.fn(), courses: vi.fn(), course: vi.fn(), students: vi.fn(), student: vi.fn(),
     teachers: vi.fn(), seniors: vi.fn(), quizzes: vi.fn(), attention: vi.fn(), courseClasses: vi.fn(), studentTimeline: vi.fn(),
-    replyTimes: vi.fn(),
+    replyTimes: vi.fn(), unusedClasses: vi.fn(),
   },
 }));
 
@@ -96,13 +97,14 @@ const attention = {
   inactiveDays: 14,
   lowQuizPercent: 50,
   minQuizCount: 2,
-  counts: { HIGH_SUPPORT: 0, DECLINED: 1, LOW_QUIZ: 1, INACTIVE: 1 },
+  counts: { HIGH_SUPPORT: 0, DECLINED: 1, LOW_QUIZ: 1, INACTIVE: 1, NEVER_USED: 1 },
   students: [
     {
       studentId: 'a',
       studentCode: 'SE10',
       studentName: 'Trần Bình',
       email: 'binh@fpt.edu.vn',
+      classes: ['PRF192/SE01'],
       lastActivityAt: '2026-12-10T08:00:00',
       reasons: [
         { type: 'DECLINED', courseId: 'PRF192', fromLevel: 'STANDARD', toLevel: 'HIGH_SUPPORT' },
@@ -115,7 +117,12 @@ const attention = {
       studentName: 'Lê Chi',
       email: 'chi@fpt.edu.vn',
       lastActivityAt: '2026-11-01T08:00:00',
+      classes: ['PRF192/SE02'],
       reasons: [{ type: 'INACTIVE', inactiveDays: 44 }],
+    },
+    {
+      studentId: 'e', studentCode: 'SE12', studentName: 'Phạm Em', email: 'em@fpt.edu.vn', classes: ['PRF192/SE01'],
+      lastActivityAt: null, reasons: [{ type: 'NEVER_USED' }],
     },
   ],
 };
@@ -165,9 +172,13 @@ const timeline = {
   ],
 };
 
-function renderPage() {
+function renderPage(address = '/admin/learning-statistics') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><AdminLearningStatisticsPage /></QueryClientProvider>);
+  render(
+    <MemoryRouter initialEntries={[address]}>
+      <QueryClientProvider client={client}><AdminLearningStatisticsPage /></QueryClientProvider>
+    </MemoryRouter>,
+  );
 }
 
 describe('AdminLearningStatisticsPage', () => {
@@ -175,6 +186,7 @@ describe('AdminLearningStatisticsPage', () => {
     learningStatisticsApi.insights.mockResolvedValue(insights);
     learningStatisticsApi.attention.mockResolvedValue(attention);
     learningStatisticsApi.quizzes.mockResolvedValue(quizzes);
+    learningStatisticsApi.unusedClasses.mockResolvedValue([]);
     learningStatisticsApi.courseClasses.mockResolvedValue(courseClasses);
     learningStatisticsApi.studentTimeline.mockResolvedValue(timeline);
     learningStatisticsApi.course.mockImplementation((courseId, params) => Promise.resolve({
@@ -191,16 +203,21 @@ describe('AdminLearningStatisticsPage', () => {
 
   afterEach(() => vi.clearAllMocks());
 
-  it('answers the three questions with rates, intervals and descriptive statistics', async () => {
+  it('answers the three questions with rates, plain counts and descriptive statistics', async () => {
     renderPage();
 
     expect(await screen.findByRole('heading', { name: '1. Mức độ sử dụng gia sư AI' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '2. Chất lượng phản hồi của AI' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '3. Kết quả học tập' })).toBeInTheDocument();
 
-    // 10 of 40 students used the AI tutor: 25% with its Wilson interval.
+    // 10 of 40 students used the AI tutor. The interval is in the note, not on the card.
     expect(screen.getByText('25%')).toBeInTheDocument();
-    expect(screen.getByText(/n = 10\/40 · KTC 95%: 14,2-40,2%/)).toBeInTheDocument();
+    expect(screen.getByText('10 / 40 sinh viên')).toBeInTheDocument();
+    expect(screen.queryByText(/KTC|14,2-40,2%/)).toBeNull();
+    fireEvent.mouseEnter(screen.getByLabelText('Cách tính: Tỉ lệ SV đã dùng gia sư AI'));
+    expect(await screen.findByText(/Khoảng tin cậy 95%: 14,2-40,2%\./)).toBeInTheDocument();
+    expect(screen.getByText('Mỗi SV thường hỏi khoảng 10 câu')).toBeInTheDocument();
+    expect(screen.getByText('90 / 100 yêu cầu')).toBeInTheDocument();
     // 90 of 100 requests answered; 5 escalations per 120 questions.
     expect(screen.getByText('90%')).toBeInTheDocument();
     expect(screen.getByText('4,2 / 100 câu')).toBeInTheDocument();
@@ -273,7 +290,7 @@ describe('AdminLearningStatisticsPage', () => {
     fireEvent.change(screen.getByLabelText('Đến ngày'), { target: { value: '2026-12-30' } });
 
     // 30 days: the previous period is 01/11 - 30/11.
-    expect(await screen.findByText('+5 điểm % · tốt hơn so với kỳ trước')).toBeInTheDocument();
+    expect(await screen.findByText('+5 điểm % · có tăng, vẫn còn thấp so với kỳ trước')).toBeInTheDocument();
     expect(screen.getByText('-30 (-20%) · kém hơn so với kỳ trước')).toBeInTheDocument();
     expect(screen.getByText('+25 điểm % · tốt hơn so với kỳ trước')).toBeInTheDocument();
     expect(screen.getAllByText('Không đổi so với kỳ trước').length).toBeGreaterThan(0);
@@ -311,6 +328,42 @@ describe('AdminLearningStatisticsPage', () => {
     expect(screen.queryByText(/Tỉ lệ đúng/)).toBeNull();
   });
 
+  it('keeps students who never used the tutor apart and filters by class', async () => {
+    renderPage('/admin/learning-statistics?tab=attention&reason=NEVER_USED');
+    const em = (await screen.findByText('Phạm Em')).closest('tr');
+    expect(em).toHaveTextContent('PRF192/SE01');
+    expect(em).toHaveTextContent('Chưa dùng AI');
+    expect(em).toHaveTextContent('Chưa có');
+    expect(screen.queryByText('Trần Bình')).toBeNull();
+    // Only the tab of the address is loaded.
+    expect(learningStatisticsApi.insights).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByText('Đã học (2)'));
+    expect(screen.queryByText('Phạm Em')).toBeNull();
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Lọc theo lớp' }));
+    fireEvent.click(await screen.findByTitle('PRF192/SE02'));
+    expect(screen.getByText('Lê Chi')).toBeInTheDocument();
+    expect(screen.queryByText('Trần Bình')).toBeNull();
+  });
+
+  it('prints the overview and lists classes nobody uses under the courses', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+    learningStatisticsApi.unusedClasses.mockResolvedValue([
+      { courseId: 'DBI202', courseName: 'Database', classId: 'SE05', semesterId: 'FA26', teacherName: null, studentCount: 30 },
+    ]);
+    renderPage();
+    await screen.findByRole('heading', { name: '1. Mức độ sử dụng gia sư AI' });
+    fireEvent.click(screen.getByRole('button', { name: 'In báo cáo' }));
+    expect(print).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Theo môn' }));
+    const section = await screen.findByRole('region', { name: 'Lớp chưa có sinh viên nào hỏi gia sư AI (1)' });
+    expect(section).toHaveTextContent('DBI202/SE05');
+    expect(section).toHaveTextContent('Chưa có giảng viên');
+    expect(screen.queryByRole('button', { name: 'In báo cáo' })).toBeNull();
+    print.mockRestore();
+  });
+
   it('lists students needing attention with every reason, filters them and opens one', async () => {
     renderPage();
     // The attention list loads with the overview, so the tab already shows the count.
@@ -325,7 +378,7 @@ describe('AdminLearningStatisticsPage', () => {
     expect(screen.queryByText('Lê Chi')).toBeNull();
     expect(screen.getByText(/dưới 50%, tính trên từ 2 bài/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText('Tất cả (2)'));
+    fireEvent.click(screen.getByText('Đã học (2)'));
     fireEvent.change(screen.getByRole('searchbox', { name: 'Tìm sinh viên cần chú ý' }), { target: { value: 'chi' } });
     expect(screen.queryByText('Trần Bình')).toBeNull();
     expect(screen.getByText('Lê Chi')).toBeInTheDocument();
@@ -363,7 +416,8 @@ describe('AdminLearningStatisticsPage', () => {
     ]);
     learningStatisticsApi.replyTimes.mockResolvedValue({
       range: { from: null, to: null },
-      summary: { assigned: 7, replied: 4, waiting: 2, closedWithoutReply: 1, replyMinutes: { ...distribution(4, 11.5, 12, 7, 3.5, 15), max: 30, p90: 24 } },
+      summary: { assigned: 7, replied: 4, waiting: 2, closedWithoutReply: 1, replyMinutes: { ...distribution(4, 11.5, 12, 7, 3.5, 15), max: 30, p90: 24 },
+        overdue: 1, notPicked: 142, oldestNotPickedMinutes: 2880 },
       teachers: [
         { teacherId: 't2', name: 'Cô Hai', assigned: 2, replied: 1, waiting: 1, closedWithoutReply: 0,
           replyMinutes: { ...distribution(1, 2, null, 2, 2, 2), max: 2 }, oldestWaitingMinutes: 60 },
@@ -382,16 +436,21 @@ describe('AdminLearningStatisticsPage', () => {
 
     expect(await screen.findByRole('heading', { name: '1. Thời gian chờ giảng viên trả lời' })).toBeInTheDocument();
     expect(screen.getByText('7 phút')).toBeInTheDocument();
-    expect(screen.getByText(/Q1 - Q3: 3,5 phút - 15 phút · n = 4/)).toBeInTheDocument();
+    expect(screen.getByText('Một nửa số câu chờ từ 3,5 phút đến 15 phút (4 câu)')).toBeInTheDocument();
     expect(screen.getByText('90% số câu được trả lời trong 24 phút')).toBeInTheDocument();
     expect(screen.getByText('1 câu đóng khi chưa có trả lời')).toBeInTheDocument();
+    expect(screen.getByText('Đã giao, chưa trả lời')).toBeInTheDocument();
+    // The overview (still mounted) uses the same words for the same requests.
+    expect(screen.getAllByText('Chưa chọn giảng viên').length).toBeGreaterThan(0);
+    expect(screen.getByText('142')).toBeInTheDocument();
+    expect(screen.getByText('Câu cũ nhất: 2 ngày trước')).toBeInTheDocument();
 
     const replyTable = screen.getByRole('heading', { name: '1. Thời gian chờ giảng viên trả lời' }).closest('section');
     const mot = within(replyTable).getByText('Thầy Một').closest('tr');
     expect(mot).toHaveTextContent('10 phút (7 phút - 20 phút)');
     expect(mot).toHaveTextContent('1 (lâu nhất 1 ngày)');
 
-    const waiting = screen.getByRole('heading', { name: '2. Câu hỏi đang chờ giảng viên' }).closest('section');
+    const waiting = screen.getByRole('heading', { name: '2. Câu hỏi đã giao, chưa trả lời' }).closest('section');
     const rows = within(waiting).getAllByRole('row').slice(1);
     expect(rows[0]).toHaveTextContent('Trần Bình');
     expect(rows[0]).toHaveTextContent('1 ngày');

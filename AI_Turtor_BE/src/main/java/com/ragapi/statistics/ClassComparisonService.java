@@ -12,6 +12,7 @@ import com.ragapi.repository.UserRepository;
 import com.ragapi.statistics.ActivityIndex.TotalsBuilder;
 import com.ragapi.statistics.ClassComparison.ClassRow;
 import com.ragapi.statistics.ClassComparison.CourseClasses;
+import com.ragapi.statistics.ClassComparison.UnusedClass;
 import com.ragapi.statistics.StatisticsModels.Range;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -150,6 +151,53 @@ public class ClassComparisonService {
                     counter.quizLow));
         });
         return new CourseClasses(new Range(from, to), id, course.getCourseName(), rows);
+    }
+
+    /**
+     * ACTIVE classes with at least one active student where no student has ever asked the AI tutor in that course
+     * (all time), biggest class first. Classes without students are left out: nobody could use the tutor there.
+     */
+    public List<UnusedClass> unusedClasses() {
+        reader.prefetch();
+        Set<String> students = activeStudentIds();
+        ActivityIndex index = ActivityIndex.load(reader, null, null, null, null);
+        Map<String, Set<String>> members = new HashMap<>();
+        for (CourseEnrollment enrollment : reader.enrollments(null, null)) {
+            if (!students.contains(enrollment.getStudentId()) || isBlank(enrollment.getCourseId())
+                    || isBlank(enrollment.getClassId())) continue;
+            members.computeIfAbsent(classKey(enrollment.getCourseId(), enrollment.getClassId()), k -> new HashSet<>())
+                    .add(enrollment.getStudentId());
+        }
+        Map<String, ClassCounter> unused = new LinkedHashMap<>();
+        for (ClassSection section : classSectionRepository.findAll()) {
+            if (isBlank(section.getCourseId()) || isBlank(section.getClassId())) continue;
+            if (!"ACTIVE".equalsIgnoreCase(key(section.getStatus()))) continue;
+            String classKey = classKey(section.getCourseId(), section.getClassId());
+            Set<String> inClass = members.getOrDefault(classKey, Set.of());
+            String courseId = section.getCourseId().trim();
+            if (inClass.isEmpty() || inClass.stream().anyMatch(id -> index.get(id, courseId).questions > 0)) continue;
+            unused.computeIfAbsent(classKey, k -> new ClassCounter()).section = section;
+        }
+        Map<String, String> teacherNames = teacherNames(unused.values());
+        Map<String, String> courseNames = new HashMap<>();
+        if (!unused.isEmpty()) {
+            courseRepository.findAll().forEach(course -> courseNames.put(course.getCourseId(), course.getCourseName()));
+        }
+        List<UnusedClass> rows = new ArrayList<>();
+        unused.forEach((classKey, counter) -> {
+            ClassSection section = counter.section;
+            String courseId = section.getCourseId().trim();
+            rows.add(new UnusedClass(courseId, courseNames.get(courseId), section.getClassId().trim(),
+                    section.getSemesterId(), firstNonBlank(teacherNames.get(section.getTeacherId()), section.getTeacherName()),
+                    members.get(classKey).size()));
+        });
+        rows.sort(Comparator.comparingLong(UnusedClass::studentCount).reversed()
+                .thenComparing(UnusedClass::courseId).thenComparing(UnusedClass::classId));
+        return rows;
+    }
+
+    private static String classKey(String courseId, String classId) {
+        return courseId.trim() + "\u0000" + classId.trim();
     }
 
     private Set<String> activeStudentIds() {

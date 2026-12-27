@@ -1,23 +1,28 @@
 import { useState } from 'react';
 import {
-  Alert, Button, Input, Segmented, Space, Table, Tag, Tooltip,
+  Alert, Button, Input, Segmented, Select, Space, Table, Tag, Tooltip,
 } from 'antd';
 import { Eye } from 'lucide-react';
 import {
-  ATTENTION_REASONS, fold, reasonText,
+  ATTENTION_REASONS, fold, reasonText, studentsToLookAt,
 } from './practiceStatistics';
 import { byNumber, byText, formatCount, formatDateTime } from './statisticsFormat';
 
 /**
  * "Sinh viên cần chú ý": students the system thinks need a look, each with every reason.
+ * "Đã học" (the first filter) leaves out students who never used the AI tutor; they have their own filter.
  * A row opens the student's statistics per course.
  */
-export default function AttentionPanel({ query, onOpenStudent }) {
-  const [type, setType] = useState('ALL');
+export default function AttentionPanel({ query, onOpenStudent, initialReason }) {
+  const [type, setType] = useState(ATTENTION_REASONS[initialReason] ? initialReason : 'ALL');
   const [keyword, setKeyword] = useState('');
+  const [className, setClassName] = useState('');
   const data = query.data;
   const all = data?.students || [];
-  const rows = all.filter((row) => (type === 'ALL' || row.reasons.some((reason) => reason.type === type))
+  const learned = studentsToLookAt(all);
+  const classOptions = [...new Set(all.flatMap((row) => row.classes || []))].sort();
+  const rows = (type === 'ALL' ? learned : all.filter((row) => row.reasons.some((reason) => reason.type === type))).filter((row) => (
+    !className || (row.classes || []).includes(className))
     && (!keyword || [row.studentCode, row.studentName, row.email].some((value) => fold(value).includes(fold(keyword)))));
 
   const columns = [
@@ -35,6 +40,13 @@ export default function AttentionPanel({ query, onOpenStudent }) {
       ),
     },
     {
+      title: 'Lớp',
+      key: 'classes',
+      width: 190,
+      sorter: byText((row) => row.classes?.[0]),
+      render: (_, row) => (row.classes?.length ? row.classes.join(', ') : 'Chưa xếp lớp'),
+    },
+    {
       title: 'Lý do',
       key: 'reasons',
       sorter: byNumber((row) => row.reasons.length),
@@ -44,8 +56,7 @@ export default function AttentionPanel({ query, onOpenStudent }) {
             <Tooltip key={`${reason.type}-${reason.courseId || ''}`} title={ATTENTION_REASONS[reason.type]?.rule(data)}>
               <Tag color={ATTENTION_REASONS[reason.type]?.color}>
                 <strong>{ATTENTION_REASONS[reason.type]?.label || reason.type}</strong>
-                {' · '}
-                {reasonText(reason)}
+                {reasonText(reason) && ` · ${reasonText(reason)}`}
               </Tag>
             </Tooltip>
           ))}
@@ -53,7 +64,7 @@ export default function AttentionPanel({ query, onOpenStudent }) {
       ),
     },
     {
-      title: 'Hoạt động gần nhất', dataIndex: 'lastActivityAt', width: 170, sorter: byText((row) => row.lastActivityAt), render: formatDateTime,
+      title: 'Hoạt động gần nhất', dataIndex: 'lastActivityAt', width: 170, sorter: byText((row) => row.lastActivityAt), render: (value) => (value ? formatDateTime(value) : 'Chưa có'),
     },
     {
       title: '', key: 'actions', width: 60, fixed: 'right',
@@ -73,12 +84,12 @@ export default function AttentionPanel({ query, onOpenStudent }) {
   if (query.error && !data) {
     return <Alert type="error" showIcon title="Không tải được danh sách sinh viên cần chú ý. Bấm Làm mới để thử lại." />;
   }
-  const count = (key) => (key === 'ALL' ? all.length : data?.counts?.[key] || 0);
+  const count = (key) => (key === 'ALL' ? learned.length : data?.counts?.[key] || 0);
   return (
     <Space orientation="vertical" size={12} style={{ width: '100%' }}>
       <p className="insight-note" style={{ margin: 0 }}>
         Sinh viên mà hệ thống thấy cần giảng viên hoặc phòng đào tạo để ý. Mỗi sinh viên chỉ có một dòng, kèm mọi lý do.
-        Rê chuột vào một lý do để xem cách tính. Sinh viên chưa dùng gia sư AI lần nào xem ở trang Giảng viên nhận hỗ trợ.
+        Rê chuột vào một lý do để xem cách tính. Sinh viên có ghi danh nhưng chưa dùng gia sư AI lần nào nằm riêng ở mục Chưa dùng AI.
       </p>
       <Space wrap>
         <Segmented
@@ -87,8 +98,18 @@ export default function AttentionPanel({ query, onOpenStudent }) {
           aria-label="Lọc theo lý do"
           options={['ALL', ...Object.keys(ATTENTION_REASONS)].map((key) => ({
             value: key,
-            label: `${key === 'ALL' ? 'Tất cả' : ATTENTION_REASONS[key].label} (${formatCount(count(key))})`,
+            label: `${key === 'ALL' ? 'Đã học' : ATTENTION_REASONS[key].label} (${formatCount(count(key))})`,
           }))}
+        />
+        <Select
+          allowClear
+          showSearch
+          value={className || undefined}
+          onChange={(value) => setClassName(value || '')}
+          placeholder="Tất cả lớp"
+          aria-label="Lọc theo lớp"
+          options={classOptions.map((value) => ({ value, label: value }))}
+          style={{ width: 180 }}
         />
         <Input.Search
           allowClear
@@ -107,7 +128,7 @@ export default function AttentionPanel({ query, onOpenStudent }) {
         columns={columns}
         dataSource={rows}
         pagination={{ pageSize: 20, hideOnSinglePage: true, showSizeChanger: false }}
-        scroll={{ x: 1000 }}
+        scroll={{ x: 1190 }}
         locale={{ emptyText: query.isPending ? 'Đang tải...' : 'Không có sinh viên nào cần chú ý theo bộ lọc này.' }}
         onRow={(row) => ({ onDoubleClick: () => onOpenStudent(row.studentId) })}
       />

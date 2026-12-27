@@ -63,11 +63,13 @@ public final class PracticeStatistics {
             List<AttentionStudent> students) {
     }
 
+    /** classes: "course/class" of each enrollment, or only the course when it has no class. */
     public record AttentionStudent(
             String studentId,
             String studentCode,
             String studentName,
             String email,
+            List<String> classes,
             LocalDateTime lastActivityAt,
             List<Reason> reasons) {
     }
@@ -75,7 +77,8 @@ public final class PracticeStatistics {
     /**
      * One reason. type = HIGH_SUPPORT (latest session in the course is at "Hỗ trợ cao"), DECLINED (support
      * level went up between the first and latest session in the course), LOW_QUIZ (average quiz score below
-     * the threshold over at least minQuizCount quizzes), INACTIVE (no learning activity for inactiveDays days).
+     * the threshold over at least minQuizCount quizzes), INACTIVE (no learning activity for inactiveDays days),
+     * NEVER_USED (enrolled, but no learning activity at all; always the only reason of that student).
      * Fields not used by a type are null.
      */
     public record Reason(

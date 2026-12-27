@@ -30,10 +30,11 @@ export function previousRange(range, now = today()) {
  * Each overview number and how to compare it: rate = difference in percentage points;
  * count = difference and relative change; number = difference with a unit.
  * better: 'up' or 'down' when one direction is the good one, null when neither is.
+ * enough: below this value a rise is not called "tốt hơn" (1.2% after 0.8% is still very low use).
  */
 export const OVERVIEW_METRICS = {
   students: { kind: 'count', better: null },
-  adoption: { kind: 'rate', better: 'up' },
+  adoption: { kind: 'rate', better: 'up', enough: 50 },
   returning: { kind: 'rate', better: 'up' },
   questions: { kind: 'count', better: 'up' },
   answered: { kind: 'rate', better: 'up' },
@@ -77,7 +78,7 @@ export function formatMetric(key, value) {
 
 /**
  * Change of one metric against the previous period:
- * { direction: 'up' | 'down' | 'same', tone: 'good' | 'bad' | 'neutral', text } or
+ * { direction: 'up' | 'down' | 'same', tone: 'good' | 'bad' | 'neutral' | 'low', text } or
  * { direction: null, text } when one of the two periods has no value.
  */
 export function metricChange(key, current, previous) {
@@ -101,6 +102,7 @@ export function metricChange(key, current, previous) {
   } else {
     text = `${sign}${formatNumber(size)}${meta.unit || ''}`;
   }
-  const tone = !meta.better ? 'neutral' : (meta.better === direction ? 'good' : 'bad');
+  let tone = !meta.better ? 'neutral' : (meta.better === direction ? 'good' : 'bad');
+  if (tone === 'good' && meta.enough && current < meta.enough) tone = 'low';
   return { direction, tone, text };
 }

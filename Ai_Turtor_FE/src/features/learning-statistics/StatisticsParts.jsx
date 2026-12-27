@@ -2,7 +2,7 @@ import {
   Button, Input, Select, Space, Tag,
 } from 'antd';
 import {
-  Bot, BookOpen, Download, MessageSquare, RefreshCw, UserCheck, Users,
+  Bot, BookOpen, Download, MessageSquare, Printer, RefreshCw, UserCheck, Users,
 } from 'lucide-react';
 import MetricStrip from '../../components/common/MetricStrip';
 import { LEVELS, LEVEL_BY_KEY, formatCount, formatRate } from './statisticsFormat';
@@ -29,7 +29,7 @@ export function LevelTags({ levels = {} }) {
  * (rows with code, name, startDate, endDate) a term picker fills the range with the term dates.
  */
 export function StatisticsToolbar({
-  range, onRangeChange, onRefresh, onExport, exportDisabled, semesters,
+  range, onRangeChange, onRefresh, onExport, exportDisabled, semesters, onPrint, printDisabled,
 }) {
   const termOfRange = semesters?.find((term) => term.startDate === range.from && term.endDate === range.to);
   return (
@@ -69,6 +69,9 @@ export function StatisticsToolbar({
       {onExport && (
         <Button icon={<Download size={14} />} onClick={onExport} disabled={exportDisabled}>Xuất CSV</Button>
       )}
+      {onPrint && (
+        <Button icon={<Printer size={14} />} onClick={onPrint} disabled={printDisabled}>In báo cáo</Button>
+      )}
     </Space>
   );
 }
@@ -96,7 +99,7 @@ export function TotalsMetrics({ totals, ai, studentLabel = 'Sinh viên' }) {
         },
         {
           key: 'ai',
-          label: 'AI trả lời được',
+          label: 'AI phản hồi xong',
           value: formatRate(ai?.completionRate),
           description: ai ? `${formatCount(ai.answeredCount)} / ${formatCount(ai.requestCount)} yêu cầu` : 'Chưa có yêu cầu',
           icon: Bot,

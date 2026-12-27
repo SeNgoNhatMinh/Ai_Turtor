@@ -1,9 +1,11 @@
+import { useSearchParams } from 'react-router-dom';
 import AdminUsers from './AdminUsers';
 import { useMentorImport } from './useMentorImport';
 import PageHeader from '../../../components/common/PageHeader';
 import { uiCopy } from '../../../constants/uiCopy';
 
 export default function AdminUsersPage({ section, triggerToast }) {
+  const [params] = useSearchParams();
   const mentorImport = useMentorImport({ triggerToast });
 
   return (
@@ -16,6 +18,7 @@ export default function AdminUsersPage({ section, triggerToast }) {
         section={section}
         triggerToast={triggerToast}
         handleAdminImport={mentorImport.importMentors}
+        initialStage={params.get('stage')}
       />
     </div>
   );

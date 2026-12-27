@@ -3,6 +3,8 @@
 export const STATISTICS_QUERY_ROOT = 'learning-statistics';
 /** Statistics stay on screen this long before they are read again; the Làm mới button reads them at once. */
 export const STATISTICS_STALE_MS = 5 * 60_000;
+/** Query key of one statistics request; the admin home page uses the same keys. */
+export const statisticsKey = (key, range) => [STATISTICS_QUERY_ROOT, key, range.from, range.to];
 
 export const LEVELS = [
   { key: 'HIGH_SUPPORT', label: 'Hỗ trợ cao', color: 'volcano' },

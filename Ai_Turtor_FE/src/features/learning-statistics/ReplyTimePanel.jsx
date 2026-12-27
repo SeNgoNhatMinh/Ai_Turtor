@@ -1,4 +1,4 @@
-import { Alert, Skeleton, Table } from 'antd';
+import { Alert, Skeleton, Table, Tooltip } from 'antd';
 import { Section, Stat } from './InsightsOverview';
 import { filterReplyTimes, formatWait, waitSpread } from './replyTimes';
 import { byNumber, byText, formatCount, formatDateTime } from './statisticsFormat';
@@ -6,14 +6,18 @@ import { formatNumber } from './statisticsMath';
 import './InsightsOverview.css';
 
 const HOW = 'Tính từ lúc sinh viên chọn giảng viên (phòng chat được tạo) đến tin nhắn đầu tiên của giảng viên trong phòng chat. '
-  + 'Câu sinh viên chưa chọn giảng viên không được tính.';
+  + 'Câu sinh viên chưa chọn giảng viên được đếm riêng, không tính vào thời gian chờ.';
 
 const teacherColumns = [
   { title: 'Giảng viên', key: 'name', sorter: byText((row) => row.name), render: (_, row) => <strong>{row.name || row.teacherId}</strong> },
   { title: 'Câu được giao', dataIndex: 'assigned', align: 'right', width: 120, sorter: byNumber((row) => row.assigned), render: formatCount },
   { title: 'Đã trả lời', dataIndex: 'replied', align: 'right', width: 100, sorter: byNumber((row) => row.replied), render: formatCount },
   {
-    title: 'Thời gian chờ: trung vị (Q1 - Q3)',
+    title: (
+      <Tooltip title="Số đầu là trung vị: một nửa số câu được trả lời nhanh hơn. Trong ngoặc là khoảng chờ của một nửa số câu nằm ở giữa.">
+        Thường chờ (khoảng hay gặp)
+      </Tooltip>
+    ),
     key: 'spread',
     width: 260,
     sorter: byNumber((row) => row.replyMinutes?.median),
@@ -28,7 +32,7 @@ const teacherColumns = [
     render: (_, row) => formatWait(row.replyMinutes?.max),
   },
   {
-    title: 'Đang chờ',
+    title: 'Chưa trả lời',
     key: 'waiting',
     align: 'right',
     width: 210,
@@ -93,11 +97,11 @@ export default function ReplyTimePanel({ query, keyword }) {
             hint="Câu hỏi sinh viên đã chọn giảng viên trong kỳ (theo giờ chọn)."
           />
           <Stat
-            label="Thời gian chờ (trung vị)"
+            label="Thời gian chờ thường gặp"
             value={minutes?.n ? formatWait(minutes.median) : '-'}
-            detail={minutes?.n ? `Q1 - Q3: ${formatWait(minutes.q1)} - ${formatWait(minutes.q3)} · n = ${formatNumber(minutes.n)}` : 'Chưa có câu nào được trả lời'}
+            detail={minutes?.n ? `Một nửa số câu chờ từ ${formatWait(minutes.q1)} đến ${formatWait(minutes.q3)} (${formatNumber(minutes.n)} câu)` : 'Chưa có câu nào được trả lời'}
             n={minutes?.n}
-            hint={`${HOW} Trung vị: một nửa số câu được trả lời nhanh hơn mốc này.`}
+            hint={`${HOW} Số lớn là trung vị: một nửa số câu được trả lời nhanh hơn mốc này.`}
           />
           <Stat
             label="Chờ lâu nhất"
@@ -106,10 +110,16 @@ export default function ReplyTimePanel({ query, keyword }) {
             hint="Thời gian chờ dài nhất trong các câu đã có trả lời, và mốc mà 90% số câu đã được trả lời."
           />
           <Stat
-            label="Đang chờ giảng viên"
+            label="Đã giao, chưa trả lời"
             value={formatNumber(summary.waiting)}
             detail={`${formatNumber(summary.closedWithoutReply)} câu đóng khi chưa có trả lời`}
-            hint="Đang chờ: chưa có tin nhắn của giảng viên và câu hỏi chưa đóng. Đóng khi chưa trả lời: câu đã đóng hoặc bị hủy mà phòng chat không có tin nhắn của giảng viên."
+            hint="Sinh viên đã chọn giảng viên, câu hỏi chưa đóng và chưa có tin nhắn của giảng viên. Đóng khi chưa trả lời: câu đã đóng hoặc bị hủy mà phòng chat không có tin nhắn của giảng viên."
+          />
+          <Stat
+            label="Chưa chọn giảng viên"
+            value={formatNumber(summary.notPicked)}
+            detail={summary.notPicked ? `Câu cũ nhất: ${formatWait(summary.oldestNotPickedMinutes)} trước` : 'Không có câu nào'}
+            hint="AI đã đề nghị chuyển câu hỏi cho giảng viên nhưng sinh viên chưa chọn ai, nên chưa giảng viên nào nhận được. Tính theo ngày gửi trong kỳ, cùng cách đếm với mục Chưa chọn giảng viên ở trang Yêu cầu hỗ trợ."
           />
         </div>
         <Table
@@ -123,7 +133,7 @@ export default function ReplyTimePanel({ query, keyword }) {
           scroll={{ x: 1100 }}
         />
       </Section>
-      <Section index={2} title="Câu hỏi đang chờ giảng viên" question="Câu nào sinh viên đã chọn giảng viên nhưng chưa được trả lời?">
+      <Section index={2} title="Câu hỏi đã giao, chưa trả lời" question="Câu nào sinh viên đã chọn giảng viên nhưng chưa được trả lời?">
         <Table
           rowKey="escalationId"
           size="small"

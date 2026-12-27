@@ -7,6 +7,7 @@ import { Download, Eye } from 'lucide-react';
 import { getUserFacingError } from '../../services/apiClient';
 import { learningStatisticsApi } from '../../services/learningStatisticsApi';
 import ClassComparisonTable from './ClassComparisonTable';
+import UnusedClassesTable from './UnusedClassesTable';
 import { LevelSummary, LevelTag, TotalsMetrics } from './StatisticsParts';
 import {
   STATISTICS_QUERY_ROOT, STATISTICS_STALE_MS, byNumber, byText, downloadCsv, formatCount, formatDateTime, levelLabel,
@@ -179,7 +180,7 @@ export default function CourseStatisticsPanel({ range, rows, loading, error }) {
       render: (_, row) => formatNumber(courseIndicators(row).questionsPerActive),
     },
     {
-      title: <Tooltip title="Yêu cầu được trả lời / yêu cầu gửi gia sư AI trong môn">AI trả lời được</Tooltip>,
+      title: <Tooltip title="Yêu cầu AI đã phản hồi xong / yêu cầu gửi gia sư AI trong môn. Không cho biết câu trả lời đúng hay sai.">AI phản hồi xong</Tooltip>,
       key: 'answered', align: 'right', width: 150,
       sorter: byNumber((row) => courseIndicators(row).answered),
       render: (_, row) => (row.aiRequestCount
@@ -247,6 +248,7 @@ export default function CourseStatisticsPanel({ range, rows, loading, error }) {
         locale={{ emptyText: 'Chưa có môn nào.' }}
         onRow={(row) => ({ onDoubleClick: () => setDetailCourseId(row.courseId) })}
       />
+      <UnusedClassesTable />
       <CourseDetailDrawer key={detailCourseId} courseId={detailCourseId} range={range} onClose={() => setDetailCourseId('')} />
     </>
   );

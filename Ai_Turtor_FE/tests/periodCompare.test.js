@@ -17,7 +17,10 @@ test('the previous period has the same number of days just before the range', ()
 });
 
 test('rates change in percentage points, counts with their relative change', () => {
-  assert.deepEqual(metricChange('adoption', 30, 25), { direction: 'up', tone: 'good', text: '+5 điểm %' });
+  assert.deepEqual(metricChange('adoption', 60, 55), { direction: 'up', tone: 'good', text: '+5 điểm %' });
+  // Use under 50% is never called better, only "low"; a fall stays bad.
+  assert.deepEqual(metricChange('adoption', 1.2, 0.8), { direction: 'up', tone: 'low', text: '+0,4 điểm %' });
+  assert.equal(metricChange('adoption', 0.8, 1.2).tone, 'bad');
   assert.deepEqual(metricChange('declined', 20, 10), { direction: 'up', tone: 'bad', text: '+10 điểm %' });
   assert.deepEqual(metricChange('questions', 90, 120), { direction: 'down', tone: 'bad', text: '-30 (-25%)' });
   assert.deepEqual(metricChange('students', 40, 0), { direction: 'up', tone: 'neutral', text: '+40' });

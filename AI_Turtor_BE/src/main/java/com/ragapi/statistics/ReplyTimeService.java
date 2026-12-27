@@ -21,9 +21,11 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import static com.ragapi.statistics.ActivityIndex.inRange;
 import static com.ragapi.statistics.ActivityIndex.isBlank;
@@ -32,13 +34,16 @@ import static com.ragapi.statistics.ActivityIndex.isBlank;
  * "Thời gian chờ giảng viên": for each question the AI tutor sent on and the student gave to a teacher, the time
  * from that moment (mentorAssignedAt, when the chat room is made) to the teacher's first message in the chat.
  * The escalation has no "teacher accepted" time, so the first teacher message is the moment the teacher takes
- * the question. Questions the student never gave to a teacher are not counted. Read-only; Admin only.
+ * the question. Questions the student never gave to a teacher have no waiting time; the open ones are counted
+ * apart as "notPicked". Read-only; Admin only.
  */
 @Service
 @RequiredArgsConstructor
 public class ReplyTimeService {
 
     static final int WAITING_LIST_LIMIT = 100;
+    /** A question that waits this long for the teacher's first reply is "overdue". */
+    static final int OVERDUE_HOURS = 24;
 
     private final StatisticsDataReader reader;
     private final UserRepository userRepository;
@@ -57,7 +62,15 @@ public class ReplyTimeService {
         LocalDateTime end = to == null ? null : to.atTime(LocalTime.MAX);
 
         List<QuestionEscalation> assigned = new ArrayList<>();
+        Set<String> students = activeStudentIds();
+        long notPicked = 0;
+        Double oldestNotPicked = null;
         for (QuestionEscalation escalation : reader.escalations(null, null)) {
+            if (isNotPicked(escalation, students) && inRange(escalation.getCreatedAt(), start, end)) {
+                double waited = minutesBetween(escalation.getCreatedAt(), now);
+                notPicked++;
+                oldestNotPicked = oldestNotPicked == null ? waited : Math.max(oldestNotPicked, waited);
+            }
             if (isBlank(escalation.getAssignedMentorId()) || isBlank(escalation.getChatRoomId())) continue;
             if (inRange(assignedAt(escalation), start, end)) assigned.add(escalation);
         }
@@ -108,13 +121,34 @@ public class ReplyTimeService {
                         row.assignedAt(), row.waitedMinutes()))
                 .toList();
         Summary summary = new Summary(total.assigned, total.minutes.size(), total.waiting, total.closed,
-                Distribution.of(total.minutes));
+                Distribution.of(total.minutes),
+                waiting.stream().filter(row -> row.waitedMinutes() >= OVERDUE_HOURS * 60.0).count(),
+                notPicked, oldestNotPicked);
         return new Report(new Range(from, to), summary, teachers, waitingRows);
     }
 
     /** When the student gave the question to the teacher; older records may only have createdAt. */
     static LocalDateTime assignedAt(QuestionEscalation escalation) {
         return escalation.getMentorAssignedAt() != null ? escalation.getMentorAssignedAt() : escalation.getCreatedAt();
+    }
+
+    /**
+     * Open and without a chat: the student has not picked a teacher. Same requests as the "waiting" group of the
+     * admin support page (not archived there, sent by an active student).
+     */
+    private static boolean isNotPicked(QuestionEscalation escalation, Set<String> students) {
+        return isBlank(escalation.getChatRoomId())
+                && "waiting".equals(LearningInsightsService.stage(escalation.getStatus()))
+                && escalation.getHiddenFromAdminAt() == null
+                && students.contains(escalation.getUserId());
+    }
+
+    private Set<String> activeStudentIds() {
+        Set<String> ids = new HashSet<>();
+        for (User user : userRepository.findByRoleInAndIsActiveTrue(List.of("STUDENT"))) {
+            if (user.getDeletedAt() == null && user.getId() != null) ids.add(user.getId());
+        }
+        return ids;
     }
 
     /** Still waiting for the teacher: not answered, closed or cancelled. */

@@ -33,7 +33,7 @@ import static org.mockito.Mockito.when;
  * Teacher T1 (has an account): replied after 4, 10 and 30 minutes (the 30-minute one only has createdAt),
  * one question waiting since 19/12 12:00, one cancelled with no reply.
  * Teacher T2 (no account, name from the escalation): replied after 2 minutes, one waiting since 20/12 11:00.
- * Not counted: a question never given to a teacher (no chat room) and one given on 30/11.
+ * Not picked: e7 (open, no chat room). Not counted at all: one given on 30/11.
  */
 class ReplyTimeServiceTest {
 
@@ -53,6 +53,9 @@ class ReplyTimeServiceTest {
 
         when(userRepository.findAllById(any())).thenReturn(List.of(
                 User.builder().id("T1").fullName("Thay Mot").email("t1@x.vn").build()));
+        when(userRepository.findByRoleInAndIsActiveTrue(anyCollection())).thenReturn(List.of(
+                User.builder().id("s1").role("STUDENT").isActive(true).build(),
+                User.builder().id("gone").role("STUDENT").isActive(true).deletedAt(NOW).build()));
         when(courseRepository.findAll()).thenReturn(List.of(
                 Course.builder().courseId("PRF192").courseName("Programming Fundamentals").build()));
         when(reader.escalations(any(), any())).thenReturn(List.of(
@@ -64,7 +67,7 @@ class ReplyTimeServiceTest {
                         .chatRoomId("r9").status("RESOLVED_INDEXED").createdAt(at(6, 9, 0)).build(),
                 escalation("e5", "T2", "r5", "RESOLVED_INDEXED", at(4, 9, 0)),
                 escalation("e6", "T2", "r6", "IN_CHAT", at(20, 11, 0)),
-                QuestionEscalation.builder().id("e7").status("OFFERED").createdAt(at(7, 9, 0)).build(),
+                notPicked("e7", "s1", "OFFERED", at(7, 9, 0)).build(),
                 escalation("e8", "T1", "r8", "COMPLETED", LocalDateTime.of(2026, 11, 30, 9, 0))));
         when(reader.firstStaffReplies(anyCollection())).thenReturn(Map.of(
                 "r1", at(2, 10, 4), "r2", at(3, 10, 10), "r9", at(6, 9, 30), "r5", at(4, 9, 2),
@@ -106,6 +109,27 @@ class ReplyTimeServiceTest {
     }
 
     @Test
+    void questionsWithoutATeacherAreCountedApartLikeOnTheSupportPage() {
+        when(reader.escalations(any(), any())).thenReturn(List.of(
+                notPicked("n1", "s1", "OFFERED", at(18, 12, 0)).build(),
+                notPicked("n2", "s1", "PENDING", at(20, 11, 0)).build(),
+                notPicked("closed", "s1", "CANCELLED", at(10, 9, 0)).build(),
+                notPicked("archived", "s1", "OFFERED", at(10, 9, 0)).hiddenFromAdminAt(at(11, 9, 0)).build(),
+                notPicked("deleted student", "gone", "OFFERED", at(10, 9, 0)).build(),
+                notPicked("before the range", "s1", "OFFERED", LocalDateTime.of(2026, 11, 1, 9, 0)).build(),
+                escalation("e3", "T1", "r3", "IN_CHAT", at(19, 12, 0)),
+                escalation("e6", "T2", "r6", "IN_CHAT", at(20, 11, 0))));
+
+        ReplyTimes.Summary summary = service.replyTimes(FROM, TO, NOW).summary();
+
+        assertEquals(2, summary.notPicked());
+        assertEquals(2880.0, summary.oldestNotPickedMinutes());
+        assertEquals(2, summary.assigned());
+        assertEquals(2, summary.waiting());
+        assertEquals(1, summary.overdue());   // e3 waits 24 hours, e6 one hour
+    }
+
+    @Test
     void onlyChatRoomsOfCountedQuestionsAreRead() {
         when(reader.firstStaffReplies(anyCollection())).thenAnswer(call -> {
             Collection<String> rooms = call.getArgument(0);
@@ -127,6 +151,11 @@ class ReplyTimeServiceTest {
         assertFalse(ReplyTimeService.isOpen("ANSWERED_PENDING_SENIOR_REVIEW"));
         assertFalse(ReplyTimeService.isOpen("CANCELLED"));
         assertThrows(IllegalArgumentException.class, () -> service.replyTimes(TO, FROM, NOW));
+    }
+
+    private static QuestionEscalation.QuestionEscalationBuilder notPicked(String id, String userId, String status,
+                                                                            LocalDateTime createdAt) {
+        return QuestionEscalation.builder().id(id).userId(userId).status(status).createdAt(createdAt);
     }
 
     private static QuestionEscalation escalation(String id, String teacherId, String roomId, String status,

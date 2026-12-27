@@ -1,0 +1,52 @@
+/* "In báo cáo": only the statistics page goes to paper, on as many pages as it needs. */
+@media print {
+  body:has(.learning-statistics-page) :is(.app-container > :not(.main-layout), .main-layout > :not(.content-wrapper), .announcement-bar),
+  .learning-statistics-page .page-header__actions,
+  .learning-statistics-page .ant-tabs-nav,
+  .learning-statistics-page .insight-method,
+  .learning-statistics-page .insight-stat__hint {
+    display: none !important;
+  }
+
+  html:has(.learning-statistics-page),
+  body:has(.learning-statistics-page),
+  body:has(.learning-statistics-page) :is(#root, .app-container, .main-layout, .content-wrapper) {
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  .learning-statistics-page {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .learning-statistics-page .insight-section {
+    border: 0;
+    padding: 8px 0;
+  }
+
+  .learning-statistics-page .insight-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .learning-statistics-page .insight-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .learning-statistics-page :is(.insight-stat, .insight-figure, .insight-table) {
+    break-inside: avoid;
+  }
+
+  .learning-statistics-page .insight-section > header {
+    break-after: avoid;
+  }
+
+  /* Charts keep their screen size; scale the width to the paper. The box between the container and the chart is 0 x 0
+     on screen, so it needs a width too. Do not touch the height: without it nothing is drawn. */
+  .learning-statistics-page .insight-chart :is(.recharts-responsive-container, .recharts-responsive-container > div, .recharts-wrapper, svg) {
+    width: 100% !important;
+  }
+}

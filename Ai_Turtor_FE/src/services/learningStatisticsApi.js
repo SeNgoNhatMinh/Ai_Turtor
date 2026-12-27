@@ -35,7 +35,16 @@ export const learningStatisticsApi = {
   async teachers(range = {}, options) {
     return asArray(await get('/teachers', range, options), 'teachers');
   },
-  /** How long students wait for a teacher's first reply, by teacher, and the questions still waiting. */
+  /**
+   * Active classes with students where nobody has ever asked the AI tutor (always all time).
+   * An older backend answers 401 to this path; that must not sign the admin out of the home page.
+   */
+  async unusedClasses(_range, options) {
+    return asArray(await request(`${BASE}/unused-classes`, {
+      signal: options?.signal, skipUnauthorizedRedirect: true,
+    }), 'classes');
+  },
+  /** How long students wait for a teacher's first reply, by teacher, the questions still waiting, and how many have no teacher yet. */
   replyTimes: (range = {}, options) => get('/reply-times', range, options),
   async seniors(range = {}, options) {
     return asArray(await get('/seniors', range, options), 'seniors');

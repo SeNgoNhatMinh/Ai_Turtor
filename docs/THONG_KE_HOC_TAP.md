@@ -2,6 +2,7 @@
 
 - Nhánh: `long/features`, **chưa merge vào main**. Báo cáo SEP490 chỉ mô tả main, nên các phần trong tài liệu này chưa có trong báo cáo.
 - Cập nhật: 22/12/2026. Mục 2 (Thống kê học tập) viết lại theo code ở commit `b89a9173`: 7 tab, thêm Cần chú ý, Quiz luyện tập, So sánh các lớp, So với kỳ trước, Diễn biến của một sinh viên, Thời gian chờ giảng viên.
+- Cập nhật 27/12/2026: thêm khối Việc cần làm hôm nay ở trang chủ ADMIN, lý do Chưa dùng AI và cột lớp ở tab Cần chú ý, bảng lớp chưa ai dùng gia sư AI, tách câu chưa chọn giảng viên với câu đã giao chưa trả lời, nút In báo cáo, đổi chữ cho dễ hiểu (mục 2.13).
 - Mục 3 đến 9 vẫn mô tả bản 13/12 và 15/12. Từ 20/12 một số trang ở đó đã đổi: trang Hồ sơ sinh viên và Hồ sơ GV và Senior của ADMIN đã gộp vào trang Tài khoản.
 - Code nền: main đến commit `54718bb7`, merge vào nhánh ngày 20/12 (`e2c7dd28`). Trước đó (13/12) là nhánh `fix/phase3-grounded-generation` (`2c1641aa`).
 
@@ -42,8 +43,8 @@ Trang chỉ đọc dữ liệu, không ghi gì vào database. Code thống kê k
 | Tab | Xem được gì |
 |---|---|
 | Tổng quan | 3 phần: Mức độ sử dụng gia sư AI, Chất lượng phản hồi của AI, Kết quả học tập. Có 12 số chính, 7 hình, 2 bảng và phần "Định nghĩa chỉ số và phương pháp tính". Khi đã chọn ngày bắt đầu hoặc học kỳ, dưới mỗi số có dòng so với kỳ trước (mục 2.4) |
-| Cần chú ý (n) | Sinh viên cần giảng viên hoặc phòng đào tạo để ý. Mỗi sinh viên một dòng, kèm mọi lý do (mục 2.5). Số trên tab là số sinh viên trong danh sách |
-| Theo môn | Mỗi môn: số SV, SV đã dùng gia sư AI, câu hỏi, câu hỏi / SV, AI trả lời được, chuyển giảng viên / 100 câu, SV cần ít hỗ trợ hơn. Nút con mắt mở chi tiết môn (mục 2.7) |
+| Cần chú ý (n) | Sinh viên cần giảng viên hoặc phòng đào tạo để ý. Mỗi sinh viên một dòng, kèm lớp và mọi lý do (mục 2.5). Số trên tab là số sinh viên đã học mà cần để ý, không tính sinh viên chưa dùng AI |
+| Theo môn | Mỗi môn: số SV, SV đã dùng gia sư AI, câu hỏi, câu hỏi / SV, AI phản hồi xong, chuyển giảng viên / 100 câu, SV cần ít hỗ trợ hơn. Nút con mắt mở chi tiết môn (mục 2.7). Bên dưới: các lớp đang mở, có sinh viên nhưng chưa ai hỏi gia sư AI |
 | Quiz luyện tập | Bài quiz tự luyện của sinh viên: 4 số chính, 3 hình, bảng theo môn (mục 2.6) |
 | Sinh viên | Mỗi sinh viên: mã SV, họ tên, email, số môn, câu hỏi, lượt học, nhờ giảng viên, mức gần nhất, hoạt động gần nhất. Nút con mắt mở số liệu theo từng môn và diễn biến theo môn (mục 2.8) |
 | Giảng viên | Mỗi giảng viên: lớp phụ trách, SV đã hỏi / tổng SV các lớp, câu hỏi của SV, tỉ lệ SV dùng AI, SV theo mức, câu chuyển lên (đã xử lý / đang mở). Bên dưới: thời gian chờ giảng viên trả lời và các câu đang chờ (mục 2.9) |
@@ -53,6 +54,8 @@ Công cụ trên trang:
 
 - Chọn học kỳ (ngày bắt đầu và kết thúc lấy từ học kỳ đó), hoặc chọn Từ ngày, Đến ngày. Nút Xóa lọc ngày, nút Làm mới.
 - Nút Xuất CSV (mở bằng Excel, có tiếng Việt) ở các tab Cần chú ý, Theo môn, Quiz luyện tập, Sinh viên, Giảng viên, Senior Mentor.
+- Nút In báo cáo ở tab Tổng quan: chỉ in nội dung tab này, không in menu và các nút. Muốn có file PDF thì chọn Lưu thành PDF trong hộp thoại in của trình duyệt.
+- Tab đang mở nằm trong địa chỉ (`?tab=attention`), nên trang khác mở thẳng được một tab.
 - Các bảng sắp xếp được theo cột. Tab Cần chú ý, Theo môn, Sinh viên, Giảng viên, Senior có ô tìm kiếm.
 
 ### 2.2 Quy tắc chung
@@ -73,15 +76,15 @@ Công cụ trên trang:
 | Sinh viên trong phạm vi | Như mục 2.2 |
 | Tỉ lệ SV đã dùng gia sư AI | SV có ít nhất 1 câu hỏi / SV trong phạm vi |
 | Tỉ lệ quay lại học | SV hỏi vào từ 2 ngày khác nhau trở lên / SV đã dùng gia sư AI |
-| Câu hỏi của sinh viên | Tổng câu hỏi; kèm trung vị [Q1-Q3] số câu của một SV đã dùng |
-| Tỉ lệ yêu cầu được trả lời | Yêu cầu có kết quả Thành công, Timeout một phần hoặc Bỏ qua / yêu cầu đã kết thúc. Yêu cầu đang chạy chưa tính |
-| Thời gian xử lý (trung vị) | Từ sự kiện đầu đến sự kiện cuối của mỗi yêu cầu được trả lời, kèm Q1-Q3 và P90 |
+| Câu hỏi của sinh viên | Tổng câu hỏi; kèm số câu một SV đã dùng thường hỏi (trung vị) |
+| AI phản hồi xong | Chỉ cho biết AI có phản hồi, không cho biết câu trả lời đúng hay sai. Yêu cầu có kết quả Thành công, Timeout một phần hoặc Bỏ qua / yêu cầu đã kết thúc. Yêu cầu đang chạy chưa tính |
+| Thời gian phản hồi thường gặp | Trung vị thời gian từ sự kiện đầu đến sự kiện cuối của mỗi yêu cầu đã phản hồi xong, kèm mốc 90% yêu cầu |
 | Câu hỏi chuyển giảng viên | Số câu nhờ giảng viên trên 100 câu hỏi |
-| Đánh giá của sinh viên | Điểm 1-5 sao sinh viên chấm cho câu trả lời của AI: trung bình ± độ lệch chuẩn |
+| Đánh giá của sinh viên | Điểm 1-5 sao sinh viên chấm cho câu trả lời của AI: trung bình và số lượt chấm |
 | Cặp SV - môn đủ dữ liệu | Một sinh viên trong một môn có từ 2 lượt học đã xác định mức |
 | Cần ít hỗ trợ hơn / Giữ nguyên / Cần hỗ trợ nhiều hơn | So mức của lượt học đầu với lượt học gần nhất trong kỳ, trên các cặp đủ dữ liệu |
 
-- Tỉ lệ có khoảng tin cậy 95% theo phương pháp Wilson. Cỡ mẫu dưới 30 thì số đó có nhãn "n nhỏ".
+- Dưới mỗi tỉ lệ là hai số đếm, ví dụ "10 / 40 sinh viên". Khoảng tin cậy 95% (phương pháp Wilson) nằm trong ghi chú khi rê chuột vào dấu i. Số tính trên dưới 30 trường hợp có nhãn "ít dữ liệu".
 - Hình theo thời gian: theo ngày khi kỳ dài tối đa 45 ngày, theo tuần (bắt đầu thứ Hai) khi dài hơn. Ngày hoặc tuần không có hoạt động tính là 0.
 - Bảng 1 là ma trận chuyển mức (lượt đầu và lượt gần nhất). Bảng 2 là thống kê mô tả (trung bình, độ lệch chuẩn, trung vị, min, max).
 
@@ -91,6 +94,7 @@ Công cụ trên trang:
 - Chỉ có khi đã chọn ngày bắt đầu hoặc học kỳ. Chưa chọn ngày kết thúc thì kỳ đang xem tính đến hôm nay. Không chọn ngày thì trang ghi "Chọn ngày bắt đầu hoặc học kỳ để so với kỳ trước".
 - Tỉ lệ so bằng **điểm phần trăm** (ví dụ +5 điểm %). Số đếm so bằng chênh lệch và phần trăm thay đổi (ví dụ -75 (-22,4%)). Thời gian, số câu chuyển lên trên 100 câu và điểm sao so bằng chênh lệch có đơn vị.
 - Mỗi dòng có mũi tên lên hoặc xuống và chữ "tốt hơn" hoặc "kém hơn" khi một chiều là tốt. Ví dụ thời gian xử lý giảm là tốt hơn, tỉ lệ cần hỗ trợ nhiều hơn tăng là kém hơn. Số SV trong phạm vi, số cặp đủ dữ liệu và tỉ lệ giữ nguyên mức không có chiều tốt, nên không ghi tốt hay kém.
+- Tỉ lệ SV đã dùng gia sư AI còn dưới 50% thì khi tăng chỉ ghi "có tăng, vẫn còn thấp", không ghi "tốt hơn". Ngưỡng 50% nằm trong `periodCompare.js`.
 - Rê chuột vào dòng đó để xem giá trị của kỳ trước. Kỳ nào không có dữ liệu thì dòng đó ghi rõ là kỳ này hay kỳ trước.
 - Với cỡ mẫu nhỏ, chênh lệch có thể chỉ là ngẫu nhiên. Trang không kiểm định thống kê cho chênh lệch.
 
@@ -102,10 +106,13 @@ Công cụ trên trang:
 | Học kém đi | Trong một môn, mức của lượt học gần nhất cần nhiều hỗ trợ hơn mức của lượt học đầu (cần từ 2 lượt học có mức trong kỳ). Ví dụ môn PRO192 chuyển từ Tiêu chuẩn sang Hỗ trợ cao |
 | Điểm quiz thấp | Điểm trung bình quiz luyện tập của một môn dưới 50%, tính trên từ 2 bài đã nộp trở lên trong kỳ |
 | Lâu không học | Sinh viên đã từng học, nhưng 14 ngày gần đây (tính đến hôm nay) không hỏi AI, không có lượt học, không làm quiz, không nhờ giảng viên |
+| Chưa dùng AI | Có ghi danh môn học nhưng từ trước đến nay chưa hỏi AI, chưa có lượt học, chưa làm quiz, chưa nhờ giảng viên |
 
 - Mỗi sinh viên chỉ có một dòng, kèm mọi lý do và môn của lý do đó. Rê chuột vào lý do để xem cách tính.
-- Lâu không học xét trên toàn bộ thời gian, không theo khoảng ngày đang chọn. Sinh viên chưa học lần nào không nằm trong danh sách này (xem ở trang Giảng viên nhận hỗ trợ, cột "Chưa dùng gia sư AI").
-- Thứ tự: sinh viên có nhiều lý do lên trước, sau đó theo lý do đầu tiên (Hỗ trợ cao, Học kém đi, Điểm quiz thấp, Lâu không học), rồi theo tên.
+- Lâu không học xét trên toàn bộ thời gian, không theo khoảng ngày đang chọn. Chưa dùng AI cũng vậy.
+- Nút lọc đầu tiên là **Đã học**: mọi sinh viên có lý do, trừ Chưa dùng AI. Nhóm Chưa dùng AI thường rất đông nên nằm ở nút lọc riêng và không cộng vào số trên tab.
+- Cột Lớp ghi môn và lớp (ví dụ PRF192/SE01). Ô chọn lớp lọc danh sách theo một lớp. File CSV có mọi sinh viên của cả hai nhóm, kèm cột lớp.
+- Thứ tự: sinh viên có nhiều lý do lên trước, sau đó theo lý do đầu tiên (Hỗ trợ cao, Học kém đi, Điểm quiz thấp, Lâu không học, Chưa dùng AI), rồi theo tên.
 - Số trên mỗi nút lọc là số sinh viên có lý do đó.
 - Ngưỡng 14 ngày, 50% và 2 bài nằm trong `PracticeStatisticsService` (`INACTIVE_DAYS`, `LOW_QUIZ_PERCENT`, `MIN_QUIZ_COUNT`). Admin không đổi được trên giao diện.
 
@@ -152,17 +159,18 @@ Cùng quy tắc với các tab khác: theo khoảng ngày đang chọn, quiz the
 
 Ở cuối tab Giảng viên. Trả lời câu hỏi: khi gia sư AI chuyển câu hỏi lên, sinh viên phải chờ giảng viên bao lâu?
 
-Cách đo: từ lúc sinh viên chọn giảng viên (phòng chat được tạo, trường `mentorAssignedAt`) đến tin nhắn đầu tiên của giảng viên trong phòng chat đó (`chat_messages`, người gửi là MENTOR). Câu hỏi không có mốc "giảng viên nhận", nên tin nhắn đầu tiên của giảng viên được coi là lúc giảng viên nhận câu hỏi. Câu sinh viên chưa chọn giảng viên (chưa có phòng chat) không tính. Lọc theo ngày chọn giảng viên.
+Cách đo: từ lúc sinh viên chọn giảng viên (phòng chat được tạo, trường `mentorAssignedAt`) đến tin nhắn đầu tiên của giảng viên trong phòng chat đó (`chat_messages`, người gửi là MENTOR). Câu hỏi không có mốc "giảng viên nhận", nên tin nhắn đầu tiên của giảng viên được coi là lúc giảng viên nhận câu hỏi. Câu sinh viên chưa chọn giảng viên (chưa có phòng chat) không có thời gian chờ, chỉ được đếm riêng. Lọc theo ngày chọn giảng viên.
 
 | Số | Cách tính |
 |---|---|
 | Câu được giao cho giảng viên | Câu đã có giảng viên và phòng chat trong kỳ |
-| Thời gian chờ (trung vị) | Trên các câu đã có trả lời, kèm Q1 - Q3 và số câu (n) |
+| Thời gian chờ thường gặp | Trung vị trên các câu đã có trả lời, kèm khoảng chờ của một nửa số câu nằm ở giữa và số câu |
 | Chờ lâu nhất | Câu chờ lâu nhất trong các câu đã có trả lời, kèm mốc 90% (P90) |
-| Đang chờ giảng viên | Chưa có tin nhắn của giảng viên và câu hỏi chưa đóng. Số chờ tính đến lúc xem |
+| Đã giao, chưa trả lời | Sinh viên đã chọn giảng viên. Chưa có tin nhắn của giảng viên và câu hỏi chưa đóng. Số chờ tính đến lúc xem |
+| Chưa chọn giảng viên | Câu còn mở mà sinh viên chưa chọn ai, nên chưa giảng viên nào nhận được. Theo ngày gửi. Cùng cách đếm với mục Chưa chọn giảng viên ở trang Yêu cầu hỗ trợ (không tính câu đã lưu trữ và câu của tài khoản đã khóa hoặc đã xóa) |
 | Đóng khi chưa có trả lời | Câu đã đóng hoặc bị hủy mà phòng chat không có tin nhắn của giảng viên |
 
-Bảng theo giảng viên có các số trên cho từng người, và câu đang chờ lâu nhất của người đó. Giảng viên có nhiều câu đang chờ hiện trước. Bảng **Câu hỏi đang chờ giảng viên**: sinh viên, môn, giảng viên, lúc chọn, đã chờ bao lâu; chờ lâu nhất trước, tối đa 100 câu. Ô tìm của tab Giảng viên lọc cả hai bảng.
+Bảng theo giảng viên có các số trên cho từng người, và câu đang chờ lâu nhất của người đó. Giảng viên có nhiều câu đang chờ hiện trước. Bảng **Câu hỏi đã giao, chưa trả lời**: sinh viên, môn, giảng viên, lúc chọn, đã chờ bao lâu; chờ lâu nhất trước, tối đa 100 câu. Ô tìm của tab Giảng viên lọc cả hai bảng.
 
 Thời gian hiện theo phút, giờ hoặc ngày. Trên bản sao database `tutor_admin_test` (22/12): 34 câu được giao, 18 câu có trả lời, trung vị 2,2 phút (Q1 - Q3: 1,1 - 3,5 phút), 11 câu đang chờ. Nhiều câu đang chờ là phòng chat thử từ tháng 8 đến tháng 11 chưa đóng.
 
@@ -180,11 +188,12 @@ Thời gian hiện theo phút, giờ hoặc ngày. Trên bản sao database `tut
 | `GET /api/learning-statistics/students/{studentId}/timeline` | Diễn biến của 1 sinh viên theo từng môn |
 | `GET /api/learning-statistics/teachers` | Tab Giảng viên |
 | `GET /api/learning-statistics/reply-times` | Thời gian chờ giảng viên trả lời, các câu đang chờ |
+| `GET /api/learning-statistics/unused-classes` | Các lớp đang mở, có sinh viên nhưng chưa ai hỏi gia sư AI trong môn của lớp (không có `from`, `to`) |
 | `GET /api/learning-statistics/seniors` | Tab Senior Mentor |
 | `GET /api/learning-statistics/overview` | Số tổng toàn hệ thống (trang Môn học dùng) |
 | `GET /api/learning-statistics/courses` | Số liệu từng môn (trang Môn học dùng) |
 
-Mọi API nhận thêm `from`, `to` dạng `yyyy-MM-dd` (có thể bỏ trống). Lỗi: 400 dữ liệu sai, 401 chưa đăng nhập, 403 không phải ADMIN, 404 không tìm thấy. So với kỳ trước không có API riêng: trang gọi `insights` thêm một lần cho kỳ trước.
+Các API còn lại nhận thêm `from`, `to` dạng `yyyy-MM-dd` (có thể bỏ trống). Lỗi: 400 dữ liệu sai, 401 chưa đăng nhập, 403 không phải ADMIN, 404 không tìm thấy. So với kỳ trước không có API riêng: trang gọi `insights` thêm một lần cho kỳ trước.
 
 ### 2.11 File
 
@@ -192,15 +201,15 @@ Backend, trong `AI_Turtor_BE/src/main/java/com/ragapi/statistics/`:
 
 | File | Nội dung |
 |---|---|
-| `LearningStatisticsController.java` | 13 API ở trên, kiểm tra quyền ADMIN |
+| `LearningStatisticsController.java` | 14 API ở trên, kiểm tra quyền ADMIN |
 | `LearningInsightsService.java`, `LearningInsights.java` | Tab Tổng quan |
 | `PracticeStatisticsService.java`, `PracticeStatistics.java` | Tab Quiz luyện tập và Cần chú ý |
-| `ClassComparisonService.java`, `ClassComparison.java` | So sánh các lớp |
+| `ClassComparisonService.java`, `ClassComparison.java` | So sánh các lớp, lớp chưa ai dùng gia sư AI |
 | `StudentTimelineService.java`, `StudentTimeline.java` | Diễn biến của một sinh viên |
 | `ReplyTimeService.java`, `ReplyTimes.java` | Thời gian chờ giảng viên |
 | `LearningStatisticsService.java`, `StatisticsModels.java` | Môn, sinh viên, giảng viên, Senior |
 | `ActivityIndex.java` | Đếm câu hỏi, lượt học, nhờ giảng viên, mức theo từng (sinh viên, môn) |
-| `AiRequestStats.java` | Đếm yêu cầu gửi AI và yêu cầu được trả lời |
+| `AiRequestStats.java` | Đếm yêu cầu gửi AI và yêu cầu đã phản hồi xong |
 | `StatisticsDataReader.java` | Đọc dữ liệu từ MongoDB, chỉ lấy các trường cần, không ghi gì. Đọc song song, dùng chung lần đọc toàn bảng trong 30 giây |
 
 Frontend, trong `Ai_Turtor_FE/src/features/learning-statistics/`:
@@ -215,6 +224,8 @@ Frontend, trong `Ai_Turtor_FE/src/features/learning-statistics/`:
 | `practiceStatistics.js` | Lý do cần chú ý, cột CSV của 2 tab trên |
 | `CourseStatisticsPanel.jsx`, `courseInsights.js` | Tab Theo môn và chi tiết môn |
 | `ClassComparisonTable.jsx`, `classComparison.js` | Bảng So sánh các lớp |
+| `UnusedClassesTable.jsx` | Bảng lớp chưa ai dùng gia sư AI |
+| `StatisticsPrint.css` | Kiểu trang khi in |
 | `StudentTimeline.jsx`, `timelinePoints.js` | Diễn biến theo môn của một sinh viên |
 | `ReplyTimePanel.jsx`, `replyTimes.js` | Thời gian chờ giảng viên, câu đang chờ |
 | `statisticsMath.js`, `statisticsFormat.js`, `chartColors.js`, `StatisticsParts.jsx`, `StudentCoursesTable.jsx` | Tính tỉ lệ, khoảng tin cậy, định dạng, màu hình, phần dùng chung |
@@ -236,6 +247,32 @@ Code thống kê có các dòng `import com.ragapi.harness.entity...`. Đó là 
 | `eslint`, `vite build` | Không lỗi |
 
 Tab Cần chú ý, Quiz luyện tập, So sánh các lớp, So với kỳ trước, Diễn biến của một sinh viên và Thời gian chờ giảng viên đã chạy thử trên trình duyệt với bản sao database `tutor_admin_test`, không ghi gì vào database chung.
+
+### 2.13 Việc cần làm hôm nay (27/12)
+
+Ở đầu trang chủ ADMIN, dưới thông báo quên mật khẩu. Mỗi dòng là một con số, một câu giải thích và nút mở đúng danh sách. Việc nào không có thì không hiện. Khối này chỉ đọc, không gửi tin nhắn cho ai.
+
+| Dòng | Khi nào có | Mở trang |
+|---|---|---|
+| Câu hỏi đã giao giảng viên hơn 1 ngày mà chưa có trả lời | Chờ từ 24 giờ trở lên | Thống kê, tab Giảng viên |
+| Câu hỏi sinh viên chưa chọn giảng viên | Còn câu mở chưa chọn ai | Yêu cầu hỗ trợ, lọc sẵn Chưa chọn giảng viên |
+| Sinh viên đã học cần được để ý | Danh sách Đã học ở mục 2.5 có người | Thống kê, tab Cần chú ý |
+| Lớp chưa có sinh viên nào hỏi gia sư AI | Có lớp đang mở như vậy | Thống kê, tab Theo môn |
+| Sinh viên có ghi danh nhưng chưa dùng gia sư AI lần nào | Nhóm Chưa dùng AI có người | Thống kê, tab Cần chú ý, lọc sẵn Chưa dùng AI |
+
+Số tính trên toàn bộ thời gian. Trang chủ và trang thống kê dùng chung số liệu đã tải trong 5 phút. File: `features/admin/dashboard/TodayTasks.jsx`, `TodayTasks.css`, `todayTaskList.js`. Mốc 24 giờ là `OVERDUE_HOURS` trong `ReplyTimeService`.
+
+Đã kiểm tra (27/12):
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Test backend của phần thống kê | 42 test, đều đạt |
+| Toàn bộ test backend | 1053 test, 3 lỗi. 3 lỗi này có sẵn ở commit `3e66589f`, trước khi thêm phần này, và nằm ở code gia sư AI (`TutorQueryTurnScopeTest`, `GuidedPracticeAndVoiceTest`, `StudentChatIntentDetectorTest`) |
+| Unit test frontend | 425 đạt |
+| Contract test frontend | 256 đạt |
+| `eslint`, `vite build` | Không lỗi |
+
+Các trang mới và bản in đã xem trên trình duyệt với bản sao database `tutor_admin_test`: 11 câu đã giao chưa trả lời, 142 câu chưa chọn giảng viên (cùng số với trang Yêu cầu hỗ trợ), 5 sinh viên đã học cần để ý, 500 sinh viên chưa dùng AI, 5 lớp chưa ai dùng.
 
 ## 3. Phần 2: Hồ sơ sinh viên (STUDENT và ADMIN)
 

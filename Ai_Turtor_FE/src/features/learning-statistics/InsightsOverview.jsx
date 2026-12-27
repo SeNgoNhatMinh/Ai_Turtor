@@ -8,7 +8,7 @@ import { LabelledBars, TrendChart } from './InsightCharts';
 import { formatMetric, metricChange, overviewMetrics } from './periodCompare';
 import { LEVELS, formatDateTime } from './statisticsFormat';
 import {
-  SMALL_SAMPLE, formatInterval, formatNumber, formatPercent, longDate, meanSd, medianIqr, minMax, percent,
+  SMALL_SAMPLE, formatInterval, formatNumber, formatPercent, formatShare, longDate, meanSd, medianIqr, minMax, percent,
   timeSeries, wilson,
 } from './statisticsMath';
 import './InsightsOverview.css';
@@ -27,8 +27,8 @@ const KNOWN_LEVELS = LEVELS.filter((level) => level.key !== 'UNKNOWN');
 function SmallSample({ n }) {
   if (!n || n >= SMALL_SAMPLE) return null;
   return (
-    <Tooltip title={`Cỡ mẫu nhỏ (n = ${n} < ${SMALL_SAMPLE}): khoảng tin cậy rộng, cần đọc kết quả thận trọng.`}>
-      <span className="insight-small-n"><AlertTriangle size={12} aria-hidden="true" /> n nhỏ</span>
+    <Tooltip title={`Mới có ${n} trường hợp (dưới ${SMALL_SAMPLE}), con số có thể thay đổi nhiều. Chưa nên kết luận.`}>
+      <span className="insight-small-n"><AlertTriangle size={12} aria-hidden="true" /> ít dữ liệu</span>
     </Tooltip>
   );
 }
@@ -36,8 +36,8 @@ function SmallSample({ n }) {
 /** Overview numbers of this period and of the period before, for "so với kỳ trước" (null: no comparison). */
 const CompareContext = createContext(null);
 const CHANGE_ICONS = { up: ArrowUp, down: ArrowDown, same: Minus };
-const CHANGE_TONES = { good: STATUS_COLORS.good, bad: STATUS_COLORS.critical, neutral: STATUS_COLORS.neutral };
-const CHANGE_WORDS = { good: 'tốt hơn', bad: 'kém hơn', neutral: '' };
+const CHANGE_TONES = { good: STATUS_COLORS.good, bad: STATUS_COLORS.critical, neutral: STATUS_COLORS.neutral, low: STATUS_COLORS.warning };
+const CHANGE_WORDS = { good: 'tốt hơn', bad: 'kém hơn', neutral: '', low: 'có tăng, vẫn còn thấp' };
 
 /** Change against the previous period, with an arrow; the colour only repeats what the words say. */
 function StatChange({ metric }) {
@@ -56,8 +56,12 @@ function StatChange({ metric }) {
   );
 }
 
-/** A headline number: label, value, the evidence under it (n, interval), an optional note and its change. */
-export function Stat({ label, value, detail, n, hint, metric }) {
+/**
+ * A headline number: label, value, the counts under it, an optional note and its change.
+ * interval: a Wilson result; its confidence interval is only in the note, for readers who need it.
+ */
+export function Stat({ label, value, detail, n, hint: note, metric, interval }) {
+  const hint = [note, interval?.n ? `${formatInterval(interval)}.` : ''].filter(Boolean).join(' ');
   return (
     <div className="insight-stat">
       <div className="insight-stat__label">
@@ -100,7 +104,6 @@ export function Section({ index, title, question, children }) {
 }
 
 const rateValue = (result) => formatPercent(result.rate);
-const rateDetail = (result) => `n = ${formatNumber(result.k)}/${formatNumber(result.n)} · ${formatInterval(result)}`;
 
 // ------------------------------------------------------------------ Sections
 
@@ -123,7 +126,8 @@ function UsageSection({ insights, series }) {
           label="Tỉ lệ SV đã dùng gia sư AI"
           metric="adoption"
           value={rateValue(adoption)}
-          detail={rateDetail(adoption)}
+          detail={formatShare(adoption, 'sinh viên')}
+          interval={adoption}
           n={adoption.n}
           hint="Số SV đã gửi ít nhất 1 câu hỏi cho gia sư AI / số SV trong phạm vi."
         />
@@ -131,7 +135,8 @@ function UsageSection({ insights, series }) {
           label="Tỉ lệ quay lại học"
           metric="returning"
           value={rateValue(returning)}
-          detail={rateDetail(returning)}
+          detail={formatShare(returning, 'sinh viên')}
+          interval={returning}
           n={returning.n}
           hint="SV hỏi gia sư AI vào từ 2 ngày khác nhau trở lên / SV đã dùng gia sư AI."
         />
@@ -139,8 +144,8 @@ function UsageSection({ insights, series }) {
           label="Câu hỏi của sinh viên"
           metric="questions"
           value={formatNumber(population.questionCount)}
-          detail={`Trung vị ${medianIqr(engagement.questionsPerStudent)} câu/SV`}
-          hint="Tổng câu hỏi SV gửi cho gia sư AI. Trung vị [Q1-Q3] tính trên SV đã dùng gia sư AI."
+          detail={engagement.questionsPerStudent?.n ? `Mỗi SV thường hỏi khoảng ${formatNumber(engagement.questionsPerStudent.median)} câu` : 'Chưa có dữ liệu'}
+          hint="Tổng câu hỏi SV gửi cho gia sư AI. Số câu thường hỏi là trung vị, tính trên SV đã dùng gia sư AI."
         />
       </div>
       <div className="insight-figures">
@@ -180,20 +185,21 @@ function QualitySection({ insights, series }) {
     <Section index={2} title="Chất lượng phản hồi của AI" question="Gia sư AI có trả lời sinh viên tốt không?">
       <div className="insight-stats">
         <Stat
-          label="Tỉ lệ yêu cầu được trả lời"
+          label="AI phản hồi xong"
           metric="answered"
           value={rateValue(answered)}
-          detail={rateDetail(answered)}
+          detail={formatShare(answered, 'yêu cầu')}
+          interval={answered}
           n={answered.n}
-          hint="Yêu cầu có kết quả Thành công, Timeout một phần hoặc Bỏ qua / tổng yêu cầu đã kết thúc (cùng quy tắc với trang Theo dõi AI)."
+          hint="Yêu cầu có kết quả Thành công, Timeout một phần hoặc Bỏ qua / tổng yêu cầu đã kết thúc (cùng quy tắc với trang Theo dõi AI). Chỉ cho biết AI có phản hồi, không cho biết câu trả lời đúng hay sai."
         />
         <Stat
-          label="Thời gian xử lý (trung vị)"
+          label="Thời gian phản hồi thường gặp"
           metric="seconds"
           value={seconds.n ? `${formatNumber(seconds.median)} giây` : '-'}
-          detail={seconds.n ? `[Q1-Q3: ${formatNumber(seconds.q1)}-${formatNumber(seconds.q3)}] · P90: ${formatNumber(seconds.p90)} giây` : 'Chưa có dữ liệu'}
+          detail={seconds.n ? `90% yêu cầu xong trong ${formatNumber(seconds.p90)} giây` : 'Chưa có dữ liệu'}
           n={seconds.n}
-          hint="Từ sự kiện đầu đến sự kiện cuối của mỗi yêu cầu được trả lời. Dùng trung vị vì thời gian thường lệch phải."
+          hint="Từ sự kiện đầu đến sự kiện cuối của mỗi yêu cầu AI đã phản hồi xong. Số lớn là trung vị: một nửa số yêu cầu nhanh hơn mốc này."
         />
         <Stat
           label="Câu hỏi chuyển giảng viên"
@@ -205,30 +211,30 @@ function QualitySection({ insights, series }) {
         <Stat
           label="Đánh giá của sinh viên"
           metric="stars"
-          value={ratings.stars.n ? `${meanSd(ratings.stars)} / 5` : '-'}
-          detail={ratings.stars.n ? `Trung bình ± ĐLC · n = ${formatNumber(ratings.stars.n)}` : 'Chưa có đánh giá sao'}
+          value={ratings.stars.n ? `${formatNumber(ratings.stars.mean)} / 5` : '-'}
+          detail={ratings.stars.n ? `Trung bình của ${formatNumber(ratings.stars.n)} lượt chấm sao` : 'Chưa có đánh giá sao'}
           n={ratings.stars.n}
-          hint="Điểm 1-5 sao SV chấm cho câu trả lời của AI (ĐLC = độ lệch chuẩn mẫu)."
+          hint="Điểm 1-5 sao SV chấm cho câu trả lời của AI."
         />
       </div>
       <div className="insight-figures">
-        <Figure number="Hình 3" title="Kết quả xử lý yêu cầu gửi gia sư AI" note="3 dòng đầu được tính là đã trả lời.">
+        <Figure number="Hình 3" title="Kết quả xử lý yêu cầu gửi gia sư AI" note="3 dòng đầu được tính là AI phản hồi xong.">
           <LabelledBars
             ariaLabel="Số yêu cầu theo kết quả xử lý"
             total={ai.requestCount}
             items={AI_STATUSES.map((status) => ({ ...status, value: ai.byStatus?.[status.key] || 0 }))}
           />
         </Figure>
-        <Figure number="Hình 4" title={`Tỉ lệ yêu cầu được trả lời theo ${unit} (%)`} note="Khoảng không có yêu cầu để trống.">
+        <Figure number="Hình 4" title={`Tỉ lệ yêu cầu AI phản hồi xong theo ${unit} (%)`} note="Khoảng không có yêu cầu để trống.">
           <TrendChart
             points={series.points}
             dataKey="answeredRate"
             kind="line"
             grain={series.grain}
             yDomain={[0, 100]}
-            valueLabel="Được trả lời"
+            valueLabel="Phản hồi xong"
             format={(value, point) => `${formatPercent(value)} (${formatNumber(point.aiAnswered)}/${formatNumber(point.aiRequests)} yêu cầu)`}
-            ariaLabel={`Biểu đồ đường tỉ lệ yêu cầu được trả lời theo ${unit}`}
+            ariaLabel={`Biểu đồ đường tỉ lệ yêu cầu AI phản hồi xong theo ${unit}`}
           />
         </Figure>
         <Figure number="Hình 5" title="Phân bố điểm đánh giá của sinh viên">
@@ -241,7 +247,7 @@ function QualitySection({ insights, series }) {
           />
           {(helpful.n > 0 || accurate.n > 0) && (
             <p className="insight-note">
-              Thấy hữu ích: {formatPercent(helpful.rate)} (n = {helpful.n}) · Cho là chính xác: {formatPercent(accurate.rate)} (n = {accurate.n})
+              Thấy hữu ích: {formatPercent(helpful.rate)} ({helpful.n} SV trả lời) · Cho là chính xác: {formatPercent(accurate.rate)} ({accurate.n} SV trả lời)
             </p>
           )}
         </Figure>
@@ -251,7 +257,7 @@ function QualitySection({ insights, series }) {
             items={[
               { key: 'resolved', label: 'Đã xử lý', value: escalations.resolved, color: STATUS_COLORS.good },
               { key: 'chat', label: 'Đang trao đổi', value: escalations.inChat, color: STATUS_COLORS.warning },
-              { key: 'waiting', label: 'Đang chờ', value: escalations.waiting, color: STATUS_COLORS.serious },
+              { key: 'waiting', label: 'Chưa chọn giảng viên', value: escalations.waiting, color: STATUS_COLORS.serious },
               { key: 'cancelled', label: 'Đã hủy', value: escalations.cancelled, color: STATUS_COLORS.neutral },
             ]}
             emptyText="Chưa có câu hỏi nào chuyển giảng viên."
@@ -343,9 +349,9 @@ function LearningSection({ insights }) {
           detail="Có từ 2 lượt học đã xác định mức"
           n={progress.pairCount}
         />
-        <Stat label="Cần ít hỗ trợ hơn (tiến bộ)" metric="improved" value={rateValue(improved)} detail={rateDetail(improved)} />
-        <Stat label="Giữ nguyên mức" metric="same" value={rateValue(same)} detail={rateDetail(same)} />
-        <Stat label="Cần hỗ trợ nhiều hơn" metric="declined" value={rateValue(declined)} detail={rateDetail(declined)} />
+        <Stat label="Cần ít hỗ trợ hơn (tiến bộ)" metric="improved" value={rateValue(improved)} detail={formatShare(improved, 'cặp SV - môn')} interval={improved} />
+        <Stat label="Giữ nguyên mức" metric="same" value={rateValue(same)} detail={formatShare(same, 'cặp SV - môn')} interval={same} />
+        <Stat label="Cần hỗ trợ nhiều hơn" metric="declined" value={rateValue(declined)} detail={formatShare(declined, 'cặp SV - môn')} interval={declined} />
       </div>
       <div className="insight-figures">
         <div className="insight-figure">
@@ -393,10 +399,11 @@ const METHOD_NOTES = [
   ['Câu hỏi', 'Mỗi tin nhắn sinh viên gửi cho gia sư AI trong một môn học.'],
   ['Lượt học', 'Một phiên học với gia sư AI. Mức hỗ trợ của SV là mức của lượt học gần nhất.'],
   ['Yêu cầu AI', 'Mỗi lần hệ thống xử lý một câu hỏi (một trace). Gồm cả yêu cầu không gắn môn. Yêu cầu đang chạy chưa được tính.'],
-  ['Khoảng tin cậy 95% (KTC 95%)', 'Tính theo phương pháp Wilson cho tỉ lệ. Khoảng càng rộng thì cỡ mẫu càng nhỏ.'],
+  ['Khoảng tin cậy 95%', 'Có trong ghi chú (dấu i) của mỗi tỉ lệ, tính theo phương pháp Wilson. Khoảng càng rộng thì dữ liệu càng ít.'],
+  ['Ít dữ liệu', `Hiện khi một con số tính trên dưới ${SMALL_SAMPLE} trường hợp: con số có thể thay đổi nhiều, chưa nên kết luận.`],
   ['TB ± ĐLC', 'Trung bình và độ lệch chuẩn mẫu (chia n - 1).'],
   ['Trung vị [Q1-Q3]', 'Trung vị và tứ phân vị thứ nhất, thứ ba (nội suy tuyến tính). Dùng cho dữ liệu lệch như thời gian và số câu hỏi.'],
-  ['So với kỳ trước', 'Kỳ trước là cùng số ngày, ngay trước kỳ đang xem (ví dụ 01/12-31/12 so với 31/10-30/11). Tỉ lệ so bằng điểm phần trăm, số đếm so bằng chênh lệch và phần trăm thay đổi. Chỉ có khi đã chọn ngày bắt đầu hoặc học kỳ. Với cỡ mẫu nhỏ, chênh lệch có thể chỉ là ngẫu nhiên.'],
+  ['So với kỳ trước', 'Kỳ trước là cùng số ngày, ngay trước kỳ đang xem (ví dụ 01/12-31/12 so với 31/10-30/11). Tỉ lệ so bằng điểm phần trăm, số đếm so bằng chênh lệch và phần trăm thay đổi. Chỉ có khi đã chọn ngày bắt đầu hoặc học kỳ. Tỉ lệ SV dùng gia sư AI còn dưới 50% thì không ghi là tốt hơn dù có tăng. Khi ít dữ liệu, chênh lệch có thể chỉ là ngẫu nhiên.'],
   ['Biểu đồ theo thời gian', 'Theo ngày khi kỳ thống kê dài tối đa 45 ngày, theo tuần (bắt đầu thứ Hai) khi dài hơn. Ngày hoặc tuần không có hoạt động được tính là 0.'],
 ];
 

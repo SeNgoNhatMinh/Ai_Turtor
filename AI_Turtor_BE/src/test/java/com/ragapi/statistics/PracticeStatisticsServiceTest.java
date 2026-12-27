@@ -125,14 +125,15 @@ class PracticeStatisticsServiceTest {
     void attentionListsEachStudentOnceWithEveryReason() {
         AttentionList list = service.attention(FROM, TO, NOW);
 
-        assertEquals(List.of("A", "B", "D"), list.students().stream().map(AttentionStudent::studentId).toList());
-        assertEquals(Map.of("HIGH_SUPPORT", 1L, "DECLINED", 1L, "LOW_QUIZ", 1L, "INACTIVE", 1L), list.counts());
+        assertEquals(List.of("A", "B", "D", "E"), list.students().stream().map(AttentionStudent::studentId).toList());
+        assertEquals(Map.of("HIGH_SUPPORT", 1L, "DECLINED", 1L, "LOW_QUIZ", 1L, "INACTIVE", 1L, "NEVER_USED", 1L), list.counts());
         assertEquals(14, list.inactiveDays());
         assertEquals(50.0, list.lowQuizPercent());
         assertEquals(2, list.minQuizCount());
 
         AttentionStudent a = list.students().get(0);
         assertEquals("SV-A", a.studentCode());
+        assertEquals(List.of("PRF192/SE01"), a.classes());
         assertEquals(day(3), a.lastActivityAt());
         assertEquals(List.of(
                 new Reason("DECLINED", "PRF192", "STANDARD", "HIGH_SUPPORT", null, null, null),
@@ -151,10 +152,25 @@ class PracticeStatisticsServiceTest {
         AttentionList list = service.attention(FROM, TO, NOW);
 
         assertTrue(list.students().stream().noneMatch(row -> row.studentId().equals("C")));
-        // E never learned: that is the "chưa dùng gia sư AI" list, not "inactive".
-        assertTrue(list.students().stream().noneMatch(row -> row.studentId().equals("E")));
         assertTrue(list.students().stream().noneMatch(row -> row.studentId().equals("ghost")
                 || row.studentId().equals("gone")));
+    }
+
+    @Test
+    void anEnrolledStudentWithoutAnyActivityIsListedLastAsNeverUsed() {
+        when(reader.enrollments(any(), any())).thenReturn(List.of(
+                enrollment("E"), CourseEnrollment.builder().studentId("E").courseId("DBI202").build()));
+        when(reader.quizzes()).thenReturn(List.of(submitted("D", "PRF192", 70.0, LocalDateTime.of(2026, 11, 1, 9, 0))));
+        when(reader.sessions(any(), any())).thenReturn(List.of());
+
+        AttentionList list = service.attention(FROM, TO, NOW);
+
+        // A, B and C have neither activity nor an enrollment: nothing to say about them.
+        assertEquals(List.of("D", "E"), list.students().stream().map(AttentionStudent::studentId).toList());
+        AttentionStudent e = list.students().get(1);
+        assertEquals(List.of(new Reason("NEVER_USED", null, null, null, null, null, null)), e.reasons());
+        assertEquals(List.of("DBI202", "PRF192/SE01"), e.classes());
+        assertNull(e.lastActivityAt());
     }
 
     @Test
