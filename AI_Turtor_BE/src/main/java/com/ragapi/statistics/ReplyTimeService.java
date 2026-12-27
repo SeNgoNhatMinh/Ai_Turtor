@@ -97,7 +97,8 @@ public class ReplyTimeService {
                 total.waiting++;
                 teacher.oldestWaiting = teacher.oldestWaiting == null ? waited : Math.max(teacher.oldestWaiting, waited);
                 waiting.add(new WaitingQuestion(escalation.getId(), escalation.getUserName(), escalation.getCourseId(),
-                        null, escalation.getAssignedMentorId(), null, pickedAt, waited));
+                        null, escalation.getAssignedMentorId(), null, pickedAt, waited,
+                        escalation.getHiddenFromMentorInboxAt() != null));
             } else {
                 teacher.closed++;
                 total.closed++;
@@ -118,7 +119,7 @@ public class ReplyTimeService {
                 .map(row -> new WaitingQuestion(row.escalationId(), row.studentName(), row.courseId(),
                         courseNames.get(row.courseId()), row.teacherId(),
                         names.getOrDefault(row.teacherId(), byTeacher.get(row.teacherId()).name),
-                        row.assignedAt(), row.waitedMinutes()))
+                        row.assignedAt(), row.waitedMinutes(), row.removedByTeacher()))
                 .toList();
         Summary summary = new Summary(total.assigned, total.minutes.size(), total.waiting, total.closed,
                 Distribution.of(total.minutes),
@@ -128,7 +129,7 @@ public class ReplyTimeService {
     }
 
     /** When the student gave the question to the teacher; older records may only have createdAt. */
-    static LocalDateTime assignedAt(QuestionEscalation escalation) {
+    public static LocalDateTime assignedAt(QuestionEscalation escalation) {
         return escalation.getMentorAssignedAt() != null ? escalation.getMentorAssignedAt() : escalation.getCreatedAt();
     }
 
@@ -152,7 +153,7 @@ public class ReplyTimeService {
     }
 
     /** Still waiting for the teacher: not answered, closed or cancelled. */
-    static boolean isOpen(String status) {
+    public static boolean isOpen(String status) {
         String value = status == null ? "" : status.trim().toUpperCase(Locale.ROOT);
         return !LearningStatisticsService.ESCALATION_RESOLVED.contains(value) && !"CANCELLED".equals(value);
     }

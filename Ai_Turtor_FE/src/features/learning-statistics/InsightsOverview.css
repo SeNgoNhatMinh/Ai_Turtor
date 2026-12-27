@@ -257,3 +257,16 @@
 .student-timeline__figures {
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
 }
+
+/* ---- message / remind buttons in a table --------------------------------- */
+
+.outreach-button {
+  margin-right: 6px;
+}
+
+.outreach-note {
+  display: block;
+  margin-top: 4px;
+  color: var(--ant-color-text-secondary, #666);
+  line-height: 1.35;
+}

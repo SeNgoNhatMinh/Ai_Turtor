@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import {
   Alert, Button, Drawer, Input, Space, Table, Tabs, Tag, Tooltip,
 } from 'antd';
-import { Eye, Users } from 'lucide-react';
+import { Eye, MessageSquare, Users } from 'lucide-react';
 import PageHeader from '../../components/common/PageHeader';
 import { semestersApi } from '../../services/adminManagementApi';
 import { getUserFacingError } from '../../services/apiClient';
@@ -14,6 +14,7 @@ import AttentionPanel from './AttentionPanel';
 import CourseStatisticsPanel from './CourseStatisticsPanel';
 import { courseCsvColumns } from './courseInsights';
 import InsightsOverview from './InsightsOverview';
+import MessageStudentModal from './MessageStudentModal';
 import { attentionCsv, quizCourseCsv, studentsToLookAt } from './practiceStatistics';
 import { previousRange } from './periodCompare';
 import QuizPracticePanel from './QuizPracticePanel';
@@ -70,6 +71,7 @@ const contains = (keyword, ...values) => !keyword
 // ---------------------------------------------------------------- Students
 
 function StudentDetailDrawer({ studentId, range, onClose }) {
+  const [messaging, setMessaging] = useState(false);
   const query = useQuery({
     queryKey: [STATISTICS_QUERY_ROOT, 'student', studentId, range.from, range.to],
     staleTime: STATISTICS_STALE_MS,
@@ -83,6 +85,7 @@ function StudentDetailDrawer({ studentId, range, onClose }) {
       onClose={onClose}
       size={1180}
       title={student ? `${student.studentCode || ''} ${student.studentName || ''}`.trim() : 'Sinh viên'}
+      extra={student && <Button icon={<MessageSquare size={14} />} onClick={() => setMessaging(true)}>Nhắn sinh viên</Button>}
     >
       <ErrorAlert error={query.error} />
       {student && (
@@ -94,6 +97,7 @@ function StudentDetailDrawer({ studentId, range, onClose }) {
       )}
       <StudentCoursesTable rows={query.data?.courses} loading={query.isFetching} />
       <StudentTimeline studentId={studentId} range={range} />
+      {messaging && <MessageStudentModal student={student} onClose={() => setMessaging(false)} />}
     </Drawer>
   );
 }

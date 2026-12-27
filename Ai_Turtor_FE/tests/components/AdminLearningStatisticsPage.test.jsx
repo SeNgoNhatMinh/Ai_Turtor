@@ -5,6 +5,7 @@ import {
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminLearningStatisticsPage from '../../src/features/learning-statistics/AdminLearningStatisticsPage';
+import { outreachApi } from '../../src/services/adminManagementApi';
 import { learningStatisticsApi } from '../../src/services/learningStatisticsApi';
 
 vi.mock('../../src/services/learningStatisticsApi', () => ({
@@ -17,6 +18,7 @@ vi.mock('../../src/services/learningStatisticsApi', () => ({
 
 vi.mock('../../src/services/adminManagementApi', () => ({
   semestersApi: { list: vi.fn().mockResolvedValue([]) },
+  outreachApi: { overview: vi.fn(), messageStudent: vi.fn(), remindTeacher: vi.fn() },
 }));
 
 const distribution = (n, mean, sd, median, q1, q3) => ({
@@ -187,6 +189,7 @@ describe('AdminLearningStatisticsPage', () => {
     learningStatisticsApi.attention.mockResolvedValue(attention);
     learningStatisticsApi.quizzes.mockResolvedValue(quizzes);
     learningStatisticsApi.unusedClasses.mockResolvedValue([]);
+    outreachApi.overview.mockResolvedValue({ days: 30, messages: [], reminders: [] });
     learningStatisticsApi.courseClasses.mockResolvedValue(courseClasses);
     learningStatisticsApi.studentTimeline.mockResolvedValue(timeline);
     learningStatisticsApi.course.mockImplementation((courseId, params) => Promise.resolve({
@@ -461,5 +464,55 @@ describe('AdminLearningStatisticsPage', () => {
     expect(within(waiting).queryByText('Trần Bình')).toBeNull();
     expect(within(waiting).getByText('Lê Chi')).toBeInTheDocument();
     expect(learningStatisticsApi.replyTimes).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a student a message the admin can change first', async () => {
+    outreachApi.messageStudent.mockRejectedValueOnce(new Error('mất mạng')).mockResolvedValue({ targetId: 'a' });
+    renderPage('/admin/learning-statistics?tab=attention');
+    fireEvent.click(await screen.findByRole('button', { name: 'Nhắn Trần Bình' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Nhắn sinh viên Trần Bình');
+    const box = within(dialog).getByLabelText('Nội dung tin nhắn');
+    expect(box.value).toContain('Chào Trần Bình,');
+    expect(box.value).toContain('PRF192');
+    fireEvent.change(box, { target: { value: '   ' } });
+    expect(within(dialog).getByRole('button', { name: 'Gửi' })).toBeDisabled();
+    fireEvent.change(box, { target: { value: ' Mai gặp giảng viên nhé ' } });
+
+    // A failed send keeps the dialog and the text.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Gửi' }));
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    expect(box.value).toBe(' Mai gặp giảng viên nhé ');
+
+    outreachApi.overview.mockResolvedValue({
+      days: 30, reminders: [], messages: [{ targetId: 'a', text: 'Mai gặp giảng viên nhé', sentAt: '2026-12-27T10:00:00', readAt: null }],
+    });
+    fireEvent.click(await within(dialog).findByRole('button', { name: /Gửi$/ }));
+    await waitFor(() => expect(outreachApi.messageStudent).toHaveBeenLastCalledWith('a', 'Mai gặp giảng viên nhé'));
+    expect(await screen.findByText(/^Đã nhắn .*chưa xem$/)).toBeInTheDocument();
+  });
+
+  it('reminds the teacher of a waiting question once a day', async () => {
+    learningStatisticsApi.teachers.mockResolvedValue([]);
+    const waiting = (escalationId, studentName) => ({
+      escalationId, studentName, courseId: 'PRF192', teacherId: 't1', teacherName: 'Thầy Một', assignedAt: '2026-12-19T12:00:00', waitedMinutes: 1440,
+    });
+    learningStatisticsApi.replyTimes.mockResolvedValue({ summary: {}, teachers: [], waiting: [
+      waiting('e3', 'Trần Bình'), waiting('e6', 'Lê Chi'), { ...waiting('e7', 'Phạm Em'), removedByTeacher: true }] });
+    outreachApi.overview.mockResolvedValue({
+      days: 30, messages: [], reminders: [{ targetId: 'e6', sentAt: new Date().toISOString(), readAt: new Date().toISOString() }],
+    });
+    outreachApi.remindTeacher.mockResolvedValue({ targetId: 'e3' });
+    renderPage('/admin/learning-statistics?tab=teachers');
+
+    expect(await screen.findByText(/^Đã nhắc .*đã xem$/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Nhắc Thầy Một trả lời Lê Chi' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Nhắc Thầy Một trả lời Phạm Em' })).toBeNull();
+    expect(screen.getByText(/đã bỏ khỏi hộp hỗ trợ/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Nhắc Thầy Một trả lời Trần Bình' }));
+    expect(outreachApi.remindTeacher).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Nhắc' }));
+    await waitFor(() => expect(outreachApi.remindTeacher).toHaveBeenCalledWith('e3'));
   });
 });

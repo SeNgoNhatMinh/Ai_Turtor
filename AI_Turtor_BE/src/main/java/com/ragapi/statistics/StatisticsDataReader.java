@@ -180,7 +180,7 @@ public class StatisticsDataReader {
     private List<QuestionEscalation> readEscalations(Collection<String> courseIds, String studentId) {
         Query query = scope(courseIds, "userId", studentId);
         query.fields().include("userId", "userName", "courseId", "classId", "status", "assignedMentorId", "assignedMentorName",
-                "chatRoomId", "mentorAssignedAt", "createdAt", "hiddenFromAdminAt");
+                "chatRoomId", "mentorAssignedAt", "createdAt", "hiddenFromAdminAt", "hiddenFromMentorInboxAt");
         return mongoTemplate.find(query, QuestionEscalation.class);
     }
 

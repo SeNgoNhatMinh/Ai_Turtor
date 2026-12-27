@@ -2,7 +2,7 @@
 
 - Nhánh: `long/features`, **chưa merge vào main**. Báo cáo SEP490 chỉ mô tả main, nên các phần trong tài liệu này chưa có trong báo cáo.
 - Cập nhật: 22/12/2026. Mục 2 (Thống kê học tập) viết lại theo code ở commit `b89a9173`: 7 tab, thêm Cần chú ý, Quiz luyện tập, So sánh các lớp, So với kỳ trước, Diễn biến của một sinh viên, Thời gian chờ giảng viên.
-- Cập nhật 27/12/2026: thêm khối Việc cần làm hôm nay ở trang chủ ADMIN, lý do Chưa dùng AI và cột lớp ở tab Cần chú ý, bảng lớp chưa ai dùng gia sư AI, tách câu chưa chọn giảng viên với câu đã giao chưa trả lời, nút In báo cáo, đổi chữ cho dễ hiểu (mục 2.13).
+- Cập nhật 27/12/2026: thêm khối Việc cần làm hôm nay ở trang chủ ADMIN, lý do Chưa dùng AI và cột lớp ở tab Cần chú ý, bảng lớp chưa ai dùng gia sư AI, tách câu chưa chọn giảng viên với câu đã giao chưa trả lời, nút In báo cáo, đổi chữ cho dễ hiểu (mục 2.13); nút nhắn sinh viên và nhắc giảng viên (mục 2.14).
 - Mục 3 đến 9 vẫn mô tả bản 13/12 và 15/12. Từ 20/12 một số trang ở đó đã đổi: trang Hồ sơ sinh viên và Hồ sơ GV và Senior của ADMIN đã gộp vào trang Tài khoản.
 - Code nền: main đến commit `54718bb7`, merge vào nhánh ngày 20/12 (`e2c7dd28`). Trước đó (13/12) là nhánh `fix/phase3-grounded-generation` (`2c1641aa`).
 
@@ -549,3 +549,26 @@ ADMIN bấm vào tên trên header để mở `/admin/profile`: xem tài khoản
 | `eslint`, `vite build` | Không lỗi |
 
 Các ô được đề xuất theo dữ liệu hệ thống, chưa đối chiếu với mẫu hồ sơ của trường.
+
+### 2.14 Nhắn sinh viên và nhắc giảng viên (27/12)
+
+Hai nút này gửi thông báo vào chuông của người nhận. Đây là phần duy nhất trên trang thống kê có ghi dữ liệu; code gửi nằm riêng ở `com.ragapi.administration.outreach`.
+
+| Nút | Ở đâu | Người nhận thấy gì | Giới hạn |
+|---|---|---|---|
+| Nhắn | Tab Cần chú ý, mỗi dòng; nút Nhắn sinh viên trong trang chi tiết của 1 sinh viên | Tin nhắn từ quản trị viên, hiện đủ nội dung. Bấm vào thì mở trang Trò chuyện AI Tutor | Tối đa 500 ký tự, 3 tin cho 1 sinh viên trong 24 giờ, không gửi lại đúng tin cũ trong 24 giờ |
+| Nhắc | Tab Giảng viên, bảng Câu hỏi đã giao, chưa trả lời | Tên sinh viên, thời gian đã chờ, câu hỏi. Bấm vào thì mở Hàng chờ hỗ trợ | Mỗi câu 1 lần trong 24 giờ |
+
+- Khung nhắn có sẵn thư nháp theo lý do cần chú ý. ADMIN sửa được mọi chữ trước khi gửi.
+- Sau khi gửi, dòng đó ghi giờ gửi và đã xem hay chưa xem (trong 30 ngày). Sinh viên không trả lời lại được ở chuông.
+- Không nhắc được khi câu hỏi đã đóng, đã có trả lời, sinh viên chưa chọn giảng viên, hoặc tài khoản giảng viên không còn hoạt động.
+- Giảng viên có thể bỏ câu hỏi khỏi hộp hỗ trợ khi chưa trả lời. Lời nhắc khi đó không dẫn tới đâu, nên bảng ghi rõ và không có nút Nhắc.
+- Mỗi lần gửi được ghi vào Nhật ký thao tác, không ghi nội dung tin nhắn.
+
+| API (chỉ ADMIN) | Nội dung |
+|---|---|
+| `GET /api/admin/outreach` | Tin mới nhất của từng sinh viên, lời nhắc mới nhất của từng câu hỏi |
+| `POST /api/admin/outreach/students/{studentId}/message` | Gửi tin nhắn, body `{ "text": "..." }` |
+| `POST /api/admin/outreach/questions/{escalationId}/remind` | Nhắc giảng viên của câu hỏi |
+
+Không có collection mới: thông báo lưu trong `user_notifications`, loại `ADMIN_MESSAGE` và `REPLY_REMINDER`. File giao diện: `MessageStudentModal.jsx`, `RemindTeacherButton.jsx`, `outreach.js`.

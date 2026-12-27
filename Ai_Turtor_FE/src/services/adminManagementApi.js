@@ -83,6 +83,18 @@ export const studentAccountImportApi = {
   create: (file) => uploadRequest(`${API_BASE_URL}/admin/student-accounts/import`, fileForm(file), 'Không tạo được tài khoản.'),
 };
 
+export const outreachApi = {
+  overview: (options = {}) => request(`${API_BASE_URL}/admin/outreach`, { signal: options.signal, skipUnauthorizedRedirect: true }),
+  messageStudent: (studentId, text) => request(
+    `${API_BASE_URL}/admin/outreach/students/${encodePath(studentId)}/message`,
+    json('POST', { text }),
+  ),
+  remindTeacher: (escalationId) => request(
+    `${API_BASE_URL}/admin/outreach/questions/${encodePath(escalationId)}/remind`,
+    { method: 'POST' },
+  ),
+};
+
 /** Saves a downloaded file (Blob) under the given name. */
 export function saveBlob(blob, fileName) {
   const url = window.URL.createObjectURL(blob);

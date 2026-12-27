@@ -28,6 +28,10 @@ public class UserNotificationService {
     public static final String GOLD_QA_REVIEW = "GOLD_QA_REVIEW";
     /** The AI moved, or proposes to move, a student to another support level. */
     public static final String SUPPORT_LEVEL = "SUPPORT_LEVEL";
+    /** The admin wrote to one student. */
+    public static final String ADMIN_MESSAGE = "ADMIN_MESSAGE";
+    /** The admin reminds a teacher of a question that has no reply yet. */
+    public static final String REPLY_REMINDER = "REPLY_REMINDER";
 
     static final int PREVIEW_LIMIT = 140;
     private static final List<String> REVIEWER_ROLES = List.of("SENIOR_MENTOR", "ADMIN");
@@ -124,6 +128,35 @@ public class UserNotificationService {
                     .build()));
         }
         return saved;
+    }
+
+    /** The admin's own words, kept in full (the caller limits the length). */
+    public UserNotification recordAdminMessage(String studentUserId, String text) {
+        return save(base()
+                .userId(studentUserId)
+                .type(ADMIN_MESSAGE)
+                .title("Tin nhắn từ quản trị viên")
+                .body(text)
+                .linkPath("/student/chat")
+                .build());
+    }
+
+    /** @param waited how long the student has waited, for example "3 ngày" */
+    public UserNotification recordReplyReminder(QuestionEscalation escalation, String teacherUserId, String waited) {
+        return save(base()
+                .userId(teacherUserId)
+                .type(REPLY_REMINDER)
+                .title("Nhắc trả lời: " + displayName(escalation.getUserName(), "Sinh viên")
+                        + " đã chờ " + waited + courseSuffix(escalation.getCourseId()))
+                .body(preview(RichTextPlainText.toPlain(escalation.getOriginalQuestion()),
+                        "Sinh viên đang chờ bạn trả lời câu hỏi."))
+                .questionEscalationId(escalation.getId())
+                .courseId(escalation.getCourseId())
+                .classId(escalation.getClassId())
+                .entityType("QUESTION_ESCALATION")
+                .entityId(escalation.getId())
+                .linkPath("/teacher/review-queue")
+                .build());
     }
 
     /**

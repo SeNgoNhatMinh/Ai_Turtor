@@ -13,6 +13,9 @@ import com.ragapi.administration.audit.AdminAuditWriter;
 import com.ragapi.administration.common.AdminConflictException;
 import com.ragapi.administration.common.AdministrationConfig;
 import com.ragapi.administration.common.TooManyRequestsException;
+import com.ragapi.administration.outreach.OutreachController;
+import com.ragapi.administration.outreach.OutreachModels.Sent;
+import com.ragapi.administration.outreach.OutreachService;
 import com.ragapi.administration.passwordreset.PasswordResetRequestController;
 import com.ragapi.administration.passwordreset.PasswordResetRequestService;
 import com.ragapi.administration.semester.SemesterController;
@@ -67,7 +70,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers = {
         SemesterController.class, AnnouncementController.class, AdminAuditController.class,
         DeletedAccountsController.class, TeachingLoadController.class, StudentAccountImportController.class,
-        ClassSectionController.class, PasswordResetRequestController.class})
+        ClassSectionController.class, PasswordResetRequestController.class, OutreachController.class})
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, AdministrationConfig.class})
 @TestPropertySource(properties = "security.swagger.password=test-only")
 class AdministrationWebTest {
@@ -91,6 +94,7 @@ class AdministrationWebTest {
     @MockBean private ClassRosterService classRosterService;
     @MockBean private RealtimeEventService realtimeEvents;
     @MockBean private PasswordResetRequestService passwordResetService;
+    @MockBean private OutreachService outreachService;
 
     @BeforeEach
     void tokens() {
@@ -105,12 +109,37 @@ class AdministrationWebTest {
     @Test
     void adminPagesAreClosedToOtherRoles() throws Exception {
         for (String path : List.of("/api/admin/semesters", "/api/admin/announcements", "/api/admin/audit-logs",
-                "/api/admin/deleted-accounts", "/api/admin/teaching-load",
+                "/api/admin/deleted-accounts", "/api/admin/teaching-load", "/api/admin/outreach",
                 "/api/admin/student-accounts/import/template.xlsx")) {
             mvc.perform(get(path).header("Authorization", "Bearer teacher")).andExpect(status().isForbidden());
             mvc.perform(get(path).header("Authorization", "Bearer student")).andExpect(status().isForbidden());
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
         }
+    }
+
+    @Test
+    void aMessageToAStudentIsAdminOnlyAndLogged() throws Exception {
+        String path = "/api/admin/outreach/students/student-9/message";
+        String body = "{\"text\":\"Em vào học lại nhé\"}";
+        mvc.perform(post(path).header("Authorization", "Bearer teacher")
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        verify(outreachService, never()).messageStudent(anyString(), anyString());
+
+        when(outreachService.messageStudent("student-9", "Em vào học lại nhé"))
+                .thenReturn(new Sent("student-9", "Em vào học lại nhé", null, null));
+        mvc.perform(post(path).header("Authorization", "Bearer admin")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.targetId").value("student-9"));
+        ArgumentCaptor<AdminAuditLog> log = ArgumentCaptor.forClass(AdminAuditLog.class);
+        verify(auditWriter, timeout(2000)).write(log.capture());
+        assertThat(log.getValue().getLabel()).isEqualTo("Nhắn tin cho sinh viên");
+        assertThat(log.getValue().getTargetName()).contains("Nguyễn Văn An");
+
+        when(outreachService.remindTeacher("q1")).thenThrow(new AdminConflictException("Câu hỏi này đã đóng, không cần nhắc nữa."));
+        mvc.perform(post("/api/admin/outreach/questions/q1/remind").header("Authorization", "Bearer admin"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("Câu hỏi này đã đóng, không cần nhắc nữa."));
     }
 
     @Test

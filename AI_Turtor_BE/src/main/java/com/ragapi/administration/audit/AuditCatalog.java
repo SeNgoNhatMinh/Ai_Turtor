@@ -43,6 +43,8 @@ public final class AuditCatalog {
         put("PUT", "/api/admin/password-reset-requests/{id}/reset", "UPDATE", t, "Đặt lại mật khẩu theo yêu cầu quên mật khẩu");
         put("PUT", "/api/admin/password-reset-requests/{id}/close", "UPDATE", t, "Đóng yêu cầu quên mật khẩu");
 
+        put("POST", "/api/admin/outreach/students/{studentId}/message", "CREATE", t, "Nhắn tin cho sinh viên");
+
         t = TargetType.PROFILE;
         put("PUT", "/api/students/{userId}/profile-details", "UPDATE", t, "Sửa hồ sơ sinh viên");
         put("DELETE", "/api/admin/student-profiles/{userId}", "DELETE", t, "Xóa hồ sơ sinh viên");
@@ -56,6 +58,8 @@ public final class AuditCatalog {
 
         put("DELETE", "/api/admin/mentor-escalations/{escalationId}", "DELETE", TargetType.ESCALATION,
                 "Hủy yêu cầu hỗ trợ");
+        put("POST", "/api/admin/outreach/questions/{escalationId}/remind", "CREATE", TargetType.ESCALATION,
+                "Nhắc giảng viên trả lời");
 
         t = TargetType.COURSE;
         for (String base : List.of("/api/academic/courses", "/api/admin/courses")) {

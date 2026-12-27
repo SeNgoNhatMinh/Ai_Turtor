@@ -5,10 +5,12 @@ import {
   BadgeCheck,
   Bell,
   BellOff,
+  BellRing,
   BookOpen,
   CheckCheck,
   Gauge,
   LifeBuoy,
+  Mail,
   MessageSquareText,
   X,
 } from 'lucide-react';
@@ -31,6 +33,8 @@ const KIND_ICONS = {
   'support-request': LifeBuoy,
   knowledge: BookOpen,
   'gold-qa': BadgeCheck,
+  'admin-message': Mail,
+  'reply-reminder': BellRing,
   general: Bell,
 };
 const TOAST_MS = 8000;
@@ -84,7 +88,7 @@ function NotificationText({ item, now, showMeta = true }) {
     <span className="notification-item__text">
       <strong className="notification-item__title">{item.title}</strong>
       {change && <LevelChange change={change} />}
-      {detail && <span className="notification-item__body">{detail}</span>}
+      {detail && <span className={`notification-item__body${kind.key === 'admin-message' ? ' is-full' : ''}`}>{detail}</span>}
       {showMeta && (
         <span className="notification-item__meta">
           <span className="notification-item__kind">{kind.label}</span>

@@ -47,6 +47,7 @@ export const REALTIME_EVENT_TYPES = Object.freeze({
   aiRequestLog: ['AI_REQUEST_LOGGED'],
   supportLevel: ['SUPPORT_LEVEL_CHANGED'],
   adaptiveReview: ['ADAPTIVE_LEARNING_REVIEW_CREATED'],
+  adminNotice: ['ADMIN_NOTICE'],
   teacherPresence: ['TEACHER_PRESENCE_CHANGED'],
   academicEntity: [
     'COURSE_CREATED', 'COURSE_UPDATED', 'COURSE_DELETED',

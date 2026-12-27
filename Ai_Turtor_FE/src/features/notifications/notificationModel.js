@@ -82,6 +82,8 @@ const KINDS = Object.freeze({
   SUPPORT_REQUEST: { key: 'support-request', label: 'Yêu cầu hỗ trợ' },
   KNOWLEDGE_REVIEW: { key: 'knowledge', label: 'Duyệt kiến thức' },
   GOLD_QA_REVIEW: { key: 'gold-qa', label: 'Câu trả lời mẫu' },
+  ADMIN_MESSAGE: { key: 'admin-message', label: 'Tin nhắn' },
+  REPLY_REMINDER: { key: 'reply-reminder', label: 'Nhắc trả lời' },
 });
 const GENERAL_KIND = Object.freeze({ key: 'general', label: 'Thông báo' });
 

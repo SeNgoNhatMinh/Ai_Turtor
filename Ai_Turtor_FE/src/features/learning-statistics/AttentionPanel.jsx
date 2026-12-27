@@ -2,11 +2,14 @@ import { useState } from 'react';
 import {
   Alert, Button, Input, Segmented, Select, Space, Table, Tag, Tooltip,
 } from 'antd';
-import { Eye } from 'lucide-react';
+import { Eye, MessageSquare } from 'lucide-react';
+import MessageStudentModal from './MessageStudentModal';
+import { findSent, sentText, useOutreach } from './outreach';
 import {
   ATTENTION_REASONS, fold, reasonText, studentsToLookAt,
 } from './practiceStatistics';
 import { byNumber, byText, formatCount, formatDateTime } from './statisticsFormat';
+import './InsightsOverview.css';
 
 /**
  * "Sinh viên cần chú ý": students the system thinks need a look, each with every reason.
@@ -17,6 +20,8 @@ export default function AttentionPanel({ query, onOpenStudent, initialReason }) 
   const [type, setType] = useState(ATTENTION_REASONS[initialReason] ? initialReason : 'ALL');
   const [keyword, setKeyword] = useState('');
   const [className, setClassName] = useState('');
+  const [messaging, setMessaging] = useState(null);
+  const outreach = useOutreach();
   const data = query.data;
   const all = data?.students || [];
   const learned = studentsToLookAt(all);
@@ -67,17 +72,25 @@ export default function AttentionPanel({ query, onOpenStudent, initialReason }) 
       title: 'Hoạt động gần nhất', dataIndex: 'lastActivityAt', width: 170, sorter: byText((row) => row.lastActivityAt), render: (value) => (value ? formatDateTime(value) : 'Chưa có'),
     },
     {
-      title: '', key: 'actions', width: 60, fixed: 'right',
-      render: (_, row) => (
-        <Tooltip title="Xem theo từng môn">
-          <Button
-            size="small"
-            aria-label={`Xem ${row.studentName || row.studentCode || 'sinh viên'} theo từng môn`}
-            icon={<Eye size={14} />}
-            onClick={() => onOpenStudent(row.studentId)}
-          />
-        </Tooltip>
-      ),
+      title: '', key: 'actions', width: 170, fixed: 'right',
+      render: (_, row) => {
+        const name = row.studentName || row.studentCode || 'sinh viên';
+        const last = findSent(outreach.data?.messages, row.studentId);
+        return (
+          <>
+            <Button size="small" className="outreach-button" aria-label={`Nhắn ${name}`} icon={<MessageSquare size={14} />} onClick={() => setMessaging(row)}>Nhắn</Button>
+            <Tooltip title="Xem theo từng môn">
+              <Button
+                size="small"
+                aria-label={`Xem ${name} theo từng môn`}
+                icon={<Eye size={14} />}
+                onClick={() => onOpenStudent(row.studentId)}
+              />
+            </Tooltip>
+            {last && <small className="outreach-note">Đã nhắn {sentText(last)}</small>}
+          </>
+        );
+      },
     },
   ];
 
@@ -128,10 +141,11 @@ export default function AttentionPanel({ query, onOpenStudent, initialReason }) 
         columns={columns}
         dataSource={rows}
         pagination={{ pageSize: 20, hideOnSinglePage: true, showSizeChanger: false }}
-        scroll={{ x: 1190 }}
+        scroll={{ x: 1300 }}
         locale={{ emptyText: query.isPending ? 'Đang tải...' : 'Không có sinh viên nào cần chú ý theo bộ lọc này.' }}
         onRow={(row) => ({ onDoubleClick: () => onOpenStudent(row.studentId) })}
       />
+      {messaging && <MessageStudentModal student={messaging} onClose={() => setMessaging(null)} />}
     </Space>
   );
 }

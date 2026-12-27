@@ -125,6 +125,7 @@
 .notification-kind--support-request { background: #fef3f2; color: #b42318; }
 .notification-kind--knowledge { background: #f4f3ff; color: #5925dc; }
 .notification-kind--gold-qa { background: #fffaeb; color: #b54708; }
+.notification-kind--reply-reminder { background: #fef3f2; color: #b42318; }
 
 .notification-layer--dark .notification-kind { background: #1f2a3d; color: #84adff; }
 .notification-layer--dark .notification-kind--support-level { background: #3a2a14; color: #fdb022; }
@@ -132,6 +133,7 @@
 .notification-layer--dark .notification-kind--support-request { background: #3b1a17; color: #f97066; }
 .notification-layer--dark .notification-kind--knowledge { background: #2a2245; color: #bdb4fe; }
 .notification-layer--dark .notification-kind--gold-qa { background: #3a2f14; color: #fdb022; }
+.notification-layer--dark .notification-kind--reply-reminder { background: #3b1a17; color: #f97066; }
 
 /* ---- item text ----------------------------------------------------------- */
 
@@ -161,6 +163,12 @@
   line-height: 1.45;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+/* The admin's message is only readable here, so all of it is shown. */
+.notification-item__body.is-full {
+  display: block;
+  white-space: pre-line;
 }
 
 .notification-item__meta {

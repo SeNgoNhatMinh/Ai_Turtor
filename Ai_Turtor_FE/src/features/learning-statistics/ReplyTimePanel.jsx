@@ -1,5 +1,7 @@
 import { Alert, Skeleton, Table, Tooltip } from 'antd';
 import { Section, Stat } from './InsightsOverview';
+import { findSent, useOutreach } from './outreach';
+import RemindTeacherButton from './RemindTeacherButton';
 import { filterReplyTimes, formatWait, waitSpread } from './replyTimes';
 import { byNumber, byText, formatCount, formatDateTime } from './statisticsFormat';
 import { formatNumber } from './statisticsMath';
@@ -79,6 +81,7 @@ const waitingColumns = [
 
 /** "Thời gian chờ giảng viên": how fast teachers take the questions the AI tutor sent on. */
 export default function ReplyTimePanel({ query, keyword }) {
+  const outreach = useOutreach();
   if (query.isPending) return <Skeleton active paragraph={{ rows: 6 }} />;
   if (!query.data) {
     return <Alert type="error" showIcon title="Không tải được thời gian chờ giảng viên. Bấm Làm mới để thử lại." />;
@@ -138,11 +141,16 @@ export default function ReplyTimePanel({ query, keyword }) {
           rowKey="escalationId"
           size="small"
           loading={query.isFetching}
-          columns={waitingColumns}
+          columns={[...waitingColumns, {
+            title: '',
+            key: 'remind',
+            width: 190,
+            render: (_, row) => <RemindTeacherButton row={row} last={findSent(outreach.data?.reminders, row.escalationId)} />,
+          }]}
           dataSource={waiting}
           pagination={waiting.length > 10 ? { pageSize: 10, showSizeChanger: false } : false}
           locale={{ emptyText: 'Không có câu hỏi nào đang chờ.' }}
-          scroll={{ x: 800 }}
+          scroll={{ x: 990 }}
         />
       </Section>
     </div>

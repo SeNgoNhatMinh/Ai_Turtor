@@ -43,7 +43,7 @@ public final class ReplyTimes {
             Double oldestWaitingMinutes) {
     }
 
-    /** A question with no reply yet. */
+    /** A question with no reply yet; {@code removedByTeacher}: the teacher took it out of the support inbox. */
     public record WaitingQuestion(
             String escalationId,
             String studentName,
@@ -52,6 +52,7 @@ public final class ReplyTimes {
             String teacherId,
             String teacherName,
             LocalDateTime assignedAt,
-            double waitedMinutes) {
+            double waitedMinutes,
+            boolean removedByTeacher) {
     }
 }
