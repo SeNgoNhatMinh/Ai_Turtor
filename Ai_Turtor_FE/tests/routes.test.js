@@ -51,7 +51,7 @@ test('uses stable role home routes and rejects unknown routes', () => {
   assert.equal(getAdminSectionRedirect('/admin/users/escalations'), '');
   assert.equal(getAdminSectionRedirect('/admin/student-profiles'), '/admin/accounts?tab=students');
   assert.equal(getAdminSectionRedirect('/admin/staff-profiles'), '/admin/accounts?tab=teachers');
-  assert.equal(getRouteState('/admin/student-profiles')?.tab, 'admin-student-profiles');
+  assert.equal(getRouteState('/admin/student-profiles')?.tab, 'admin-accounts');
   assert.equal(getAdminSectionRedirect('/admin/academic/'), '/admin/academic/courses');
   // Terms are back (21/12/2026): the page is no longer redirected.
   assert.equal(getAdminSectionRedirect('/admin/academic/semesters'), '');
