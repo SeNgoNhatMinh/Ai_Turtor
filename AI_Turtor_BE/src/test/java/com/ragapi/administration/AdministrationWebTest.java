@@ -12,6 +12,9 @@ import com.ragapi.administration.audit.AdminAuditService;
 import com.ragapi.administration.audit.AdminAuditWriter;
 import com.ragapi.administration.common.AdminConflictException;
 import com.ragapi.administration.common.AdministrationConfig;
+import com.ragapi.administration.common.TooManyRequestsException;
+import com.ragapi.administration.passwordreset.PasswordResetRequestController;
+import com.ragapi.administration.passwordreset.PasswordResetRequestService;
 import com.ragapi.administration.semester.SemesterController;
 import com.ragapi.administration.semester.SemesterRepository;
 import com.ragapi.administration.semester.SemesterService;
@@ -64,7 +67,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers = {
         SemesterController.class, AnnouncementController.class, AdminAuditController.class,
         DeletedAccountsController.class, TeachingLoadController.class, StudentAccountImportController.class,
-        ClassSectionController.class})
+        ClassSectionController.class, PasswordResetRequestController.class})
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, AdministrationConfig.class})
 @TestPropertySource(properties = "security.swagger.password=test-only")
 class AdministrationWebTest {
@@ -87,6 +90,7 @@ class AdministrationWebTest {
     @MockBean private StudentEnrollmentImportService studentEnrollmentImportService;
     @MockBean private ClassRosterService classRosterService;
     @MockBean private RealtimeEventService realtimeEvents;
+    @MockBean private PasswordResetRequestService passwordResetService;
 
     @BeforeEach
     void tokens() {
@@ -195,6 +199,52 @@ class AdministrationWebTest {
         assertThat(captor.getValue().getLabel()).isEqualTo("Xóa thông báo");
         assertThat(captor.getValue().getTargetName()).isEqualTo("Bảo trì hệ thống");
         assertThat(captor.getValue().getTargetId()).isEqualTo("n-1");
+    }
+
+    @Test
+    void anyoneCanSendAForgotPasswordRequestButOnlyTheAdminSeesThem() throws Exception {
+        mvc.perform(post("/api/password-reset-requests").header("X-Forwarded-For", "9.9.9.9, 10.0.0.1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"account\":\"SE123456\",\"contact\":\"an@gmail.com\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sent").value(true))
+                .andExpect(jsonPath("$.message").value(PasswordResetRequestService.SENT_MESSAGE));
+        verify(passwordResetService).submit(any(), org.mockito.ArgumentMatchers.eq("9.9.9.9"));
+
+        mvc.perform(get("/api/password-reset-requests")).andExpect(status().isUnauthorized());
+        for (String path : List.of("/api/admin/password-reset-requests", "/api/admin/password-reset-requests/pending-count")) {
+            mvc.perform(get(path).header("Authorization", "Bearer student")).andExpect(status().isForbidden());
+            mvc.perform(get(path).header("Authorization", "Bearer teacher")).andExpect(status().isForbidden());
+            mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        }
+        mvc.perform(put("/api/admin/password-reset-requests/r-1/reset").header("Authorization", "Bearer teacher"))
+                .andExpect(status().isForbidden());
+        verify(passwordResetService, never()).reset(anyString(), anyString());
+    }
+
+    @Test
+    void tooManyForgotPasswordRequestsGetA429WithRetryAfter() throws Exception {
+        doThrow(new TooManyRequestsException("Bạn đã gửi nhiều yêu cầu. Vui lòng thử lại sau 12 phút.", 700))
+                .when(passwordResetService).submit(any(), anyString());
+        mvc.perform(post("/api/password-reset-requests").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"account\":\"SE123456\",\"contact\":\"an@gmail.com\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Retry-After", "700"))
+                .andExpect(jsonPath("$.error").value("Bạn đã gửi nhiều yêu cầu. Vui lòng thử lại sau 12 phút."));
+    }
+
+    @Test
+    void aResetFromARequestIsLoggedWithThePersonsName() throws Exception {
+        when(auditWriter.passwordResetUserId("r-1")).thenReturn(Optional.of("student-9"));
+        mvc.perform(put("/api/admin/password-reset-requests/r-1/reset").header("Authorization", "Bearer admin"))
+                .andExpect(status().isOk());
+        verify(passwordResetService).reset("r-1", "admin-1");
+
+        ArgumentCaptor<AdminAuditLog> captor = ArgumentCaptor.forClass(AdminAuditLog.class);
+        verify(auditWriter, timeout(1000)).write(captor.capture());
+        assertThat(captor.getValue().getLabel()).isEqualTo("Đặt lại mật khẩu theo yêu cầu quên mật khẩu");
+        assertThat(captor.getValue().getTargetType()).isEqualTo("ACCOUNT");
+        assertThat(captor.getValue().getTargetName()).isEqualTo("Nguyễn Văn An (SE123456)");
     }
 
     @Test

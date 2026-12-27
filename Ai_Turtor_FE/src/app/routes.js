@@ -94,6 +94,13 @@ export const appRoutes = [
   },
   {
     role: 'admin',
+    tab: 'admin-password-reset-requests',
+    path: '/admin/password-reset-requests',
+    allowedAccountRoles: ['ADMIN'],
+    navigationPath: true,
+  },
+  {
+    role: 'admin',
     tab: 'admin-audit-logs',
     path: '/admin/audit-logs',
     allowedAccountRoles: ['ADMIN'],

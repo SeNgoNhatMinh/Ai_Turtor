@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import AdminDashboard from './AdminDashboard';
+import PasswordResetNotice from '../management/PasswordResetNotice';
 import { useAdminDashboardController } from './useAdminDashboardController';
 import PageHeader from '../../../components/common/PageHeader';
 import { uiCopy } from '../../../constants/uiCopy';
@@ -10,6 +11,7 @@ export default function AdminDashboardPage({ triggerToast }) {
   return (
     <div className="portal-section admin-route-page">
       <PageHeader {...uiCopy.admin.dashboard} eyebrow="Quản trị hệ thống" />
+      <PasswordResetNotice onNavigate={navigate} />
       <AdminDashboard
         adminStats={dashboard.adminStats}
         statsReady={dashboard.statsReady}

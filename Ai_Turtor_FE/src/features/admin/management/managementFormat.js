@@ -13,6 +13,12 @@ export const ANNOUNCEMENT_STATUS = {
   EXPIRED: { label: 'Hết hạn', color: 'default' },
 };
 
+export const PASSWORD_RESET_STATUS = {
+  PENDING: { label: 'Chờ xử lý', color: 'gold' },
+  DONE: { label: 'Đã đặt lại', color: 'green' },
+  CLOSED: { label: 'Đã đóng', color: 'default' },
+};
+
 export const AUDIENCE_LABELS = {
   ALL: 'Tất cả người dùng',
   ROLE: 'Theo vai trò',

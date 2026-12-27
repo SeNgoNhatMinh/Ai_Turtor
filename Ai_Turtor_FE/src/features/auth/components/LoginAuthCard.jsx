@@ -4,6 +4,7 @@ import { takeAuthNotice } from '../services/sessionNotice';
 import TutorMascot from '../../../components/common/TutorMascot';
 import FptWordmark from './FptWordmark';
 import GoogleSignInButton from './GoogleSignInButton';
+import ForgotPasswordDialog from './ForgotPasswordDialog';
 
 function LoginAuthCard({
   email,
@@ -16,7 +17,7 @@ function LoginAuthCard({
   setPassword,
 }) {
   const [notice] = useState(takeAuthNotice);
-  const [showForgotHelp, setShowForgotHelp] = useState(false);
+  const [showForgot, setShowForgot] = useState(false);
   return (
     <section className="login-auth-card" aria-label="Biểu mẫu đăng nhập">
       <div className="login-card-header">
@@ -93,13 +94,19 @@ function LoginAuthCard({
           <button
             type="button"
             className="login-forgot-link"
-            aria-expanded={showForgotHelp}
-            onClick={() => setShowForgotHelp((shown) => !shown)}
+            aria-haspopup="dialog"
+            onClick={() => setShowForgot(true)}
           >
             Quên mật khẩu?
           </button>
-          {showForgotHelp && <p className="login-forgot-help" role="status">Vui lòng liên hệ admin.</p>}
         </div>
+        {showForgot && (
+          <ForgotPasswordDialog
+            open
+            initialAccount={email}
+            onClose={() => setShowForgot(false)}
+          />
+        )}
 
         <button type="submit" className="login-submit btn btn-primary" disabled={isLoading}>
           {isLoading ? 'Đang xử lý...' : <>Đăng nhập <ArrowRight size={18} /></>}

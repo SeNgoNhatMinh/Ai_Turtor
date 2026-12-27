@@ -6,6 +6,9 @@ export const TEACHING_LOAD_KEY = ['admin', 'teaching-load'];
 export const ALL_CLASSES_KEY = [...TEACHING_LOAD_KEY, 'all-classes'];
 export const ANNOUNCEMENTS_KEY = ['admin', 'announcements'];
 export const MY_ANNOUNCEMENTS_KEY = ['announcements', 'me'];
+export const PASSWORD_RESET_REQUESTS_KEY = ['admin', 'password-reset-requests'];
+/** Under the list key, so handling a request refreshes the dashboard notice too. */
+export const PASSWORD_RESET_PENDING_KEY = [...PASSWORD_RESET_REQUESTS_KEY, 'pending-count'];
 /** Under ['admin', 'users'], so refreshing accounts after a delete refreshes this list too. */
 export const DELETED_ACCOUNTS_KEY = ['admin', 'users', 'deleted'];
 

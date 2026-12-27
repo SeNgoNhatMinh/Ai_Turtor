@@ -29,6 +29,7 @@ import {
   Settings,
   School,
   MonitorCog,
+  KeyRound,
 } from 'lucide-react';
 import { ACCOUNT_ROLES, getWorkspaceRole, normalizeAccountRole } from '../constants/roles';
 
@@ -176,6 +177,15 @@ const navigationItems = [
     label: 'Thông báo',
     description: 'Gửi thông báo cho tất cả, một vai trò, một môn hoặc một lớp.',
     icon: Megaphone,
+  },
+  {
+    key: 'admin-password-reset-requests',
+    workspace: 'admin',
+    allowedAccountRoles: [ACCOUNT_ROLES.ADMIN],
+    group: 'Hệ thống',
+    label: 'Quên mật khẩu',
+    description: 'Yêu cầu đặt lại mật khẩu gửi từ trang đăng nhập.',
+    icon: KeyRound,
   },
   {
     key: 'admin-audit-logs',

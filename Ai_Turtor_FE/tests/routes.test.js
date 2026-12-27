@@ -60,6 +60,7 @@ test('uses stable role home routes and rejects unknown routes', () => {
   assert.equal(getRouteState('/admin/accounts/import')?.tab, 'admin-accounts-import');
   assert.equal(getRouteState('/admin/announcements')?.tab, 'admin-announcements');
   assert.equal(getRouteState('/admin/audit-logs')?.tab, 'admin-audit-logs');
+  assert.equal(getRouteState('/admin/password-reset-requests')?.tab, 'admin-password-reset-requests');
   assert.equal(getRouteState('/admin/users/teachers')?.tab, 'admin-accounts');
   assert.equal(getRouteState('/admin/academic/enrollments')?.tab, 'admin-academic-enrollments');
   assert.equal(getRouteState('/teacher/voice'), null);

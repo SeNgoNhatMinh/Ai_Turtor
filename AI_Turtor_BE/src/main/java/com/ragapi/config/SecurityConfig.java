@@ -115,6 +115,8 @@ public class SecurityConfig {
                                 "/actuator/health",
                                 "/actuator/health/**"
                         ).permitAll()
+                        // "Forgot password" request from the login page: nobody is signed in yet (rate limited in the service).
+                        .requestMatchers(HttpMethod.POST, "/api/password-reset-requests").permitAll()
                         // n8n trace logging should not block the harness if a user token expires.
                         .requestMatchers(HttpMethod.POST, "/api/harness/logs", "/api/harness/error-logs").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v2/expert-training/coverage/analyze", "/api/v2/expert-training/eval-runs").hasAnyRole("SENIOR_MENTOR", "ADMIN")

@@ -408,8 +408,26 @@
     text-decoration: underline;
 }
 
-.login-forgot-help {
+/* "Quên mật khẩu" dialog (rendered in a portal, so not under .login-auth-card). */
+.forgot-password {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.forgot-password__hint {
     margin: 0;
     color: #374151;
-    font-size: 0.85rem;
+    font-size: 0.9rem;
+}
+
+.forgot-password__field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.forgot-password__field > label {
+    font-weight: 600;
+    font-size: 0.9rem;
 }

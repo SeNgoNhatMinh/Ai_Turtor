@@ -53,6 +53,12 @@ public class AdminAuditInterceptor implements HandlerInterceptor {
             if (request.getAttribute(TARGET_NAME) == null && pattern != null && pattern.startsWith("/api/admin/announcements/")) {
                 writer.announcementTitle(variables.get("id")).ifPresent(title -> request.setAttribute(TARGET_NAME, title));
             }
+            if (request.getAttribute(TARGET_NAME) == null && pattern != null
+                    && pattern.startsWith("/api/admin/password-reset-requests/")) {
+                writer.passwordResetUserId(variables.get("id")).flatMap(writer::person)
+                        .map(AdminAuditInterceptor::display)
+                        .ifPresent(display -> request.setAttribute(TARGET_NAME, display));
+            }
         }
         return true;
     }

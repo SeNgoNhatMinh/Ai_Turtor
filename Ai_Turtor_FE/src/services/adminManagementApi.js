@@ -59,6 +59,14 @@ export const deletedAccountsApi = {
   list: async (filter = {}, options = {}) => (await request(withQuery('/admin/deleted-accounts', filter), { signal: options.signal }))?.accounts || [],
 };
 
+export const passwordResetRequestsApi = {
+  list: async (options = {}) => (await request(`${API_BASE_URL}/admin/password-reset-requests`, { signal: options.signal }))?.requests || [],
+  pendingCount: async (options = {}) => Number((await request(`${API_BASE_URL}/admin/password-reset-requests/pending-count`, { signal: options.signal }))?.pending) || 0,
+  /** { request, temporaryPassword }: the password is shown once. */
+  reset: (id) => request(`${API_BASE_URL}/admin/password-reset-requests/${encodePath(id)}/reset`, { method: 'PUT' }),
+  close: (id, adminNote) => request(`${API_BASE_URL}/admin/password-reset-requests/${encodePath(id)}/close`, json('PUT', { adminNote })),
+};
+
 export const teachingLoadApi = {
   get: (filter = {}, options = {}) => request(withQuery('/admin/teaching-load', filter), { signal: options.signal }),
 };

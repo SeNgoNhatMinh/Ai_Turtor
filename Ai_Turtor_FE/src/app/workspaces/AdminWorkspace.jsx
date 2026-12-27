@@ -20,6 +20,7 @@ const adminPages = {
   'admin-accounts-import': lazy(() => import('../../features/admin/management/StudentAccountImportPage')),
   'admin-announcements': lazy(() => import('../../features/admin/management/AnnouncementsPage')),
   'admin-audit-logs': lazy(() => import('../../features/admin/management/AuditLogPage')),
+  'admin-password-reset-requests': lazy(() => import('../../features/admin/management/PasswordResetRequestsPage')),
   'admin-academic-semesters': lazy(() => import('../../features/admin/management/SemestersPage')),
   'admin-academic-teaching-load': lazy(() => import('../../features/admin/management/TeachingLoadPage')),
 };

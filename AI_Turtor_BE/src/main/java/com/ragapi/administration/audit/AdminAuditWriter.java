@@ -70,6 +70,20 @@ public class AdminAuditWriter {
         }
     }
 
+    /** users.id behind a forgot-password request, so the log names the account, not the request id. */
+    public Optional<String> passwordResetUserId(String id) {
+        if (id == null || id.isBlank()) return Optional.empty();
+        try {
+            Query query = new Query(Criteria.where("_id").is(id));
+            query.fields().include("userId");
+            Document row = mongoTemplate.findOne(query, Document.class, "password_reset_requests");
+            return Optional.ofNullable(row == null ? null : row.getString("userId"));
+        } catch (RuntimeException e) {
+            log.warn("Audit could not read password reset request {}: {}", id, e.getMessage());
+            return Optional.empty();
+        }
+    }
+
     private void save(AdminAuditLog entry) {
         try {
             person(entry.getActorId()).ifPresent(actor -> {

@@ -40,6 +40,8 @@ public final class AuditCatalog {
         put("PUT", "/api/admin/users/{userId}/reset-password", "UPDATE", t, "Đặt lại mật khẩu");
         put("PATCH", "/api/admin/teachers/{teacherId}/role", "UPDATE", t, "Đổi vai trò giảng viên");
         put("POST", "/api/admin/student-accounts/import", "CREATE", t, "Tạo tài khoản sinh viên từ Excel");
+        put("PUT", "/api/admin/password-reset-requests/{id}/reset", "UPDATE", t, "Đặt lại mật khẩu theo yêu cầu quên mật khẩu");
+        put("PUT", "/api/admin/password-reset-requests/{id}/close", "UPDATE", t, "Đóng yêu cầu quên mật khẩu");
 
         t = TargetType.PROFILE;
         put("PUT", "/api/students/{userId}/profile-details", "UPDATE", t, "Sửa hồ sơ sinh viên");

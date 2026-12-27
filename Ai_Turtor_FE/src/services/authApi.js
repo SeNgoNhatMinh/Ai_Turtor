@@ -47,6 +47,17 @@ export const authApi = {
     return res;
   },
 
+  /** "Forgot password": asks the admin to reset it. Sent without signing in. */
+  requestPasswordReset({ account, contact, note }) {
+    return request(`${API_BASE_URL}/password-reset-requests`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ account, contact, note }),
+      skipUnauthorizedRedirect: true,
+      skipAuthRefresh: true,
+    });
+  },
+
   async logout() {
     await revokeRefreshSession();
   },
