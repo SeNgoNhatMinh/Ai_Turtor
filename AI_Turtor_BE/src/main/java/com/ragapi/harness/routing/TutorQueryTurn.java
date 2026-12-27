@@ -780,7 +780,14 @@ class TutorQueryTurn {
         state.topiclessStudyStart = studyIntent == CourseScopeGateService.StudyIntent.START_NO_TOPIC;
         switch (studyIntent) {
             case PRACTICE -> state.intent.setSubIntent("EXAM_PRACTICE");
-            case START_TOPIC, START_NO_TOPIC -> {
+            case START_TOPIC -> {
+                String subIntent = namedTopicSubIntent(state.question);
+                state.intent.setSubIntent(subIntent);
+                state.intent.setAnswerPolicy("LEARNING_PATH".equals(subIntent)
+                        ? "Propose a numbered lesson path from course material."
+                        : "Teach the named topic from course evidence now. Do not replace it with a whole-course lesson list.");
+            }
+            case START_NO_TOPIC -> {
                 state.intent.setSubIntent("LEARNING_PATH");
                 state.intent.setAnswerPolicy("Propose a numbered lesson path from course material. Do not dump a full definition yet.");
             }
@@ -814,6 +821,11 @@ class TutorQueryTurn {
         if (key == null || key.isBlank()) return false;
         return cache.find(courseId, key).filter(chapter -> chapter.text() != null
                 && !chapter.text().isBlank()).isPresent();
+    }
+
+    static String namedTopicSubIntent(String studentQuestion) {
+        return StudentChatIntentDetector.isLearningPathRequest(studentQuestion)
+                ? "LEARNING_PATH" : "LESSON_TEACH";
     }
 
     /** A request for exercises must stay on the selected lesson, or ask which lesson to use. */

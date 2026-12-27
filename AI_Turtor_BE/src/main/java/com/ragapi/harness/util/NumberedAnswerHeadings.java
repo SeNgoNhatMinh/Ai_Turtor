@@ -57,7 +57,7 @@ public final class NumberedAnswerHeadings {
             if (FENCE.matcher(line).find()) inFence = !inFence;
             if (!inFence) {
                 Matcher heading = HEADING.matcher(line);
-                if (heading.matches()) {
+                if (heading.matches() && "##".equals(heading.group(1))) {
                     // The model's own numbers (also inside **bold**) are dropped; the count is ours.
                     String title = title(heading.group(2));
                     if (unnumbered(title)) {
@@ -86,10 +86,17 @@ public final class NumberedAnswerHeadings {
 
     /** A heading is empty when the next content line is another heading, or the answer ends. */
     private static boolean hasBody(String[] lines, boolean[] insideFence, int headingIndex) {
+        Matcher parent = HEADING.matcher(lines[headingIndex]);
+        int parentLevel = parent.matches() ? parent.group(1).length() : 2;
         for (int index = headingIndex + 1; index < lines.length; index++) {
             if (FENCE.matcher(lines[index]).find()) return true;
             if (insideFence[index] || lines[index].isBlank()) continue;
-            return !HEADING.matcher(lines[index]).matches();
+            Matcher nextHeading = HEADING.matcher(lines[index]);
+            if (nextHeading.matches()) {
+                if (nextHeading.group(1).length() > parentLevel) continue;
+                return false;
+            }
+            return true;
         }
         return false;
     }

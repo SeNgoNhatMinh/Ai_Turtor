@@ -28,6 +28,56 @@ import static org.mockito.Mockito.when;
 class CourseAnswerWorkerPipelineReviewTest {
 
     @Test
+    void remediationWaitsOnlyForAnswerAndRecheckQuiz() {
+        CourseAnswerGenerationService generation = mock(CourseAnswerGenerationService.class);
+        AiWorkerOrchestrator orchestrator = mock(AiWorkerOrchestrator.class);
+        List<List<String>> stages = new java.util.ArrayList<>();
+        when(orchestrator.executeParallel(anyMap(), any(Duration.class))).thenAnswer(call -> {
+            Map<String, Supplier<String>> jobs = call.getArgument(0);
+            stages.add(List.copyOf(jobs.keySet()));
+            Map<String, AiWorkerResult<String>> done = new LinkedHashMap<>();
+            jobs.forEach((id, job) -> done.put(id, AiWorkerResult.success(job.get(), 0L)));
+            return done;
+        });
+        String question = "Ôn lại sau câu trả lời chưa đúng. JDBC dùng để làm gì?";
+        CourseAnswerRequest request = CourseAnswerRequest.builder()
+                .question(question).courseId("PRJ301").teachingMode("EXPLAIN_CONCEPT").build();
+        CourseAnswerPreparation prepared = new CourseAnswerPreparation(request, 0L, question,
+                "PRJ301", question, List.of(), "JDBC kết nối Java với cơ sở dữ liệu.", Map.of(),
+                "COURSE_MATERIAL", List.of(), 1.0, true, true, true, null);
+        when(generation.generateWorker1GroundedAnswer(anyString(), eq(question),
+                eq("EXPLAIN_CONCEPT"), anyString(), any(), anyBoolean()))
+                .thenReturn("## 1. Chẩn đoán lỗi sai\nEm nhầm JDBC với trình duyệt.\n"
+                        + "## 2. Giảng lại dễ hiểu\n### Giải thích khái niệm (Conceptual Explanation)\n"
+                        + "JDBC giúp Java làm việc với cơ sở dữ liệu.\n"
+                        + "### Minh họa trực quan (Visual Representation)\nJava → JDBC → cơ sở dữ liệu.");
+        when(generation.generateWorkerUtilityAnswer(anyString())).thenReturn("""
+                Câu hỏi: JDBC giúp Java kết nối với thành phần nào?
+                A. Cơ sở dữ liệu
+                B. Trình duyệt
+                C. Bàn phím
+                Đáp án: A
+                Giải thích: JDBC kết nối Java với cơ sở dữ liệu.
+                """);
+
+        CourseAnswerWorkerPipeline.Outputs output = new CourseAnswerWorkerPipeline(
+                generation, mock(AiWorkerTraceService.class), orchestrator).run(prepared, "prompt", request);
+
+        assertThat(stages).containsExactly(List.of("worker-1"), List.of("worker-2"));
+        assertThat(output.quiz()).contains("JDBC giúp Java");
+        assertThat(output.deepStudy()).isBlank();
+        verify(generation).generateWorker1GroundedAnswer(argThat(prompt ->
+                prompt.contains("### Giải thích khái niệm (Conceptual Explanation)")
+                        && prompt.contains("### Minh họa trực quan (Visual Representation)")
+                        && prompt.contains("Ví dụ minh họa do AI tạo (dựa trên tài liệu)")),
+                eq(question), eq("EXPLAIN_CONCEPT"), anyString(), any(), eq(false));
+        verify(generation).generateWorkerUtilityAnswer(argThat(prompt ->
+                prompt.contains("Test transfer to a small concrete situation")
+                        && prompt.contains("Use different literal values in a short scenario")
+                        && !prompt.contains("Do not introduce a new example, operation")));
+    }
+
+    @Test
     void legacyRiscReviewRepairsTheTableUsingTheOriginalLessonEvidence() {
         CourseAnswerGenerationService generation = mock(CourseAnswerGenerationService.class);
         AiWorkerOrchestrator orchestrator = mock(AiWorkerOrchestrator.class);

@@ -14,6 +14,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class NvidiaEmbeddingModelTest {
@@ -148,6 +149,47 @@ class NvidiaEmbeddingModelTest {
 
             assertEquals(1, embeddings.size());
             assertTrue(calls.get() >= 2);
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void queryFailsFastWithoutRetryWhilePassageKeepsItsOwnTimeout() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.setExecutor(Executors.newCachedThreadPool());
+        server.createContext("/embeddings", exchange -> {
+            calls.incrementAndGet();
+            String request = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            if (request.contains("\"input_type\":\"query\"")) {
+                try {
+                    Thread.sleep(600);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            byte[] body = batchVectors(1);
+            try {
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+            } catch (java.io.IOException ignored) {
+                // The timed-out query connection has already been closed.
+            } finally {
+                exchange.close();
+            }
+        });
+        server.start();
+        try {
+            NvidiaEmbeddingModel model = new NvidiaEmbeddingModel(
+                    "test-key", "http://127.0.0.1:" + server.getAddress().getPort(),
+                    "nvidia/nemotron-3.5-embed-1b", Duration.ofSeconds(2), 1,
+                    Duration.ofMillis(150), 0, new ObjectMapper());
+
+            assertThrows(IllegalStateException.class, () -> model.embedQuery("question"));
+            assertEquals(1, calls.get());
+            assertEquals(0.25f, model.embedPassage("source").vector()[0]);
+            assertEquals(2, calls.get());
         } finally {
             server.stop(0);
         }

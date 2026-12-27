@@ -4,6 +4,7 @@ import com.ragapi.harness.gateway.CourseAnswerModelGateway;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -11,6 +12,41 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class CourseAnswerGenerationServiceTest {
+
+    @Test
+    void remediationResponseFormatAgreesWithTheCompletionGuard() {
+        String format = new CourseAnswerPromptSections().responseFormatBlock(
+                false, false, false, true, false, false);
+
+        assertTrue(format.contains("### Giải thích khái niệm (Conceptual Explanation)"));
+        assertTrue(format.contains("### Minh họa trực quan (Visual Representation)"));
+        assertFalse(format.contains("Never leave this heading empty. Do not open"));
+    }
+
+    @Test
+    void completeRemediationFromWorkerOneDoesNotCallUtilityModelAgain() {
+        CourseAnswerModelGateway model = mock(CourseAnswerModelGateway.class);
+        String question = "Ôn lại sau câu trả lời chưa đúng. JDBC dùng để làm gì?";
+        when(model.generateWorker1("prompt", question)).thenReturn("""
+                ## 1. Chẩn đoán lỗi sai
+                Em đã nhầm JDBC với giao diện trình duyệt.
+
+                ## 2. Giảng lại dễ hiểu
+                ### Giải thích khái niệm (Conceptual Explanation)
+                JDBC giúp chương trình Java kết nối và làm việc với cơ sở dữ liệu.
+
+                ### Minh họa trực quan (Visual Representation)
+                Java → JDBC → cơ sở dữ liệu.
+                """);
+        CourseAnswerGenerationService service = new CourseAnswerGenerationService(model);
+
+        String answer = service.generateWorker1GroundedAnswer(
+                "prompt", question, "EXPLAIN_CONCEPT", "JDBC kết nối Java với cơ sở dữ liệu.", "", false);
+
+        assertTrue(answer.contains("### Giải thích khái niệm (Conceptual Explanation)"));
+        assertTrue(answer.contains("### Minh họa trực quan (Visual Representation)"));
+        verify(model, never()).generateUtility(org.mockito.ArgumentMatchers.anyString());
+    }
 
     @Test
     void lessonTeachFillsAMissingCheckFromThePinnedChapter() {

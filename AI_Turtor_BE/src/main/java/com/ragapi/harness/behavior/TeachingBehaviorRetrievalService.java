@@ -197,8 +197,10 @@ public class TeachingBehaviorRetrievalService {
     private List<Float> embedQuestion(String question) {
         if (trimToNull(question) == null) return null;
         try {
-            // Memoized per request, so the RAG stage reuses this embedding.
-            return embeddingService.generateQueryEmbedding(question.trim()).vectorAsList();
+            // Optional personalization must not wait for a remote embedding provider.
+            return embeddingService.findCachedQueryEmbedding(question.trim())
+                    .map(dev.langchain4j.data.embedding.Embedding::vectorAsList)
+                    .orElse(null);
         } catch (Exception error) {
             return null;
         }

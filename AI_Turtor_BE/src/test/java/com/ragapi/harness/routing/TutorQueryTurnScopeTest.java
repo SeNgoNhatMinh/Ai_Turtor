@@ -15,6 +15,18 @@ import static org.mockito.Mockito.when;
 class TutorQueryTurnScopeTest {
 
     @Test
+    void namedCourseTopicStartsTeachingInsteadOfListingUnrelatedChapters() {
+        assertThat(TutorQueryTurn.namedTopicSubIntent("Tôi muốn học đại số quan hệ"))
+                .isEqualTo("LESSON_TEACH");
+        assertThat(TutorQueryTurn.namedTopicSubIntent("Teach me linked lists"))
+                .isEqualTo("LESSON_TEACH");
+        assertThat(TutorQueryTurn.namedTopicSubIntent("Cho tôi lộ trình học đại số quan hệ"))
+                .isEqualTo("LEARNING_PATH");
+        assertThat(TutorQueryTurn.namedTopicSubIntent("Give me a study plan for linked lists"))
+                .isEqualTo("LEARNING_PATH");
+    }
+
+    @Test
     void conflictingPriorRoadmapPromptsForTheLessonTitleInsteadOfGuessing() {
         assertThat(TutorQueryTurn.conflictingLessonReply(
                 "Bắt đầu Bài 5: Sessions",

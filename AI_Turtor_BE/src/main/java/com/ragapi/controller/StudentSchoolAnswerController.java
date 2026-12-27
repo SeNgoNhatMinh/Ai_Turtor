@@ -11,6 +11,7 @@ import com.ragapi.service.student.StudentDailyQuestionQuotaService;
 import com.ragapi.service.llm.StudentOwnedLlmService;
 import com.ragapi.service.student.StudentSchoolMaterialContextService;
 import com.ragapi.harness.scope.CourseScopeGateService;
+import com.ragapi.harness.util.StudentChatIntentDetector;
 import com.ragapi.harness.util.StudentFacingMessages;
 import com.ragapi.util.ValidationUtils;
 import lombok.RequiredArgsConstructor;
@@ -112,7 +113,8 @@ public class StudentSchoolAnswerController {
             schoolMaterialContextService.requireOpenEnrollment(studentId, courseId);
             CourseScopeGateService.StudyIntent studyIntent = courseScopeGateService.assess(courseId, question, null).studyIntent();
             boolean topicless = studyIntent == CourseScopeGateService.StudyIntent.START_NO_TOPIC;
-            if (topicless || studyIntent == CourseScopeGateService.StudyIntent.START_TOPIC) {
+            if (topicless || (studyIntent == CourseScopeGateService.StudyIntent.START_TOPIC
+                    && StudentChatIntentDetector.isLearningPathRequest(question))) {
                 String supportLevel = pedagogicalDirectiveService
                         .resolveTutorGuidance(studentId, courseId, request.getClassId())
                         .supportLevel();

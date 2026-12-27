@@ -228,6 +228,22 @@ class WorkerQuizMarkdownNormalizerTest {
     }
 
     @Test
+    void rejectsDuplicateVisibleChoicesFromRemediationWorker() {
+        String quiz = """
+                Q1.
+                Hai lần gọi write() với 'Python' rồi ' Rocks' tạo nội dung nào?
+                A. Python Rocks
+                B.  Python   Rocks
+                C. Python\\n Rocks
+                Đáp án đúng: A
+                Giải thích: write không tự thêm ký tự xuống dòng.
+                """;
+
+        assertThat(CourseAnswerWorkerPipeline.isUsableQuiz(quiz)).isFalse();
+        assertThat(CourseAnswerWorkerPipeline.usableQuizItems(quiz)).isBlank();
+    }
+
+    @Test
     void rejectsMultiItemQuizWhenOneItemHasNoAnswerOrExplanation() {
         String quiz = """
                 Q1.

@@ -28,6 +28,8 @@ public final class NvidiaEmbeddingModel implements EmbeddingModel {
     private final String model;
     private final Duration timeout;
     private final int maxRetries;
+    private final Duration queryTimeout;
+    private final int queryMaxRetries;
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
 
@@ -39,6 +41,19 @@ public final class NvidiaEmbeddingModel implements EmbeddingModel {
             int maxRetries,
             ObjectMapper objectMapper
     ) {
+        this(apiKey, baseUrl, model, timeout, maxRetries, timeout, maxRetries, objectMapper);
+    }
+
+    public NvidiaEmbeddingModel(
+            String apiKey,
+            String baseUrl,
+            String model,
+            Duration timeout,
+            int maxRetries,
+            Duration queryTimeout,
+            int queryMaxRetries,
+            ObjectMapper objectMapper
+    ) {
         if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalStateException("NVIDIA embedding API key is required");
         }
@@ -47,12 +62,14 @@ public final class NvidiaEmbeddingModel implements EmbeddingModel {
         this.model = model;
         this.timeout = timeout;
         this.maxRetries = Math.max(0, maxRetries);
+        this.queryTimeout = queryTimeout;
+        this.queryMaxRetries = Math.max(0, queryMaxRetries);
         this.objectMapper = objectMapper;
         this.httpClient = HttpClient.newBuilder().connectTimeout(timeout).build();
     }
 
     public Embedding embedQuery(String text) {
-        return embedAll(List.of(text), QUERY).get(0);
+        return embedAll(List.of(text), QUERY, queryTimeout, queryMaxRetries).get(0);
     }
 
     public Embedding embedPassage(String text) {
@@ -90,6 +107,11 @@ public final class NvidiaEmbeddingModel implements EmbeddingModel {
     }
 
     private List<Embedding> embedAll(List<String> texts, String inputType) {
+        return embedAll(texts, inputType, timeout, maxRetries);
+    }
+
+    private List<Embedding> embedAll(List<String> texts, String inputType,
+                                     Duration requestTimeout, int retries) {
         try {
             byte[] body = objectMapper.writeValueAsBytes(Map.of(
                     "input", texts,
@@ -100,18 +122,18 @@ public final class NvidiaEmbeddingModel implements EmbeddingModel {
                     "truncate", "END"
             ));
             HttpRequest request = HttpRequest.newBuilder(URI.create(endpoint))
-                    .timeout(timeout)
+                    .timeout(requestTimeout)
                     .header("Authorization", "Bearer " + apiKey)
                     .header("Accept", "application/json")
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofByteArray(body))
                     .build();
             HttpResponse<String> response = null;
-            for (int attempt = 0; attempt <= maxRetries; attempt++) {
+            for (int attempt = 0; attempt <= retries; attempt++) {
                 try {
                     response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
                 } catch (IOException networkError) {
-                    if (attempt == maxRetries) {
+                    if (attempt == retries) {
                         throw new IllegalStateException(
                                 "NVIDIA embedding request failed: " + networkError.getMessage(), networkError);
                     }
@@ -122,7 +144,7 @@ public final class NvidiaEmbeddingModel implements EmbeddingModel {
                     break;
                 }
                 boolean retryable = response.statusCode() == 429 || response.statusCode() >= 500;
-                if (!retryable || attempt == maxRetries) {
+                if (!retryable || attempt == retries) {
                     throw new IllegalStateException(
                             "NVIDIA embedding HTTP " + response.statusCode() + ": " + excerpt(response.body()));
                 }
