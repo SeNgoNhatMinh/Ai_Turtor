@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import StudentTeachingRagPanel from '../../src/features/teacher/behaviors/StudentTeachingRagPanel';
 import { teacherReviewApi } from '../../src/services/teacherReviewApi';
+import { teachingBehaviorApi } from '../../src/services/teachingBehaviorApi';
 
 vi.mock('../../src/services/teacherReviewApi', () => ({
   teacherReviewApi: {
@@ -78,6 +79,7 @@ function renderPanel(props = {}) {
 describe('StudentTeachingRagPanel with the AI review merged in', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    teachingBehaviorApi.getStudentStrategies.mockResolvedValue({ strategies: [] });
     teacherReviewApi.getAdaptiveLearningReviews.mockResolvedValue([pendingReview]);
     teacherReviewApi.getAdaptiveStudentRoster.mockResolvedValue([rosterRow]);
   });
@@ -87,8 +89,8 @@ describe('StudentTeachingRagPanel with the AI review merged in', () => {
 
     expect(await screen.findByText('Sinh viên hiểu tốt OOP và tự làm được bài tập.')).toBeInTheDocument();
     expect(screen.getByText('Đánh giá gần nhất của AI')).toBeInTheDocument();
-    expect(screen.getByText('Thử thách')).toBeInTheDocument();
-    expect(screen.getByText('Cách giảng hiệu quả với sinh viên này')).toBeInTheDocument();
+    expect(screen.getAllByText('Thử thách').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Hiệu quả các cách giảng AI đã thử')).not.toBeInTheDocument();
     expect(screen.queryByText('Mức tổng hợp')).not.toBeInTheDocument();
     expect(screen.queryByText('88%')).not.toBeInTheDocument();
   });
@@ -96,7 +98,7 @@ describe('StudentTeachingRagPanel with the AI review merged in', () => {
   it('merges the AI knowledge gaps into the topics to reinforce without duplicates', async () => {
     renderPanel();
 
-    await screen.findByText('Chủ đề cần củng cố');
+    await screen.findByText('Ưu tiên củng cố');
     const items = screen.getAllByText(/^(Đa hình|đa hình|Interface)$/);
     expect(items.map((node) => node.textContent)).toEqual(['Đa hình', 'Interface']);
   });
@@ -123,14 +125,39 @@ describe('StudentTeachingRagPanel with the AI review merged in', () => {
     expect(screen.getByText(/Em đã tự viết lớp Student/)).toBeInTheDocument();
   });
 
-  it('puts the teaching statistics above the AI assessment', async () => {
+  it('puts the learning needs snapshot above the AI assessment', async () => {
     renderPanel();
 
     await screen.findByText('Sinh viên hiểu tốt OOP và tự làm được bài tập.');
     const headings = screen.getAllByRole('heading', { level: 5 }).map((node) => node.textContent);
-    expect(headings.indexOf('Cách giảng hiệu quả với sinh viên này'))
+    expect(headings.indexOf('Sinh viên đang cần hỗ trợ gì?'))
       .toBeLessThan(headings.indexOf('Đánh giá gần nhất của AI'));
     expect(headings.indexOf('Đánh giá gần nhất của AI')).toBeLessThan(headings.indexOf('Tình hình học tập'));
+  });
+
+  it('hides unused strategy statistics and reveals results only on demand', async () => {
+    teachingBehaviorApi.getStudentStrategies.mockResolvedValue({ strategies: [
+      { code: 'STEP', name: 'Giải thích từng bước', uses: 2, checks: 2, correct: 1 },
+    ] });
+    renderPanel();
+
+    const toggle = await screen.findByText('Hiệu quả các cách giảng AI đã thử');
+    const details = toggle.closest('details');
+    expect(details).not.toHaveAttribute('open');
+    fireEvent.click(toggle);
+    expect(details).toHaveAttribute('open');
+    expect(screen.getByText('1/2 câu đúng')).toBeInTheDocument();
+  });
+
+  it('keeps the strategy panel hidden until a student has actually answered a check', async () => {
+    teachingBehaviorApi.getStudentStrategies.mockResolvedValue({ strategies: [
+      { code: 'STEP', name: 'Giải thích từng bước', uses: 2, checks: 0, correct: 0 },
+    ] });
+    renderPanel();
+
+    await screen.findByText('Đánh giá gần nhất của AI');
+    await waitFor(() => expect(teachingBehaviorApi.getStudentStrategies).toHaveBeenCalled());
+    expect(screen.queryByText('Hiệu quả các cách giảng AI đã thử')).not.toBeInTheDocument();
   });
 
   it('re-assesses an outdated review instead of showing its "no data" summary', async () => {

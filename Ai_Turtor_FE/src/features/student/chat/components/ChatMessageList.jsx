@@ -34,6 +34,7 @@ import { getStudySuggestionKey } from '../../learning/studySuggestionProgress';
 import { isAiServiceErrorText, shouldOfferLessonContinuations } from '../../../../utils/errorMessages';
 import {
   FINISHED_WORK_REVIEW_LABEL,
+  isCompletedWorkReview,
   isFinishedWorkReviewQuestion,
 } from '../understandingCheck';
 import TutorMascot from '../../../../components/common/TutorMascot';
@@ -285,6 +286,24 @@ function StudentLiveAnswer({
           learnedSuggestionKeys={learnedSuggestionKeys}
           heading="Gợi ý học tập"
           hint="Chọn một bài trong tài liệu để bắt đầu học. Bài đã học được đánh dấu."
+          pageSize={5}
+          showMoreLabel="Hiển thị thêm"
+          collapseLabel="Ẩn bớt"
+          enableSearch
+          searchPlaceholder="Tìm bài học…"
+        />
+      )}
+      {done && showStudySuggestions && !isWelcomeTurn && isCompletedWorkReview(message)
+        && fallbackStudySuggestions.length > 0 && (
+        <AnswerImproveSuggestions
+          suggestions={fallbackStudySuggestions}
+          onStudy={onStudySuggestion}
+          sourceMode={message.mode}
+          actionsLocked={lessonActionsLocked}
+          activeSuggestionKey={activeLessonKey}
+          learnedSuggestionKeys={learnedSuggestionKeys}
+          heading="Chọn bài học tiếp theo"
+          hint="Bạn đã hoàn thành bài tập và quiz. Chọn bài trong lộ trình môn học để tiếp tục."
           pageSize={5}
           showMoreLabel="Hiển thị thêm"
           collapseLabel="Ẩn bớt"

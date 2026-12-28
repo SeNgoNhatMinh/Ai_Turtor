@@ -8,7 +8,8 @@ import {
   buildLearningOverview,
   buildTeachingApproaches,
 } from '../../student/learning/aiSupportPresentation';
-import { TeachingStrategyEvidence } from '../../student/chat/components/TeachingStrategyBadge';
+import TeacherStrategySummary from './TeacherStrategySummary';
+import StudentLearningSnapshot from './StudentLearningSnapshot';
 import StudentAiReviewCard from './StudentAiReviewCard';
 import { useStudentAiReview } from './useStudentAiReview';
 import './TeachingBehaviors.css';
@@ -44,13 +45,19 @@ export default function StudentTeachingRagPanel({
 }) {
   const enabled = Boolean(studentId && courseId && classId);
   const aiReview = useStudentAiReview(studentId, courseId, classId);
-  const reviewGaps = aiReview.review?.status === 'REJECTED' ? EMPTY_LIST : (aiReview.review?.knowledgeGaps ?? EMPTY_LIST);
+  const reviewGaps = aiReview.review?.status === 'REJECTED'
+    || aiReview.review?.evaluationError
+    || (aiReview.review && (aiReview.review.assessmentVersion ?? 1) < 2)
+    ? EMPTY_LIST : (aiReview.review?.knowledgeGaps ?? EMPTY_LIST);
   const strategyQuery = useQuery({
     queryKey: ['teacher', 'student-strategies', studentId, courseId, classId],
     queryFn: ({ signal }) => teachingBehaviorApi.getStudentStrategies(studentId, courseId, classId, { signal }),
     enabled,
     staleTime: 30_000,
   });
+  const strategyRows = Array.isArray(strategyQuery.data?.strategies) ? strategyQuery.data.strategies : [];
+  const hasStrategyEvidence = strategyRows.some((row) => Number(row.checks) > 0);
+  const strategyChecks = strategyRows.reduce((sum, row) => sum + (Number(row.checks) || 0), 0);
   const ragQuery = useQuery({
     queryKey: queryKeys.studentTeachingRag(studentId, courseId, classId),
     queryFn: ({ signal }) => teachingBehaviorApi.getStudentBehaviors(studentId, courseId, classId, { signal }),
@@ -93,10 +100,11 @@ export default function StudentTeachingRagPanel({
 
   const teachingApproaches = useMemo(() => buildTeachingApproaches({
     behaviors: activeBehaviors,
-    supportLevel,
+    supportLevel: aiReview.rosterRow?.currentSupportLevel || supportLevel,
     masteredTopics: learningOverview.masteredTopics,
     improveTopics: learningOverview.improveTopics,
-  }), [activeBehaviors, learningOverview.improveTopics, learningOverview.masteredTopics, supportLevel]);
+  }), [activeBehaviors, aiReview.rosterRow?.currentSupportLevel, learningOverview.improveTopics,
+    learningOverview.masteredTopics, supportLevel]);
 
   if (!enabled) {
     return <Alert type="info" showIcon message="Chọn lớp của sinh viên để xem cách AI hỗ trợ học." />;
@@ -109,23 +117,20 @@ export default function StudentTeachingRagPanel({
 
   return (
     <div className="student-rag-panel">
-      {/* Teaching statistics first: they are measured, the assessment below is the AI's reading of them. */}
-      <section className="student-rag-card" aria-label="Thống kê cách giảng">
-        <h5>Cách giảng hiệu quả với sinh viên này</h5>
-        <p className="student-rag-card__hint">
-          AI luân phiên thử các cách giảng và đếm số câu “Kiểm tra hiểu” sinh viên trả lời đúng ngay sau mỗi cách.
-          {strategyQuery.data?.bestName
-            ? ` Hiện ưu tiên: ${strategyQuery.data.bestName}.`
-            : ' Chưa đủ 3 câu kiểm tra cho một cách nào để kết luận.'}
-        </p>
-        {strategyQuery.isPending ? (
-          <p className="student-rag-card__hint">Đang tải…</p>
-        ) : strategyQuery.isError ? (
-          <p className="student-rag-card__hint">Chưa tải được số liệu cách giảng.</p>
-        ) : (
-          <TeachingStrategyEvidence summary={strategyQuery.data} />
-        )}
-      </section>
+      <StudentLearningSnapshot
+        aiReview={aiReview}
+        improveTopics={learningOverview.improveTopics}
+        supportLevel={supportLevel}
+      />
+      {hasStrategyEvidence && (
+        <details className="student-rag-card student-rag-card--strategy">
+          <summary>
+            <span>Hiệu quả các cách giảng AI đã thử</span>
+            <small>{strategyChecks} lượt kiểm tra</small>
+          </summary>
+          <TeacherStrategySummary summary={strategyQuery.data} />
+        </details>
+      )}
 
       <StudentAiReviewCard
         studentId={studentId}
@@ -147,14 +152,6 @@ export default function StudentTeachingRagPanel({
               <ul>{learningOverview.masteredTopics.slice(0, 6).map((item) => <li key={item}>{item}</li>)}</ul>
             ) : (
               <p className="student-rag-card__hint">Sinh viên chưa học chủ đề nào với AI Tutor.</p>
-            )}
-          </div>
-          <div>
-            <strong>Chủ đề cần củng cố</strong>
-            {learningOverview.improveTopics.length ? (
-              <ul>{learningOverview.improveTopics.slice(0, 6).map((item) => <li key={item}>{item}</li>)}</ul>
-            ) : (
-              <p className="student-rag-card__hint">Chưa phát hiện chủ đề cần củng cố.</p>
             )}
           </div>
           <div>

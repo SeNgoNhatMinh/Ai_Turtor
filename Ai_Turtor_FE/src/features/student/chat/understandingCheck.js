@@ -475,6 +475,17 @@ export function isFinishedWorkReviewQuestion(text) {
   return /^(?:Code Mentor[^:]{0,30}:\s*)?Học sinh đã nộp (?:cả bài tập có hướng dẫn và quiz|bài tập có hướng dẫn)\./i.test(String(text || '').trim());
 }
 
+/** Show the course roadmap only after the server has confirmed the whole review. */
+export function isCompletedWorkReview(message) {
+  if (!isFinishedWorkReviewQuestion(message?.question)
+    || message?.pending || message?.canceled || message?.aiServiceError
+    || message?.escalated || message?.questionEscalationId) return false;
+  const question = String(message.question || '');
+  if (/Quiz bắt buộc chưa tạo được đủ số câu/i.test(question)) return false;
+  const answer = String(message.answer || '');
+  return /Bạn đã làm đúng toàn bộ bài tập có hướng dẫn(?: và các câu trắc nghiệm)?\. Phần này bạn đã nắm vững\./u.test(answer);
+}
+
 function finishedQuizMistakes(incorrectAnswers) {
   return (Array.isArray(incorrectAnswers) ? incorrectAnswers : [])
     .filter((attempt) => attempt?.quiz?.question && attempt?.selected?.key)

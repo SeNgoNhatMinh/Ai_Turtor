@@ -276,7 +276,8 @@ class CourseAnswerWorkerPipeline {
                 if (next != null) {
                     completed = PromptLeakFilter.insertNextLesson(completed, next);
                 } else {
-                    completed += "\n\nBạn đã làm đúng hết. Hãy chọn bài tiếp theo trong lộ trình môn học.";
+                    completed += "\n\n" + completionLine(question)
+                            + " Hãy chọn bài tiếp theo trong lộ trình môn học.";
                 }
                 return new Outputs(completed, "", "");
             }
@@ -444,7 +445,9 @@ class CourseAnswerWorkerPipeline {
         boolean quizMissing = CourseAnswerRequestPolicyService.reviewMissingRequiredQuiz(question);
         String lesson = originalReviewLesson(request.learnerMemoryContext());
         if (PracticeGrading.allCorrect(keyed.grades()) && !quizMistakes) {
-            String completed = grading + "\n\n" + completionLine(question);
+            String completed = grading + "\n\n" + (quizMissing
+                    ? "Bài tập có hướng dẫn đã đúng. Hãy hoàn thành quiz bổ sung trước khi chọn bài tiếp theo."
+                    : completionLine(question));
             if (quizMissing) {
                 // Only the quiz the lesson could not show is missing: add it, do not re-teach.
                 String studentLesson = hasText(lesson) ? PracticeAnswerKey.strip(lesson) : completed;

@@ -5,11 +5,27 @@ import {
   buildUnderstandingCheckPrompt,
   composeFinishedQuizPrompt,
   extractUnderstandingCheck,
+  isCompletedWorkReview,
   isFinishedWorkReviewQuestion,
   normalizeStructuredUnderstandingQuiz,
   parseUnderstandingQuiz,
   withAttemptAnswer,
 } from '../src/features/student/chat/understandingCheck.js';
+
+test('offers the roadmap only after a finished, fully correct review', () => {
+  const message = {
+    question: 'Học sinh đã nộp cả bài tập có hướng dẫn và quiz. Hãy sửa bài.',
+    answer: '## Đánh giá\n\nBạn đã làm đúng toàn bộ bài tập có hướng dẫn và các câu trắc nghiệm. Phần này bạn đã nắm vững.',
+  };
+  assert.equal(isCompletedWorkReview(message), true);
+  assert.equal(isCompletedWorkReview({ ...message, pending: true }), false);
+  assert.equal(isCompletedWorkReview({ ...message, question: 'Hỏi về bài tập' }), false);
+  assert.equal(isCompletedWorkReview({ ...message, answer: 'Câu 2 chưa đúng.' }), false);
+  assert.equal(isCompletedWorkReview({
+    ...message,
+    question: `${message.question} Quiz bắt buộc chưa tạo được đủ số câu ở bài trước`,
+  }), false);
+});
 
 test('validates a structured understanding-check payload from the API', () => {
   const quiz = normalizeStructuredUnderstandingQuiz({

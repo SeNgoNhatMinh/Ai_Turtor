@@ -87,6 +87,21 @@ class CourseAnswerWorkerPipelineKeyedReviewTest {
     }
 
     @Test
+    void missingRequiredQuizDoesNotOfferTheNextLessonYet() {
+        CourseAnswerGenerationService generation = mock(CourseAnswerGenerationService.class);
+        when(generation.generateWorkerUtilityAnswer(anyString())).thenReturn(QUIZ);
+        String question = reviewQuestion(List.of("một", "jspDestroy"), true)
+                + "\n\nQuiz bắt buộc chưa tạo được đủ số câu ở bài trước; chưa được xác nhận hoàn thành.";
+        CourseAnswerRequest request = request(question, lessonContext(true));
+
+        CourseAnswerWorkerPipeline.Outputs output = pipeline(generation).run(prepared(request), "prompt", request);
+
+        assertThat(output.answer()).contains("Hãy hoàn thành quiz bổ sung trước khi chọn bài tiếp theo.")
+                .doesNotContain("Phần này bạn đã nắm vững", "Hãy chọn bài tiếp theo trong lộ trình môn học.");
+        assertThat(output.quiz()).contains("jspInit()");
+    }
+
+    @Test
     void freeWordingWithTheLessonsMeaningIsJudgedCorrectAgainstTheKey() {
         CourseAnswerGenerationService generation = mock(CourseAnswerGenerationService.class);
         when(generation.generateWorkerUtilityAnswer(argThat(prompt -> prompt.contains("ANSWER KEY written together"))))
