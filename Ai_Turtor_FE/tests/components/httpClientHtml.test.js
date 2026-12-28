@@ -24,7 +24,9 @@ describe('API responses', () => {
     vi.stubGlobal('fetch', respond(200, 'application/json', '{"users":[]}'));
     await expect(httpRequest('/admin/users')).resolves.toEqual({ users: [] });
     vi.stubGlobal('fetch', respond(200, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'xlsx'));
-    await expect(httpRequest('/x.xlsx', { responseType: 'blob' })).resolves.toBeInstanceOf(Blob);
+    const file = await httpRequest('/x.xlsx', { responseType: 'blob' });
+    expect(file.size).toBe(4);
+    expect(file.type).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   });
 
   it('keeps 403, 404 and 405 as their own errors', async () => {

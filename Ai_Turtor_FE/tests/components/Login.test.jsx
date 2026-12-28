@@ -27,7 +27,11 @@ describe('Login', () => {
     expect(screen.queryByRole('tab', { name: 'Tạo tài khoản' })).not.toBeInTheDocument();
     expect(screen.queryByText('Chưa có tài khoản? Đăng ký')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Họ và tên')).not.toBeInTheDocument();
-    // Google renders its own button asynchronously; the mount point exists before the SDK loads.
-    expect(screen.getByLabelText('Đăng nhập bằng Google')).toBeInTheDocument();
+    if (import.meta.env.VITE_GOOGLE_CLIENT_ID) {
+      // Google renders its own button asynchronously after the SDK loads.
+      expect(screen.getByLabelText('Đăng nhập bằng Google')).toBeInTheDocument();
+    } else {
+      expect(screen.getByText('Đăng nhập Google chưa được cấu hình.')).toBeInTheDocument();
+    }
   });
 });

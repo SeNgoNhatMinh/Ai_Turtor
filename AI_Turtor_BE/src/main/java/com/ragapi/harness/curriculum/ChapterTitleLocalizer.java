@@ -81,9 +81,31 @@ public class ChapterTitleLocalizer {
         if (missing.isEmpty() || !mayTry(safeCourseId)) {
             return names;
         }
-        CompletableFuture<Void> job = inFlight.computeIfAbsent(safeCourseId, id ->
-                CompletableFuture.runAsync(() -> nameAndStore(id, missing), executor)
-                        .whenComplete((ignored, error) -> inFlight.remove(id)));
+        CompletableFuture<Void> job = inFlight.get(safeCourseId);
+        if (job == null) {
+            CompletableFuture<Void> candidate = new CompletableFuture<>();
+            CompletableFuture<Void> existing = inFlight.putIfAbsent(safeCourseId, candidate);
+            if (existing == null) {
+                job = candidate;
+                try {
+                    executor.execute(() -> {
+                        try {
+                            nameAndStore(safeCourseId, missing);
+                            candidate.complete(null);
+                        } catch (Throwable error) {
+                            candidate.completeExceptionally(error);
+                        } finally {
+                            inFlight.remove(safeCourseId, candidate);
+                        }
+                    });
+                } catch (RuntimeException error) {
+                    inFlight.remove(safeCourseId, candidate);
+                    candidate.completeExceptionally(error);
+                }
+            } else {
+                job = existing;
+            }
+        }
         try {
             job.get(waitMillis, TimeUnit.MILLISECONDS);
             return storedNames(safeCourseId);
