@@ -258,18 +258,20 @@ function isHeadingLine(line) {
  * ========================================================= */
 
 function hardFixInlineTables(text) {
-  return text.replace(
-    /([^\n|])[ \t]*(\|(?:[^|\n]+\|){1,}(?:[ \t]+\|(?:[^|\n]+\|){1,})+)/g,
-    (_, prefix, tableBlob) => {
-      const rows = tableBlob
-        .replace(/\|[ \t]+\|/g, '|\n|')
-        .replace(/\|\|/g, '|\n|')
-        .split('\n')
-        .map((r) => r.trim())
-        .filter(Boolean);
-      return `${prefix}\n\n${rows.join('\n')}`;
-    },
-  );
+  return text.split('\n').map((line) => {
+    // A row containing empty cells also has "| |". Only split when an inline
+    // separator proves that multiple complete rows were joined on this line.
+    if (!/\|\s*\|/.test(line) || !/\|\s*:?-{3,}/.test(line)) return line;
+    const firstPipe = line.indexOf('|');
+    const prefix = line.slice(0, firstPipe).trimEnd();
+    const rows = line.slice(firstPipe)
+      .replace(/\|[ \t]+\|/g, '|\n|')
+      .replace(/\|\|/g, '|\n|')
+      .split('\n')
+      .map((row) => row.trim())
+      .filter(Boolean);
+    return prefix ? `${prefix}\n\n${rows.join('\n')}` : rows.join('\n');
+  }).join('\n');
 }
 
 /* =========================================================
@@ -452,17 +454,30 @@ function normalizeLists(text) {
 /* =========================================================
  * 7. TABLE ENGINE (GFM)
  * =========================================================
- * Groups consecutive table-like lines, pads columns,
- * infers a missing separator row, and outputs valid GFM.
+ * Groups consecutive table-like lines and infers a missing separator row.
+ * A table with conflicting column counts cannot be repaired safely: padding
+ * would make unrelated cells appear to belong under the same heading.
  * ========================================================= */
 
 function splitCells(line) {
-  return line
-    .trim()
-    .replace(/^\|/, '')
-    .replace(/\|$/, '')
-    .split('|')
-    .map((c) => c.trim());
+  const trimmed = line.trim();
+  const cells = [];
+  let current = '';
+  let inCode = false;
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const char = trimmed[i];
+    if (char === '`' && trimmed[i - 1] !== '\\') inCode = !inCode;
+    if (char === '|' && !inCode && trimmed[i - 1] !== '\\') {
+      cells.push(current.trim());
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  cells.push(current.trim());
+  if (trimmed.startsWith('|')) cells.shift();
+  if (trimmed.endsWith('|')) cells.pop();
+  return cells;
 }
 
 function isSeparatorRow(cells) {
@@ -478,24 +493,25 @@ function wrapCodeishCell(cell) {
   return cell;
 }
 
+function showMalformedTable(rows) {
+  // The original answer remains in chat storage. Do not surface its broken
+  // symbol-to-meaning mapping as a code block in a student lesson.
+  if (!rows.length) return [];
+  return [
+    '> **Bảng ký hiệu bị lỗi nên đã được ẩn.** Phần này chưa đủ tin cậy để học; hãy xem nguồn tham khảo của bài hoặc hỏi lại để được giải thích bằng lời.',
+  ];
+}
+
 function buildGfmTable(rows) {
   if (!rows.length) return [];
 
   const parsed = rows.map(splitCells);
-  const cols = Math.max(...parsed.map((r) => r.length));
+  let header = parsed[0];
+  let body = parsed.slice(1);
 
-  const padded = parsed.map((r) => {
-    const copy = [...r];
-    while (copy.length < cols) copy.push('');
-    return copy;
-  });
-
-  let header = padded[0];
-  let body = padded.slice(1);
-
-  if (looksLikeFakeHeader(header) && padded.length > 1) {
-    header = padded[1];
-    body = padded.slice(2);
+  if (looksLikeFakeHeader(header) && parsed.length > 1) {
+    header = parsed[1];
+    body = parsed.slice(2);
   }
 
   if (body.length && isSeparatorRow(body[0])) {
@@ -514,17 +530,16 @@ function buildGfmTable(rows) {
     header = cols === 2 ? ['Cột 1', 'Cột 2'] : Array.from({ length: cols }, (_, i) => `Cột ${i + 1}`);
   }
 
-  const sep = Array(Math.max(header.length, cols)).fill('---');
-  while (header.length < sep.length) header.push('');
+  if (body.some((r) => r.length !== header.length)) {
+    return showMalformedTable(rows);
+  }
+
+  const sep = Array(header.length).fill('---');
 
   return [
     `| ${header.map(wrapCodeishCell).join(' | ')} |`,
     `| ${sep.join(' | ')} |`,
-    ...body.map((r) => {
-      const copy = [...r];
-      while (copy.length < sep.length) copy.push('');
-      return `| ${copy.map(wrapCodeishCell).join(' | ')} |`;
-    }),
+    ...body.map((r) => `| ${r.map(wrapCodeishCell).join(' | ')} |`),
   ];
 }
 

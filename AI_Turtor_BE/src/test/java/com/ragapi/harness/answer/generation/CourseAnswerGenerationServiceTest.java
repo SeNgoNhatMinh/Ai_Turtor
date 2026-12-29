@@ -14,6 +14,17 @@ import static org.mockito.Mockito.when;
 class CourseAnswerGenerationServiceTest {
 
     @Test
+    void promptDoesNotReconstructUnreadableVisualNotation() {
+        CourseAnswerPromptSections sections = new CourseAnswerPromptSections();
+        String lesson = sections.teachingStyleBlock(false, true, false, false, false);
+        String answer = sections.teachingStyleBlock(false, false, false, false, false);
+
+        assertTrue(lesson.contains("Never reconstruct a symbol from general knowledge"));
+        assertTrue(answer.contains("Never reconstruct a symbol from general knowledge"));
+        assertTrue(lesson.contains("Every table row must have the same number"));
+    }
+
+    @Test
     void remediationResponseFormatAgreesWithTheCompletionGuard() {
         String format = new CourseAnswerPromptSections().responseFormatBlock(
                 false, false, false, true, false, false);

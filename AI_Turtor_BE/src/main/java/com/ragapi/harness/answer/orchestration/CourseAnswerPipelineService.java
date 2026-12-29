@@ -8,6 +8,7 @@ import com.ragapi.harness.model.RetrievedCourseChunk;
 import com.ragapi.harness.review.CanonicalTutorAnswerCacheService;
 import com.ragapi.harness.review.TutorCacheHitAuditService;
 import com.ragapi.harness.util.GroundedContentGuard;
+import com.ragapi.harness.util.MalformedMarkdownTableGuard;
 import com.ragapi.harness.util.NumberedAnswerHeadings;
 import com.ragapi.harness.util.GuidedPracticeGuard;
 import com.ragapi.harness.util.StudentVoiceFilter;
@@ -138,6 +139,10 @@ public class CourseAnswerPipelineService {
 
         CourseRagAnswer hit = cachedAnswer.get();
         String cachedBody = GroundedContentGuard.stripUnsupportedOptionalSections(hit.getAnswer(), prepared.context());
+        if (MalformedMarkdownTableGuard.hasMalformedTable(cachedBody)) {
+            log.info("Ignoring cached answer with a malformed table for courseId={}", prepared.courseId());
+            return Optional.empty();
+        }
         if (("LESSON_TEACH".equalsIgnoreCase(prepared.request().teachingMode())
                 || "EXAM_PRACTICE".equalsIgnoreCase(prepared.request().teachingMode()))
                 && !prepared.request().textbookOnly()

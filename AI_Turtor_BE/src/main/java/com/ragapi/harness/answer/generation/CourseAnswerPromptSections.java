@@ -157,6 +157,11 @@ public class CourseAnswerPromptSections {
                 - Comparison tables MUST be GitHub-flavored markdown with a header row and a | --- | --- | separator.
                   Put code/tags in inline backticks. Never use a caption row named TABLE. Never use ASCII
                   dash-only rows without pipes.
+                - Treat diagrams, formulas, and visual notation as source evidence only when their symbols and
+                  meanings are explicitly readable in COURSE MATERIAL CONTEXT. If extraction has lost a symbol,
+                  explain the supported concept in words and say the original figure is needed for that symbol.
+                  Never reconstruct a symbol from general knowledge or fill a table cell with guessed notation.
+                  Every table row must have the same number of columns as its header; otherwise use prose.
                 """;
         }
         return """
@@ -179,6 +184,11 @@ public class CourseAnswerPromptSections {
                   | --- | --- |
                   | `code` | giải thích |
                   Never emit a caption row named TABLE. Never use ASCII underline rows without pipes.
+                - Treat diagrams, formulas, and visual notation as source evidence only when their symbols and
+                  meanings are explicitly readable in COURSE MATERIAL CONTEXT. If extraction has lost a symbol,
+                  explain the supported concept in words and say the original figure is needed for that symbol.
+                  Never reconstruct a symbol from general knowledge or fill a table cell with guessed notation.
+                  Every table row must have the same number of columns as its header; otherwise use prose.
                 - Include "Lưu ý để học tốt hơn" only when COURSE MATERIAL CONTEXT itself explicitly contains
                   a study tip, exercise, practice task, or review recommendation. Faithfully paraphrase that item;
                   never invent a new activity, example, or recommendation from general knowledge.
@@ -256,6 +266,8 @@ public class CourseAnswerPromptSections {
                 for at least two short Vietnamese paragraphs that fix the misconception without repeating
                 the diagnosis. Follow it with "### Minh họa trực quan (Visual Representation)"
                 for ONE compact grounded table or short diagram when the material supports it.
+                If a figure's notation is not readable in the supplied source text, explain only the
+                supported relationship in words; do not invent a replacement symbol or a table mapping.
                 Never leave either subheading empty. Do not open another top-level explanation heading.
 
                 ## Nguồn tài liệu đã dùng

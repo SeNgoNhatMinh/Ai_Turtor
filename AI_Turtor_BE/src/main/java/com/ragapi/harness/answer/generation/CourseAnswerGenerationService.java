@@ -400,7 +400,7 @@ public class CourseAnswerGenerationService {
                 ? "### Giải thích khái niệm (Conceptual Explanation)\nExplain the same concept in simpler Vietnamese and correct the likely misconception.\n\n"
                 : "")
                 + (missingVisual
-                ? "### Minh họa trực quan (Visual Representation)\nGive one compact grounded diagram, flow, comparison table, or concrete mental model.\n"
+                ? "### Minh họa trực quan (Visual Representation)\nGive one compact grounded diagram, flow, comparison table, or concrete mental model. If the source figure's notation is not readable, explain the supported relationship in words instead of inventing symbols.\n"
                 : "");
         try {
             String generated = chatService.generateUtility("""

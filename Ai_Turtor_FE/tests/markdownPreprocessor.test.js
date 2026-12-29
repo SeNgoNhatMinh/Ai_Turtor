@@ -163,6 +163,38 @@ test('keeps a normal markdown table header', () => {
   assert.doesNotMatch(output, /Cột 1/);
 });
 
+test('flags a notation table with inconsistent columns instead of inventing alignment', () => {
+  const input = [
+    '| Ký hiệu | Hình dạng | Ý nghĩa | | |',
+    '| :--- | :--- | :--- | :--- | :--- |',
+    '| 1 | Đường đơn | Một | | |',
+    '| **< | Mũi tên | Một-một | Bắt buộc |',
+    '| Crow’s foot | Ba nhánh | Nhiều | | |',
+  ].join('\n');
+
+  const output = normalizeAiMarkdown(input);
+
+  assert.match(output, /Bảng ký hiệu bị lỗi nên đã được ẩn/);
+  assert.doesNotMatch(output, /\*\*<|Mũi tên|Crow’s foot/);
+  assert.doesNotMatch(output, /^\| --- \| --- \| --- \| --- \| --- \|$/m);
+});
+
+test('splits a genuinely inline table without splitting empty cells in ordinary rows', () => {
+  const inline = normalizeAiMarkdown('So sánh: | A | B | |---|---| | một | hai |');
+  assert.match(inline, /^\| A \| B \|$/m);
+  assert.match(inline, /^\| một \| hai \|$/m);
+
+  const ordinary = normalizeAiMarkdown('| A | B | |\n| --- | --- | --- |\n| x | y | |');
+  assert.doesNotMatch(ordinary, /Bảng chưa rõ định dạng/);
+  assert.match(ordinary, /^\| A \| B \| {2}\|$/m);
+});
+
+test('does not split a pipe operator inside an inline-code table cell', () => {
+  const output = normalizeAiMarkdown('| Biểu thức | Ý nghĩa |\n| --- | --- |\n| `a | b` | Phép hợp |');
+  assert.doesNotMatch(output, /Bảng ký hiệu bị lỗi/);
+  assert.match(output, /^\| `a \| b` \| Phép hợp \|$/m);
+});
+
 test('keeps course-material answers that mention a PDF in prose', () => {
   const input = [
     '## Theo tài liệu môn học',

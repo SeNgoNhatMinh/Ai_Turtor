@@ -36,6 +36,49 @@ import static org.mockito.Mockito.when;
 
 class CourseAnswerGenerationStageServiceTest {
 
+    @Test
+    void malformedTableIsRetriedAsProseBeforePublishing() {
+        CourseAnswerGenerationService generation = mock(CourseAnswerGenerationService.class);
+        CourseAnswerEvidenceService evidence = mock(CourseAnswerEvidenceService.class);
+        CanonicalTutorAnswerCacheService cache = mock(CanonicalTutorAnswerCacheService.class);
+        CourseAnswerResultService results = mock(CourseAnswerResultService.class);
+        CourseAnswerGenerationStageService service = new CourseAnswerGenerationStageService(
+                generation, new CourseAnswerPromptSections(), evidence, cache, results,
+                mock(AiWorkerTraceService.class), inlineWorkerOrchestrator());
+        CourseAnswerRequest request = CourseAnswerRequest.builder()
+                .question("Giải thích quan hệ giữa hai thực thể")
+                .courseId("DBI202")
+                .classId("DBI202-01")
+                .teachingMode("EXPLAIN_CONCEPT")
+                .build();
+        CourseAnswerPreparation prepared = new CourseAnswerPreparation(
+                request, System.nanoTime(), request.question(), request.courseId(), request.question(),
+                List.of(), "Quan hệ nhiều-một nối nhiều thực thể ở một phía với tối đa một ở phía kia.",
+                Map.of(), "COURSE_MATERIAL", List.of("Main Material"), 0.9,
+                true, false, false, null);
+        when(generation.generateWorker1GroundedAnswer(anyString(), eq(request.question()),
+                eq("EXPLAIN_CONCEPT"), anyString(), eq(null), anyBoolean())).thenReturn("""
+                Quan hệ mô tả cách các thực thể liên kết với nhau theo số lượng cho phép.
+                | Ký hiệu | Ý nghĩa | |
+                | --- | --- | --- |
+                | **< | Một-một |
+                """);
+        when(generation.generateGroundedQualityFallbackAnswer(contains("Explain the source-supported concepts in prose"),
+                eq(request.question()), eq("EXPLAIN_CONCEPT"), anyString(), eq(null), anyBoolean()))
+                .thenReturn("Quan hệ nhiều-một cho phép nhiều thực thể ở một phía liên kết với tối đa một thực thể ở phía kia."
+                        + " Đây là cách mô tả số lượng thực thể tham gia vào mối quan hệ.");
+        when(evidence.selectAnswerEvidenceChunks(eq(List.of()), eq(request.question()), anyString())).thenReturn(List.of());
+        when(evidence.buildSourceLabels(eq(List.of()), eq(Map.of()))).thenReturn(List.of());
+        when(evidence.buildSourceEvidence(eq(List.of()), eq("DBI202"), eq(Map.of()), anyString())).thenReturn(List.of());
+
+        CourseRagAnswer answer = service.generate(prepared);
+
+        assertTrue(answer.getAnswer().contains("Quan hệ nhiều-một cho phép"));
+        assertTrue(!answer.getAnswer().contains("**<"));
+        verify(generation).generateGroundedQualityFallbackAnswer(contains("Explain the source-supported concepts in prose"),
+                eq(request.question()), eq("EXPLAIN_CONCEPT"), anyString(), eq(null), anyBoolean());
+    }
+
     private AiWorkerOrchestrator inlineWorkerOrchestrator() {
         AiWorkerOrchestrator orchestrator = mock(AiWorkerOrchestrator.class);
         when(orchestrator.executeParallel(anyMap(), org.mockito.ArgumentMatchers.any(Duration.class)))

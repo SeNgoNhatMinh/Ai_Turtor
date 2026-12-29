@@ -26,6 +26,7 @@ import com.ragapi.harness.util.StudentAnswerCompletenessGuard;
 import com.ragapi.harness.util.StudentFacingMessages;
 import com.ragapi.harness.util.UnsupportedSentenceRemover;
 import com.ragapi.harness.util.MaterialTermCheck;
+import com.ragapi.harness.util.MalformedMarkdownTableGuard;
 import com.ragapi.harness.util.CheckerMaterialSelector;
 import com.ragapi.harness.aiworker.AiWorkerOrchestrator;
 import com.ragapi.harness.aiworker.AiWorkerTraceService;
@@ -122,12 +123,13 @@ public class CourseAnswerGenerationStageService {
             // taught first and only then quizzed — never exercises/quiz alone.
             boolean missingExplanation = requiresExplanationFirst(request, prepared)
                     && !hasExplanationBeforeQuiz(answer);
+            boolean malformedTable = MalformedMarkdownTableGuard.hasMalformedTable(answer);
             // A graded review has no lesson body, worked example or explanation-first shape;
             // judging it like a lesson forced a retry that fell through to the weakest model.
             boolean reviewingWork = CourseAnswerRequestPolicyService.isFinishedWorkReview(prepared.question());
             // Verdicts taken from the lesson's answer key are final: a regenerated review would
             // grade the blanks again from scratch.
-            boolean recoveryNeeded = reviewingWork
+            boolean recoveryNeeded = (reviewingWork
                     ? !workerOutputs.gradedByKey()
                     && (StudentAnswerCompletenessGuard.isClearlyIncomplete(answer) || !hasReviewGrading(answer))
                     : StudentAnswerCompletenessGuard.isClearlyIncomplete(answer)
@@ -135,7 +137,8 @@ public class CourseAnswerGenerationStageService {
                     || initialInsufficientMaterialAnswer
                     || droppedWorkedExample
                     || missingTeachableBody
-                    || missingExplanation;
+                    || missingExplanation)
+                    || malformedTable;
             boolean substantialContext = prepared.context() != null && prepared.context().length() >= 1500;
             boolean shouldUseQualityFallback = qualityFallbackEnabled
                     || prepared.understandingRemediation()
@@ -144,11 +147,13 @@ public class CourseAnswerGenerationStageService {
                     || droppedWorkedExample
                     || missingTeachableBody
                     || missingExplanation
+                    || malformedTable
                     || (initialInsufficientMaterialAnswer && substantialContext);
             if (recoveryNeeded && shouldUseQualityFallback) {
                 log.warn("Retrying grounded tutor generation after an incomplete answer or an unsupported model refusal");
                 String retried = generationService.generateGroundedQualityFallbackAnswer(
-                        recoveryPrompt(prompt, highSupport),
+                        recoveryPrompt(prompt, highSupport)
+                                + (malformedTable ? "\nThe previous answer had a malformed table. Explain the source-supported concepts in prose; do not draw or reconstruct symbolic notation.\n" : ""),
                         prepared.question(),
                         request.teachingMode(),
                         prepared.context(),
@@ -172,9 +177,11 @@ public class CourseAnswerGenerationStageService {
                         return resultService.softUnavailable(
                                 StudentFacingMessages.GENERATION_BUSY, prepared.sourceLabels());
                     }
-                } else if (isDeliverableLesson(retried)) {
+                } else if (isDeliverableLesson(retried)
+                        && !MalformedMarkdownTableGuard.hasMalformedTable(retried)) {
                     answer = retried;
-                } else if (hasTeachableLesson(firstAnswer)) {
+                } else if (hasTeachableLesson(firstAnswer)
+                        && !MalformedMarkdownTableGuard.hasMalformedTable(firstAnswer)) {
                     log.warn("Keeping the first grounded lesson because the retry did not return a usable answer");
                     answer = firstAnswer;
                 } else {
@@ -209,6 +216,10 @@ public class CourseAnswerGenerationStageService {
             }
             if (!hasText(answer) || StudentFacingMessages.isUnavailableMessage(answer)) {
                 log.warn("Grounded tutor generation ended with an incomplete student answer");
+                return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY, prepared.sourceLabels());
+            }
+            if (MalformedMarkdownTableGuard.hasMalformedTable(answer)) {
+                log.warn("Withholding answer because a generated table cannot be aligned with its header");
                 return resultService.softUnavailable(StudentFacingMessages.GENERATION_BUSY, prepared.sourceLabels());
             }
             if (qualityFallbackEnabled
@@ -303,7 +314,9 @@ public class CourseAnswerGenerationStageService {
             StringBuilder finalContent = new StringBuilder(answerBody.trim());
             // Worker 2 already writes the lesson quiz. Keep every well-formed item instead
             // of sending it through two more LLM verdicts that can omit valid items.
-            String checkedQuiz = hasText(workerOutputs.quiz())
+            // Worker 2 saw the first draft. If a broken table forced Worker 1 to
+            // rewrite the lesson, rebuild the quiz from the lesson actually served.
+            String checkedQuiz = malformedTable && !answer.equals(firstAnswer) ? "" : hasText(workerOutputs.quiz())
                     ? CourseAnswerWorkerPipeline.usableQuizItems(workerOutputs.quiz()) : "";
             boolean quizRequired = !request.textbookOnly()
                     && !StudentFacingMessages.isInsufficientMaterialAnswer(answerBody)
